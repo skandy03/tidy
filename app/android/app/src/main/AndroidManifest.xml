@@ -46,6 +46,12 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- 禁用 Impeller 渲染引擎，回退 Skia：
+             Flutter 3.27+ 默认启用 Impeller，在小米 HyperOS / OPPO 等部分机型上
+             启动后白屏（Redmi K80 实测），禁用后正常。若后续 Flutter 修复可移除。 -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
     </application>
     
     <queries>
