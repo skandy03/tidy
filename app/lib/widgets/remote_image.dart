@@ -105,8 +105,10 @@ class AppImageCacheManager extends CacheManager {
 
   AppImageCacheManager._()
       : super(
-          Config(_key),
-          stalePeriod: const Duration(days: 90),
-          maxNrOfCacheObjects: 2000,
+          Config(
+            _key,
+            stalePeriod: const Duration(days: 90),
+            maxNrOfCacheObjects: 2000,
+          ),
         );
 }
