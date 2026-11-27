@@ -122,6 +122,37 @@ def create_subcategory(
     return sub
 
 
+@sub_router.put("/{subcategory_id}", response_model=schemas.SubcategoryOut)
+def update_subcategory(
+    subcategory_id: str,
+    body: schemas.SubcategoryIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sub = db.get(models.Subcategory, subcategory_id)
+    if not sub:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="二级分类不存在")
+    if not db.get(models.Category, body.category_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="分类不存在")
+    dup = (
+        db.query(models.Subcategory)
+        .filter(
+            models.Subcategory.category_id == body.category_id,
+            models.Subcategory.name == body.name,
+            models.Subcategory.id != subcategory_id,
+        )
+        .first()
+    )
+    if dup:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="二级分类已存在")
+    sub.category_id = body.category_id
+    sub.name = body.name
+    sub.sort_order = body.sort_order
+    db.commit()
+    db.refresh(sub)
+    return sub
+
+
 @sub_router.delete("/{subcategory_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_subcategory(
     subcategory_id: str,

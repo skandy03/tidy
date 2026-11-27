@@ -113,6 +113,17 @@ def test_full_flow():
     client.delete(f"/api/items/{item2_id}?permanent=true", headers=h)
     assert client.get(f"/api/images/original/{names['original']}", headers=h).status_code == 404
 
+    # --- 分类/二级分类：创建 → PUT 改名（id 不变）→ 删除 ---
+    r = client.post("/api/categories", json={"name": "食品"}, headers=h)
+    assert r.status_code == 201, r.text
+    cat_id = r.json()["id"]
+    r = client.post("/api/subcategories", json={"category_id": cat_id, "name": "乳制品"}, headers=h)
+    assert r.status_code == 201, r.text
+    sub_id = r.json()["id"]
+    r = client.put(f"/api/subcategories/{sub_id}", json={"category_id": cat_id, "name": "奶制品"}, headers=h)
+    assert r.status_code == 200 and r.json()["id"] == sub_id and r.json()["name"] == "奶制品", r.text
+    assert client.delete(f"/api/categories/{cat_id}", headers=h).status_code == 204
+
     # --- 导出 JSON → 清空场景模拟：dry_run 预检不落库 ---
     client.post(
         "/api/items",
