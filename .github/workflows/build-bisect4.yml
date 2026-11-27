@@ -1,0 +1,86 @@
+# 二分法第四轮：tidy-min 正常 → 凶手在 Dart 首帧路径。
+# 把真实首帧拆三段：
+# - tidy-ui     ：复刻 main() 诊断安装+MaterialApp(中文本地化/zh_CN/M3主题)，home=计数器
+# - tidy-logo   ：同上配置 + 简物加载页原样（logo 120dp + 转圈）
+# - tidy-spin   ：同上但不带 logo 图片（只有转圈）
+# 全部用 -t 独立入口 + 仅改 applicationId 行（教训：绝不碰 namespace）。
+# 产物上传到已存在的 bisect-4 Release。
+
+name: build-bisect4
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-bisect4.yml'
+      - 'app/lib/bisect/**'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Pub get
+        working-directory: app
+        run: flutter pub get
+
+      - name: Make out dir
+        run: mkdir -p out
+
+      # ---------- 阶段A：本地化+主题+诊断 ----------
+      - name: Build tidy-ui
+        working-directory: app
+        run: |
+          set -euo pipefail
+          sed -i 's/applicationId = "com.tidy.app"/applicationId = "com.tidy.ui"/' android/app/build.gradle.kts
+          sed -i 's/android:label="[^"]*"/android:label="Tidy UI"/' android/app/src/main/AndroidManifest.xml
+          flutter build apk --release --target-platform android-arm64 -t lib/bisect/ui.dart
+          cp build/app/outputs/flutter-apk/app-release.apk ../out/tidy-ui.apk
+
+      # ---------- 阶段B1：+加载页（含 logo） ----------
+      - name: Build tidy-logo
+        working-directory: app
+        run: |
+          set -euo pipefail
+          sed -i 's/applicationId = "com.tidy.ui"/applicationId = "com.tidy.logo"/' android/app/build.gradle.kts
+          sed -i 's/android:label="[^"]*"/android:label="Tidy Logo"/' android/app/src/main/AndroidManifest.xml
+          flutter build apk --release --target-platform android-arm64 -t lib/bisect/load_logo.dart
+          cp build/app/outputs/flutter-apk/app-release.apk ../out/tidy-logo.apk
+
+      # ---------- 阶段B2：+加载页（无 logo） ----------
+      - name: Build tidy-spin
+        working-directory: app
+        run: |
+          set -euo pipefail
+          sed -i 's/applicationId = "com.tidy.logo"/applicationId = "com.tidy.spin"/' android/app/build.gradle.kts
+          sed -i 's/android:label="[^"]*"/android:label="Tidy Spin"/' android/app/src/main/AndroidManifest.xml
+          flutter build apk --release --target-platform android-arm64 -t lib/bisect/load_spin.dart
+          cp build/app/outputs/flutter-apk/app-release.apk ../out/tidy-spin.apk
+
+      - name: Upload to bisect-4 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          for f in out/*.apk; do
+            gh release upload bisect-4 "$f" --clobber --repo "$GITHUB_REPOSITORY"
+          done
+          echo "uploaded:"; ls -la out/
