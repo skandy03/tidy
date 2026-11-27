@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../api/api_client.dart';
 import '../../providers/settings_provider.dart';
 import '../../models/models.dart';
 import '../../services/notification_service.dart';
@@ -129,9 +130,9 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
   }
 
   Future<void> _updateReminders() async {
-    final db = Provider.of<AppDatabase>(context, listen: false);
+    final api = Provider.of<ApiClient>(context, listen: false);
     final settingsProvider = Provider.of<SettingsProvider>(context, listen: false);
-    await NotificationService().checkAndScheduleExpireReminders(db, settingsProvider);
+    await NotificationService().checkAndScheduleExpireReminders(api, settingsProvider);
   }
 
   @override

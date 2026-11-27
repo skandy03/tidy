@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
-import 'package:drift/drift.dart' as drift;
 import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/models.dart';
@@ -1302,10 +1301,9 @@ class _SpaceTabState extends State<SpaceTab> {
         SlidableAction(
           onPressed: (ctx) async {
             if (item.quantity <= 1) {
-              final db = Provider.of<AppDatabase>(ctx, listen: false);
               _showConfirmDialog(ctx, '移至回收站',
                   '确定将物品移至回收站吗？', () async {
-                await _moveToRecycleBin(ctx, item, db);
+                await _moveToRecycleBin(context, item);
               });
             } else {
               await _decrementQuantity(item);
@@ -1443,80 +1441,29 @@ class _SpaceTabState extends State<SpaceTab> {
   }
 
   Future<void> _incrementQuantity(Item item) async {
-    final db = Provider.of<AppDatabase>(context, listen: false);
-    await (db.update(db.items)..where((t) => t.id.equals(item.id))).write(
-      ItemsCompanion(
-        quantity: drift.Value(item.quantity + 1),
-        modifierId: const drift.Value('user'),
-        updatedAt: drift.Value(DateTime.now()),
-      ),
-    );
-    await context.read<ItemProvider>().loadItems(item.houseId);
+    await context.read<ItemProvider>().incrementQuantity(item);
     // 刷新数据以即时更新空间物品数量
     await _refreshData();
   }
 
   Future<void> _decrementQuantity(Item item) async {
-    final db = Provider.of<AppDatabase>(context, listen: false);
-    await (db.update(db.items)..where((t) => t.id.equals(item.id))).write(
-      ItemsCompanion(
-        quantity: drift.Value(item.quantity - 1),
-        modifierId: const drift.Value('user'),
-        updatedAt: drift.Value(DateTime.now()),
-      ),
-    );
-    await context.read<ItemProvider>().loadItems(item.houseId);
+    await context.read<ItemProvider>().decrementQuantity(item);
     // 刷新数据以即时更新空间物品数量
     await _refreshData();
   }
 
-  Future<void> _moveToRecycleBin(BuildContext context, Item item, AppDatabase db) async {
-    final spaceProvider = context.read<SpaceProvider>();
+  Future<void> _moveToRecycleBin(BuildContext context, Item item) async {
     final itemProvider = context.read<ItemProvider>();
-    
-    final recycleSpace = spaceProvider.getRecycleBinSpace(item.houseId);
-    if (recycleSpace == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('未找到回收站')),
-      );
-      return;
-    }
-
-    await (db.update(db.items)..where((t) => t.id.equals(item.id))).write(
-      ItemsCompanion(
-        spaceId: drift.Value(recycleSpace.id),
-        quantity: const drift.Value(1),
-        modifierId: const drift.Value('user'),
-        updatedAt: drift.Value(DateTime.now()),
-      ),
-    );
-    await itemProvider.loadItems(item.houseId);
+    // 服务端 DELETE 默认软删（移入回收站）
+    await itemProvider.deleteItem(item);
     // 刷新数据以即时更新空间物品数量
     await _refreshData();
   }
 
   Future<void> _moveItemToTrash(BuildContext context, Item item) async {
-    final spaceProvider = context.read<SpaceProvider>();
     final itemProvider = context.read<ItemProvider>();
-    final db = Provider.of<AppDatabase>(context, listen: false);
-    
-    final trashSpace = spaceProvider.getTrashSpace(item.houseId);
-    if (trashSpace == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('未找到垃圾桶')),
-      );
-      return;
-    }
-
-    await (db.update(db.items)..where((t) => t.id.equals(item.id))).write(
-      ItemsCompanion(
-        spaceId: drift.Value(trashSpace.id),
-        quantity: const drift.Value(1),
-        modifierId: const drift.Value('user'),
-        updatedAt: drift.Value(DateTime.now()),
-      ),
-    );
-    await itemProvider.loadItems(item.houseId);
+    // 服务端减至 0 自动移入垃圾桶（这里直接走 provider 的 moveToTrash）
+    await itemProvider.moveToTrash(item);
     // 刷新数据以即时更新空间物品数量
     await _refreshData();
   }

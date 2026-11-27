@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../api/api_client.dart';
 import '../../models/models.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/item_provider.dart';
@@ -227,7 +228,7 @@ class _ImportExportPageState extends State<ImportExportPage> {
     });
 
     try {
-      final service = ImportExportService(context.read<AppDatabase>());
+      final service = ImportExportService(context.read<ApiClient>());
       String filePath;
 
       setState(() => _progress = 0.3);
@@ -315,7 +316,7 @@ class _ImportExportPageState extends State<ImportExportPage> {
     });
 
     try {
-      final service = ImportExportService(context.read<AppDatabase>());
+      final service = ImportExportService(context.read<ApiClient>());
       ImportResult importResult;
 
       setState(() => _progress = 0.3);

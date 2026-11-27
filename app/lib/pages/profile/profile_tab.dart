@@ -211,18 +211,12 @@ class ProfileTab extends StatelessWidget {
                 subtitle: 'Supabase 配置',
                 onTap: () => _showFeatureComingSoon(context, '同步设置'),
               ),
-              Consumer<SettingsProvider>(
-                builder: (context, settingsProvider, _) {
-                  return _buildSettingTile(
-                    context,
-                    icon: Icons.backup,
-                    title: '备份设置',
-                    subtitle: 'WebDAV 配置',
-                    configured: settingsProvider.isWebDavConfigured,
-                    statusText: settingsProvider.isWebDavConfigured ? '已配置' : '未配置',
-                    onTap: () => _showBackupSettings(context),
-                  );
-                },
+              _buildSettingTile(
+                context,
+                icon: Icons.backup,
+                title: '服务器与备份',
+                subtitle: '自托管服务器 / 设置备份',
+                onTap: () => _showBackupSettings(context),
               ),
               Consumer2<SettingsProvider, AiProviderProvider>(
                 builder: (context, settingsProvider, aiProvider, _) {

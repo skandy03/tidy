@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
-import 'package:drift/drift.dart' as drift;
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1031,10 +1030,9 @@ class _HomeTabState extends State<HomeTab> {
         SlidableAction(
           onPressed: (ctx) async {
             if (item.quantity <= 1) {
-              final db = Provider.of<AppDatabase>(ctx, listen: false);
               _showConfirmDialog(ctx, '移至回收站', 
                   '确定将物品移至回收站吗？', () async {
-                await _moveToRecycleBin(ctx, item, itemProvider, spaceProvider, db);
+                await _moveToRecycleBin(ctx, item, itemProvider, spaceProvider);
               });
             } else {
               await _decrementQuantityWithoutPop(item, itemProvider);
@@ -1187,11 +1185,9 @@ class _HomeTabState extends State<HomeTab> {
     final attrs = await itemProvider.getItemAttributes(item.id);
     bool hasUsageCount = false;
     if (usageCountAttr.id.isNotEmpty && item.categoryId != null) {
-      final db = context.read<AppDatabase>();
-      final links = await (db.select(db.categoryAttributes)
-            ..where((t) => t.categoryId.equals(item.categoryId!) & t.attributeId.equals(usageCountAttr.id)))
-          .get();
-      hasUsageCount = links.isNotEmpty;
+      final boundAttrs =
+          await attributeProvider.getAttributesForCategory(item.categoryId!);
+      hasUsageCount = boundAttrs.any((a) => a.id == usageCountAttr.id);
     }
 
     if (!hasUsageCount) {
@@ -1252,31 +1248,15 @@ class _HomeTabState extends State<HomeTab> {
   }
 
   Future<void> _decrementQuantityWithoutPop(dynamic item, ItemProvider itemProvider) async {
-    final db = Provider.of<AppDatabase>(context, listen: false);
-    await (db.update(db.items)..where((t) => t.id.equals(item.id))).write(
-      ItemsCompanion(
-        quantity: drift.Value(item.quantity - 1),
-        modifierId: const drift.Value('user'),
-        updatedAt: drift.Value(DateTime.now()),
-      ),
-    );
-    await itemProvider.loadItems(item.houseId);
+    await itemProvider.decrementQuantity(item);
   }
 
   Future<void> _incrementQuantityWithoutPop(dynamic item, ItemProvider itemProvider) async {
-    final db = Provider.of<AppDatabase>(context, listen: false);
-    await (db.update(db.items)..where((t) => t.id.equals(item.id))).write(
-      ItemsCompanion(
-        quantity: drift.Value(item.quantity + 1),
-        modifierId: const drift.Value('user'),
-        updatedAt: drift.Value(DateTime.now()),
-      ),
-    );
-    await itemProvider.loadItems(item.houseId);
+    await itemProvider.incrementQuantity(item);
   }
 
   Future<void> _moveToRecycleBin(BuildContext context, dynamic item, ItemProvider itemProvider, 
-      SpaceProvider spaceProvider, AppDatabase db) async {
+      SpaceProvider spaceProvider) async {
     print('开始移动物品到回收站，物品ID: ${item.id}，名称: ${item.name}，houseId: ${item.houseId}');
     
     if (spaceProvider.spaces.isEmpty) {
@@ -1298,14 +1278,8 @@ class _HomeTabState extends State<HomeTab> {
 
     print('准备更新物品，原spaceId: ${item.spaceId}，新spaceId: ${recycleSpace.id}');
     
-    await (db.update(db.items)..where((t) => t.id.equals(item.id))).write(
-      ItemsCompanion(
-        spaceId: drift.Value(recycleSpace.id),
-        quantity: const drift.Value(1),
-        modifierId: const drift.Value('user'),
-        updatedAt: drift.Value(DateTime.now()),
-      ),
-    );
+    // 服务端 DELETE 默认软删（移入回收站）
+    await itemProvider.deleteItem(item);
     
     print('物品已更新，重新加载物品...');
     await itemProvider.loadItems(item.houseId);

@@ -5,9 +5,12 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:drift/drift.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:android_intent_plus/android_intent.dart';
+import '../api/api_client.dart';
+import '../api/houses_api.dart';
+import '../api/items_api.dart';
+import '../api/meta_api.dart';
 import '../models/models.dart';
 import '../providers/settings_provider.dart';
 import '../main.dart';
@@ -255,22 +258,22 @@ class NotificationService {
     }
   }
 
-  Future<int?> _getItemExpireReminderOffset(AppDatabase db, String itemId) async {
-    final attrs = await (db.select(db.attributes)
-          ..where((t) => t.name.equals('过期提醒')))
-        .get();
-    if (attrs.isEmpty) return null;
+  Future<int?> _getItemExpireReminderOffset(ItemsApi itemsApi, MetaApi metaApi, String itemId) async {
+    final attrs = await metaApi.listAttributes();
+    final expireReminderAttrs = attrs.where((a) => a.name == '过期提醒').toList();
+    if (expireReminderAttrs.isEmpty) return null;
 
-    final itemAttrs = await (db.select(db.itemAttributes)
-          ..where((t) => t.itemId.equals(itemId) & t.attributeId.equals(attrs.first.id)))
-        .get();
-    if (itemAttrs.isEmpty) return null;
+    final itemAttrs = await itemsApi.listAttributes(itemId);
+    final matched = itemAttrs
+        .where((a) => a.attributeId == expireReminderAttrs.first.id)
+        .toList();
+    if (matched.isEmpty) return null;
 
-    return int.tryParse(itemAttrs.first.value ?? '');
+    return int.tryParse(matched.first.value ?? '');
   }
 
   Future<void> checkAndScheduleExpireReminders(
-    AppDatabase db,
+    ApiClient api,
     SettingsProvider settingsProvider,
   ) async {
     try {
@@ -293,17 +296,17 @@ class NotificationService {
         minute: settingsProvider.expireNotificationTime.minute,
       );
 
-      final houses = await (db.select(db.houses)).get();
+      final housesApi = HousesApi(api);
+      final itemsApi = ItemsApi(api);
+      final metaApi = MetaApi(api);
+      final houses = await housesApi.list();
       print('[NotificationService] Found ${houses.length} houses');
 
       int scheduledCount = 0;
 
       for (final house in houses) {
-        final items = await (db.select(db.items)
-              ..where((t) =>
-                  t.houseId.equals(house.id) &
-                  t.expireDate.isNotNull()))
-            .get();
+        final allItems = await itemsApi.list(houseId: house.id);
+        final items = allItems.where((item) => item.expireDate != null).toList();
 
         print('[NotificationService] House ${house.id}: ${items.length} items');
 
@@ -312,7 +315,7 @@ class NotificationService {
 
           print('[NotificationService] Processing: ${item.name}, expire: ${item.expireDate}');
 
-          final itemOffset = await _getItemExpireReminderOffset(db, item.id);
+          final itemOffset = await _getItemExpireReminderOffset(itemsApi, metaApi, item.id);
           final offsets = List<int>.from(settingsProvider.expireWarningOffsets);
           if (itemOffset != null && itemOffset >= 0 && !offsets.contains(itemOffset)) {
             offsets.add(itemOffset);
@@ -365,7 +368,7 @@ class NotificationService {
   static const String _keyLastImmediateNotificationDate = 'last_immediate_notification_date';
 
   Future<void> checkAndSendImmediateReminders(
-    AppDatabase db,
+    ApiClient api,
     SettingsProvider settingsProvider,
   ) async {
     try {
@@ -386,24 +389,24 @@ class NotificationService {
 
       print('[NotificationService] Checking immediate reminders...');
 
-      final houses = await (db.select(db.houses)).get();
+      final housesApi = HousesApi(api);
+      final itemsApi = ItemsApi(api);
+      final metaApi = MetaApi(api);
+      final houses = await housesApi.list();
       print('[NotificationService] Found ${houses.length} houses');
 
       int notificationCount = 0;
 
       for (final house in houses) {
-        final items = await (db.select(db.items)
-              ..where((t) =>
-                  t.houseId.equals(house.id) &
-                  t.expireDate.isNotNull()))
-            .get();
+        final allItems = await itemsApi.list(houseId: house.id);
+        final items = allItems.where((item) => item.expireDate != null).toList();
 
         print('[NotificationService] House ${house.id}: ${items.length} items');
 
         for (final item in items) {
           if (item.expireDate == null) continue;
 
-          final itemOffset = await _getItemExpireReminderOffset(db, item.id);
+          final itemOffset = await _getItemExpireReminderOffset(itemsApi, metaApi, item.id);
           final offsets = List<int>.from(settingsProvider.expireWarningOffsets);
           if (itemOffset != null && itemOffset >= 0 && !offsets.contains(itemOffset)) {
             offsets.add(itemOffset);

@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:provider/provider.dart';
-import 'package:drift/drift.dart' as drift;
 import '../home/restock_page.dart';
 import '../item/item_detail_page.dart';
 import '../../providers/item_provider.dart';
@@ -309,10 +308,9 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
         SlidableAction(
           onPressed: (ctx) async {
             if (item.quantity <= 1) {
-              final db = Provider.of<AppDatabase>(ctx, listen: false);
               _showConfirmDialog(ctx, '移至回收站',
                   '确定将物品移至回收站吗？', () async {
-                await _moveToRecycleBin(ctx, item, itemProvider, spaceProvider, db);
+                await _moveToRecycleBin(ctx, item, itemProvider, spaceProvider);
               });
             } else {
               await _decrementQuantityWithoutPop(ctx, item, itemProvider);
@@ -412,27 +410,11 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
   }
 
   Future<void> _decrementQuantityWithoutPop(BuildContext ctx, Item item, ItemProvider itemProvider) async {
-    final db = Provider.of<AppDatabase>(ctx, listen: false);
-    await (db.update(db.items)..where((t) => t.id.equals(item.id))).write(
-      ItemsCompanion(
-        quantity: drift.Value(item.quantity - 1),
-        modifierId: const drift.Value('user'),
-        updatedAt: drift.Value(DateTime.now()),
-      ),
-    );
-    await itemProvider.loadItems(item.houseId);
+    await itemProvider.decrementQuantity(item);
   }
 
   Future<void> _incrementQuantityWithoutPop(BuildContext ctx, Item item, ItemProvider itemProvider) async {
-    final db = Provider.of<AppDatabase>(ctx, listen: false);
-    await (db.update(db.items)..where((t) => t.id.equals(item.id))).write(
-      ItemsCompanion(
-        quantity: drift.Value(item.quantity + 1),
-        modifierId: const drift.Value('user'),
-        updatedAt: drift.Value(DateTime.now()),
-      ),
-    );
-    await itemProvider.loadItems(item.houseId);
+    await itemProvider.incrementQuantity(item);
   }
 
   Future<void> _moveToTrashOrDelete(BuildContext ctx, Item item, ItemProvider itemProvider, SpaceProvider spaceProvider, bool forceDelete) async {
@@ -457,21 +439,9 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
     }
   }
 
-  Future<void> _moveToRecycleBin(BuildContext ctx, Item item, ItemProvider itemProvider, SpaceProvider spaceProvider, AppDatabase db) async {
-    final recycleSpace = await (db.select(db.spaces)
-          ..where((t) => t.houseId.equals(item.houseId) & t.type.equals('recycle')))
-        .getSingleOrNull();
-
-    if (recycleSpace != null) {
-      await (db.update(db.items)..where((t) => t.id.equals(item.id))).write(
-        ItemsCompanion(
-          spaceId: drift.Value(recycleSpace.id),
-          modifierId: const drift.Value('user'),
-          updatedAt: drift.Value(DateTime.now()),
-        ),
-      );
-      await itemProvider.loadItems(item.houseId);
-    }
+  Future<void> _moveToRecycleBin(BuildContext ctx, Item item, ItemProvider itemProvider, SpaceProvider spaceProvider) async {
+    // 服务端 DELETE 默认软删（移入回收站）
+    await itemProvider.deleteItem(item);
   }
 
   void _showConfirmDialog(BuildContext context, String title, String message, VoidCallback onConfirm) {

@@ -566,11 +566,11 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     final match = allSubcategories.where((s) => s.id == subcategoryId).toList();
     if (match.isNotEmpty) return match.first.name;
 
-    final db = AppDatabase();
-    final results = await (db.select(db.subcategories)
-          ..where((t) => t.id.equals(subcategoryId)))
-        .get();
-    return results.isNotEmpty ? results.first.name : '';
+    // 内存缓存未命中时重新加载二级分类
+    await categoryProvider.loadCategories();
+    final refreshed = categoryProvider.subcategories;
+    final rematch = refreshed.where((s) => s.id == subcategoryId).toList();
+    return rematch.isNotEmpty ? rematch.first.name : '';
   }
 
   Widget _buildLocationSelector() {

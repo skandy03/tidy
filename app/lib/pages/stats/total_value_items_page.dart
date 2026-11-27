@@ -463,12 +463,9 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
     final attrs = await itemProvider.getItemAttributes(item.id);
     bool hasUsageCount = false;
     if (usageCountAttr.id.isNotEmpty && item.categoryId != null) {
-      final db = context.read<AppDatabase>();
-      final links = await (db.select(db.categoryAttributes)
-            ..where((t) => t.categoryId.equals(item.categoryId!))
-            ..where((t) => t.attributeId.equals(usageCountAttr.id)))
-          .get();
-      hasUsageCount = links.isNotEmpty;
+      final boundAttrs =
+          await attributeProvider.getAttributesForCategory(item.categoryId!);
+      hasUsageCount = boundAttrs.any((a) => a.id == usageCountAttr.id);
     }
 
     if (!hasUsageCount) {
