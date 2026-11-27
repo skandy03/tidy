@@ -1,0 +1,147 @@
+# 云端构建「一条 docker run 就能跑」的镜像，推到 GHCR
+#
+# NAS 上部署：docker run -d --name tidy --restart unless-stopped -p 8630:8000 \
+#   -v /你的目录:/app/data ghcr.io/skandy03/tidy:latest
+#
+# 结构参考 skandy03/shounabao 的 build-image.yml：
+# build：多架构（amd64+arm64）推 GHCR，群晖/威联通/飞牛常见机型都覆盖
+# smoke：真把镜像跑起来，验 healthy、注册、建数据、上传图片、回读
+
+name: build-image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - 'Dockerfile'
+      - 'docker-entrypoint.sh'
+      - '.github/workflows/build-image.yml'
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: build-image-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 构建并推送
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:0.1.0
+          labels: |
+            org.opencontainers.image.title=tidy
+            org.opencontainers.image.description=tidy 家庭收纳自托管服务端（FastAPI+SQLite，数据全在 /app/data）
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: false
+
+      - name: 核对清单
+        run: docker buildx imagetools inspect "$IMAGE:latest"
+
+  smoke:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 本地构建 amd64 并 load（不推，只为能 run）
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: tidy:smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: 一条命令启动（不传 SECRET_KEY，验证自动生成）
+        run: |
+          mkdir -p "$PWD/_data"
+          docker run -d --name tidy -p 8630:8000 -v "$PWD/_data:/app/data" tidy:smoke
+          sleep 3; docker logs tidy || true
+
+      - name: 等 healthy
+        run: |
+          for i in $(seq 1 40); do
+            st=$(docker inspect -f '{{.State.Health.Status}}' tidy 2>/dev/null || echo none)
+            echo "[$i] $st"
+            [ "$st" = "healthy" ] && exit 0
+            [ "$st" = "unhealthy" ] && { docker logs tidy; exit 1; }
+            sleep 3
+          done
+          echo "等不到 healthy"; docker logs tidy; exit 1
+
+      - name: 冒烟：注册→建数据→上传图片→回读
+        run: |
+          set -e
+          B=http://127.0.0.1:8630
+          # 1) health
+          curl -fsS "$B/api/health" | grep -q ok
+          echo "✓ /api/health"
+          # 2) 首用户注册拿 token
+          tok=$(curl -fsS -X POST "$B/api/auth/register" \
+            -H 'Content-Type: application/json' \
+            -d '{"username":"ciuser","password":"ci-pass-123"}' \
+            | python3 -c 'import json,sys;print(json.load(sys.stdin)["access_token"])')
+          echo "✓ 注册成功"
+          # 3) 建 house/space/item（house 自动生成特殊空间）
+          hid=$(curl -fsS -X POST "$B/api/houses" -H "Authorization: Bearer $tok" \
+            -H 'Content-Type: application/json' -d '{"name":"ci-house"}' \
+            | python3 -c 'import json,sys;print(json.load(sys.stdin)["id"])')
+          curl -fsS "$B/api/spaces?house_id=$hid" -H "Authorization: Bearer $tok" \
+            | python3 -c 'import json,sys; ts=sorted(s["type"] for s in json.load(sys.stdin)); assert ts==["pending","recycle","trash"], ts'
+          echo "✓ house + 特殊空间"
+          sid=$(curl -fsS -X POST "$B/api/spaces" -H "Authorization: Bearer $tok" \
+            -H 'Content-Type: application/json' -d "{\"house_id\":\"$hid\",\"name\":\"ci-room\",\"type\":\"room\"}" \
+            | python3 -c 'import json,sys;print(json.load(sys.stdin)["id"])')
+          curl -fsS -X POST "$B/api/items" -H "Authorization: Bearer $tok" \
+            -H 'Content-Type: application/json' \
+            -d "{\"house_id\":\"$hid\",\"space_id\":\"$sid\",\"name\":\"ci-item\"}" -o /dev/null -w '✓ item %{http_code}\n'
+          # 4) 借容器自带 Pillow 生成测试图（runner 不装 Pillow），上传并回读三档
+          docker run --rm -v /tmp:/out --entrypoint python tidy:smoke \
+            -c "from PIL import Image; Image.new('RGB',(800,400),(20,120,200)).save('/out/t.jpg')"
+          resp=$(curl -fsS -X POST "$B/api/images/upload" \
+            -H "Authorization: Bearer $tok" -F "file=@/tmp/t.jpg")
+          echo "✓ 上传：$resp"
+          orig=$(echo "$resp" | python3 -c 'import json,sys;print(json.load(sys.stdin)["original"])')
+          thumb=$(echo "$resp" | python3 -c 'import json,sys;print(json.load(sys.stdin)["thumb"])')
+          curl -fsS -o /dev/null -w '✓ 原图 %{http_code} %{size_download}B\n' "$B/api/images/original/$orig" -H "Authorization: Bearer $tok"
+          curl -fsS -o /dev/null -w '✓ 缩略图 %{http_code} %{size_download}B\n' "$B/api/images/thumb/$thumb" -H "Authorization: Bearer $tok"
+
+      - name: 数据卷里确实落了东西
+        if: always()
+        run: |
+          echo "--- /data 内容 ---"; ls -la _data || true
+          ls -la _data/images _data/thumbs _data/medium 2>/dev/null || true
+          docker logs --tail=40 tidy || true
+
+      - name: 清理
+        if: always()
+        run: docker rm -f tidy || true

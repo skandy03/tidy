@@ -1,0 +1,70 @@
+"""启动时自动迁移：create_all + 版本化迁移骨架。
+
+- 新库：建全部表，user_version=SCHEMA_VERSION
+- 旧库且 user_version < SCHEMA_VERSION：先自动备份 tidy.db.pre-vN-<时间>.bak（保留最近 3 份），再执行迁移步骤
+- docker logs 里 grep migrate 可见迁移记录
+"""
+import os
+import shutil
+import sqlite3
+from datetime import datetime
+
+from .database import DB_PATH, Base, engine
+from . import models  # noqa: F401  确保模型已注册到 Base.metadata
+
+SCHEMA_VERSION = 1
+_BACKUP_KEEP = 3
+
+
+def _backup(db_path: str, target_version: int) -> str | None:
+    if not os.path.exists(db_path):
+        return None
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    bak = f"{db_path}.pre-v{target_version}-{stamp}.bak"
+    shutil.copy2(db_path, bak)
+    # 只保留最近 _BACKUP_KEEP 份
+    baks = sorted(
+        (f for f in os.listdir(os.path.dirname(db_path)) if f.startswith("tidy.db.pre-")),
+        reverse=True,
+    )
+    for old in baks[_BACKUP_KEEP:]:
+        try:
+            os.remove(os.path.join(os.path.dirname(db_path), old))
+        except OSError:
+            pass
+    return bak
+
+
+def _migrations():
+    """版本号 -> 迁移函数列表。V1 只有建表，后续版本在此追加。"""
+    return {}
+
+
+def run_migrations() -> list[str]:
+    logs: list[str] = []
+    Base.metadata.create_all(bind=engine)
+
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        current = conn.execute("PRAGMA user_version").fetchone()[0]
+        if current < SCHEMA_VERSION:
+            if current > 0:  # 已有数据的旧库才备份
+                bak = _backup(DB_PATH, SCHEMA_VERSION)
+                if bak:
+                    logs.append(f"[migrate] backup -> {bak}")
+            steps = _migrations()
+            for version in sorted(steps):
+                if current < version <= SCHEMA_VERSION:
+                    for fn in steps[version]:
+                        fn(conn)
+                        logs.append(f"[migrate] applied v{version}: {fn.__name__}")
+            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            conn.commit()
+            logs.append(f"[migrate] schema_version -> {SCHEMA_VERSION}")
+        else:
+            logs.append(f"[migrate] up to date (v{current})")
+    finally:
+        conn.close()
+    for line in logs:
+        print(line, flush=True)
+    return logs

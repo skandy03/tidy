@@ -1,0 +1,139 @@
+"""分类 + 二级分类路由（v17：分类 name 全局唯一）。"""
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from .. import models, schemas
+from ..deps import get_current_user, get_db
+
+router = APIRouter(prefix="/api/categories", tags=["categories"])
+
+
+@router.get("", response_model=list[schemas.CategoryOut])
+def list_categories(
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return db.query(models.Category).order_by(models.Category.sort_order, models.Category.created_at).all()
+
+
+@router.post("", response_model=schemas.CategoryOut, status_code=status.HTTP_201_CREATED)
+def create_category(
+    body: schemas.CategoryIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if db.query(models.Category).filter(models.Category.name == body.name).first():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="分类已存在")
+    cat = models.Category(name=body.name, icon=body.icon, sort_order=body.sort_order)
+    db.add(cat)
+    db.commit()
+    db.refresh(cat)
+    return cat
+
+
+@router.put("/{category_id}", response_model=schemas.CategoryOut)
+def update_category(
+    category_id: str,
+    body: schemas.CategoryIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    cat = db.get(models.Category, category_id)
+    if not cat:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="分类不存在")
+    dup = (
+        db.query(models.Category)
+        .filter(models.Category.name == body.name, models.Category.id != category_id)
+        .first()
+    )
+    if dup:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="分类已存在")
+    cat.name = body.name
+    cat.icon = body.icon
+    cat.sort_order = body.sort_order
+    db.commit()
+    db.refresh(cat)
+    return cat
+
+
+@router.delete("/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_category(
+    category_id: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    cat = db.get(models.Category, category_id)
+    if not cat:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="分类不存在")
+    db.query(models.Subcategory).filter(models.Subcategory.category_id == category_id).delete()
+    db.query(models.CategoryAttribute).filter(
+        models.CategoryAttribute.category_id == category_id
+    ).delete()
+    # 引用该分类的物品：只清 id 引用，保留冗余 category 名称字符串
+    db.query(models.Item).filter(models.Item.category_id == category_id).update(
+        {models.Item.category_id: None, models.Item.subcategory_id: None}
+    )
+    db.delete(cat)
+    db.commit()
+    return None
+
+
+# ---------- 二级分类 ----------
+
+sub_router = APIRouter(prefix="/api/subcategories", tags=["subcategories"])
+
+
+@sub_router.get("", response_model=list[schemas.SubcategoryOut])
+def list_subcategories(
+    category_id: str | None = None,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    q = db.query(models.Subcategory)
+    if category_id:
+        q = q.filter(models.Subcategory.category_id == category_id)
+    return q.order_by(models.Subcategory.sort_order, models.Subcategory.created_at).all()
+
+
+@sub_router.post("", response_model=schemas.SubcategoryOut, status_code=status.HTTP_201_CREATED)
+def create_subcategory(
+    body: schemas.SubcategoryIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not db.get(models.Category, body.category_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="分类不存在")
+    dup = (
+        db.query(models.Subcategory)
+        .filter(
+            models.Subcategory.category_id == body.category_id,
+            models.Subcategory.name == body.name,
+        )
+        .first()
+    )
+    if dup:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="二级分类已存在")
+    sub = models.Subcategory(
+        category_id=body.category_id, name=body.name, sort_order=body.sort_order
+    )
+    db.add(sub)
+    db.commit()
+    db.refresh(sub)
+    return sub
+
+
+@sub_router.delete("/{subcategory_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_subcategory(
+    subcategory_id: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sub = db.get(models.Subcategory, subcategory_id)
+    if not sub:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="二级分类不存在")
+    db.query(models.Item).filter(models.Item.subcategory_id == subcategory_id).update(
+        {models.Item.subcategory_id: None}
+    )
+    db.delete(sub)
+    db.commit()
+    return None

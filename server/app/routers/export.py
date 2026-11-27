@@ -1,0 +1,174 @@
+"""数据导出 / 导入（吸收 shounabao 模式）。
+
+- GET /api/export?include_images=true：JSON 全量；含图时打 zip（manifest + 三档图片目录）
+- POST /api/import?dry_run=true：默认只预检——同一段代码跑完整流程后 rollback，
+  只返回"会发生什么"；显式 dry_run=false 才真写。整个导入是一个事务，出错整体回滚。
+  幂等：houses/spaces/items 按 id 识别已存在（复用不重建），重复导入不会翻倍。
+"""
+import io
+import json
+import zipfile
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
+from fastapi.responses import Response
+from sqlalchemy.orm import Session
+
+from .. import models
+from ..database import IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR
+from ..deps import get_current_user, get_db
+
+router = APIRouter(prefix="/api", tags=["export"])
+
+MAX_IMPORT_BYTES = 200 * 1024 * 1024  # 200MB（含图 zip）
+
+TABLES = [
+    ("houses", models.House),
+    ("spaces", models.Space),
+    ("items", models.Item),
+    ("categories", models.Category),
+    ("subcategories", models.Subcategory),
+    ("tags", models.Tag),
+    ("attributes", models.Attribute),
+    ("category_attributes", models.CategoryAttribute),
+    ("item_attributes", models.ItemAttribute),
+    ("app_notifications", models.AppNotification),
+]
+
+# 可直接 dump 的普通列（排除 relationship）
+def _row_dict(obj) -> dict:
+    return {
+        c.name: getattr(obj, c.name)
+        for c in obj.__table__.columns
+    }
+
+
+@router.get("/export")
+def export_data(
+    include_images: bool = Query(False, description="true=打 zip 连三档图片一起导出"),
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    manifest = {"schema_version": 1, "exported_at": datetime.now().isoformat(), "tables": {}}
+    for name, model in TABLES:
+        rows = [_row_dict(o) for o in db.query(model).all()]
+        manifest["tables"][name] = rows
+
+    if not include_images:
+        return Response(
+            content=json.dumps(manifest, ensure_ascii=False, default=str).encode("utf-8"),
+            media_type="application/json",
+            headers={"Content-Disposition": "attachment; filename=tidy-export.json"},
+        )
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, default=str))
+        for label, folder in (("images", IMAGES_DIR), ("medium", MEDIUM_DIR), ("thumbs", THUMBS_DIR)):
+            for f in folder.iterdir():
+                if f.is_file():
+                    zf.write(f, f"{label}/{f.name}")
+    buf.seek(0)
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": "attachment; filename=tidy-export.zip"},
+    )
+
+
+def _apply_import(db: Session, manifest: dict, image_files: dict[str, bytes] | None) -> dict:
+    """完整导入流程。调用方负责 dry_run 时 rollback / 正常时 commit。"""
+    created = {name: 0 for name, _ in TABLES}
+    reused = {name: 0 for name, _ in TABLES}
+
+    for name, model in TABLES:
+        rows = manifest.get("tables", {}).get(name) or []
+        for row in rows:
+            pk = row.get("id")
+            if pk and db.get(model, pk) is not None:
+                reused[name] += 1
+                continue
+            # 清掉不属于表结构的键
+            cols = {c.name for c in model.__table__.columns}
+            payload = {k: v for k, v in row.items() if k in cols}
+            db.add(model(**payload))
+            created[name] += 1
+
+    # 图片落盘（zip 导入时）
+    written_images = 0
+    if image_files:
+        import re
+
+        safe_re = re.compile(r"^[\w.\-]+$")
+        for filename, content in image_files.items():
+            if not safe_re.match(filename) or ".." in filename or "/" in filename or "\\" in filename:
+                continue
+            for label, folder in (("images/", IMAGES_DIR), ("medium/", MEDIUM_DIR), ("thumbs/", THUMBS_DIR)):
+                if filename.startswith(label):
+                    (folder / filename[len(label):]).write_bytes(content)
+                    written_images += 1
+                    break
+
+    totals = {name: len(manifest.get("tables", {}).get(name) or []) for name, _ in TABLES}
+    return {
+        "created": created,
+        "reused": reused,
+        "totals": totals,
+        "images_written": written_images,
+    }
+
+
+@router.post("/import")
+async def import_data(
+    file: UploadFile,
+    dry_run: bool = Query(True, description="true=只预检并回滚；要真写请显式传 false"),
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    raw = await file.read()
+    if len(raw) > MAX_IMPORT_BYTES:
+        raise HTTPException(status_code=413, detail="文件超过 200MB，请拆分后再导入")
+    if not raw.strip():
+        raise HTTPException(status_code=400, detail="文件是空的")
+
+    name = (file.filename or "").lower()
+    manifest, image_files = None, None
+
+    if name.endswith(".zip") or raw[:2] == b"PK":
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+                manifest = json.loads(zf.read("manifest.json"))
+                image_files = {
+                    info.filename: zf.read(info.filename)
+                    for info in zf.infolist()
+                    if info.filename.startswith(("images/", "medium/", "thumbs/"))
+                }
+        except (zipfile.BadZipFile, KeyError, json.JSONDecodeError):
+            raise HTTPException(status_code=400, detail="zip 里缺少有效的 manifest.json")
+    else:
+        try:
+            manifest = json.loads(raw)
+        except json.JSONDecodeError:
+            raise HTTPException(status_code=400, detail="无法解析的文件：需要 JSON 或含 manifest.json 的 zip")
+
+    if not isinstance(manifest, dict) or "tables" not in manifest:
+        raise HTTPException(status_code=400, detail="manifest.json 缺少 tables 字段")
+
+    try:
+        report = _apply_import(db, manifest, image_files)
+        if dry_run:
+            db.rollback()  # 预览：什么都没写进去
+        else:
+            db.commit()
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=f"导入失败已回滚：{e}")
+
+    fmt = "zip" if image_files is not None else "json"
+    return {
+        "ok": True,
+        "dry_run": dry_run,
+        "file": file.filename,
+        "format": fmt,
+        **report,
+    }

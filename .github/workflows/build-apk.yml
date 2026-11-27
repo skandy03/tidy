@@ -1,0 +1,100 @@
+# GitHub Actions 云端出 APK —— 本机不用装 Flutter/Android SDK
+#
+# 结构参考 skandy03/shounabao-android 的 build-apk.yml：
+# - 不用 android-actions/setup-android@v3（'tools' 包已被 Google 下架，必红），
+#   ubuntu-latest 镜像自带 Android SDK，只需要 flutter-action 装 Flutter
+# - push 到 main 且 app/** 有改动 → analyze + debug APK → Artifacts（日常迭代）
+# - 手动触发选 release → split-per-abi + obfuscate（自用安装包，arm64 约 30-40MB）
+#
+# 注意：flutter-version 要和 app/pubspec.yaml 的 SDK 约束匹配，升级 Flutter 时同步改
+
+name: build-apk
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: '构建模式（release=自用安装包）'
+        required: false
+        default: 'debug'
+        type: choice
+        options: [debug, release]
+      release_tag:
+        description: '发版：APK 传到这个已存在的 Release tag（留空=只出 artifact）'
+        required: false
+        default: ''
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # app/ 还没进来（M3 之前的 push）时直接跳过
+    if: ${{ hashFiles('app/pubspec.yaml') != '' }}
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          # NestBack 要求 Dart ^3.11.5，跟随最新 stable（升级时注意 CI 与本地一致性）
+          channel: stable
+          cache: true
+
+      - name: Pub get
+        working-directory: app
+        run: flutter pub get
+
+      # 编译前先 analyze 快速失败（本机没有 Flutter，靠这步兜编译错误）
+      - name: Analyze
+        working-directory: app
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build (debug, 日常迭代)
+        if: ${{ inputs.build_mode != 'release' }}
+        working-directory: app
+        run: flutter build apk --debug
+
+      - name: Build (release, 自用安装包：arm64 分包+混淆)
+        if: ${{ inputs.build_mode == 'release' }}
+        working-directory: app
+        run: |
+          flutter build apk --release \
+            --split-per-abi \
+            --obfuscate \
+            --split-debug-info=build/symbols
+
+      - name: Publish APK to Release
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          if [ -f app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ]; then
+            cp app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk out/tidy-arm64.apk
+          fi
+          ls app/build/app/outputs/flutter-apk/*.apk 2>/dev/null | while read -r f; do
+            gh release upload "$TAG" "$f" --clobber --repo "$GITHUB_REPOSITORY"
+          done
+
+      - name: Upload APK (debug / release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: tidy-apk
+          path: |
+            app/build/app/outputs/flutter-apk/*.apk
+            app/build/app/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 30

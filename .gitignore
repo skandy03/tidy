@@ -1,0 +1,18 @@
+# --- python / server ---
+server/.venv/
+server/data*/
+server/**/__pycache__/
+*.pyc
+.pytest_cache/
+
+# --- flutter / app ---
+app/.dart_tool/
+app/build/
+app/.flutter-plugins*
+app/pubspec.lock
+
+# --- 通用 ---
+.DS_Store
+Thumbs.db
+*.log
+.secret_key

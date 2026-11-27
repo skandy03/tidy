@@ -1,0 +1,15 @@
+services:
+  tidy:
+    image: ghcr.io/skandy03/tidy:latest   # NAS 直接拉镜像；本地构建时改成 build: .
+    container_name: tidy
+    restart: unless-stopped
+    ports:
+      - "8630:8000"   # 8630 有意避开 shounabao 的 8620，可并存
+    environment:
+      - TZ=Asia/Shanghai
+      # SECRET_KEY 不用传：entrypoint 首启自动生成并持久化到 /data/.secret_key
+      - TIDY_DATA_DIR=/app/data
+    volumes:
+      # 生产用绝对路径（群晖 /volume1/... · 威联通 /share/Container/... · 飞牛 /vol1/1000/...）
+      # 别写 ./data：相对路径会落到 compose 文件旁的子目录，容易误以为数据丢了
+      - /volume1/docker/tidy:/app/data

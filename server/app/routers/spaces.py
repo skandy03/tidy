@@ -1,0 +1,141 @@
+"""空间路由：树查询（平铺，客户端组装）/增删改。
+
+- 特殊空间（pending/trash/recycle）不可删除、不可改类型
+- 删空间：后代空间级联删除；其中的物品移入该家庭回收站（不丢数据）
+"""
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from .. import models, schemas
+from ..deps import get_current_user, get_db
+
+router = APIRouter(prefix="/api/spaces", tags=["spaces"])
+
+
+def _get_space_or_404(db: Session, space_id: str) -> models.Space:
+    space = db.get(models.Space, space_id)
+    if not space:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="空间不存在")
+    return space
+
+
+@router.get("", response_model=list[schemas.SpaceOut])
+def list_spaces(
+    house_id: str | None = None,
+    parent_id: str | None = None,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    q = db.query(models.Space)
+    if house_id:
+        q = q.filter(models.Space.house_id == house_id)
+    if parent_id:
+        q = q.filter(models.Space.parent_id == parent_id)
+    return q.order_by(models.Space.created_at).all()
+
+
+@router.post("", response_model=schemas.SpaceOut, status_code=status.HTTP_201_CREATED)
+def create_space(
+    body: schemas.SpaceIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not db.get(models.House, body.house_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="家庭不存在")
+    if body.type in models.Space.SPECIAL_TYPES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="不能手动创建特殊空间")
+    if not body.name.strip():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="名称不能为空")
+    if body.parent_id:
+        parent = db.get(models.Space, body.parent_id)
+        if not parent or parent.house_id != body.house_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="父空间无效")
+    space = models.Space(
+        house_id=body.house_id,
+        name=body.name.strip(),
+        icon=body.icon,
+        parent_id=body.parent_id,
+        type=body.type,
+        position=body.position,
+        default_category_id=body.default_category_id,
+    )
+    db.add(space)
+    db.commit()
+    db.refresh(space)
+    return space
+
+
+@router.put("/{space_id}", response_model=schemas.SpaceOut)
+def update_space(
+    space_id: str,
+    body: schemas.SpaceIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    space = _get_space_or_404(db, space_id)
+    if space.type in models.Space.SPECIAL_TYPES and body.type != space.type:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="特殊空间不可修改类型")
+    if body.type in models.Space.SPECIAL_TYPES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="不能改为特殊空间类型")
+    space.name = body.name.strip() or space.name
+    space.icon = body.icon
+    space.position = body.position
+    space.default_category_id = body.default_category_id
+    # 允许移动到其他父空间（同家庭）
+    if body.parent_id != space.parent_id:
+        if body.parent_id:
+            parent = db.get(models.Space, body.parent_id)
+            if not parent or parent.house_id != space.house_id:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="父空间无效")
+            # 禁止把自己挂到自己的后代下（成环）
+            seen, cur = {space.id}, body.parent_id
+            while cur:
+                if cur in seen:
+                    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="不能移动到自己的子空间下")
+                seen.add(cur)
+                cur = db.get(models.Space, cur).parent_id if db.get(models.Space, cur) else None
+        space.parent_id = body.parent_id
+    db.commit()
+    db.refresh(space)
+    return space
+
+
+def _descendant_ids(db: Session, root_id: str) -> set[str]:
+    """收集 root 的全部后代空间 id（含 root）。"""
+    all_spaces = db.query(models.Space).all()
+    children_map: dict[str | None, list[str]] = {}
+    for s in all_spaces:
+        children_map.setdefault(s.parent_id, []).append(s.id)
+    result, stack = {root_id}, [root_id]
+    while stack:
+        cur = stack.pop()
+        for child_id in children_map.get(cur, []):
+            if child_id not in result:
+                result.add(child_id)
+                stack.append(child_id)
+    return result
+
+
+@router.delete("/{space_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_space(
+    space_id: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    space = _get_space_or_404(db, space_id)
+    if space.type in models.Space.SPECIAL_TYPES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="特殊空间不可删除")
+    doomed = _descendant_ids(db, space_id)
+    # 物品移入回收站
+    recycle = (
+        db.query(models.Space)
+        .filter(models.Space.house_id == space.house_id, models.Space.type == "recycle")
+        .first()
+    )
+    if recycle:
+        db.query(models.Item).filter(models.Item.space_id.in_(doomed)).update(
+            {models.Item.space_id: recycle.id}, synchronize_session=False
+        )
+    db.query(models.Space).filter(models.Space.id.in_(doomed)).delete(synchronize_session=False)
+    db.commit()
+    return None

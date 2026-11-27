@@ -1,0 +1,159 @@
+"""M1+M2 冒烟用例：注册登录 → house/space/item 全链路 → 图片三档 → 导入导出幂等。"""
+import io
+import json
+
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from app.main import app
+
+# 用 with 触发 lifespan（启动迁移）
+client = TestClient(app)
+client.__enter__()
+
+
+def _jpg_bytes(size: int = 800, color=(20, 120, 200)) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (size, size // 2), color).save(buf, format="JPEG")
+    return buf.getvalue()
+
+
+def test_full_flow():
+    # --- 注册（会话内新库，第一个用户）---
+    r = client.post("/api/auth/register", json={"username": "admin", "password": "pass-123456"})
+    assert r.status_code == 201, r.text
+    tok = r.json()["access_token"]
+
+    # 二次注册关闭
+    assert client.post("/api/auth/register", json={"username": "x", "password": "abcdef"}).status_code == 403
+    # 未登录
+    assert client.get("/api/houses").status_code == 401
+
+    h = {"Authorization": f"Bearer {tok}"}
+
+    # --- house 自动建三个特殊空间 ---
+    r = client.post("/api/houses", json={"name": "家"}, headers=h)
+    assert r.status_code == 201
+    house_id = r.json()["id"]
+    spaces = client.get(f"/api/spaces?house_id={house_id}", headers=h).json()
+    assert sorted(s["type"] for s in spaces) == ["pending", "recycle", "trash"]
+
+    room = client.post(
+        "/api/spaces", json={"house_id": house_id, "name": "厨房", "type": "room"}, headers=h
+    ).json()
+
+    # --- 图片上传：三档生成 + 尺寸校验 ---
+    r = client.post(
+        "/api/images/upload",
+        files={"file": ("test.jpg", _jpg_bytes(), "image/jpeg")},
+        headers=h,
+    )
+    assert r.status_code == 201, r.text
+    names = r.json()
+    for key in ("original", "medium", "thumb"):
+        assert names[key]
+
+    thumb_resp = client.get(f"/api/images/thumb/{names['thumb']}", headers=h)
+    assert thumb_resp.status_code == 200 and thumb_resp.headers["content-type"] == "image/webp"
+    im = Image.open(io.BytesIO(thumb_resp.content))
+    assert max(im.size) <= 200
+
+    medium_resp = client.get(f"/api/images/medium/{names['medium']}", headers=h)
+    assert medium_resp.status_code == 200
+    im = Image.open(io.BytesIO(medium_resp.content))
+    assert max(im.size) <= 1080
+
+    orig_resp = client.get(f"/api/images/original/{names['original']}", headers=h)
+    assert orig_resp.status_code == 200 and orig_resp.headers["content-type"] == "image/jpeg"
+
+    # 无 token 读图 401
+    assert client.get(f"/api/images/thumb/{names['thumb']}").status_code == 401
+    # 路径穿越拒绝
+    assert client.get("/api/images/thumb/..%2Fsecret.webp", headers=h).status_code in (400, 404)
+
+    # --- 物品带图 ---
+    r = client.post(
+        "/api/items",
+        json={
+            "house_id": house_id,
+            "space_id": room["id"],
+            "name": "牛奶",
+            "quantity": 2,
+            "image_file": names["original"],
+        },
+        headers=h,
+    )
+    assert r.status_code == 201, r.text
+    item_id = r.json()["id"]
+
+    # 复制物品共享同一 image_file（引用计数 = 2）
+    r = client.post(
+        "/api/items",
+        json={
+            "house_id": house_id,
+            "space_id": room["id"],
+            "name": "牛奶-复制",
+            "image_file": names["original"],
+        },
+        headers=h,
+    )
+    item2_id = r.json()["id"]
+
+    # quantity 原子减到 0 → 垃圾桶
+    for _ in range(2):
+        r = client.post(f"/api/items/{item_id}/quantity", json={"delta": -1}, headers=h)
+    body = r.json()
+    trash = next(s for s in spaces if s["type"] == "trash")
+    assert body["quantity"] == 1 and body["space_id"] == trash["id"]
+
+    # 物理删除 item1：image_file 仍被 item2 引用 → 文件不删
+    client.delete(f"/api/items/{item_id}?permanent=true", headers=h)
+    assert client.get(f"/api/images/original/{names['original']}", headers=h).status_code == 200
+    # item2 也删 → 文件清理
+    client.delete(f"/api/items/{item2_id}?permanent=true", headers=h)
+    assert client.get(f"/api/images/original/{names['original']}", headers=h).status_code == 404
+
+    # --- 导出 JSON → 清空场景模拟：dry_run 预检不落库 ---
+    client.post(
+        "/api/items",
+        json={"house_id": house_id, "space_id": room["id"], "name": "洗发水", "quantity": 1},
+        headers=h,
+    )
+    r = client.get("/api/export", headers=h)
+    assert r.status_code == 200
+    manifest = json.loads(r.content)
+    assert manifest["tables"]["items"]
+
+    r = client.post("/api/import?dry_run=true", files={"file": ("e.json", r.content, "application/json")}, headers=h)
+    assert r.status_code == 200
+    report = r.json()
+    assert report["dry_run"] is True
+    assert report["reused"]["items"] > 0  # 幂等：全部识别为已存在
+
+    # 真导入（同 id → reuse，不翻倍）
+    r = client.post("/api/import?dry_run=false", files={"file": ("e.json", json.dumps(manifest).encode(), "application/json")}, headers=h)
+    assert r.status_code == 200, r.text
+    items_now = client.get(f"/api/items?house_id={house_id}", headers=h).json()
+    assert len(items_now) == len(manifest["tables"]["items"])  # 幂等：没有多出来
+
+    # --- 导出 zip 含图 ---
+    r = client.post(
+        "/api/images/upload",
+        files={"file": ("z.jpg", _jpg_bytes(600), "image/jpeg")},
+        headers=h,
+    )
+    client.post(
+        "/api/items",
+        json={"house_id": house_id, "space_id": room["id"], "name": "带图品", "image_file": r.json()["original"]},
+        headers=h,
+    )
+    r = client.get("/api/export?include_images=true", headers=h)
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+
+    # zip 回导（dry_run 预检）
+    r2 = client.post("/api/import?dry_run=true", files={"file": ("e.zip", r.content, "application/zip")}, headers=h)
+    assert r2.status_code == 200, r2.text
+
+    # --- 删 house 级联（M1 补验）---
+    assert client.delete(f"/api/houses/{house_id}", headers=h).status_code == 204
+    assert client.get("/api/houses", headers=h).json() == []

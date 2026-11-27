@@ -1,0 +1,227 @@
+"""物品路由：CRUD + 原子数量增减 + 移动 + 软删/物理删 + 批量属性替换。
+
+- DELETE 默认软删（移入回收站）；?permanent=true 物理删并清理图片（引用计数）
+- quantity 原子增减在服务端做（防多端丢失更新）；减至 0 移入垃圾桶并重置为 1（对齐 NestBack）
+"""
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
+
+from .. import models, schemas
+from ..deps import get_current_user, get_db
+from ..images_utils import delete_image_files
+
+router = APIRouter(prefix="/api/items", tags=["items"])
+
+
+def _get_item_or_404(db: Session, item_id: str) -> models.Item:
+    item = db.get(models.Item, item_id)
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="物品不存在")
+    return item
+
+
+def _special_space(db: Session, house_id: str, space_type: str) -> models.Space | None:
+    return (
+        db.query(models.Space)
+        .filter(models.Space.house_id == house_id, models.Space.type == space_type)
+        .first()
+    )
+
+
+@router.get("", response_model=list[schemas.ItemOut])
+def list_items(
+    house_id: str | None = None,
+    space_id: str | None = None,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    q = db.query(models.Item)
+    if house_id:
+        q = q.filter(models.Item.house_id == house_id)
+    if space_id:
+        q = q.filter(models.Item.space_id == space_id)
+    return q.order_by(models.Item.created_at.desc()).all()
+
+
+@router.get("/{item_id}", response_model=schemas.ItemOut)
+def get_item(
+    item_id: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return _get_item_or_404(db, item_id)
+
+
+@router.post("", response_model=schemas.ItemOut, status_code=status.HTTP_201_CREATED)
+def create_item(
+    body: schemas.ItemIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not body.name.strip():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="名称不能为空")
+    if not db.get(models.Space, body.space_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="空间不存在")
+    item = models.Item(
+        id=body.id or models._uuid(),
+        house_id=body.house_id,
+        space_id=body.space_id,
+        name=body.name.strip(),
+        quantity=body.quantity,
+        unit=body.unit,
+        price=body.price,
+        production_date=body.production_date,
+        shelf_life=body.shelf_life,
+        expire_date=body.expire_date,
+        category=body.category,
+        category_id=body.category_id,
+        subcategory_id=body.subcategory_id,
+        tags=body.tags,
+        image_file=body.image_file,
+        note=body.note,
+        custom_attributes=body.custom_attributes,
+        barcode=body.barcode,
+        brand=body.brand,
+        color=body.color,
+        min_stock=body.min_stock,
+        storage_method=body.storage_method,
+        opened_date=body.opened_date,
+        purchase_date=body.purchase_date,
+        warranty_months=body.warranty_months,
+        creator_id=body.creator_id or user.id,
+        modifier_id=user.id,
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.put("/{item_id}", response_model=schemas.ItemOut)
+def update_item(
+    item_id: str,
+    body: schemas.ItemIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    item = _get_item_or_404(db, item_id)
+    # last-write-wins：以 updatedAt 判新（V1 约定，家庭场景冲突概率低）
+    for field in (
+        "name", "quantity", "unit", "price", "production_date", "shelf_life",
+        "expire_date", "category", "category_id", "subcategory_id", "tags",
+        "image_file", "note", "custom_attributes", "barcode", "brand", "color",
+        "min_stock", "storage_method", "opened_date", "purchase_date",
+        "warranty_months",
+    ):
+        setattr(item, field, getattr(body, field))
+    if body.space_id:
+        item.space_id = body.space_id
+    item.modifier_id = user.id
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.post("/{item_id}/quantity", response_model=schemas.ItemOut)
+def change_quantity(
+    item_id: str,
+    body: schemas.QuantityIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """服务端原子增减：单条 UPDATE 带 quantity+delta，杜绝多端丢失更新。"""
+    if body.delta == 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="delta 不能为 0")
+    item = _get_item_or_404(db, item_id)
+    new_qty = item.quantity + body.delta
+    if body.delta < 0 and new_qty <= 0:
+        # 减至 0：移入垃圾桶并重置为 1（对齐 NestBack 语义）
+        trash = _special_space(db, item.house_id, "trash")
+        item.quantity = 1
+        if trash:
+            item.space_id = trash.id
+    else:
+        item.quantity = new_qty
+    item.modifier_id = user.id
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.post("/{item_id}/move", response_model=schemas.ItemOut)
+def move_item(
+    item_id: str,
+    body: schemas.MoveIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    item = _get_item_or_404(db, item_id)
+    target = db.get(models.Space, body.space_id)
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="目标空间不存在")
+    item.space_id = target.id
+    item.house_id = target.house_id
+    item.modifier_id = user.id
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.put("/{item_id}/attributes", response_model=list[schemas.ItemAttributeOut])
+def replace_attributes(
+    item_id: str,
+    body: schemas.AttributesReplaceIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """整体替换物品属性（对齐客户端删后重插模式）。"""
+    _get_item_or_404(db, item_id)
+    db.query(models.ItemAttribute).filter(models.ItemAttribute.item_id == item_id).delete()
+    for attr in body.attributes:
+        db.add(models.ItemAttribute(item_id=item_id, attribute_id=attr.attribute_id, value=attr.value))
+    db.commit()
+    return (
+        db.query(models.ItemAttribute)
+        .filter(models.ItemAttribute.item_id == item_id)
+        .all()
+    )
+
+
+@router.get("/{item_id}/attributes", response_model=list[schemas.ItemAttributeOut])
+def list_attributes(
+    item_id: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _get_item_or_404(db, item_id)
+    return db.query(models.ItemAttribute).filter(models.ItemAttribute.item_id == item_id).all()
+
+
+@router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_item(
+    item_id: str,
+    permanent: bool = Query(False, description="true=物理删除并清理图片；默认移入回收站"),
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    item = _get_item_or_404(db, item_id)
+    if not permanent:
+        recycle = _special_space(db, item.house_id, "recycle")
+        if recycle:
+            item.space_id = recycle.id
+            db.commit()
+        return None
+    # 物理删除：image_file 引用计数检查（复制/拆分物品会共享同一文件）
+    image_file = item.image_file
+    ref_count = (
+        db.query(models.Item)
+        .filter(models.Item.image_file == image_file, models.Item.id != item.id)
+        .count()
+        if image_file
+        else 0
+    )
+    db.delete(item)  # item_attributes 级联
+    db.commit()
+    if image_file and ref_count == 0:
+        delete_image_files(image_file)
+    return None
