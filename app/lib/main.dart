@@ -174,6 +174,8 @@ class _BootFlowState extends State<_BootFlow> {
   NestBackApp? _app;
   bool _loading = true;
   String _stage = '';
+  ServerSettingsProvider? _serverProvider;
+  Timer? _watchdog;
 
   void _setStage(String s) {
     if (!mounted) return;
@@ -190,9 +192,23 @@ class _BootFlowState extends State<_BootFlow> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _bootstrap();
     });
+    // 看门狗：启动 20 秒仍未完成，把卡点显示到屏幕上（而不是永远转圈）
+    _watchdog = Timer(const Duration(seconds: 20), () {
+      if (mounted && _loading) {
+        StartupDiagnostics.report(
+            '启动看门狗：20 秒仍未完成，卡在阶段「$_stage」');
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _watchdog?.cancel();
+    super.dispose();
   }
 
   Future<void> _bootstrap() async {
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _app = null;
@@ -202,6 +218,7 @@ class _BootFlowState extends State<_BootFlow> {
     final api = ApiClient.instance;
     final prefsStore = PrefsStore();
     final serverProvider = ServerSettingsProvider(api, prefsStore);
+    _serverProvider = serverProvider;
 
     _setStage('读取服务器配置…');
     try {
@@ -333,7 +350,19 @@ class _BootFlowState extends State<_BootFlow> {
         child: _app!,
       );
     }
-    return ServerSettingsPage(onConfigured: _bootstrap);
+    // 关键：ServerSettingsPage 的 initState 会 context.read<ServerSettingsProvider>()，
+    // 这里必须显式提供，否则首次启动（未配置服务器）必然 ProviderNotFoundException
+    final sp = _serverProvider;
+    if (sp == null) {
+      return const Scaffold(
+        backgroundColor: Colors.white,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    return ChangeNotifierProvider<ServerSettingsProvider>.value(
+      value: sp,
+      child: ServerSettingsPage(onConfigured: _bootstrap),
+    );
   }
 }
 
