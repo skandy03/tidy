@@ -173,11 +173,23 @@ class _BootFlow extends StatefulWidget {
 class _BootFlowState extends State<_BootFlow> {
   NestBackApp? _app;
   bool _loading = true;
+  String _stage = '';
+
+  void _setStage(String s) {
+    if (!mounted) return;
+    setState(() => _stage = s);
+  }
 
   @override
   void initState() {
     super.initState();
-    _bootstrap();
+    // 关键：启动链必须等首帧绘制完成之后再执行（addPostFrameCallback）。
+    // 之前直接在 initState 里同步启动，真机上（Redmi K80/HyperOS2）
+    // 卡死在系统启动图——首帧永远出不来。先让加载页画出来，
+    // 再逐步执行启动任务，同时把当前阶段显示在加载页上。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _bootstrap();
+    });
   }
 
   Future<void> _bootstrap() async {
@@ -186,10 +198,22 @@ class _BootFlowState extends State<_BootFlow> {
       _app = null;
     });
 
+    _setStage('初始化组件…');
     final api = ApiClient.instance;
     final prefsStore = PrefsStore();
     final serverProvider = ServerSettingsProvider(api, prefsStore);
-    await serverProvider.init();
+
+    _setStage('读取服务器配置…');
+    try {
+      await serverProvider.init().timeout(const Duration(seconds: 10));
+    } catch (e) {
+      StartupDiagnostics.report('读取配置失败: $e');
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+      });
+      return;
+    }
 
     // 未配置服务器或无 token：显示服务器配置页
     if (!serverProvider.isConfigured) {
@@ -210,6 +234,7 @@ class _BootFlowState extends State<_BootFlow> {
 
   Future<NestBackApp> _buildApp(ApiClient api, PrefsStore prefsStore,
       ServerSettingsProvider serverProvider) async {
+    _setStage('加载主数据…');
     final houseProvider = HouseProvider(api);
     final attributeProvider = AttributeProvider(api);
     final itemProvider = ItemProvider(api);
@@ -241,6 +266,7 @@ class _BootFlowState extends State<_BootFlow> {
       ]);
     }
 
+    _setStage('检查提醒与更新…');
     try {
       NotificationService().onNotificationSent = (title, body, type, itemId) {
         notificationProvider.addNotification(
@@ -277,19 +303,24 @@ class _BootFlowState extends State<_BootFlow> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: Colors.white,
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Image(
+              const Image(
                 image: AssetImage('assets/logo.png'),
                 width: 120,
                 height: 120,
               ),
-              SizedBox(height: 32),
-              CircularProgressIndicator(),
+              const SizedBox(height: 32),
+              const CircularProgressIndicator(),
+              if (_stage.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(_stage,
+                    style: const TextStyle(fontSize: 13, color: Colors.black54)),
+              ],
             ],
           ),
         ),
