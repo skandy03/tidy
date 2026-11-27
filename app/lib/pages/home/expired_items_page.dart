@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
-import 'dart:io';
 import '../../providers/house_provider.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/space_provider.dart';
