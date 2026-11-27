@@ -105,7 +105,28 @@ jobs:
           s = s.replace("dependencies:\n  flutter:\n    sdk: flutter\n",
                         "dependencies:\n  flutter:\n    sdk: flutter\n  flutter_local_notifications: ^17.2.0\n  timezone: ^0.9.2\n")
           open('pubspec.yaml', 'w').write(s)
-          b = open('android/app/build.gradle.kts').read().replace('com.tidy.hello', 'com.tidy.hello.fln')
+          b = open('android/app/build.gradle.kts').read()
+          b = b.replace('com.tidy.hello', 'com.tidy.hello.fln')
+          # fln 要求开启 core library desugaring（同 tidy 主工程）
+          b = b.replace("""    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }""",
+"""    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
+    }""")
+          b = b.replace("""flutter {
+    source = "../.."
+}""",
+"""flutter {
+    source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
+}""")
           open('android/app/build.gradle.kts', 'w').write(b)
           m = open('android/app/src/main/AndroidManifest.xml').read().replace('Hello Bisect', 'Hello Notif')
           open('android/app/src/main/AndroidManifest.xml', 'w').write(m)
