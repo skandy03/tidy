@@ -1,0 +1,44 @@
+# bisect4 的 tidy-spin 单包补建（此前两次都在第三个构建处被 runner 回收）。
+name: build-bisect4spin
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-bisect4spin.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build tidy-spin
+        working-directory: app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          flutter pub get
+          sed -i 's/applicationId = "com.tidy.app"/applicationId = "com.tidy.spin"/' android/app/build.gradle.kts
+          sed -i 's/android:label="[^"]*"/android:label="Tidy Spin"/' android/app/src/main/AndroidManifest.xml
+          flutter build apk --release --target-platform android-arm64 -t lib/bisect/load_spin.dart
+          cp build/app/outputs/flutter-apk/app-release.apk ../tidy-spin.apk
+          gh release upload bisect-4 ../tidy-spin.apk --clobber --repo "$GITHUB_REPOSITORY"
