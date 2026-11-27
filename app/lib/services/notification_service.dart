@@ -49,7 +49,7 @@ class NotificationService {
     try {
       const intent = AndroidIntent(
         action: 'android.settings.REQUEST_SCHEDULE_EXACT_ALARM',
-        data: 'package:com.nestback.shouna',
+        data: 'package:com.tidy.app',
       );
       await intent.launch();
     } catch (e) {

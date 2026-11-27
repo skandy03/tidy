@@ -94,7 +94,7 @@ enum ImageTier { thumb, medium, original }
 /// 全局图片缓存管理：LRU 上限 2000 个对象，90 天过期。
 /// 新版 flutter_cache_manager：Config 为抽象类，通过 super 构造参数配置。
 class AppImageCacheManager extends CacheManager {
-  static const _key = 'nestbackImageCache';
+  static const _key = 'tidyImageCache';
   static AppImageCacheManager? _instance;
 
   factory AppImageCacheManager() =>

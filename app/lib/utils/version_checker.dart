@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class VersionChecker {
-  static const String _githubApiUrl = 'https://api.github.com/repos/wxnan/nestback/releases/latest';
+  static const String _githubApiUrl = 'https://api.github.com/repos/skandy03/tidy/releases/latest';
 
   static Future<String?> getLatestVersion() async {
     try {

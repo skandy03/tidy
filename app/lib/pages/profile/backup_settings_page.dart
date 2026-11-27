@@ -72,17 +72,17 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
       final service = SettingsBackupService();
       final jsonStr = await service.exportSettings();
 
-      final tempDir = await Directory.systemTemp.createTemp('nestback');
+      final tempDir = await Directory.systemTemp.createTemp('tidy');
       final file = File(
-          '${tempDir.path}/nestback_settings_${DateTime.now().millisecondsSinceEpoch}.json');
+          '${tempDir.path}/tidy_settings_${DateTime.now().millisecondsSinceEpoch}.json');
       await file.writeAsString(jsonStr);
 
       if (!mounted) return;
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path)],
-          subject: '归巢设置备份',
-          text: '归巢本地设置备份（扫码/AI 配置）',
+          subject: '简物设置备份',
+          text: '简物本地设置备份（扫码/AI 配置）',
         ),
       );
     } catch (e) {

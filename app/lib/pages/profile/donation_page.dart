@@ -37,7 +37,7 @@ class DonationPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      '您的捐赠将帮助我们持续开发和维护归巢',
+                      '您的捐赠将帮助我们持续开发和维护简物',
                       textAlign: TextAlign.center,
                     ),
                   ],

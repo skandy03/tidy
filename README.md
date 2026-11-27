@@ -1,8 +1,10 @@
-# tidy
+# 简物 Tidy
 
-家庭收纳管理应用：Flutter 客户端 + 自托管 NAS 后端。数据（数据库 + 图片）全部存在你自己的 NAS/Docker 服务器上，手机端只保留可控上限的缩略图缓存，换机、卸载、多设备都不丢数据。
+> **万物至简，生活 Tidy**
 
-> 基于 [wxnan/NestBack](https://github.com/wxnan/NestBack)（AGPL-3.0）改造：复用其 Flutter UI 与业务逻辑，把"数据存手机本地（Drift/SQLite）"改造为"数据存自托管后端（FastAPI + SQLite + Docker）"。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+家庭收纳管理应用：Flutter 客户端（简物）+ 自托管 NAS 后端。数据（数据库 + 图片）全部存在你自己的 NAS/Docker 服务器上，手机端只保留可控上限的缩略图缓存，换机、卸载、多设备都不丢数据。
+
+> 基于 [wxnan/NestBack](https://github.com/wxnan/NestBack)（AGPL-3.0）改造并品牌化为 **简物 Tidy**：复用其 Flutter UI 与业务逻辑，把"数据存手机本地（Drift/SQLite）"改造为"数据存自托管后端（FastAPI + SQLite + Docker）"。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ## 功能特性
 

@@ -253,7 +253,7 @@ class _ImportExportPageState extends State<ImportExportPage> {
         await SharePlus.instance.share(
           ShareParams(
             files: [XFile(filePath)],
-            subject: '归巢数据导出',
+            subject: '简物数据导出',
           ),
         );
       }

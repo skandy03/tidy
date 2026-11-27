@@ -282,7 +282,7 @@ class NestBackApp extends StatelessWidget {
       child: _AuthGate(
         child: MaterialApp(
           navigatorKey: navigatorKey,
-          title: '归巢-收纳提醒',
+          title: '简物-收纳提醒',
           debugShowCheckedModeBanner: false,
           localizationsDelegates: const [
             GlobalMaterialLocalizations.delegate,

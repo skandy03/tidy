@@ -36,7 +36,7 @@ class _AiChatPageState extends State<AiChatPage> {
   @override
   void initState() {
     super.initState();
-    _addSystemMessage('你好！我是归巢AI助手，可以帮你快速录入物品。\n\n'
+    _addSystemMessage('你好！我是简物AI助手，可以帮你快速录入物品。\n\n'
         '你可以用自然语言描述物品，例如：\n'
         '• "一盒鲜牛奶，9元，7天后过期，放在冰箱里"\n'
         '• "今天新买了一个充电宝，79元，保修1年"\n'

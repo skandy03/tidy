@@ -117,7 +117,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '输入你的归巢服务器地址，例如 http://192.168.1.10:8000',
+                    '输入你的简物服务器地址，例如 http://192.168.1.10:8000',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),

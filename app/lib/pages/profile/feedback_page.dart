@@ -18,7 +18,7 @@ class FeedbackPage extends StatelessWidget {
             icon: Icons.bug_report,
             title: 'GitHub Issues',
             subtitle: '提交问题或功能建议',
-            onTap: () => _launchUrl(context, 'https://github.com/wxnan/nestback/issues'),
+            onTap: () => _launchUrl(context, 'https://github.com/skandy03/tidy/issues'),
           ),
           const SizedBox(height: 12),
           _buildFeedbackOption(
@@ -72,7 +72,7 @@ class FeedbackPage extends StatelessWidget {
 
   Future<void> _launchEmail(BuildContext context) async {
     const email = 'xiaon_ooossltsbk@aka.yeah.net';
-    const subject = '归巢 - 建议反馈';
+    const subject = '简物 - 建议反馈';
     final Uri emailUri = Uri(
       scheme: 'mailto',
       path: email,

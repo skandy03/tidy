@@ -34,7 +34,7 @@ class ImportExportService {
     final jsonContent = await _exportApi.exportJson();
     final dir = await getTemporaryDirectory();
     final timestamp = _formatTimestamp(DateTime.now());
-    final file = File(p.join(dir.path, 'nestback_export_$timestamp.json'));
+    final file = File(p.join(dir.path, 'tidy_export_$timestamp.json'));
     await file.writeAsString(jsonContent);
     return file.path;
   }
@@ -168,7 +168,7 @@ class ImportExportService {
     final csvString = const ListToCsvConverter().convert(rows);
     final dir = await getTemporaryDirectory();
     final timestamp = _formatTimestamp(DateTime.now());
-    final file = File(p.join(dir.path, 'nestback_export_$timestamp.csv'));
+    final file = File(p.join(dir.path, 'tidy_export_$timestamp.csv'));
 
     final bom = utf8.encode('\ufeff');
     final csvBytes = utf8.encode(csvString);
@@ -180,7 +180,7 @@ class ImportExportService {
   Future<String> exportToZip(String houseId) async {
     final dir = await getTemporaryDirectory();
     final timestamp = _formatTimestamp(DateTime.now());
-    final zipPath = p.join(dir.path, 'nestback_export_$timestamp.zip');
+    final zipPath = p.join(dir.path, 'tidy_export_$timestamp.zip');
     await _exportApi.exportZip(File(zipPath));
     return zipPath;
   }
