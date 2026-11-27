@@ -1,7 +1,7 @@
 allprojects {
     repositories {
-        maven("https://maven.aliyun.com/repository/google")
-        maven("https://maven.aliyun.com/repository/public")
+        // 不用国内镜像：本工程只在 GitHub Actions（海外 runner）构建，
+        // 阿里云镜像不稳定（曾 502），直连 google()/mavenCentral() 更可靠
         google()
         mavenCentral()
     }
