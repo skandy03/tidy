@@ -6,6 +6,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:io';
+import '../../api/api_client.dart';
+import '../../api/images_api.dart';
 import '../../models/models.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/space_provider.dart';
@@ -14,6 +16,7 @@ import '../../providers/category_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/tag_provider.dart';
 import '../profile/category_edit_page.dart';
+import '../../widgets/remote_image.dart';
 import '../../widgets/space_target_selector.dart';
 
 class ItemDetailPage extends StatefulWidget {
@@ -48,6 +51,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   List<String> _selectedTags = [];
   Map<String, String> _customAttributes = {};
   String? _imagePath;
+  // 刚拍照/选图后尚未上传完成时的本地预览文件
+  File? _localPickedFile;
   final _lowStockThresholdController = TextEditingController();
 
   bool _isCalculating = false;
@@ -71,6 +76,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         ? (widget.item.tags!.split(',').where((t) => t.isNotEmpty).toList()) 
         : [];
     _imagePath = widget.item.imagePath;
+    _localPickedFile = null;
     
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final categoryProvider = context.read<CategoryProvider>();
@@ -202,12 +208,22 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                   border: Border.all(color: Colors.grey[300]!),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: _imagePath != null
+                child: _localPickedFile != null
                     ? ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: Image.file(File(_imagePath!), fit: BoxFit.cover),
+                        child: Image.file(_localPickedFile!, fit: BoxFit.cover),
                       )
-                    : IconButton(
+                    : _imagePath != null
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: RemoteImage(
+                              imageFile: _imagePath,
+                              tier: ImageTier.medium,
+                              width: 100,
+                              height: 100,
+                            ),
+                          )
+                        : IconButton(
                         icon: Icon(Icons.add_a_photo, size: 40, color: Colors.grey[400]),
                         onPressed: () => _showImagePicker(),
                       ),
@@ -260,10 +276,27 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         final targetPath = '${appDir.path}/$fileName';
         
         await _compressAndSaveImage(pickedFile.path, targetPath);
-        
+
+        // 先本地预览，再上传服务器
         setState(() {
-          _imagePath = targetPath;
+          _localPickedFile = File(targetPath);
         });
+        try {
+          final imagesApi = ImagesApi(ApiClient.instance);
+          final serverFile = await imagesApi.uploadImage(File(targetPath));
+          if (mounted) {
+            setState(() {
+              _imagePath = serverFile;
+            });
+          }
+        } catch (e) {
+          debugPrint('图片上传失败: $e');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('图片上传失败，请检查服务器连接')),
+            );
+          }
+        }
       }
     }
   }
@@ -290,6 +323,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   void _removeImage() {
     setState(() {
       _imagePath = null;
+      _localPickedFile = null;
     });
   }
 
@@ -305,8 +339,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
           color: Colors.black,
           child: Center(
             child: InteractiveViewer(
-              child: Image.file(
-                File(_imagePath!),
+              child: RemoteImage(
+                imageFile: _imagePath,
+                tier: ImageTier.original,
                 fit: BoxFit.contain,
                 width: MediaQuery.of(context).size.width,
                 height: MediaQuery.of(context).size.height,

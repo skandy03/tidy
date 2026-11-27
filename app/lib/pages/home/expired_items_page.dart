@@ -10,6 +10,7 @@ import '../../models/models.dart';
 import '../item/item_detail_page.dart';
 import 'restock_page.dart';
 import '../../widgets/space_target_selector.dart';
+import '../../widgets/remote_image.dart';
 
 class ExpiredItemsPage extends StatefulWidget {
   final bool isExpiring;
@@ -183,8 +184,9 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
         onTap: () => _showImagePreview(context, item.imagePath!),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8),
-          child: Image.file(
-            File(item.imagePath!),
+          child: RemoteImage(
+            imageFile: item.imagePath,
+            tier: ImageTier.thumb,
             width: 40,
             height: 40,
             fit: BoxFit.cover,
@@ -207,8 +209,9 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
           color: Colors.black,
           child: Center(
             child: InteractiveViewer(
-              child: Image.file(
-                File(imagePath),
+              child: RemoteImage(
+                imageFile: imagePath,
+                tier: ImageTier.original,
                 fit: BoxFit.contain,
               ),
             ),

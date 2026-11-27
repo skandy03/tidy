@@ -19,6 +19,7 @@ import '../stats/total_value_items_page.dart';
 import 'expired_items_page.dart';
 import 'restock_page.dart';
 import '../../widgets/space_target_selector.dart';
+import '../../widgets/remote_image.dart';
 
 class HomeTab extends StatefulWidget {
   const HomeTab({super.key});
@@ -1321,8 +1322,9 @@ class _HomeTabState extends State<HomeTab> {
         onTap: () => _showImagePreview(context, item.imagePath!),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8),
-          child: Image.file(
-            File(item.imagePath!),
+          child: RemoteImage(
+            imageFile: item.imagePath,
+            tier: ImageTier.thumb,
             width: 40,
             height: 40,
             fit: BoxFit.cover,
@@ -1345,8 +1347,9 @@ class _HomeTabState extends State<HomeTab> {
           color: Colors.black,
           child: Center(
             child: InteractiveViewer(
-              child: Image.file(
-                File(imagePath),
+              child: RemoteImage(
+                imageFile: imagePath,
+                tier: ImageTier.original,
                 fit: BoxFit.contain,
               ),
             ),

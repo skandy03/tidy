@@ -4,6 +4,10 @@ import 'package:collection/collection.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
+
+import '../../api/api_client.dart';
+import '../../api/images_api.dart';
+import '../../widgets/remote_image.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:io';
@@ -49,6 +53,8 @@ class _ItemFormPageState extends State<ItemFormPage> {
   Map<String, String> _customAttributes = {};
 
   String? _imagePath;
+  // 刚拍照/选图后尚未上传成功时的本地预览文件
+  File? _localPickedFile;
   final _lowStockThresholdController = TextEditingController();
 
   @override
@@ -214,7 +220,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
 
     // 设置封面图片
     if (result.imagePath.isNotEmpty) {
-      _imagePath = result.imagePath;
+      await _adoptLocalImage(result.imagePath);
     }
 
     // 匹配分类
@@ -437,7 +443,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
 
     // 设置封面图片
     if (result.imagePath.isNotEmpty) {
-      _imagePath = result.imagePath;
+      await _adoptLocalImage(result.imagePath);
     }
 
     // 匹配二级分类
@@ -567,9 +573,21 @@ class _ItemFormPageState extends State<ItemFormPage> {
         final length = exists ? await targetFile.length() : 0;
         debugPrint('图片下载压缩: $imageUrl -> $targetPath (exists=$exists, size=$length)');
         if (mounted && exists && length > 0) {
+          // 先本地预览，再上传服务器
           setState(() {
-            _imagePath = targetPath;
+            _localPickedFile = targetFile;
           });
+          try {
+            final imagesApi = ImagesApi(ApiClient.instance);
+            final serverFile = await imagesApi.uploadImage(targetFile);
+            if (mounted) {
+              setState(() {
+                _imagePath = serverFile;
+              });
+            }
+          } catch (e) {
+            debugPrint('图片上传失败: $e');
+          }
         }
       } else {
         debugPrint('图片下载失败: statusCode=${response.statusCode}, bodyLength=${response.bodyBytes.length}');
@@ -1055,23 +1073,55 @@ class _ItemFormPageState extends State<ItemFormPage> {
             border: Border.all(color: Colors.grey[300]!),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: _imagePath != null
+          child: _localPickedFile != null
               ? ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: Image.file(File(_imagePath!), fit: BoxFit.cover),
+                  child: Image.file(_localPickedFile!, fit: BoxFit.cover),
                 )
-              : IconButton(
+              : _imagePath != null
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: RemoteImage(
+                        imageFile: _imagePath,
+                        tier: ImageTier.medium,
+                        width: 100,
+                        height: 100,
+                      ),
+                    )
+                  : IconButton(
                   icon: Icon(Icons.add_a_photo, size: 40, color: Colors.grey[400]),
                   onPressed: () => _showImagePicker(),
                 ),
         ),
-        if (_imagePath != null)
+        if (_imagePath != null || _localPickedFile != null)
           TextButton(
-            onPressed: () => setState(() => _imagePath = null),
+            onPressed: () => setState(() {
+              _imagePath = null;
+              _localPickedFile = null;
+            }),
             child: const Text('移除封面'),
           ),
       ],
     );
+  }
+
+  /// AI 识图 / 扫码流程产出的本地图片：先本地预览，再上传服务器
+  Future<void> _adoptLocalImage(String path) async {
+    final file = File(path);
+    if (!await file.exists()) return;
+    setState(() => _localPickedFile = file);
+    try {
+      final imagesApi = ImagesApi(ApiClient.instance);
+      final serverFile = await imagesApi.uploadImage(file);
+      if (mounted) {
+        setState(() => _imagePath = serverFile);
+      }
+    } catch (e) {
+      debugPrint('图片上传失败: $e');
+      if (mounted) {
+        setState(() => _imagePath = path);
+      }
+    }
   }
 
   Future<void> _showImagePicker() async {
@@ -1099,12 +1149,29 @@ class _ItemFormPageState extends State<ItemFormPage> {
         final appDir = await getApplicationDocumentsDirectory();
         final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
         final targetPath = '${appDir.path}/$fileName';
-        
+
         await _compressAndSaveImage(pickedFile.path, targetPath);
-        
+
+        // 先用本地文件预览，再上传服务器
         setState(() {
-          _imagePath = targetPath;
+          _localPickedFile = File(targetPath);
         });
+        try {
+          final imagesApi = ImagesApi(ApiClient.instance);
+          final serverFile = await imagesApi.uploadImage(File(targetPath));
+          if (mounted) {
+            setState(() {
+              _imagePath = serverFile;
+            });
+          }
+        } catch (e) {
+          debugPrint('图片上传失败: $e');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('图片上传失败，请检查服务器连接')),
+            );
+          }
+        }
       }
     }
   }
@@ -2563,6 +2630,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
           _selectedTags = [];
           _customAttributes = {};
           _imagePath = null;
+          _localPickedFile = null;
           _lowStockThresholdController.clear();
         });
       } else {

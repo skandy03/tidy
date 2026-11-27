@@ -1340,6 +1340,7 @@ class _AiChatPageState extends State<AiChatPage> {
                 child: Stack(
                   alignment: Alignment.topRight,
                   children: [
+                    // 本地图片仅用于刚挑选的待识别图片（AI 推理输入），非业务存储图片
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
                       child: Image.file(

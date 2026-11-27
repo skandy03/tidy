@@ -911,8 +911,9 @@ class _SpaceTabState extends State<SpaceTab> {
         borderRadius: BorderRadius.circular(20),
         child: InkWell(
           onTap: () => _showSpaceImagePreview(space.imagePath!),
-          child: Image.file(
-            File(space.imagePath!),
+          child: RemoteImage(
+            imageFile: space.imagePath,
+            tier: ImageTier.thumb,
             width: 40,
             height: 40,
             fit: BoxFit.cover,
@@ -1474,8 +1475,9 @@ class _SpaceTabState extends State<SpaceTab> {
         onTap: () => _showImagePreview(context, item.imagePath!),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8),
-          child: Image.file(
-            File(item.imagePath!),
+          child: RemoteImage(
+            imageFile: item.imagePath,
+            tier: ImageTier.thumb,
             width: 40,
             height: 40,
             fit: BoxFit.cover,
@@ -1526,8 +1528,9 @@ class _SpaceTabState extends State<SpaceTab> {
           color: Colors.black,
           child: Center(
             child: InteractiveViewer(
-              child: Image.file(
-                File(imagePath),
+              child: RemoteImage(
+                imageFile: imagePath,
+                tier: ImageTier.original,
                 fit: BoxFit.contain,
               ),
             ),
@@ -1719,7 +1722,11 @@ class _SpaceTabState extends State<SpaceTab> {
           insetPadding: EdgeInsets.zero,
           child: Center(
             child: InteractiveViewer(
-              child: Image.file(File(imagePath)),
+              child: RemoteImage(
+                imageFile: imagePath,
+                tier: ImageTier.original,
+                fit: BoxFit.contain,
+              ),
             ),
           ),
         ),

@@ -6,6 +6,7 @@ import '../item/item_detail_page.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../widgets/space_target_selector.dart';
+import '../../widgets/remote_image.dart';
 import '../../providers/attribute_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../models/models.dart';
@@ -624,8 +625,9 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
     if (item.imagePath != null && item.imagePath!.isNotEmpty) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(8),
-        child: Image.file(
-          File(item.imagePath!),
+        child: RemoteImage(
+          imageFile: item.imagePath,
+          tier: ImageTier.thumb,
           width: 48,
           height: 48,
           fit: BoxFit.cover,

@@ -4,10 +4,13 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'dart:io';
+import '../../api/api_client.dart';
+import '../../api/images_api.dart';
 import '../../models/models.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/house_provider.dart';
+import '../../widgets/remote_image.dart';
 
 class SpaceEditPage extends StatefulWidget {
   final bool isAdd;
@@ -32,6 +35,8 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
   String? _selectedIcon;
   String? _selectedParentId;
   String? _imagePath;
+  // 刚拍照/选图后尚未上传完成时的本地预览文件
+  File? _localPickedFile;
   String? _selectedDefaultCategoryId;
 
   final List<Map<String, dynamic>> _iconOptions = [
@@ -186,20 +191,33 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
             border: Border.all(color: Colors.grey[300]!),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: _imagePath != null && _imagePath!.isNotEmpty
+          child: _localPickedFile != null
               ? ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: Image.file(File(_imagePath!), fit: BoxFit.cover),
+                  child: Image.file(_localPickedFile!, fit: BoxFit.cover),
                 )
-              : IconButton(
+              : _imagePath != null && _imagePath!.isNotEmpty
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: RemoteImage(
+                        imageFile: _imagePath,
+                        tier: ImageTier.medium,
+                        width: 60,
+                        height: 60,
+                      ),
+                    )
+                  : IconButton(
                   icon: const Icon(Icons.add_a_photo, color: Colors.grey),
                   onPressed: _pickImage,
                 ),
         ),
         const SizedBox(width: 12),
-        if (_imagePath != null && _imagePath!.isNotEmpty)
+        if ((_imagePath != null && _imagePath!.isNotEmpty) || _localPickedFile != null)
           TextButton(
-            onPressed: () => setState(() => _imagePath = null),
+            onPressed: () => setState(() {
+              _imagePath = null;
+              _localPickedFile = null;
+            }),
             child: const Text('删除图片'),
           ),
       ],
@@ -231,20 +249,37 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
         final appDir = await getApplicationDocumentsDirectory();
         final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
         final targetPath = '${appDir.path}/$fileName';
+        // 压缩后先本地预览，再上传服务器
+        File localFile = File(targetPath);
         try {
           final result = await FlutterImageCompress.compressAndGetFile(
             pickedFile.path, targetPath, quality: 70, minWidth: 800, minHeight: 800, format: CompressFormat.jpeg,
           );
-          if (mounted) {
-            setState(() {
-              _imagePath = result?.path ?? targetPath;
-            });
+          if (result != null) {
+            localFile = File(result.path);
           }
         } catch (_) {
+          localFile = File(pickedFile.path);
+        }
+        if (mounted) {
+          setState(() {
+            _localPickedFile = localFile;
+          });
+        }
+        try {
+          final imagesApi = ImagesApi(ApiClient.instance);
+          final serverFile = await imagesApi.uploadImage(localFile);
           if (mounted) {
             setState(() {
-              _imagePath = pickedFile.path;
+              _imagePath = serverFile;
             });
+          }
+        } catch (e) {
+          debugPrint('图片上传失败: $e');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('图片上传失败，请检查服务器连接')),
+            );
           }
         }
       }

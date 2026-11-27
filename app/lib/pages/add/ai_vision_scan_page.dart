@@ -140,6 +140,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
         clipBehavior: Clip.antiAlias,
         child: Stack(
           children: [
+            // 本地图片仅用于刚挑选的待识别图片（AI 推理输入），非业务存储图片
             Image.file(
               _selectedImage!,
               width: double.infinity,

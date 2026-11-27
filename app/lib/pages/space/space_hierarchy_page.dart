@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'dart:io';
 import '../../models/models.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/house_provider.dart';
@@ -303,8 +302,9 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: () => _showSpaceImagePreview(context, space.imagePath!),
-          child: Image.file(
-            File(space.imagePath!),
+          child: RemoteImage(
+            imageFile: space.imagePath,
+            tier: ImageTier.thumb,
             width: 32,
             height: 32,
             fit: BoxFit.cover,
@@ -333,7 +333,11 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
           insetPadding: EdgeInsets.zero,
           child: Center(
             child: InteractiveViewer(
-              child: Image.file(File(imagePath)),
+              child: RemoteImage(
+                imageFile: imagePath,
+                tier: ImageTier.original,
+                fit: BoxFit.contain,
+              ),
             ),
           ),
         ),

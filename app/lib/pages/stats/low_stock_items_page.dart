@@ -8,6 +8,7 @@ import '../../providers/space_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../models/models.dart';
 import '../../widgets/space_target_selector.dart';
+import '../../widgets/remote_image.dart';
 
 class LowStockItemsPage extends StatefulWidget {
   const LowStockItemsPage({super.key});
@@ -536,8 +537,9 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
         onTap: () => _showImagePreview(context, item.imagePath!),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8),
-          child: Image.file(
-            File(item.imagePath!),
+          child: RemoteImage(
+            imageFile: item.imagePath,
+            tier: ImageTier.thumb,
             width: 40,
             height: 40,
             fit: BoxFit.cover,
@@ -560,8 +562,9 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
           color: Colors.black,
           child: Center(
             child: InteractiveViewer(
-              child: Image.file(
-                File(imagePath),
+              child: RemoteImage(
+                imageFile: imagePath,
+                tier: ImageTier.original,
                 fit: BoxFit.contain,
               ),
             ),
