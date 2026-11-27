@@ -35,7 +35,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # release 构建（3 个 ABI + 混淆）在 runner 较慢时可能超过 30 分钟，给足余量
+    timeout-minutes: 60
     permissions:
       contents: write
 
