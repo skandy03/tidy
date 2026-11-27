@@ -36,8 +36,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # app/ 还没进来（M3 之前的 push）时直接跳过
-    if: ${{ hashFiles('app/pubspec.yaml') != '' }}
     permissions:
       contents: write
 
