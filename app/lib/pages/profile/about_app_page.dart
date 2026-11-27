@@ -186,10 +186,12 @@ class _AboutAppPageState extends State<AboutAppPage> {
   }
 
   Future<void> _shareApp() async {
-    await Share.share(
-      '推荐一款超好用的家庭物品收纳管理工具 - 归巢\n\n'
-      'GitHub：https://github.com/wxnan/nestback\n'
-      '百度网盘：https://pan.baidu.com/s/1xAmufnzGhy4003HOZwd69Q?pwd=7ycp',
+    await SharePlus.instance.share(
+      ShareParams(
+        text: '推荐一款超好用的家庭物品收纳管理工具 - 归巢\n\n'
+            'GitHub：https://github.com/wxnan/nestback\n'
+            '百度网盘：https://pan.baidu.com/s/1xAmufnzGhy4003HOZwd69Q?pwd=7ycp',
+      ),
     );
   }
 }

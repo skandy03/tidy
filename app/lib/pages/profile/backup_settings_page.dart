@@ -78,10 +78,12 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
       await file.writeAsString(jsonStr);
 
       if (!mounted) return;
-      await Share.shareXFiles(
-        [XFile(file.path)],
-        subject: '归巢设置备份',
-        text: '归巢本地设置备份（扫码/AI 配置）',
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path)],
+          subject: '归巢设置备份',
+          text: '归巢本地设置备份（扫码/AI 配置）',
+        ),
       );
     } catch (e) {
       if (mounted) {
