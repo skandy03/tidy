@@ -1,31 +1,33 @@
 import 'package:flutter/foundation.dart';
-import 'package:drift/drift.dart';
-import 'package:uuid/uuid.dart';
+import '../api/api_client.dart';
+import '../api/items_api.dart';
+import '../api/meta_api.dart';
 import '../models/models.dart';
 
 class AttributeProvider extends ChangeNotifier {
-  final AppDatabase _db;
+  final ApiClient _api;
+  late final MetaApi _metaApi;
+  late final ItemsApi _itemsApi;
   List<Attribute> _attributes = [];
 
-  AttributeProvider(this._db);
+  AttributeProvider(this._api) {
+    _metaApi = MetaApi(_api);
+    _itemsApi = ItemsApi(_api);
+  }
 
   List<Attribute> get attributes => _attributes;
 
   Future<void> loadAttributes() async {
-    _attributes = await (_db.select(_db.attributes)
-          ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
-        .get();
+    _attributes = await _metaApi.listAttributes();
     notifyListeners();
   }
 
   Future<bool> isAttributeNameExists(String name, {String? excludeId}) async {
-    final query = _db.select(_db.attributes)
-      ..where((t) => t.name.equals(name));
-    final results = await query.get();
+    final results = await _metaApi.listAttributes();
     if (excludeId != null) {
-      return results.any((a) => a.id != excludeId);
+      return results.any((a) => a.name == name && a.id != excludeId);
     }
-    return results.isNotEmpty;
+    return results.any((a) => a.name == name);
   }
 
   Future<void> addAttribute({
@@ -36,30 +38,21 @@ class AttributeProvider extends ChangeNotifier {
     List<String>? options,
     bool required = false,
   }) async {
-    final existingAttrs = await (_db.select(_db.attributes)
-          ..where((t) => t.name.equals(name)))
-        .get();
-    if (existingAttrs.isNotEmpty) {
+    final existingAttrs = await _metaApi.listAttributes();
+    if (existingAttrs.any((a) => a.name == name)) {
       return;
     }
 
-    final id = const Uuid().v4();
     final maxOrder = _attributes.isEmpty
         ? 0
         : _attributes.map((a) => a.sortOrder).reduce((a, b) => a > b ? a : b);
-    await _db.into(_db.attributes).insert(AttributesCompanion.insert(
-          id: id,
-          houseId: houseId,
-          name: name,
-          type: type,
-          hint: Value(hint),
-          options: Value(options?.join(';')),
-          required: Value(required),
-          sortOrder: Value(maxOrder + 1),
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-        ),
-      mode: InsertMode.insertOrIgnore,
+    await _metaApi.createAttribute(
+      name: name,
+      type: type,
+      hint: hint,
+      options: options?.join(';'),
+      required: required,
+      sortOrder: maxOrder + 1,
     );
     await loadAttributes();
   }
@@ -71,38 +64,37 @@ class AttributeProvider extends ChangeNotifier {
     List<String>? options,
     bool? required,
   }) async {
-    await (_db.update(_db.attributes)
-          ..where((t) => t.id.equals(attribute.id)))
-        .write(AttributesCompanion(
-          name: name != null ? Value(name) : Value.absent(),
-          type: type != null ? Value(type) : Value.absent(),
-          hint: hint != null ? Value(hint) : Value.absent(),
-          options: options != null ? Value(options.join(';')) : Value.absent(),
-          required: required != null ? Value(required) : Value.absent(),
-          updatedAt: Value(DateTime.now()),
-        ));
+    await _metaApi.updateAttribute(
+      attribute.id,
+      name: name ?? attribute.name,
+      type: type ?? attribute.type,
+      hint: hint ?? attribute.hint,
+      options: options?.join(';') ?? attribute.options,
+      required: required ?? attribute.required,
+      sortOrder: attribute.sortOrder,
+    );
     await loadAttributes();
   }
 
   Future<void> deleteAttribute(Attribute attribute) async {
-    await (_db.delete(_db.attributes)
-          ..where((t) => t.id.equals(attribute.id)))
-        .go();
-    await (_db.delete(_db.categoryAttributes)
-          ..where((t) => t.attributeId.equals(attribute.id)))
-        .go();
-    await (_db.delete(_db.itemAttributes)
-          ..where((t) => t.attributeId.equals(attribute.id)))
-        .go();
+    // 服务端级联删除绑定与物品属性值
+    await _metaApi.deleteAttribute(attribute.id);
     await loadAttributes();
   }
 
   Future<void> updateAttributeOptions(String attributeId, String newOptions) async {
-    await (_db.update(_db.attributes)..where((t) => t.id.equals(attributeId))).write(
-      AttributesCompanion(
-        options: Value(newOptions),
-        updatedAt: Value(DateTime.now()),
-      ),
+    final attr = _attributes.firstWhere(
+      (a) => a.id == attributeId,
+      orElse: () => _attributes.first,
+    );
+    await _metaApi.updateAttribute(
+      attributeId,
+      name: attr.name,
+      type: attr.type,
+      hint: attr.hint,
+      options: newOptions,
+      required: attr.required,
+      sortOrder: attr.sortOrder,
     );
     await loadAttributes();
   }
@@ -115,59 +107,43 @@ class AttributeProvider extends ChangeNotifier {
     _attributes.insert(newIndex, item);
 
     for (int i = 0; i < _attributes.length; i++) {
-      await (_db.update(_db.attributes)
-            ..where((t) => t.id.equals(_attributes[i].id)))
-          .write(AttributesCompanion(sortOrder: Value(i)));
+      final attr = _attributes[i];
+      await _metaApi.updateAttribute(
+        attr.id,
+        name: attr.name,
+        type: attr.type,
+        hint: attr.hint,
+        options: attr.options,
+        required: attr.required,
+        sortOrder: i,
+      );
     }
     notifyListeners();
   }
 
   Future<List<Attribute>> getAttributesForCategory(String categoryId) async {
-    final query = _db.select(_db.categoryAttributes).join([
-      innerJoin(_db.attributes, _db.categoryAttributes.attributeId.equalsExp(_db.attributes.id)),
-    ])..where(_db.categoryAttributes.categoryId.equals(categoryId))
-     ..orderBy([OrderingTerm.asc(_db.categoryAttributes.sortOrder)]);
-
-    final rows = await query.get();
-    return rows.map((row) => row.readTable(_db.attributes)).toList();
+    return await _metaApi.listBoundAttributes(categoryId);
   }
 
   Future<void> setCategoryAttributes(String categoryId, List<String> attributeIds) async {
-    await (_db.delete(_db.categoryAttributes)
-          ..where((t) => t.categoryId.equals(categoryId)))
-        .go();
-
-    for (int i = 0; i < attributeIds.length; i++) {
-      await _db.into(_db.categoryAttributes).insert(CategoryAttributesCompanion.insert(
-        categoryId: categoryId,
-        attributeId: attributeIds[i],
-        sortOrder: Value(i),
-      ));
-    }
+    await _metaApi.bindAttributes(categoryId, attributeIds);
     notifyListeners();
   }
 
   Future<void> saveItemAttributes(String itemId, Map<String, String?> attributes) async {
-    await (_db.delete(_db.itemAttributes)
-          ..where((t) => t.itemId.equals(itemId)))
-        .go();
-
-    for (var entry in attributes.entries) {
-      if (entry.value != null && entry.value!.isNotEmpty) {
-        await _db.into(_db.itemAttributes).insert(ItemAttributesCompanion.insert(
-          itemId: itemId,
-          attributeId: entry.key,
-          value: Value(entry.value),
-        ));
-      }
-    }
+    final attrs = attributes.entries
+        .where((e) => e.value != null && e.value!.isNotEmpty)
+        .map((e) => ItemAttribute(
+              itemId: itemId,
+              attributeId: e.key,
+              value: e.value,
+            ))
+        .toList();
+    await _itemsApi.replaceAttributes(itemId, attrs);
   }
 
   Future<Map<String, String>> getItemAttributes(String itemId) async {
-    final rows = await (_db.select(_db.itemAttributes)
-          ..where((t) => t.itemId.equals(itemId)))
-        .get();
-
+    final rows = await _itemsApi.listAttributes(itemId);
     return {for (var row in rows) row.attributeId: row.value ?? ''};
   }
 

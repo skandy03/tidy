@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqlite3_flutter_libs/sqlite3_flutter_libs.dart';
-import 'models/models.dart';
+import 'api/api_client.dart';
+import 'providers/server_settings_provider.dart';
 import 'providers/house_provider.dart';
 import 'providers/item_provider.dart';
 import 'providers/space_provider.dart';
@@ -13,9 +13,11 @@ import 'providers/settings_provider.dart';
 import 'providers/attribute_provider.dart';
 import 'providers/notification_provider.dart';
 import 'providers/ai_provider.dart';
+import 'services/prefs_store.dart';
 import 'pages/home_page.dart';
 import 'pages/home/expired_items_page.dart';
 import 'pages/notification/notification_page.dart';
+import 'pages/profile/server_settings_page.dart';
 import 'utils/app_info.dart';
 import 'utils/version_checker.dart';
 import 'services/notification_service.dart';
@@ -24,15 +26,16 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const SplashScreen());
+  runApp(const _BootstrapApp());
 }
 
-class SplashScreen extends StatelessWidget {
-  const SplashScreen({super.key});
+/// 启动壳：先读服务器配置，未配置时显示服务器配置页，配置完成后热切换到主应用。
+class _BootstrapApp extends StatelessWidget {
+  const _BootstrapApp();
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return MaterialApp(
       debugShowCheckedModeBanner: false,
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -43,162 +46,167 @@ class SplashScreen extends StatelessWidget {
         Locale('zh', 'CN'),
         Locale('en', 'US'),
       ],
-      locale: Locale('zh', 'CN'),
-      home: _SimpleLoadingScreen(),
+      locale: const Locale('zh', 'CN'),
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.blue,
+          brightness: Brightness.light,
+        ),
+        useMaterial3: true,
+      ),
+      darkTheme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.blue,
+          brightness: Brightness.dark,
+        ),
+        useMaterial3: true,
+      ),
+      themeMode: ThemeMode.system,
+      home: const _BootFlow(),
     );
   }
 }
 
-class _SimpleLoadingScreen extends StatefulWidget {
-  const _SimpleLoadingScreen();
+class _BootFlow extends StatefulWidget {
+  const _BootFlow();
 
   @override
-  State<_SimpleLoadingScreen> createState() => _SimpleLoadingScreenState();
+  State<_BootFlow> createState() => _BootFlowState();
 }
 
-class _SimpleLoadingScreenState extends State<_SimpleLoadingScreen> {
-  String? _errorMessage;
+class _BootFlowState extends State<_BootFlow> {
+  NestBackApp? _app;
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _initializeAndNavigate();
+    _bootstrap();
   }
 
-  Future<void> _initializeAndNavigate() async {
-    try {
-      WidgetsFlutterBinding.ensureInitialized();
-      
-      final db = AppDatabase();
-      final houseProvider = HouseProvider(db);
-      final attributeProvider = AttributeProvider(db);
-      final itemProvider = ItemProvider(db);
-      final spaceProvider = SpaceProvider(db);
-      final categoryProvider = CategoryProvider(db);
-      final tagProvider = TagProvider(db);
-      final settingsProvider = SettingsProvider();
-      final notificationProvider = NotificationProvider(db);
-      final aiProviderProvider = AiProviderProvider(db);
+  Future<void> _bootstrap() async {
+    setState(() {
+      _loading = true;
+      _app = null;
+    });
 
-      await Future.wait([
-        houseProvider.init().timeout(const Duration(seconds: 10)),
-        settingsProvider.init().timeout(const Duration(seconds: 5)),
-        aiProviderProvider.init().timeout(const Duration(seconds: 5)),
-        AppInfo.init().timeout(const Duration(seconds: 5)),
-        NotificationService().init().timeout(const Duration(seconds: 5)),
-        Future.delayed(const Duration(milliseconds: 500)),
-      ]);
+    final api = ApiClient.instance;
+    final prefsStore = PrefsStore();
+    final serverProvider = ServerSettingsProvider(api, prefsStore);
+    await serverProvider.init();
 
-      if (houseProvider.currentHouse != null) {
-        final houseId = houseProvider.currentHouse!.id;
-        await Future.wait([
-          attributeProvider.loadAttributes().timeout(const Duration(seconds: 10)),
-          spaceProvider.loadSpaces(houseId).timeout(const Duration(seconds: 10)),
-          itemProvider.loadItems(houseId).timeout(const Duration(seconds: 10)),
-          categoryProvider.loadCategories().timeout(const Duration(seconds: 10)),
-          tagProvider.loadTags().timeout(const Duration(seconds: 10)),
-          notificationProvider.loadNotifications().timeout(const Duration(seconds: 5)),
-        ]);
-      }
-
-      try {
-        NotificationService().onNotificationSent = (title, body, type, itemId) {
-          notificationProvider.addNotification(
-            title: title,
-            body: body,
-            type: type,
-            itemId: itemId,
-          );
-        };
-        await NotificationService().checkAndSendImmediateReminders(db, settingsProvider);
-        await NotificationService().checkAndScheduleExpireReminders(db, settingsProvider);
-        await _checkWeeklyUpdate(notificationProvider);
-      } catch (e) {
-        debugPrint('Notification initialization error: $e');
-      }
-
+    // 未配置服务器或无 token：显示服务器配置页
+    if (!serverProvider.isConfigured) {
       if (!mounted) return;
-
-      runApp(NestBackApp(
-        db: db,
-        houseProvider: houseProvider,
-        attributeProvider: attributeProvider,
-        itemProvider: itemProvider,
-        spaceProvider: spaceProvider,
-        categoryProvider: categoryProvider,
-        tagProvider: tagProvider,
-        settingsProvider: settingsProvider,
-        notificationProvider: notificationProvider,
-        aiProviderProvider: aiProviderProvider,
-      ));
-    } catch (e) {
-      debugPrint('Error initializing app: $e');
-      if (mounted) {
-        setState(() {
-          _errorMessage = '启动失败，请重试';
-        });
-      }
+      setState(() {
+        _loading = false;
+      });
+      return;
     }
+
+    final app = await _buildApp(api, prefsStore, serverProvider);
+    if (!mounted) return;
+    setState(() {
+      _app = app;
+      _loading = false;
+    });
+  }
+
+  Future<NestBackApp> _buildApp(ApiClient api, PrefsStore prefsStore,
+      ServerSettingsProvider serverProvider) async {
+    final houseProvider = HouseProvider(api);
+    final attributeProvider = AttributeProvider(api);
+    final itemProvider = ItemProvider(api);
+    final spaceProvider = SpaceProvider(api);
+    final categoryProvider = CategoryProvider(api);
+    final tagProvider = TagProvider(api);
+    final settingsProvider = SettingsProvider();
+    final notificationProvider = NotificationProvider(api);
+    final aiProviderProvider = AiProviderProvider(prefsStore);
+
+    await Future.wait([
+      houseProvider.init().timeout(const Duration(seconds: 30)),
+      settingsProvider.init().timeout(const Duration(seconds: 5)),
+      aiProviderProvider.init().timeout(const Duration(seconds: 5)),
+      AppInfo.init().timeout(const Duration(seconds: 5)),
+      NotificationService().init().timeout(const Duration(seconds: 5)),
+      Future.delayed(const Duration(milliseconds: 500)),
+    ]);
+
+    if (houseProvider.currentHouse != null) {
+      final houseId = houseProvider.currentHouse!.id;
+      await Future.wait([
+        attributeProvider.loadAttributes().timeout(const Duration(seconds: 30)),
+        spaceProvider.loadSpaces(houseId).timeout(const Duration(seconds: 30)),
+        itemProvider.loadItems(houseId).timeout(const Duration(seconds: 30)),
+        categoryProvider.loadCategories().timeout(const Duration(seconds: 30)),
+        tagProvider.loadTags().timeout(const Duration(seconds: 30)),
+        notificationProvider.loadNotifications().timeout(const Duration(seconds: 30)),
+      ]);
+    }
+
+    try {
+      NotificationService().onNotificationSent = (title, body, type, itemId) {
+        notificationProvider.addNotification(
+          title: title,
+          body: body,
+          type: type,
+          itemId: itemId,
+        );
+      };
+      await NotificationService()
+          .checkAndSendImmediateReminders(api, settingsProvider);
+      await NotificationService()
+          .checkAndScheduleExpireReminders(api, settingsProvider);
+      await _checkWeeklyUpdate(notificationProvider);
+    } catch (e) {
+      debugPrint('Notification initialization error: $e');
+    }
+
+    return NestBackApp(
+      api: api,
+      serverProvider: serverProvider,
+      houseProvider: houseProvider,
+      attributeProvider: attributeProvider,
+      itemProvider: itemProvider,
+      spaceProvider: spaceProvider,
+      categoryProvider: categoryProvider,
+      tagProvider: tagProvider,
+      settingsProvider: settingsProvider,
+      notificationProvider: notificationProvider,
+      aiProviderProvider: aiProviderProvider,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_errorMessage != null) {
-      return Scaffold(
+    if (_loading) {
+      return const Scaffold(
         backgroundColor: Colors.white,
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(
-                Icons.error_outline,
-                size: 64,
-                color: Colors.red,
+              Image(
+                image: AssetImage('assets/logo.png'),
+                width: 120,
+                height: 120,
               ),
-              const SizedBox(height: 16),
-              Text(
-                _errorMessage!,
-                style: const TextStyle(fontSize: 16),
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: () {
-                  setState(() {
-                    _errorMessage = null;
-                  });
-                  _initializeAndNavigate();
-                },
-                child: const Text('重试'),
-              ),
+              SizedBox(height: 32),
+              CircularProgressIndicator(),
             ],
           ),
         ),
       );
     }
-
-    return const Scaffold(
-      backgroundColor: Colors.white,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Image(
-              image: AssetImage('assets/logo.png'),
-              width: 120,
-              height: 120,
-            ),
-            SizedBox(height: 32),
-            Text(
-              '物有归巢，心有所安。',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    if (_app != null) {
+      // key 保证配置完成后重建 provider 树
+      return KeyedSubtree(
+        key: ValueKey(DateTime.now().microsecondsSinceEpoch),
+        child: _app!,
+      );
+    }
+    return ServerSettingsPage(onConfigured: _bootstrap);
   }
 }
 
@@ -228,7 +236,8 @@ Future<void> _checkWeeklyUpdate(NotificationProvider notificationProvider) async
 }
 
 class NestBackApp extends StatelessWidget {
-  final AppDatabase db;
+  final ApiClient api;
+  final ServerSettingsProvider serverProvider;
   final HouseProvider houseProvider;
   final AttributeProvider attributeProvider;
   final ItemProvider itemProvider;
@@ -241,7 +250,8 @@ class NestBackApp extends StatelessWidget {
 
   const NestBackApp({
     super.key,
-    required this.db,
+    required this.api,
+    required this.serverProvider,
     required this.houseProvider,
     required this.attributeProvider,
     required this.itemProvider,
@@ -257,7 +267,8 @@ class NestBackApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        Provider<AppDatabase>.value(value: db),
+        Provider<ApiClient>.value(value: api),
+        ChangeNotifierProvider.value(value: serverProvider),
         ChangeNotifierProvider.value(value: houseProvider),
         ChangeNotifierProvider.value(value: itemProvider),
         ChangeNotifierProvider.value(value: spaceProvider),
@@ -268,54 +279,97 @@ class NestBackApp extends StatelessWidget {
         ChangeNotifierProvider.value(value: notificationProvider),
         ChangeNotifierProvider.value(value: aiProviderProvider),
       ],
-      child: MaterialApp(
-        navigatorKey: navigatorKey,
-        title: '归巢-收纳提醒',
-        debugShowCheckedModeBanner: false,
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: const [
-          Locale('zh', 'CN'),
-          Locale('en', 'US'),
-        ],
-        locale: const Locale('zh', 'CN'),
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.blue,
-            brightness: Brightness.light,
+      child: _AuthGate(
+        child: MaterialApp(
+          navigatorKey: navigatorKey,
+          title: '归巢-收纳提醒',
+          debugShowCheckedModeBanner: false,
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [
+            Locale('zh', 'CN'),
+            Locale('en', 'US'),
+          ],
+          locale: const Locale('zh', 'CN'),
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: Colors.blue,
+              brightness: Brightness.light,
+            ),
+            useMaterial3: true,
           ),
-          useMaterial3: true,
-        ),
-        darkTheme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.blue,
-            brightness: Brightness.dark,
+          darkTheme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: Colors.blue,
+              brightness: Brightness.dark,
+            ),
+            useMaterial3: true,
           ),
-          useMaterial3: true,
+          themeMode: ThemeMode.system,
+          initialRoute: '/',
+          onGenerateRoute: (settings) {
+            if (settings.name == '/expired') {
+              final isExpiring = settings.arguments as bool? ?? true;
+              return MaterialPageRoute(
+                builder: (context) => ExpiredItemsPage(isExpiring: isExpiring),
+              );
+            }
+            if (settings.name == '/notifications') {
+              return MaterialPageRoute(
+                builder: (context) => const NotificationPage(),
+              );
+            }
+            return null;
+          },
+          routes: {
+            '/': (context) => const HomePage(),
+          },
         ),
-        themeMode: ThemeMode.system,
-        initialRoute: '/',
-        onGenerateRoute: (settings) {
-          if (settings.name == '/expired') {
-            final isExpiring = settings.arguments as bool? ?? true;
-            return MaterialPageRoute(
-              builder: (context) => ExpiredItemsPage(isExpiring: isExpiring),
-            );
-          }
-          if (settings.name == '/notifications') {
-            return MaterialPageRoute(
-              builder: (context) => const NotificationPage(),
-            );
-          }
-          return null;
-        },
-        routes: {
-          '/': (context) => const HomePage(),
-        },
       ),
     );
   }
+}
+
+/// 401 全局拦截：跳转服务器配置页要求重新登录。
+class _AuthGate extends StatefulWidget {
+  final Widget child;
+
+  const _AuthGate({required this.child});
+
+  @override
+  State<_AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<_AuthGate> {
+  @override
+  void initState() {
+    super.initState();
+    ApiClient.instance.onUnauthorized.addListener(_onUnauthorized);
+  }
+
+  @override
+  void dispose() {
+    ApiClient.instance.onUnauthorized.removeListener(_onUnauthorized);
+    super.dispose();
+  }
+
+  void _onUnauthorized(int count) {
+    navigatorKey.currentState?.pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (context) => ServerSettingsPage(
+          onConfigured: () {
+            // 重新登录成功后回首页（业务数据会在下次进入时由 provider 重新加载）
+            navigatorKey.currentState?.popUntil((route) => route.isFirst);
+          },
+        ),
+      ),
+      (route) => false,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

@@ -1,13 +1,13 @@
 import 'dart:convert';
-import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../models/models.dart';
+import '../services/prefs_store.dart';
 
 class AiProviderProvider extends ChangeNotifier {
-  final AppDatabase _db;
+  final PrefsStore _prefs;
   static const _uuid = Uuid();
 
   static const String _keyDefaultChatModelId = 'default_chat_model_id';
@@ -42,7 +42,7 @@ class AiProviderProvider extends ChangeNotifier {
   List<AiModel> get chatModels => enabledModels;
   List<AiModel> get visionModels => enabledModels.where((m) => m.type == 'vision').toList();
 
-  AiProviderProvider(this._db);
+  AiProviderProvider(this._prefs);
 
   /// 获取有效的 API Key：用户填写的优先，否则使用内置 Key
   String getEffectiveApiKey(AiProvider provider) {
@@ -87,40 +87,45 @@ class AiProviderProvider extends ChangeNotifier {
       if (existingNames.contains(p['name'] as String)) continue;
 
       final providerId = _uuid.v4();
-      await _db.into(_db.aiProviders).insert(AiProvidersCompanion.insert(
-            id: providerId,
-            name: p['name'] as String,
-            apiBaseUrl: p['apiBaseUrl'] as String,
-            isBuiltIn: const Value(true),
-            isEnabled: Value(p['isEnabledByDefault'] as bool? ?? false),
-            builtInApiKey: Value(p['builtInApiKey'] as String? ?? ''),
-            customHeaders: Value(p['customHeaders'] as String? ?? '{}'),
-            rateLimit: Value(p['rateLimit'] as String?),
-            registerUrl: Value(p['registerUrl'] as String?),
-            freeQuota: Value(p['freeQuota'] as String?),
-            sortOrder: Value(_providers.length + i),
-            createdAt: now,
-            updatedAt: now,
-          ));
+      _providers.add(AiProvider(
+        id: providerId,
+        name: p['name'] as String,
+        apiBaseUrl: p['apiBaseUrl'] as String,
+        apiPath: '/chat/completions',
+        apiKey: '',
+        builtInApiKey: (p['builtInApiKey'] as String?) ?? '',
+        customHeaders: (p['customHeaders'] as String?) ?? '{}',
+        isBuiltIn: true,
+        isEnabled: (p['isEnabledByDefault'] as bool?) ?? false,
+        rateLimit: p['rateLimit'] as String?,
+        registerUrl: p['registerUrl'] as String?,
+        freeQuota: p['freeQuota'] as String?,
+        sortOrder: _providers.length + i,
+        createdAt: now,
+        updatedAt: now,
+      ));
 
       final providerModels = models[p['key']] as List<Map<String, String>>;
       for (final m in providerModels) {
-        await _db.into(_db.aiModels).insert(AiModelsCompanion.insert(
-              id: _uuid.v4(),
-              providerId: providerId,
-              modelId: (m['modelId'] ?? m['name']) as String,
-              name: m['name'] as String,
-              type: Value(m['type'] ?? 'chat'),
-              isBuiltIn: const Value(true),
-              isEnabled: const Value(true),
-              createdAt: now,
-              updatedAt: now,
-            ));
+        _models.add(AiModel(
+          id: _uuid.v4(),
+          providerId: providerId,
+          modelId: (m['modelId'] ?? m['name']) as String,
+          name: m['name'] as String,
+          type: m['type'] ?? 'chat',
+          isBuiltIn: true,
+          isEnabled: true,
+          sortOrder: 0,
+          createdAt: now,
+          updatedAt: now,
+        ));
       }
       hasNew = true;
     }
 
     if (hasNew) {
+      await _prefs.saveAiProviders(_providers);
+      await _prefs.saveAiModels(_models);
       await _loadProviders();
       await _loadModels();
       // 如果默认模型未设置，尝试设置
@@ -147,18 +152,20 @@ class AiProviderProvider extends ChangeNotifier {
       final newBuiltInApiKey = (p['builtInApiKey'] as String?) ?? '';
 
       if (existing.apiBaseUrl != newApiBaseUrl || existing.builtInApiKey != newBuiltInApiKey) {
-        await (_db.update(_db.aiProviders)..where((t) => t.id.equals(existing!.id))).write(
-          AiProvidersCompanion(
-            apiBaseUrl: Value(newApiBaseUrl),
-            builtInApiKey: Value(newBuiltInApiKey),
-            updatedAt: Value(now),
-          ),
-        );
+        final index = _providers.indexWhere((e) => e.id == existing!.id);
+        if (index >= 0) {
+          _providers[index] = existing.copyWith(
+            apiBaseUrl: newApiBaseUrl,
+            builtInApiKey: newBuiltInApiKey,
+            updatedAt: now,
+          );
+        }
         hasUpdate = true;
       }
     }
 
     if (hasUpdate) {
+      await _prefs.saveAiProviders(_providers);
       await _loadProviders();
     }
   }
@@ -194,13 +201,11 @@ class AiProviderProvider extends ChangeNotifier {
   }
 
   Future<void> _loadProviders() async {
-    _providers = await (_db.select(_db.aiProviders)
-          ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
-        .get();
+    _providers = await _prefs.loadAiProviders();
   }
 
   Future<void> _loadModels() async {
-    _models = await _db.select(_db.aiModels).get();
+    _models = await _prefs.loadAiModels();
   }
 
   Future<void> _loadDefaultModelSettings() async {
@@ -262,25 +267,36 @@ class AiProviderProvider extends ChangeNotifier {
   }) async {
     final now = DateTime.now();
     final maxSort = _providers.fold<int>(0, (max, p) => p.sortOrder > max ? p.sortOrder : max);
-    await _db.into(_db.aiProviders).insert(AiProvidersCompanion.insert(
-          id: _uuid.v4(),
-          name: name,
-          apiBaseUrl: apiBaseUrl,
-          apiPath: Value(apiPath),
-          apiKey: Value(apiKey),
-          rateLimit: Value(rateLimit),
-          registerUrl: Value(registerUrl),
-          freeQuota: Value(freeQuota),
-          sortOrder: Value(maxSort + 1),
-          createdAt: now,
-          updatedAt: now,
-        ));
+    _providers.add(AiProvider(
+      id: _uuid.v4(),
+      name: name,
+      apiBaseUrl: apiBaseUrl,
+      apiPath: apiPath,
+      apiKey: apiKey,
+      builtInApiKey: '',
+      customHeaders: '{}',
+      isBuiltIn: false,
+      isEnabled: true,
+      rateLimit: rateLimit,
+      registerUrl: registerUrl,
+      freeQuota: freeQuota,
+      sortOrder: maxSort + 1,
+      createdAt: now,
+      updatedAt: now,
+    ));
+    await _prefs.saveAiProviders(_providers);
     await _loadProviders();
     notifyListeners();
   }
 
   Future<void> updateProvider(AiProvider provider) async {
-    await (_db.update(_db.aiProviders)).replace(provider);
+    final index = _providers.indexWhere((p) => p.id == provider.id);
+    if (index >= 0) {
+      _providers[index] = provider;
+    } else {
+      _providers.add(provider);
+    }
+    await _prefs.saveAiProviders(_providers);
     await _loadProviders();
     notifyListeners();
   }
@@ -291,8 +307,10 @@ class AiProviderProvider extends ChangeNotifier {
     final item = list.removeAt(oldIndex);
     list.insert(newIndex, item);
     for (var i = 0; i < list.length; i++) {
-      await (_db.update(_db.aiProviders)).replace(list[i].copyWith(sortOrder: i, updatedAt: DateTime.now()));
+      list[i] = list[i].copyWith(sortOrder: i, updatedAt: DateTime.now());
     }
+    _providers = list;
+    await _prefs.saveAiProviders(_providers);
     await _loadProviders();
     notifyListeners();
   }
@@ -302,12 +320,10 @@ class AiProviderProvider extends ChangeNotifier {
     if (provider != null && provider.isBuiltIn) return;
 
     // 删除该提供商下的所有模型
-    await (_db.delete(_db.aiModels)
-          ..where((t) => t.providerId.equals(providerId)))
-        .go();
-    await (_db.delete(_db.aiProviders)
-          ..where((t) => t.id.equals(providerId)))
-        .go();
+    _models.removeWhere((m) => m.providerId == providerId);
+    _providers.removeWhere((p) => p.id == providerId);
+    await _prefs.saveAiProviders(_providers);
+    await _prefs.saveAiModels(_models);
 
     // 清理默认模型引用
     if (_defaultChatModelId.isNotEmpty) {
@@ -369,21 +385,33 @@ class AiProviderProvider extends ChangeNotifier {
     String type = 'chat',
   }) async {
     final now = DateTime.now();
-    await _db.into(_db.aiModels).insert(AiModelsCompanion.insert(
-          id: _uuid.v4(),
-          providerId: providerId,
-          modelId: modelId,
-          name: name,
-          type: Value(type),
-          createdAt: now,
-          updatedAt: now,
-        ));
+    final maxSort = getModelsForProvider(providerId)
+        .fold<int>(0, (max, m) => m.sortOrder > max ? m.sortOrder : max);
+    _models.add(AiModel(
+      id: _uuid.v4(),
+      providerId: providerId,
+      modelId: modelId,
+      name: name,
+      type: type,
+      isBuiltIn: false,
+      isEnabled: true,
+      sortOrder: maxSort + 1,
+      createdAt: now,
+      updatedAt: now,
+    ));
+    await _prefs.saveAiModels(_models);
     await _loadModels();
     notifyListeners();
   }
 
   Future<void> updateModel(AiModel model) async {
-    await (_db.update(_db.aiModels)).replace(model);
+    final index = _models.indexWhere((m) => m.id == model.id);
+    if (index >= 0) {
+      _models[index] = model;
+    } else {
+      _models.add(model);
+    }
+    await _prefs.saveAiModels(_models);
     await _loadModels();
     notifyListeners();
   }
@@ -394,16 +422,19 @@ class AiProviderProvider extends ChangeNotifier {
     final item = list.removeAt(oldIndex);
     list.insert(newIndex, item);
     for (var i = 0; i < list.length; i++) {
-      await (_db.update(_db.aiModels)).replace(list[i].copyWith(sortOrder: i, updatedAt: DateTime.now()));
+      list[i] = list[i].copyWith(sortOrder: i, updatedAt: DateTime.now());
     }
+    // 替换该提供商的模型，保留其他提供商的模型
+    final others = _models.where((m) => m.providerId != providerId).toList();
+    _models = [...others, ...list];
+    await _prefs.saveAiModels(_models);
     await _loadModels();
     notifyListeners();
   }
 
   Future<void> deleteModel(String modelId) async {
-    await (_db.delete(_db.aiModels)
-          ..where((t) => t.id.equals(modelId)))
-        .go();
+    _models.removeWhere((m) => m.id == modelId);
+    await _prefs.saveAiModels(_models);
 
     if (_defaultChatModelId == modelId) {
       await setDefaultChatModelId('');
@@ -439,37 +470,43 @@ class AiProviderProvider extends ChangeNotifier {
     for (int i = 0; i < providers.length; i++) {
       final p = providers[i];
       final providerId = _uuid.v4();
-      await _db.into(_db.aiProviders).insert(AiProvidersCompanion.insert(
-            id: providerId,
-            name: p['name'] as String,
-            apiBaseUrl: p['apiBaseUrl'] as String,
-            isBuiltIn: const Value(true),
-            isEnabled: Value(p['isEnabledByDefault'] as bool? ?? false),
-            builtInApiKey: Value(p['builtInApiKey'] as String? ?? ''),
-            customHeaders: Value(p['customHeaders'] as String? ?? '{}'),
-            rateLimit: Value(p['rateLimit'] as String?),
-            registerUrl: Value(p['registerUrl'] as String?),
-            freeQuota: Value(p['freeQuota'] as String?),
-            sortOrder: Value(i),
-            createdAt: now,
-            updatedAt: now,
-          ));
+      _providers.add(AiProvider(
+        id: providerId,
+        name: p['name'] as String,
+        apiBaseUrl: p['apiBaseUrl'] as String,
+        apiPath: '/chat/completions',
+        apiKey: '',
+        builtInApiKey: (p['builtInApiKey'] as String?) ?? '',
+        customHeaders: (p['customHeaders'] as String?) ?? '{}',
+        isBuiltIn: true,
+        isEnabled: (p['isEnabledByDefault'] as bool?) ?? false,
+        rateLimit: p['rateLimit'] as String?,
+        registerUrl: p['registerUrl'] as String?,
+        freeQuota: p['freeQuota'] as String?,
+        sortOrder: i,
+        createdAt: now,
+        updatedAt: now,
+      ));
 
       final providerModels = models[p['key']] as List<Map<String, String>>;
       for (final m in providerModels) {
-        await _db.into(_db.aiModels).insert(AiModelsCompanion.insert(
-              id: _uuid.v4(),
-              providerId: providerId,
-              modelId: (m['modelId'] ?? m['name']) as String,
-              name: m['name'] as String,
-              type: Value(m['type'] ?? 'chat'),
-              isBuiltIn: const Value(true),
-              isEnabled: const Value(true),
-              createdAt: now,
-              updatedAt: now,
-            ));
+        _models.add(AiModel(
+          id: _uuid.v4(),
+          providerId: providerId,
+          modelId: (m['modelId'] ?? m['name']) as String,
+          name: m['name'] as String,
+          type: m['type'] ?? 'chat',
+          isBuiltIn: true,
+          isEnabled: true,
+          sortOrder: 0,
+          createdAt: now,
+          updatedAt: now,
+        ));
       }
     }
+
+    await _prefs.saveAiProviders(_providers);
+    await _prefs.saveAiModels(_models);
   }
 
   static const _defaultProvidersData = [

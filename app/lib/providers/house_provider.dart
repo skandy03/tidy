@@ -1,16 +1,22 @@
 import 'package:flutter/foundation.dart';
-import 'package:drift/drift.dart';
-import 'package:uuid/uuid.dart';
+import '../api/api_client.dart';
+import '../api/houses_api.dart';
+import '../api/meta_api.dart';
 import '../models/models.dart';
 
 class HouseProvider extends ChangeNotifier {
-  final AppDatabase _db;
+  final ApiClient _api;
+  late final HousesApi _housesApi;
+  late final MetaApi _metaApi;
   House? _currentHouse;
   List<House> _houses = [];
   bool _isInitialized = false;
   bool _isLoading = true;
 
-  HouseProvider(this._db);
+  HouseProvider(this._api) {
+    _housesApi = HousesApi(_api);
+    _metaApi = MetaApi(_api);
+  }
 
   bool get isLoading => _isLoading;
 
@@ -27,7 +33,7 @@ class HouseProvider extends ChangeNotifier {
   bool get isInitialized => _isInitialized;
 
   Future<void> _loadHouses() async {
-    _houses = await _db.select(_db.houses).get();
+    _houses = await _housesApi.list();
     if (_houses.isEmpty) {
       await _createDefaultHouse();
     } else {
@@ -47,48 +53,12 @@ class HouseProvider extends ChangeNotifier {
   }
 
   Future<void> _createDefaultHouse() async {
-    final now = DateTime.now();
-    final id = const Uuid().v4();
-    await _db.into(_db.houses).insert(HousesCompanion.insert(
-      id: id,
-      name: '我的家',
-      isDefault: const Value(true),
-      createdAt: now,
-      updatedAt: now,
-    ));
+    // 服务端建 house 自动生成 pending/trash/recycle 三个特殊空间
+    final house = await _housesApi.create(name: '我的家', isDefault: true);
 
-    await _db.into(_db.spaces).insert(SpacesCompanion.insert(
-      id: const Uuid().v4(),
-      houseId: id,
-      name: '待整理',
-      type: 'pending',
-      createdAt: now,
-      updatedAt: now,
-    ));
+    await _createDefaultCategories(house.id);
 
-    final recycleBinId = const Uuid().v4();
-    await _db.into(_db.spaces).insert(SpacesCompanion.insert(
-      id: recycleBinId,
-      houseId: id,
-      name: '回收站',
-      type: 'recycle',
-      createdAt: now,
-      updatedAt: now,
-    ));
-
-    await _db.into(_db.spaces).insert(SpacesCompanion.insert(
-      id: const Uuid().v4(),
-      houseId: id,
-      name: '垃圾桶',
-      type: 'trash',
-      parentId: Value(recycleBinId),
-      createdAt: now,
-      updatedAt: now,
-    ));
-
-    await _createDefaultCategories(id);
-    
-    _houses = await _db.select(_db.houses).get();
+    _houses = await _housesApi.list();
     _currentHouse = _houses.firstWhere(
       (h) => h.isDefault,
       orElse: () => _houses.first,
@@ -127,10 +97,6 @@ class HouseProvider extends ChangeNotifier {
       {'name': '厂商', 'type': 'text', 'hint': '生产厂商或供应商名称', 'options': null, 'required': 'false'},
       {'name': '规格', 'type': 'text', 'hint': '产品规格型号，如64GB、iPhone 15等', 'options': null, 'required': 'false'},
       {'name': '颜色', 'type': 'text', 'hint': '产品颜色', 'options': null, 'required': 'false'},
-      {'name': '购买日期', 'type': 'date', 'hint': '购买产品的日期', 'options': null, 'required': 'false'},
-      {'name': '保修期', 'type': 'duration', 'hint': '产品保修期', 'options': '天;月;年', 'required': 'false'},
-      {'name': '过保日期', 'type': 'date', 'hint': '保修到期的日期，可通过购买日期和保修期自动计算', 'options': null, 'required': 'false'},
-      {'name': '使用次数', 'type': 'number', 'hint': '产品使用次数，用于计算次均成本', 'options': null, 'required': 'false'},
       {'name': '条形码', 'type': 'text', 'hint': '产品条形码或二维码', 'options': null, 'required': 'false'},
     ],
     '其他': [
@@ -143,13 +109,12 @@ class HouseProvider extends ChangeNotifier {
   };
 
   Future<void> _createDefaultCategories(String houseId) async {
-    final now = DateTime.now();
     final categoryNames = ['食品', '药品', '日用品', '数码', '美妆', '其他'];
 
-    // 全局共享分类/属性，先查数据库已有记录
-    final existingCats = await (_db.select(_db.categories)).get();
+    // 全局共享分类/属性，先查服务端已有记录
+    final existingCats = await _metaApi.listCategories();
     final catNameToId = {for (var c in existingCats) c.name: c.id};
-    final existingAttrs = await (_db.select(_db.attributes)).get();
+    final existingAttrs = await _metaApi.listAttributes();
     final attrNameToId = {for (var a in existingAttrs) a.name: a.id};
 
     for (int i = 0; i < categoryNames.length; i++) {
@@ -160,16 +125,9 @@ class HouseProvider extends ChangeNotifier {
       if (catNameToId.containsKey(categoryName)) {
         categoryId = catNameToId[categoryName]!;
       } else {
-        categoryId = const Uuid().v4();
-        await _db.into(_db.categories).insert(CategoriesCompanion.insert(
-              id: categoryId,
-              houseId: houseId,
-              name: categoryName,
-              sortOrder: Value(i),
-              createdAt: now,
-            ),
-          mode: InsertMode.insertOrIgnore,
-        );
+        final created =
+            await _metaApi.createCategory(name: categoryName, sortOrder: i);
+        categoryId = created.id;
         catNameToId[categoryName] = categoryId;
       }
 
@@ -184,36 +142,23 @@ class HouseProvider extends ChangeNotifier {
           if (attrNameToId.containsKey(attrName)) {
             attrId = attrNameToId[attrName]!;
           } else {
-            attrId = const Uuid().v4();
-            await _db.into(_db.attributes).insert(AttributesCompanion.insert(
-                  id: attrId,
-                  houseId: houseId,
-                  name: attrName,
-                  type: config['type']!,
-                  hint: Value(config['hint']),
-                  options: Value(config['options']),
-                  required: Value(config['required'] == 'true'),
-                  sortOrder: Value(attrNameToId.length),
-                  createdAt: now,
-                  updatedAt: now,
-                ),
-              mode: InsertMode.insertOrIgnore,
+            final created = await _metaApi.createAttribute(
+              name: attrName,
+              type: config['type']!,
+              hint: config['hint'],
+              options: config['options'],
+              required: config['required'] == 'true',
+              sortOrder: attrNameToId.length,
             );
+            attrId = created.id;
             attrNameToId[attrName] = attrId;
           }
 
-          // 避免重复关联
-          final existingLink = await (_db.select(_db.categoryAttributes)
-                ..where((t) => t.categoryId.equals(categoryId) & t.attributeId.equals(attrId)))
-              .getSingleOrNull();
-          if (existingLink == null) {
-            await _db.into(_db.categoryAttributes).insert(
-              CategoryAttributesCompanion.insert(
-                categoryId: categoryId,
-                attributeId: attrId,
-                sortOrder: Value(j),
-              ),
-            );
+          // 避免重复关联：查绑定后整体替换
+          final bound = await _metaApi.listBoundAttributes(categoryId);
+          if (!bound.any((b) => b.id == attrId)) {
+            final ids = bound.map((b) => b.id).toList()..add(attrId);
+            await _metaApi.bindAttributes(categoryId, ids);
           }
         }
       }
@@ -226,74 +171,27 @@ class HouseProvider extends ChangeNotifier {
   }
 
   Future<void> updateHouse(String houseId, String newName) async {
-    await (_db.update(_db.houses)..where((t) => t.id.equals(houseId))).write(
-      HousesCompanion(
-        name: Value(newName),
-        updatedAt: Value(DateTime.now()),
-      ),
-    );
+    await _housesApi.update(houseId, name: newName);
     if (_currentHouse?.id == houseId) {
-      _currentHouse = await (_db.select(_db.houses)
-            ..where((t) => t.id.equals(houseId)))
-          .getSingleOrNull();
+      _houses = await _housesApi.list();
+      _currentHouse = _houses.firstWhere(
+        (h) => h.id == houseId,
+        orElse: () => _houses.first,
+      );
     }
     await _loadHouses();
   }
 
   Future<void> createHouse(String name) async {
-    final now = DateTime.now();
-    final id = const Uuid().v4();
-    await _db.into(_db.houses).insert(HousesCompanion.insert(
-      id: id,
-      name: name,
-      createdAt: now,
-      updatedAt: now,
-    ));
-
-    await _db.into(_db.spaces).insert(SpacesCompanion.insert(
-      id: const Uuid().v4(),
-      houseId: id,
-      name: '待整理',
-      type: 'pending',
-      createdAt: now,
-      updatedAt: now,
-    ));
-
-    final recycleBinId = const Uuid().v4();
-    await _db.into(_db.spaces).insert(SpacesCompanion.insert(
-      id: recycleBinId,
-      houseId: id,
-      name: '回收站',
-      type: 'recycle',
-      createdAt: now,
-      updatedAt: now,
-    ));
-
-    await _db.into(_db.spaces).insert(SpacesCompanion.insert(
-      id: const Uuid().v4(),
-      houseId: id,
-      name: '垃圾桶',
-      type: 'trash',
-      parentId: Value(recycleBinId),
-      createdAt: now,
-      updatedAt: now,
-    ));
-
+    // 服务端自动生成特殊空间
+    await _housesApi.create(name: name);
     // 分类、属性、标签是全局共享的，新家庭不再创建默认分类
     await _loadHouses();
   }
 
   Future<void> deleteHouse(String houseId) async {
-    await (_db.delete(_db.items)
-          ..where((t) => t.houseId.equals(houseId)))
-        .go();
-    await (_db.delete(_db.spaces)
-          ..where((t) => t.houseId.equals(houseId)))
-        .go();
-    // 分类、属性、标签是全局共享的，不随家庭删除
-    await (_db.delete(_db.houses)
-          ..where((t) => t.id.equals(houseId)))
-        .go();
+    // 服务端级联删除 spaces/items 并清理图片
+    await _housesApi.delete(houseId);
     await _loadHouses();
   }
 }

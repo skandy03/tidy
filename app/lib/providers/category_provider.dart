@@ -1,34 +1,36 @@
 import 'package:flutter/foundation.dart';
-import 'package:drift/drift.dart';
-import 'package:uuid/uuid.dart';
-import '../models/models.dart' as db;
+import '../api/api_client.dart';
+import '../api/items_api.dart';
+import '../api/meta_api.dart';
+import '../models/models.dart';
 
 class CategoryProvider extends ChangeNotifier {
-  List<db.Category> _categories = [];
-  List<db.Subcategory> _subcategories = [];
-  final db.AppDatabase _db;
+  final ApiClient _api;
+  late final MetaApi _metaApi;
+  late final ItemsApi _itemsApi;
+  List<Category> _categories = [];
+  List<Subcategory> _subcategories = [];
 
-  CategoryProvider(this._db);
+  CategoryProvider(this._api) {
+    _metaApi = MetaApi(_api);
+    _itemsApi = ItemsApi(_api);
+  }
 
-  List<db.Category> get categories => _categories;
-  List<db.Subcategory> get subcategories => _subcategories;
+  List<Category> get categories => _categories;
+  List<Subcategory> get subcategories => _subcategories;
 
   Future<void> loadCategories() async {
-    _categories = await (_db.select(_db.categories)
-            ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
-        .get();
+    _categories = await _metaApi.listCategories();
     await loadAllSubcategories();
     notifyListeners();
   }
 
   Future<bool> isCategoryNameExists(String name, {String? excludeId}) async {
-    final query = _db.select(_db.categories)
-      ..where((t) => t.name.equals(name));
-    final results = await query.get();
+    final results = await _metaApi.listCategories();
     if (excludeId != null) {
-      return results.any((c) => c.id != excludeId);
+      return results.any((c) => c.name == name && c.id != excludeId);
     }
-    return results.isNotEmpty;
+    return results.any((c) => c.name == name);
   }
 
   static const List<String> defaultCategoryNames = [
@@ -49,24 +51,18 @@ class CategoryProvider extends ChangeNotifier {
       return;
     }
 
-    final id = const Uuid().v4();
     final maxOrder = _categories.isEmpty
         ? 0
         : _categories.map((c) => c.sortOrder).reduce((a, b) => a > b ? a : b);
-    await _db.into(_db.categories).insert(db.CategoriesCompanion.insert(
-          id: id,
-          houseId: houseId,
-          name: name,
-          icon: Value(icon),
-          sortOrder: Value(maxOrder + 1),
-          createdAt: DateTime.now(),
-        ),
-      mode: InsertMode.insertOrIgnore,
+    final created = await _metaApi.createCategory(
+      name: name,
+      icon: icon,
+      sortOrder: maxOrder + 1,
     );
     await loadCategories();
 
     if (categoryType != null) {
-      await _createDefaultAttributes(houseId, id, categoryType);
+      await _createDefaultAttributes(houseId, created.id, categoryType);
     }
   }
 
@@ -75,46 +71,29 @@ class CategoryProvider extends ChangeNotifier {
     final attributeConfigs = _getDefaultAttributeConfigs(categoryType);
     for (int i = 0; i < attributeConfigs.length; i++) {
       final config = attributeConfigs[i];
-      String? existingAttrId;
-      final existingAttrs = await (_db.select(_db.attributes)
-            ..where((t) => t.name.equals(config['name']!)))
-          .get();
-      if (existingAttrs.isNotEmpty) {
-        existingAttrId = existingAttrs.first.id;
-      }
+      final existingAttrs = await _metaApi.listAttributes();
+      final matched =
+          existingAttrs.where((a) => a.name == config['name']).toList();
 
       String attrId;
-      if (existingAttrId != null) {
-        attrId = existingAttrId;
+      if (matched.isNotEmpty) {
+        attrId = matched.first.id;
       } else {
-        attrId = const Uuid().v4();
-        await _db.into(_db.attributes).insert(db.AttributesCompanion.insert(
-              id: attrId,
-              houseId: houseId,
-              name: config['name']!,
-              type: config['type']!,
-              hint: Value(config['hint']),
-              options: Value(config['options']),
-              required: Value(config['required'] ?? false),
-              sortOrder: Value(i),
-              createdAt: DateTime.now(),
-              updatedAt: DateTime.now(),
-            ),
-          mode: InsertMode.insertOrIgnore,
+        final created = await _metaApi.createAttribute(
+          name: config['name']!,
+          type: config['type']!,
+          hint: config['hint'] as String?,
+          options: config['options'] as String?,
+          required: (config['required'] as bool?) ?? false,
+          sortOrder: i,
         );
+        attrId = created.id;
       }
 
-      final existingLink = await (_db.select(_db.categoryAttributes)
-            ..where((t) => t.categoryId.equals(categoryId) & t.attributeId.equals(attrId)))
-          .get();
-      if (existingLink.isEmpty) {
-        await _db.into(_db.categoryAttributes).insert(
-          db.CategoryAttributesCompanion.insert(
-            categoryId: categoryId,
-            attributeId: attrId,
-            sortOrder: Value(i),
-          ),
-        );
+      final existingLink = await _metaApi.listBoundAttributes(categoryId);
+      if (!existingLink.any((a) => a.id == attrId)) {
+        final ids = existingLink.map((a) => a.id).toList()..add(attrId);
+        await _metaApi.bindAttributes(categoryId, ids);
       }
     }
   }
@@ -190,81 +169,50 @@ class CategoryProvider extends ChangeNotifier {
     required String categoryType,
     String? icon,
   }) async {
-    final id = const Uuid().v4();
     final maxOrder = _categories.isEmpty
         ? 0
         : _categories.map((c) => c.sortOrder).reduce((a, b) => a > b ? a : b);
-    await _db.into(_db.categories).insert(db.CategoriesCompanion.insert(
-          id: id,
-          houseId: houseId,
-          name: name,
-          icon: Value(icon),
-          sortOrder: Value(maxOrder + 1),
-          createdAt: DateTime.now(),
-        ),
-      mode: InsertMode.insertOrIgnore,
+    final created = await _metaApi.createCategory(
+      name: name,
+      icon: icon,
+      sortOrder: maxOrder + 1,
     );
     await loadCategories();
-    await _createDefaultAttributes(houseId, id, categoryType);
+    await _createDefaultAttributes(houseId, created.id, categoryType);
   }
 
-  Future<void> updateCategory(db.Category category, String newName, {String? newIcon}) async {
+  Future<void> updateCategory(Category category, String newName, {String? newIcon}) async {
     if (await isCategoryNameExists(newName, excludeId: category.id)) {
       return;
     }
-    await (_db.update(_db.categories)
-            ..where((t) => t.id.equals(category.id)))
-        .write(db.CategoriesCompanion(
-          name: Value(newName),
-          icon: newIcon != null ? Value(newIcon) : const Value.absent(),
-        ));
+    await _metaApi.updateCategory(
+      category.id,
+      name: newName,
+      icon: newIcon ?? category.icon,
+      sortOrder: category.sortOrder,
+    );
     await loadCategories();
   }
 
-  Future<void> updateCategoryIcon(db.Category category, String? newIcon) async {
-    await (_db.update(_db.categories)
-            ..where((t) => t.id.equals(category.id)))
-        .write(db.CategoriesCompanion(icon: Value(newIcon)));
+  Future<void> updateCategoryIcon(Category category, String? newIcon) async {
+    await _metaApi.updateCategory(
+      category.id,
+      name: category.name,
+      icon: newIcon,
+      sortOrder: category.sortOrder,
+    );
     await loadCategories();
   }
 
-  Future<void> deleteCategory(db.Category category) async {
-    // Find the "其他" category
-    final otherCategories = await (_db.select(_db.categories)
-          ..where((t) => t.name.equals('其他')))
-        .get();
-    final otherCategory = otherCategories.isNotEmpty ? otherCategories.first : null;
-
-    // Migrate items to "其他" category
-    if (otherCategory != null) {
-      final items = await (_db.select(_db.items)
-            ..where((t) => t.categoryId.equals(category.id)))
-          .get();
-      for (final item in items) {
-        await (_db.update(_db.items)..where((t) => t.id.equals(item.id))).write(
-          db.ItemsCompanion(
-            category: Value('其他'),
-            categoryId: Value(otherCategory.id),
-            subcategoryId: const Value(null),
-          ),
-        );
-      }
-    }
-
-    // Delete subcategories
-    await (_db.delete(_db.subcategories)..where((t) => t.categoryId.equals(category.id))).go();
-    // Delete category-attribute associations
-    await (_db.delete(_db.categoryAttributes)..where((t) => t.categoryId.equals(category.id))).go();
-    // Delete the category
-    await (_db.delete(_db.categories)..where((t) => t.id.equals(category.id))).go();
+  Future<void> deleteCategory(Category category) async {
+    // 服务端：删除二级分类、属性绑定，物品的 category_id/subcategory_id 置空（保留名称冗余）
+    await _metaApi.deleteCategory(category.id);
     await loadCategories();
   }
 
   Future<bool> isCategoryUsedByItems(String categoryId) async {
-    final items = await (_db.select(_db.items)
-          ..where((t) => t.categoryId.equals(categoryId)))
-        .get();
-    return items.isNotEmpty;
+    final items = await _itemsApi.list();
+    return items.any((item) => item.categoryId == categoryId);
   }
 
   Future<void> reorderCategories(int oldIndex, int newIndex) async {
@@ -275,18 +223,19 @@ class CategoryProvider extends ChangeNotifier {
     _categories.insert(newIndex, item);
 
     for (int i = 0; i < _categories.length; i++) {
-      await (_db.update(_db.categories)
-              ..where((t) => t.id.equals(_categories[i].id)))
-          .write(db.CategoriesCompanion(sortOrder: Value(i)));
+      await _metaApi.updateCategory(
+        _categories[i].id,
+        name: _categories[i].name,
+        icon: _categories[i].icon,
+        sortOrder: i,
+      );
     }
     notifyListeners();
   }
 
   Future<void> loadSubcategories(String categoryId) async {
-    final newSubcategories = await (_db.select(_db.subcategories)
-            ..where((t) => t.categoryId.equals(categoryId))
-            ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
-        .get();
+    final newSubcategories =
+        await _metaApi.listSubcategories(categoryId: categoryId);
     _subcategories = _subcategories
         .where((s) => s.categoryId != categoryId)
         .followedBy(newSubcategories)
@@ -295,31 +244,21 @@ class CategoryProvider extends ChangeNotifier {
   }
 
   Future<void> loadAllSubcategories() async {
-    final categoryIds = _categories.map((c) => c.id).toList();
-    if (categoryIds.isEmpty) {
-      _subcategories = [];
-      notifyListeners();
-      return;
-    }
-    _subcategories = await (_db.select(_db.subcategories)
-            ..where((t) => t.categoryId.isIn(categoryIds))
-            ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
-        .get();
+    // 服务端一次返回全部二级分类
+    _subcategories = await _metaApi.listSubcategories();
     notifyListeners();
   }
 
-  List<db.Subcategory> getSubcategoriesForCategory(String categoryId) {
+  List<Subcategory> getSubcategoriesForCategory(String categoryId) {
     return _subcategories.where((s) => s.categoryId == categoryId).toList();
   }
 
   Future<bool> isSubcategoryNameExists(String categoryId, String name, {String? excludeId}) async {
-    final query = _db.select(_db.subcategories)
-      ..where((t) => t.categoryId.equals(categoryId) & t.name.equals(name));
-    final results = await query.get();
+    final results = await _metaApi.listSubcategories(categoryId: categoryId);
     if (excludeId != null) {
-      return results.any((s) => s.id != excludeId);
+      return results.any((s) => s.name == name && s.id != excludeId);
     }
-    return results.isNotEmpty;
+    return results.any((s) => s.name == name);
   }
 
   Future<void> addSubcategory({
@@ -330,53 +269,54 @@ class CategoryProvider extends ChangeNotifier {
       return;
     }
 
-    final existingSubcategories = await (_db.select(_db.subcategories)
-            ..where((t) => t.categoryId.equals(categoryId)))
-        .get();
+    final existingSubcategories =
+        await _metaApi.listSubcategories(categoryId: categoryId);
     final maxOrder = existingSubcategories.isEmpty
         ? 0
         : existingSubcategories.map((s) => s.sortOrder).reduce((a, b) => a > b ? a : b);
 
-    final id = const Uuid().v4();
-    await _db.into(_db.subcategories).insert(db.SubcategoriesCompanion.insert(
-          id: id,
-          categoryId: categoryId,
-          name: name,
-          sortOrder: Value(maxOrder + 1),
-          createdAt: DateTime.now(),
-        ),
-      mode: InsertMode.insertOrIgnore,
+    await _metaApi.createSubcategory(
+      categoryId: categoryId,
+      name: name,
+      sortOrder: maxOrder + 1,
     );
     await loadSubcategories(categoryId);
   }
 
-  Future<void> updateSubcategory(db.Subcategory subcategory, String newName) async {
+  /// 服务端无二级分类更新接口：用 删除+重建 近似实现（id 会变化）
+  Future<void> updateSubcategory(Subcategory subcategory, String newName) async {
     if (await isSubcategoryNameExists(subcategory.categoryId, newName, excludeId: subcategory.id)) {
       return;
     }
-    await (_db.update(_db.subcategories)
-            ..where((t) => t.id.equals(subcategory.id)))
-        .write(db.SubcategoriesCompanion(name: Value(newName)));
+    await _metaApi.deleteSubcategory(subcategory.id);
+    await _metaApi.createSubcategory(
+      categoryId: subcategory.categoryId,
+      name: newName,
+      sortOrder: subcategory.sortOrder,
+    );
     await loadSubcategories(subcategory.categoryId);
   }
 
-  Future<void> deleteSubcategory(db.Subcategory subcategory) async {
-    await (_db.delete(_db.subcategories)..where((t) => t.id.equals(subcategory.id))).go();
+  Future<void> deleteSubcategory(Subcategory subcategory) async {
+    await _metaApi.deleteSubcategory(subcategory.id);
     await loadSubcategories(subcategory.categoryId);
   }
 
+  /// 服务端无二级分类排序接口：仅内存排序，重载后恢复服务端顺序
   Future<void> reorderSubcategories(int oldIndex, int newIndex, String categoryId) async {
     if (oldIndex < newIndex) {
       newIndex -= 1;
     }
-    final item = _subcategories.removeAt(oldIndex);
-    _subcategories.insert(newIndex, item);
+    final siblings =
+        _subcategories.where((s) => s.categoryId == categoryId).toList();
+    if (oldIndex < 0 || oldIndex >= siblings.length) return;
+    final item = siblings.removeAt(oldIndex);
+    siblings.insert(newIndex, item);
 
-    for (int i = 0; i < _subcategories.length; i++) {
-      await (_db.update(_db.subcategories)
-              ..where((t) => t.id.equals(_subcategories[i].id)))
-          .write(db.SubcategoriesCompanion(sortOrder: Value(i)));
-    }
+    // 更新内存列表顺序
+    final others =
+        _subcategories.where((s) => s.categoryId != categoryId).toList();
+    _subcategories = [...others, ...siblings];
     notifyListeners();
   }
 }

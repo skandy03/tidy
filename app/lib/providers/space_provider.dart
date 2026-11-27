@@ -1,16 +1,19 @@
 import 'package:flutter/foundation.dart';
-import 'package:drift/drift.dart';
-import 'package:uuid/uuid.dart';
+import '../api/api_client.dart';
+import '../api/spaces_api.dart';
 import '../models/models.dart';
 
 class SpaceProvider extends ChangeNotifier {
-  final AppDatabase _db;
+  final ApiClient _api;
+  late final SpacesApi _spacesApi;
   List<Space> _spaces = [];
   List<Space> _currentSpaces = [];
   Space? _currentSpace;
   List<Space> _breadcrumb = [];
 
-  SpaceProvider(this._db);
+  SpaceProvider(this._api) {
+    _spacesApi = SpacesApi(_api);
+  }
 
   List<Space> get spaces => _spaces;
   List<Space> get currentSpaces => _currentSpaces;
@@ -31,9 +34,7 @@ class SpaceProvider extends ChangeNotifier {
   }
 
   Future<void> loadSpaces(String houseId) async {
-    _spaces = await (_db.select(_db.spaces)
-          ..where((t) => t.houseId.equals(houseId)))
-        .get();
+    _spaces = await _spacesApi.list(houseId: houseId);
     // 按 position/createdAt 排序
     _spaces.sort(_sortSpaces);
 
@@ -97,9 +98,6 @@ class SpaceProvider extends ChangeNotifier {
     String? imagePath,
     String? defaultCategoryId,
   }) async {
-    final now = DateTime.now();
-    final id = const Uuid().v4();
-
     // 计算新空间的 position：当前层级最大 position + 1
     final siblings = parentId == null
         ? _spaces.where((s) =>
@@ -120,19 +118,15 @@ class SpaceProvider extends ChangeNotifier {
       position = '${maxPosition + 1}';
     }
 
-    await _db.into(_db.spaces).insert(SpacesCompanion.insert(
-      id: id,
+    await _spacesApi.create(
       houseId: houseId,
       name: name,
-      icon: Value(icon),
-      imagePath: Value(imagePath),
-      parentId: Value(parentId),
+      icon: icon,
+      parentId: parentId,
       type: parentId == null ? 'room' : 'container',
-      position: Value(position),
-      defaultCategoryId: Value(defaultCategoryId),
-      createdAt: now,
-      updatedAt: now,
-    ));
+      position: position,
+      defaultCategoryId: defaultCategoryId,
+    );
     await loadSpaces(houseId);
     await loadCurrentLevel(houseId, parentId: parentId);
   }
@@ -143,28 +137,23 @@ class SpaceProvider extends ChangeNotifier {
     String? newImagePath,
     String? defaultCategoryId,
   }) async {
-    await (_db.update(_db.spaces)..where((t) => t.id.equals(space.id))).write(
-      SpacesCompanion(
-        name: newName != null ? Value(newName) : const Value.absent(),
-        icon: newIcon != null ? Value(newIcon) : const Value.absent(),
-        imagePath: newImagePath != null ? Value(newImagePath) : const Value.absent(),
-        defaultCategoryId: defaultCategoryId != null ? Value(defaultCategoryId) : const Value.absent(),
-        updatedAt: Value(DateTime.now()),
-      ),
+    await _spacesApi.update(
+      space.id,
+      houseId: space.houseId,
+      name: newName ?? space.name,
+      icon: newIcon ?? space.icon,
+      parentId: space.parentId,
+      type: space.type,
+      position: space.position,
+      defaultCategoryId: defaultCategoryId ?? space.defaultCategoryId,
     );
     await loadSpaces(space.houseId);
     await loadCurrentLevel(space.houseId, parentId: space.parentId);
   }
 
   Future<void> deleteSpace(Space space) async {
-    final childSpaces = _spaces.where((s) => s.parentId == space.id).toList();
-    for (final child in childSpaces) {
-      await deleteSpace(child);
-    }
-
-    await (_db.delete(_db.items)..where((t) => t.spaceId.equals(space.id)))
-        .go();
-    await (_db.delete(_db.spaces)..where((t) => t.id.equals(space.id))).go();
+    // 服务端级联删除后代空间，物品移入回收站
+    await _spacesApi.delete(space.id);
     await loadSpaces(space.houseId);
     await loadCurrentLevel(space.houseId, parentId: space.parentId);
   }
@@ -216,7 +205,7 @@ class SpaceProvider extends ChangeNotifier {
 
   Future<void> moveSpace(String spaceId, String? newParentId) async {
     final space = _spaces.firstWhere((s) => s.id == spaceId);
-    
+
     // 计算新位置的 position
     final siblings = newParentId == null
         ? _spaces.where((s) =>
@@ -226,28 +215,31 @@ class SpaceProvider extends ChangeNotifier {
             s.type != 'trash' &&
             s.type != 'recycle').toList()
         : _spaces.where((s) => s.parentId == newParentId).toList();
-    
+
     final maxPosition = siblings.isEmpty
         ? 0
         : siblings
             .map((s) => int.tryParse(s.position ?? '0') ?? 0)
             .reduce((a, b) => a > b ? a : b);
-    
-    await (_db.update(_db.spaces)..where((t) => t.id.equals(spaceId))).write(
-      SpacesCompanion(
-        parentId: Value(newParentId),
-        position: Value('${maxPosition + 1}'),
-        updatedAt: Value(DateTime.now()),
-      ),
+
+    await _spacesApi.update(
+      spaceId,
+      houseId: space.houseId,
+      name: space.name,
+      icon: space.icon,
+      parentId: newParentId,
+      type: space.type,
+      position: '${maxPosition + 1}',
+      defaultCategoryId: space.defaultCategoryId,
     );
     await loadSpaces(space.houseId);
     await loadCurrentLevel(space.houseId, parentId: space.parentId);
   }
 
   List<Space> getAllSpacesExceptSpecial(String houseId) {
-    return _spaces.where((s) => 
-      s.houseId == houseId && 
-      s.type != 'pending' && 
+    return _spaces.where((s) =>
+      s.houseId == houseId &&
+      s.type != 'pending' &&
       s.type != 'trash' &&
       s.type != 'recycle'
     ).toList();
@@ -259,7 +251,7 @@ class SpaceProvider extends ChangeNotifier {
       (s) => s.id == space.parentId,
       orElse: () => space,
     );
-    
+
     while (current != null && (includeSelf || current.id != space.id)) {
       path.insert(0, current.name);
       if (current.parentId != null) {
@@ -271,7 +263,7 @@ class SpaceProvider extends ChangeNotifier {
         current = null;
       }
     }
-    
+
     return path.join(' - ');
   }
 
@@ -295,7 +287,7 @@ class SpaceProvider extends ChangeNotifier {
             s.type != 'trash' &&
             s.type != 'recycle').toList()
         : _spaces.where((s) => s.parentId == parentId).toList();
-    
+
     // 确保按 position 排序，与 UI 显示的顺序一致
     currentLevelSpaces.sort(_sortSpaces);
 
@@ -308,14 +300,18 @@ class SpaceProvider extends ChangeNotifier {
     final item = currentLevelSpaces.removeAt(oldIndex);
     currentLevelSpaces.insert(newIndex, item);
 
-    // 更新数据库中的 position 字段
+    // 更新服务端 position 字段
     for (int i = 0; i < currentLevelSpaces.length; i++) {
       final space = currentLevelSpaces[i];
-      await (_db.update(_db.spaces)..where((t) => t.id.equals(space.id))).write(
-        SpacesCompanion(
-          position: Value('$i'),
-          updatedAt: Value(DateTime.now()),
-        ),
+      await _spacesApi.update(
+        space.id,
+        houseId: space.houseId,
+        name: space.name,
+        icon: space.icon,
+        parentId: space.parentId,
+        type: space.type,
+        position: '$i',
+        defaultCategoryId: space.defaultCategoryId,
       );
     }
 

@@ -1,31 +1,30 @@
 import 'package:flutter/foundation.dart';
-import 'package:drift/drift.dart';
-import 'package:uuid/uuid.dart';
+import '../api/api_client.dart';
+import '../api/meta_api.dart';
 import '../models/models.dart';
 
 class TagProvider extends ChangeNotifier {
-  final AppDatabase _db;
+  final ApiClient _api;
+  late final MetaApi _metaApi;
   List<Tag> _tags = [];
 
-  TagProvider(this._db);
+  TagProvider(this._api) {
+    _metaApi = MetaApi(_api);
+  }
 
   List<Tag> get tags => _tags;
 
   Future<void> loadTags() async {
-    _tags = await (_db.select(_db.tags)
-          ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
-        .get();
+    _tags = await _metaApi.listTags();
     notifyListeners();
   }
 
   Future<bool> isTagNameExists(String name, {String? excludeId}) async {
-    final query = _db.select(_db.tags)
-      ..where((t) => t.name.equals(name));
-    final results = await query.get();
+    final results = await _metaApi.listTags();
     if (excludeId != null) {
-      return results.any((t) => t.id != excludeId);
+      return results.any((t) => t.name == name && t.id != excludeId);
     }
-    return results.isNotEmpty;
+    return results.any((t) => t.name == name);
   }
 
   Future<void> addTag({
@@ -36,19 +35,10 @@ class TagProvider extends ChangeNotifier {
       return;
     }
 
-    final id = const Uuid().v4();
     final maxOrder = _tags.isEmpty
         ? 0
         : _tags.map((t) => t.sortOrder).reduce((a, b) => a > b ? a : b);
-    await _db.into(_db.tags).insert(TagsCompanion.insert(
-      id: id,
-      houseId: houseId,
-      name: name,
-      sortOrder: Value(maxOrder + 1),
-      createdAt: DateTime.now(),
-    ),
-      mode: InsertMode.insertOrIgnore,
-    );
+    await _metaApi.createTag(name: name, sortOrder: maxOrder + 1);
     await loadTags();
   }
 
@@ -56,13 +46,12 @@ class TagProvider extends ChangeNotifier {
     if (await isTagNameExists(newName, excludeId: tag.id)) {
       return;
     }
-    await (_db.update(_db.tags)..where((t) => t.id.equals(tag.id)))
-        .write(TagsCompanion(name: Value(newName)));
+    await _metaApi.updateTag(tag.id, name: newName, sortOrder: tag.sortOrder);
     await loadTags();
   }
 
   Future<void> deleteTag(Tag tag) async {
-    await (_db.delete(_db.tags)..where((t) => t.id.equals(tag.id))).go();
+    await _metaApi.deleteTag(tag.id);
     await loadTags();
   }
 
@@ -74,9 +63,11 @@ class TagProvider extends ChangeNotifier {
     _tags.insert(newIndex, item);
 
     for (int i = 0; i < _tags.length; i++) {
-      await (_db.update(_db.tags)
-            ..where((t) => t.id.equals(_tags[i].id)))
-          .write(TagsCompanion(sortOrder: Value(i)));
+      await _metaApi.updateTag(
+        _tags[i].id,
+        name: _tags[i].name,
+        sortOrder: i,
+      );
     }
     notifyListeners();
   }
