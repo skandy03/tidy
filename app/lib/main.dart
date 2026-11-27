@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -24,9 +27,89 @@ import 'services/notification_service.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
+/// 启动诊断：收集启动过程中的所有错误。
+/// release 模式下默认只渲染一个灰盒子，看不到原因；把错误记录下来显示到屏幕上，
+/// 真机出问题时用户截图即可定位。问题修复后可整体移除。
+class StartupDiagnostics {
+  static final ValueNotifier<List<String>> errors = ValueNotifier<List<String>>([]);
+  static void report(String message) {
+    errors.value = [...errors.value, message];
+  }
+
+  static bool get hasErrors => errors.value.isNotEmpty;
+}
+
 void main() {
-  WidgetsFlutterBinding.ensureInitialized();
-  runApp(const _BootstrapApp());
+  runZonedGuarded(() {
+    WidgetsFlutterBinding.ensureInitialized();
+    // 任何 widget 构建错误：不再渲染默认灰盒子，直接把错误文字显示出来
+    ErrorWidget.builder = (FlutterErrorDetails details) {
+      StartupDiagnostics.report(details.toString());
+      return _StartupErrorPage(
+        title: '界面渲染错误',
+        message: details.toString(),
+      );
+    };
+    FlutterError.onError = (FlutterErrorDetails details) {
+      StartupDiagnostics.report(details.toString());
+      FlutterError.presentError(details);
+    };
+    runApp(const _BootstrapApp());
+  }, (Object error, StackTrace stack) {
+    // 未被 Flutter 捕获的异步错误
+    StartupDiagnostics.report('$error\n$stack');
+  });
+}
+
+/// 错误详情展示页（诊断用）
+class _StartupErrorPage extends StatelessWidget {
+  final String title;
+  final String message;
+
+  const _StartupErrorPage({required this.title, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFFFF3E0),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.warning_amber_rounded,
+                      color: Colors.deepOrange, size: 28),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(title,
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const Text('请截图此页面反馈（这是临时诊断信息）',
+                  style: TextStyle(fontSize: 12, color: Colors.black54)),
+              const Divider(height: 24),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: SelectableText(
+                    message.length > 4000
+                        ? '${message.substring(0, 4000)}…'
+                        : message,
+                    style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// 启动壳：先读服务器配置，未配置时显示服务器配置页，配置完成后热切换到主应用。
@@ -35,7 +118,19 @@ class _BootstrapApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    // 启动过程中出现过错误（含异步错误）时，直接显示错误详情页而非灰屏/卡加载
+    return ValueListenableBuilder<List<String>>(
+      valueListenable: StartupDiagnostics.errors,
+      builder: (context, errs, child) {
+        if (errs.isNotEmpty) {
+          return _StartupErrorPage(
+            title: '启动出错（共 ${errs.length} 条）',
+            message: errs.join('\n\n──────────\n\n'),
+          );
+        }
+        return child ?? const SizedBox.shrink();
+      },
+      child: MaterialApp(
       debugShowCheckedModeBanner: false,
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -62,7 +157,8 @@ class _BootstrapApp extends StatelessWidget {
         useMaterial3: true,
       ),
       themeMode: ThemeMode.system,
-      home: const _BootFlow(),
+          home: const _BootFlow(),
+      ),
     );
   }
 }
