@@ -48,39 +48,41 @@ jobs:
       # ---------- 阶段A：本地化+主题+诊断 ----------
       - name: Build tidy-ui
         working-directory: app
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           sed -i 's/applicationId = "com.tidy.app"/applicationId = "com.tidy.ui"/' android/app/build.gradle.kts
           sed -i 's/android:label="[^"]*"/android:label="Tidy UI"/' android/app/src/main/AndroidManifest.xml
           flutter build apk --release --target-platform android-arm64 -t lib/bisect/ui.dart
           cp build/app/outputs/flutter-apk/app-release.apk ../out/tidy-ui.apk
+          gh release upload bisect-4 ../out/tidy-ui.apk --clobber --repo "$GITHUB_REPOSITORY"
 
       # ---------- 阶段B1：+加载页（含 logo） ----------
       - name: Build tidy-logo
         working-directory: app
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           sed -i 's/applicationId = "com.tidy.ui"/applicationId = "com.tidy.logo"/' android/app/build.gradle.kts
           sed -i 's/android:label="[^"]*"/android:label="Tidy Logo"/' android/app/src/main/AndroidManifest.xml
           flutter build apk --release --target-platform android-arm64 -t lib/bisect/load_logo.dart
           cp build/app/outputs/flutter-apk/app-release.apk ../out/tidy-logo.apk
+          gh release upload bisect-4 ../out/tidy-logo.apk --clobber --repo "$GITHUB_REPOSITORY"
 
       # ---------- 阶段B2：+加载页（无 logo） ----------
       - name: Build tidy-spin
         working-directory: app
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           sed -i 's/applicationId = "com.tidy.logo"/applicationId = "com.tidy.spin"/' android/app/build.gradle.kts
           sed -i 's/android:label="[^"]*"/android:label="Tidy Spin"/' android/app/src/main/AndroidManifest.xml
           flutter build apk --release --target-platform android-arm64 -t lib/bisect/load_spin.dart
           cp build/app/outputs/flutter-apk/app-release.apk ../out/tidy-spin.apk
+          gh release upload bisect-4 ../out/tidy-spin.apk --clobber --repo "$GITHUB_REPOSITORY"
 
-      - name: Upload to bisect-4 Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          shopt -s nullglob
-          for f in out/*.apk; do
-            gh release upload bisect-4 "$f" --clobber --repo "$GITHUB_REPOSITORY"
-          done
-          echo "uploaded:"; ls -la out/
+      - name: List outputs
+        run: ls -la out/
