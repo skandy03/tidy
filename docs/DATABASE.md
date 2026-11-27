@@ -1,0 +1,186 @@
+# tidy 数据库说明
+
+后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，共 **11 张表**：`users`（服务端新增）+ 10 张业务表（从 NestBack Drift schema v17 翻译；NestBack 的 AiProviders/AiModels 两张表留在客户端，不上服务端）。
+
+## 连接与 PRAGMA 配置
+
+见 `server/app/database.py`：
+
+- 数据库文件：`<TIDY_DATA_DIR>/tidy.db`（容器内 `TIDY_DATA_DIR=/app/data`）。
+- 每个新连接执行三条 PRAGMA：
+  - `journal_mode=WAL` —— 读写并发友好，适合单 NAS 多端场景；
+  - `foreign_keys=ON` —— SQLite 默认关闭外键，这里显式打开；
+  - `busy_timeout=5000` —— 写锁等待 5 秒，缓解并发写冲突。
+- 引擎参数 `check_same_thread=False`（FastAPI 线程池下多线程复用连接）。
+- 会话 `autocommit=False, autoflush=False`。
+
+## 数据目录结构
+
+```
+<TIDY_DATA_DIR>/            # Docker 内默认 /app/data（挂载 NAS 卷）
+├── tidy.db                 # SQLite 主库
+├── tidy.db-wal / .db-shm   # WAL 伴生文件（运行时存在）
+├── tidy.db.pre-vN-<时间戳>.bak   # 迁移前自动备份（保留最近 3 份）
+├── .secret_key             # JWT 签名密钥（容器首启生成，chmod 600）
+├── images/                 # 原图 <uuid>.jpg（客户端压缩后上传，服务端再转存 JPEG q88）
+├── medium/                 # 1080px WebP q75 详情图 <uuid>_m.webp
+└── thumbs/                 # 200px WebP q70 缩略图 <uuid>_t.webp
+```
+
+整个目录即全量数据：拷目录 = 完整备份。
+
+## 表结构总览
+
+所有表主键均为 `String(36)` 的 UUID（TEXT 存储），时间字段为 naive UTC datetime（ISO8601 输出）。多数业务表预留 `owner_id`（nullable），V1 单管理员不过滤，为多用户协作预留。
+
+### 1. users（用户，服务端新增）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| id | String(36) PK | uuid |
+| username | String(50) unique, index | 登录名，唯一 |
+| email | String(255) unique, nullable | 可选 |
+| hashed_password | String(255) | bcrypt 哈希 |
+| nickname | String(50) nullable | 昵称，注册缺省取 username |
+| created_at | datetime | |
+
+无外键。首用户注册制在应用层实现（users 表 count > 0 时关闭注册）。
+
+### 2. houses（家庭）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| id | PK | |
+| name | String(100) | |
+| is_default | Boolean | 默认家庭标记（全局互斥由应用层维护） |
+| owner_id / created_at / updated_at | | updated_at 由 onupdate 自动维护 |
+
+关系：`spaces` 一对多，`cascade="all, delete-orphan"` + `passive_deletes=True`。
+
+### 3. spaces（空间，树形）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| id | PK | |
+| house_id | **FK → houses.id, ondelete CASCADE** | |
+| name | String(100) | |
+| icon | String(50) nullable | |
+| image_file | String(200) nullable | 服务端图片文件名（NestBack: imagePath） |
+| parent_id | String(36) nullable | 顶级（房间）为 NULL；**无外键约束**，树逻辑在应用层（防成环校验、后代级联删除均由路由代码实现） |
+| type | String(20) | room / container / sub_container / pending / trash / recycle；后三类为特殊空间，应用层禁删禁改类型 |
+| position | String(200) nullable | |
+| default_category_id | String(36) nullable | |
+| owner_id / created_at / updated_at | | |
+
+索引：`idx_spaces_house(house_id)`、`idx_spaces_parent(parent_id)`。
+
+### 4. items（物品，核心表）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| id | PK | 客户端可自带 uuid 创建 |
+| house_id | String(36)（**无外键**） | 应用层不校验存在性 |
+| space_id | String(36)（**无外键**） | 物品直接挂在空间上 |
+| name | String(200) | |
+| quantity | Integer, 默认 1 | 原子增减由服务端事务保证 |
+| unit | String(20), 默认 "个" | |
+| price | Float nullable | |
+| production_date / expire_date / opened_date / purchase_date | datetime nullable | |
+| shelf_life | Integer nullable | 天 |
+| category | String(100) nullable | 冗余名称字符串（删分类时保留） |
+| category_id / subcategory_id | String(36) nullable | 无外键；删分类时置 null |
+| tags | Text nullable | **逗号拼接冗余串**（对齐客户端逻辑），非关联表 |
+| image_file | String(200) nullable | 三档图片共用同一个 uuid stem |
+| note / custom_attributes | Text nullable | custom_attributes 沿用 NestBack（复用存 'warranty' 标记） |
+| barcode / brand / color / storage_method | String nullable | |
+| min_stock | Integer nullable | |
+| warranty_months | Integer nullable | |
+| creator_id | String(36) | 非空，缺省取当前用户 |
+| modifier_id | String(36) nullable | 每次更新自动记 |
+| owner_id / created_at / updated_at | | |
+
+索引：`idx_items_house(house_id)`、`idx_items_space(space_id)`。
+关系：`attributes`（ItemAttribute）一对多，`cascade="all, delete-orphan"`。
+
+### 5. categories（分类）
+
+| 字段 | 说明 |
+| --- | --- |
+| id PK | |
+| house_id String(36) nullable | v17：仅记录，不隔离 |
+| name String(100) **unique** | v17：全局唯一 |
+| icon / sort_order / owner_id / created_at | |
+
+### 6. subcategories（二级分类）
+
+| 字段 | 说明 |
+| --- | --- |
+| id PK | |
+| category_id String(36) | 无外键，应用层维护 |
+| name String(100) | 唯一约束 `uq_subcategory_cat_name(category_id, name)` |
+| sort_order / owner_id / created_at | |
+
+### 7. tags（标签）
+
+`name String(100) unique`（v17 全局唯一），其余同 categories 模式（sort_order / owner_id / created_at）。
+
+### 8. attributes（自定义属性定义）
+
+| 字段 | 说明 |
+| --- | --- |
+| id PK | |
+| name String(100) unique | 全局唯一 |
+| type String(20) | text / number / date / select 等 |
+| hint String(200) nullable | |
+| options Text nullable | JSON 数组字符串 |
+| required Boolean 默认 False | |
+| sort_order / owner_id / created_at / updated_at | |
+
+### 9. category_attributes（分类-属性绑定）
+
+复合主键 `(category_id, attribute_id)` + `sort_order`。无外键约束；解绑/级联由应用层处理（删分类或删属性时同步清绑定）。
+
+### 10. item_attributes（物品-属性值）
+
+| 字段 | 说明 |
+| --- | --- |
+| item_id | **FK → items.id, ondelete CASCADE**，复合主键之一 |
+| attribute_id | String(36)，复合主键之一，无外键 |
+| value | Text nullable |
+
+### 11. app_notifications（应用通知）
+
+| 字段 | 说明 |
+| --- | --- |
+| id PK | |
+| title String(200) / body Text | |
+| type String(20) 默认 "expire" | |
+| item_id String(36) nullable | **无外键**（对齐原设计） |
+| is_read Boolean 默认 False | 已读状态多端一致（上服务端的原因） |
+| owner_id / created_at | |
+
+## 外键与级联汇总
+
+| 外键 | ondelete | 备注 |
+| --- | --- | --- |
+| spaces.house_id → houses.id | CASCADE | 删家庭级联删空间（DB 级） |
+| item_attributes.item_id → items.id | CASCADE | 删物品级联删属性值（DB 级） |
+
+其余关联（items↔house/space、categories↔subcategories、绑定表等）**没有数据库级外键**，一致性全部由路由层代码维护（先查后改、批量置 null、级联 delete 语句等）。`PRAGMA foreign_keys=ON` 只影响上述两条真实外键。
+
+## 迁移机制
+
+见 `server/app/migrations.py`，启动时（FastAPI lifespan）自动执行：
+
+1. `Base.metadata.create_all` —— 新库直接建全部表；旧库只补缺的表（create_all 幂等）。
+2. 读 `PRAGMA user_version` 与代码内 `SCHEMA_VERSION`（当前为 **1**）比较：
+   - 新库（user_version=0 且为空）：建表后直接写 `user_version = SCHEMA_VERSION`；
+   - 旧库且版本落后：**先自动备份** `tidy.db.pre-vN-<时间戳>.bak`（保留最近 3 份，旧的删除），再按版本号顺序执行 `_migrations()` 中注册的迁移函数（当前 v1 无额外步骤，仅为骨架），最后写 user_version。
+3. 迁移日志以 `[migrate]` 前缀打印到 stdout，`docker logs tidy | grep migrate` 可查。
+
+## 与 NestBack 客户端 schema 的差异
+
+- 主键保持 TEXT uuid（客户端生成，服务端沿用），`POST /api/items` 允许客户端自带 id。
+- `imagePath` → `image_file`（存服务端文件名，原图 `<uuid>.jpg`）。
+- 分类/标签/属性由 NestBack v17 的语义延续：全局共享、name 唯一，不再按 house 隔离。
+- 新增 `users` 表与各业务表 `owner_id` 预留列。

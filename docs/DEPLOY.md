@@ -1,0 +1,152 @@
+# tidy 部署指南
+
+tidy 后端是单个 Docker 容器（镜像 `ghcr.io/skandy03/tidy:latest`，多架构 **amd64 + arm64**），数据全部落在挂载的数据卷里，无其他外部依赖。
+
+## 前置条件
+
+- 已安装 Docker 的 NAS / 服务器（群晖 Container Manager、威联通 Container Station、飞牛、裸 Docker 均可）。
+- 确认 NAS CPU 架构：镜像提供 amd64 与 arm64 两个平台（`docker pull` 会自动匹配）。
+- 一个用于存数据的宿主机目录（下文以 `/volume1/docker/tidy` 为例，请按你的 NAS 实际路径替换）。
+
+## 一条命令部署（docker run）
+
+```bash
+docker run -d \
+  --name tidy \
+  --restart unless-stopped \
+  -p 8630:8000 \
+  -v /volume1/docker/tidy:/app/data \
+  ghcr.io/skandy03/tidy:latest
+```
+
+要点：
+
+- `-v` 必须用**绝对路径**，且挂载到容器内 **`/app/data`**（镜像内 `TIDY_DATA_DIR=/app/data`；`docker-compose.yml` 同样挂 `/app/data`）。不要挂到 `/data` 等其他路径，否则容器实际写在 `/app/data`（未挂载），数据不落盘。
+- 端口 `8630:8000`：8630 是有意避开同机另一个应用（8620）的约定端口，冒号左侧可自行修改。
+- `--restart unless-stopped`：NAS 重启后自动拉起。
+
+启动验证：
+
+```bash
+docker logs -f tidy        # 看到 [migrate] 字样即建库完成
+docker ps                  # STATUS 应显示 (healthy)
+curl http://<NAS_IP>:8630/api/health   # 返回 {"status":"ok"}
+```
+
+容器内置 HEALTHCHECK：每 30s 访问一次 `/api/health`，超时 5s，启动宽限期 15s，失败 3 次标记 unhealthy。
+
+## docker-compose 部署
+
+```yaml
+services:
+  tidy:
+    image: ghcr.io/skandy03/tidy:latest   # 本地构建时改为 build: .
+    container_name: tidy
+    restart: unless-stopped
+    ports:
+      - "8630:8000"
+    environment:
+      - TZ=Asia/Shanghai
+      # SECRET_KEY 不用传：首启自动生成并持久化到数据卷 .secret_key
+      - TIDY_DATA_DIR=/app/data
+    volumes:
+      - /volume1/docker/tidy:/app/data   # 生产用绝对路径！
+```
+
+注意点：
+
+- **不要写 `version:`** 字段（新版 compose 已废弃并告警）。
+- 卷路径写相对路径 `./data` 时，挂载点会落到 compose 文件所在目录的子目录，容易误以为数据丢了——务必用绝对路径。
+- 可选环境变量：
+  - `SECRET_KEY`：自定义 JWT 签名密钥（不填则首启自动生成 64 位 hex 并写入 `/app/data/.secret_key`，重启不失效）。
+  - `TIDY_DATA_DIR`：容器内数据目录，默认 `/app/data`，一般不用改。
+  - `TZ`：容器时区，默认 `Asia/Shanghai`。
+
+## 首次使用（注册首个用户）
+
+1. 手机安装 App（GitHub Actions → build-apk 工作流 → Artifacts 下载 APK）。
+2. App 设置页填服务器地址：局域网 `http://<NAS_IP>:8630`。
+3. 注册账号：**首个注册的用户即管理员**。用户名 2~50 字符、密码至少 6 位。
+4. 登录使用（JWT 有效期 30 天，过期后重新登录即可）。
+
+**首用户注册制规则**：`users` 表为空时注册接口才放行；一旦有用户，`POST /api/auth/register` 一律返回 403"系统已初始化，注册已关闭"。家庭自用模型下如需再加账号，需在服务器侧处理（清空 users 表或直接操作数据库），多用户邀请制在 Roadmap。
+
+## 远程访问（内网穿透/安全建议）
+
+**不要把 8630 端口直接暴露到公网。** 原因：
+
+- 服务端无 HTTPS，JWT 与密码以 HTTP 明文传输，公网链路可被窃听；
+- 登录接口无防爆破限流；
+- CORS 为局域网场景全开（`allow_origins=["*"]`）。
+
+推荐两种方案：
+
+1. **Tailscale（最简单，推荐）**：NAS 与手机都装 Tailscale 登录同一账号，App 里服务器地址填 Tailscale IP（`http://100.x.x.x:8630`）。全链路 WireGuard 加密、零配置证书、不改路由器。
+2. **HTTPS 反向代理**：Nginx Proxy Manager / 群晖反向代理等挂上证书，App 地址填 `https://` 域名。注意反代需要支持 ≥10MB 的图片上传体（调大 `client_max_body_size` 类配置）。
+
+## 备份与恢复
+
+`/app/data`（即宿主机数据目录）就是全量数据：
+
+```
+tidy.db                  # SQLite 主库（WAL 模式，伴生 .db-wal/.db-shm）
+tidy.db.pre-vN-*.bak     # 程序迁移前自动备份（保留最近 3 份）
+.secret_key              # JWT 密钥（丢了则全员需重新登录）
+images/ medium/ thumbs/  # 三档图片
+```
+
+**备份（推荐停容器后整体打包）**：
+
+```bash
+docker stop tidy
+tar czf tidy-backup-$(date +%F).tar.gz /volume1/docker/tidy
+docker start tidy
+```
+
+运行中直接拷 SQLite 文件有损坏风险。若必须不停机热备，用 SQLite 在线备份而不是直接 cp：
+
+```bash
+docker exec tidy python -c \
+  "import sqlite3,shutil; sqlite3.connect('/app/data/tidy.db').backup(shutil.copystat and __import__('tempfile').NamedTemporaryFile(delete=False).name)" \
+  # 或更直接：sqlite3 /app/data/tidy.db ".backup '/app/data/backup.db'"（容器内无 sqlite3 CLI 时用上一条 python 方式）
+```
+
+**恢复**：解压回原目录 → `docker start tidy`。迁移到新 NAS = 拷贝整个目录 + 重新 `docker run`，无需任何额外步骤。
+
+**自动备份说明**：程序在每次数据库版本迁移（schema 升级）前自动生成 `tidy.db.pre-v<N>-<时间戳>.bak`，自动保留最近 3 份。这是迁移兜底，**不能替代**你自己的定期备份（它只在迁移时产生，不含图片）。
+
+## 镜像更新
+
+```bash
+docker pull ghcr.io/skandy03/tidy:latest
+docker rm -f tidy
+# 然后用原来的 docker run / docker compose up -d 重建容器
+docker compose up -d   # compose 用户
+```
+
+数据在卷里，删容器不丢数据。新版本若包含数据库结构变更，启动日志会看到 `[migrate]` 记录（迁移前自动 .bak）。
+
+### GHCR 镜像拉取说明
+
+tidy 的 GitHub 仓库是私有的，其 GHCR 包默认**继承私有**，匿名拉取会 403。两种解法任选：
+
+1. **包改公开（推荐，NAS 免登录）**：GitHub → 个人头像 → Packages → `tidy` → Package settings → Change visibility → Public。仓库本身可保持私有。
+2. **登录拉取**：GitHub → Settings → Developer settings → Personal access tokens（勾选 `read:packages`）→ NAS 上：
+
+   ```bash
+   docker login ghcr.io -u <GitHub用户名>
+   # 密码输入 PAT
+   docker pull ghcr.io/skandy03/tidy:latest
+   ```
+
+国内网络拉不动 ghcr 的备选：找一台能拉的机器 `docker pull` 后 `docker save -o tidy.tar ghcr.io/skandy03/tidy:latest`，拷到 NAS `docker load -i tidy.tar`。
+
+## 常见问题排查
+
+| 现象 | 排查 |
+| --- | --- |
+| `docker ps` 显示 unhealthy | `docker logs tidy` 看异常；确认 `/api/health` 能通 |
+| App 连不上 | 确认地址含端口、手机与 NAS 同网段（或 Tailscale 已连）；`curl http://<NAS_IP>:8630/api/health` 验证 |
+| 注册返回 403 | 已有用户（首用户注册制），属预期行为 |
+| 重启后全员被踢下线 | `.secret_key` 丢失或 `SECRET_KEY` 环境变量变了；检查数据卷挂载是否正确 |
+| 图片上传 413 | 超过 10MB 上限；经反代时还需调反代的请求体限制 |

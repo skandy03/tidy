@@ -1,0 +1,128 @@
+# tidy 架构总览
+
+tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 + 图片三档目录）全部存在用户自己的服务器上，手机只保留可控上限的缓存。客户端改造自开源项目 NestBack（数据从本地 Drift/SQLite 改为 REST API 访问远端）。
+
+## 分层架构
+
+```
+┌──────────────────────────┐
+│  Flutter App (app/)      │  改造自 NestBack (MIT/AGPL 上游，见 THIRD_PARTY_NOTICES.md)
+│  pages / providers /     │  UI + 状态 + 本地通知 + AI Key（存手机本地）
+│  api/ (REST 封装)        │  图片：image_picker → FlutterImageCompress 压缩后上传
+└───────────┬──────────────┘
+            │ REST (JSON)  Authorization: Bearer <JWT>
+            │ CachedNetworkImage 带 httpHeaders 拉缩略图/详情图
+            ▼
+┌──────────────────────────────────────────────────┐
+│  FastAPI server (server/app/)  Docker, uvicorn 1 worker, 端口 8000
+│                                                  │
+│  main.py ── CORS 全开(局域网取舍) ── lifespan     │
+│     │                                            │
+│  routers/（auth/houses/spaces/items/categories/  │
+│  tags/attributes/notifications/images/export）   │  ← 校验、权限、业务语义
+│     │                                            │
+│  schemas.py（Pydantic 请求/响应）                 │
+│     │                                            │
+│  deps.py（get_db 会话 / get_current_user JWT）   │
+│     │                                            │
+│  models.py（SQLAlchemy 2.0 ORM，11 张表）        │
+│  migrations.py（create_all + user_version 迁移） │
+│  auth.py（bcrypt + PyJWT HS256）                 │
+│  images_utils.py（文件名安全 / 三档清理）         │
+└───────────┬──────────────────────────────────────┘
+            │ SQLAlchemy Engine (WAL / busy_timeout=5000 / foreign_keys=ON)
+            ▼
+┌──────────────────────┐   ┌────────────────────────────────┐
+│  SQLite tidy.db      │   │  文件系统（同一 /data 卷）      │
+│  11 张表             │   │  images/<uuid>.jpg  原图       │
+└──────────────────────┘   │  medium/<uuid>_m.webp 1080px   │
+                           │  thumbs/<uuid>_t.webp 200px    │
+                           │  .secret_key  JWT 密钥         │
+                           └────────────────────────────────┘
+```
+
+mermaid 版：
+
+```mermaid
+flowchart LR
+    A[Flutter App\nNestBack UI 改造] -->|REST + JWT| B[FastAPI routers]
+    B --> C[SQLAlchemy 2.0 ORM]
+    C --> D[(SQLite tidy.db\nWAL)]
+    B --> E[images_utils / Pillow]
+    E --> F[images/ medium/ thumbs/\n三档图片文件]
+    B --> G[auth.py\nbcrypt + PyJWT]
+    G --> D
+```
+
+## 图片处理管线
+
+```
+手机拍照/选图 (image_picker)
+  → FlutterImageCompress 客户端压缩（JPEG；物品图 1200px q70，空间图 800px q70）
+  → POST /api/images/upload (multipart, ≤10MB)
+  → 服务端 Pillow:
+      1. ImageOps.exif_transpose(img)   # 方向兜底，防 90° 裂图
+      2. img.convert("RGB")             # 透明通道丢弃
+      3. 原图落盘 images/<uuid>.jpg (JPEG q88)
+      4. thumbnail LANCZOS 1080px → medium/<uuid>_m.webp (q75, method=4)
+      5. thumbnail LANCZOS 200px  → thumbs/<uuid>_t.webp (q70, method=4)
+  → 返回三档文件名，客户端把 original 文件名存入 item/space 的 image_file
+  → 列表页加载 thumbs/、详情页加载 medium/（CachedNetworkImage + Bearer 头，走 flutter_cache_manager 本地缓存）
+```
+
+文件名由**服务端 uuid4 生成**；读取接口校验文件名不含路径成分（`/`、`\`、`..`），防目录穿越。
+
+## 关键设计决策
+
+**为什么图片存文件系统而不是数据库**
+SQLite 单文件存 BLOB 会让库体积暴涨、备份变慢、WAL 压力大；文件系统天然支持按目录备份/同步（NAS 常见手段），且三档尺寸各自独立落盘，客户端按场景只拉小图。代价是 DB 与文件的一致性需要应用层维护（见下条），Roadmap 中的孤儿图片 GC 即为此兜底。
+
+**uuid 文件名与客户端缓存的关系**
+服务端 uuid4 命名 + 内容永不变更（同图永远同名）：Flutter `CachedNetworkImage`/`flutter_cache_manager` 以 URL 为缓存键，URL 稳定意味着缓存命中率最大化，且不会出现"同名新内容"的缓存脏读。换图 = 换文件名（新 uuid），旧文件在物理删除时按引用计数清理。
+
+**软删除 + 引用计数**
+- `DELETE /api/items/{id}` 默认把物品移入回收站空间（数据零丢失，用户可反悔）；`?permanent=true` 才物理删。
+- 物理删时对 `image_file` 做引用计数：**复制/拆分物品会共享同一个图片文件**，只有当没有其他物品引用该文件时才删除三档文件。
+- 删空间：物品移入回收站而不是删物品；删家庭才是真正的级联物理删（spaces 级联 + items 全删 + 图片清理）。
+
+**原子数量接口**
+`POST /api/items/{id}/quantity` 把"数量加减"放在服务端单事务内做，而不是客户端读-改-写。多端并发（两台手机同时 +1/-1）不会丢失更新。减到 0 的业务语义（移入垃圾桶、重置为 1）也集中在服务端，保证所有端行为一致。
+
+**首用户注册制**
+家庭自用模型：`users` 表为空时开放注册，第一个注册的用户即管理员；之后注册接口一律 403。避免公网/NAS 场景下被陌生人注册出垃圾账号。多用户协作（邀请制）在 Roadmap。
+
+**SECRET_KEY 持久化**
+JWT 用 HS256 签名，密钥若每次启动随机生成，容器一重启所有端 token 全部失效（全家被踢下线）。因此 docker-entrypoint.sh 首启生成 `secrets.token_hex(32)` 写入数据卷 `.secret_key`（chmod 600），之后每次启动读取复用；也可用环境变量 `SECRET_KEY` 显式指定。密钥变更 = 全员重新登录。
+
+**单 worker uvicorn**
+SQLite 单写者模型，`--workers 1` + WAL + busy_timeout 足够家庭规模并发，避免多进程写锁竞争。
+
+## 与上游 NestBack 的差异
+
+NestBack（本地版）架构 → tidy（自托管版）改造：
+
+| 维度 | NestBack 上游 | tidy |
+| --- | --- | --- |
+| 数据存储 | Drift (SQLite) 存**手机本地** | REST API → FastAPI → SQLite 存 **NAS** |
+| 图片 | 本地文件 | 服务端三档存储（原图/1080px/200px），带鉴权拉取 |
+| 用户体系 | 无 | JWT 30 天 + bcrypt + 首用户注册制 |
+| 数量增减 | 客户端本地操作 | 服务端原子接口，减 0 自动进垃圾桶 |
+| 分类/标签/属性 | 按 house 或全局（v17 语义） | 服务端全局唯一，多端共享 |
+| 通知 | 本地通知 + 本地记录 | 本地触发 + 服务端 app_notifications（多端已读一致） |
+| AI 配置 | 本地 | 仍存手机本地（Key 不上传），服务端 AI 配置在 Roadmap |
+| 数据迁移/备份 | 手机本地 | /api/export、/api/import（幂等 + dry_run）、/data 单卷备份 |
+
+保留的 NestBack 兼容点：uuid 主键客户端生成；`items.tags` 逗号拼接冗余串；`custom_attributes` 复用存 warranty 标记；AiProviders/AiModels 两张表不上服务端。
+
+## 容器与部署拓扑
+
+```
+宿主 NAS (amd64/arm64)
+└── Docker 容器 tidy（python:3.12-slim）
+    ├── ENTRYPOINT docker-entrypoint.sh   # SECRET_KEY 首启生成 → exec uvicorn
+    ├── HEALTHCHECK → http://127.0.0.1:8000/api/health (30s/5s/15s/3)
+    ├── 监听 8000 → 宿主映射 8630（避开同机 8620 的 shounabao）
+    └── 卷挂载 /app/data ←→ NAS 绝对路径目录（全量数据）
+```
+
+镜像 `ghcr.io/skandy03/tidy:latest`（多架构 amd64+arm64）。部署细节见 `docs/DEPLOY.md`。

@@ -1,5 +1,5 @@
 #!/bin/sh
-# tidy 容器入口：SECRET_KEY 首启自动生成并持久化到 /data/.secret_key
+# tidy 容器入口：SECRET_KEY 首启自动生成并持久化到数据目录 .secret_key
 # （存盘而不是每次随机，否则一重启所有人被踢下线）
 set -e
 

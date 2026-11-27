@@ -1,0 +1,139 @@
+# tidy
+
+家庭收纳管理应用：Flutter 客户端 + 自托管 NAS 后端。数据（数据库 + 图片）全部存在你自己的 NAS/Docker 服务器上，手机端只保留可控上限的缩略图缓存，换机、卸载、多设备都不丢数据。
+
+> 基于 [wxnan/NestBack](https://github.com/wxnan/NestBack)（AGPL-3.0）改造：复用其 Flutter UI 与业务逻辑，把"数据存手机本地（Drift/SQLite）"改造为"数据存自托管后端（FastAPI + SQLite + Docker）"。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+## 功能特性
+
+- 🏠 **房子 / 空间 / 物品三级收纳结构**：空间支持嵌套层级，删空间时物品自动进回收站
+- 📷 **图片三档存储**：原图（客户端压缩至约 1200px/质量 70 后上传）+ 1080px WebP 详情图 + 200px WebP 缩略图；手机列表页只用 ~15KB 缩略图，流量与缓存都可控
+- 🔢 **数量原子增减**：服务端事务处理，多端并发不丢更新；数量减到 0 自动移入垃圾桶
+- ♻️ **回收站 / 软删除**：删除先进回收站，物理删除时按引用计数清理图片文件
+- 🏷️ **分类 / 标签 / 自定义属性**：属性可绑定分类，物品支持自定义属性键值
+- 🔔 **通知提醒**（保质期等，由手机本地通知触发）
+- 🤖 **AI 识图 / AI 助手**（沿用 NestBack，Key 存手机本地）
+- 📦 **一键导出 / 导入**：JSON 全量 + 图片 zip，导入支持 dry_run 预览与幂等去重
+- 🔐 **登录鉴权**：JWT（30 天）+ bcrypt；首用户注册制——users 表为空时开放注册，之后的账号需在服务器侧处理（家庭自用模型）
+
+## 快速部署（NAS 一条命令）
+
+```bash
+docker run -d \
+  --name tidy \
+  --restart unless-stopped \
+  -p 8630:8000 \
+  -v /volume1/docker/tidy:/app/data \
+  ghcr.io/skandy03/tidy:latest
+```
+
+- `-v` 请用**绝对路径**（不要 `./data`，compose 相对路径挂载点是宿主机 compose 文件目录，容易踩坑）
+- 端口 `8630` 是有意避开同机部署的 shounabao（8620），可自行修改冒号左侧
+- 启动后 `docker logs -f tidy` 看到 `migrate` 字样即完成建库；`docker ps` 显示 `healthy` 即就绪
+- 浏览器打开 `http://<NAS_IP>:8630/api/health` 返回 `{"status":"ok"}` 即部署成功
+
+首个用户：安装 App → 设置页填 `http://<NAS_IP>:8630` → 注册（首个注册的用户即管理员）→ 登录使用。
+
+### docker-compose
+
+```yaml
+services:
+  tidy:
+    image: ghcr.io/skandy03/tidy:latest
+    container_name: tidy
+    restart: unless-stopped
+    ports:
+      - "8630:8000"
+    volumes:
+      - /volume1/docker/tidy:/app/data
+    # environment:
+    #   SECRET_KEY: 自定义密钥（不填则首启自动生成并持久化到 /app/data/.secret_key）
+```
+
+注意：compose 文件**不要写 `version:`**（新版 compose 已废弃该字段并告警）。
+
+### GHCR 镜像拉取说明
+
+tidy 是私有仓库，其 GHCR 包默认**私有**。NAS 拉取两种方式任选：
+
+1. **登录拉取**：GitHub → Settings → Developer settings → Personal access tokens（勾 `read:packages`）→ NAS 上 `docker login ghcr.io -u <GitHub用户名>` 后正常 pull
+2. **包改公开**：GitHub → 你的头像 → Packages → `tidy` → Package settings → Change visibility → Public（仓库本身仍可保持私有）
+
+国内网络拉不动 ghcr 的备选：本地能拉的机器 `docker pull` 后 `docker save -o tidy.tar ghcr.io/skandy03/tidy:latest`，拷到 NAS `docker load -i tidy.tar`。
+
+## 远程访问（安全建议）
+
+**不要把 8630 端口直接暴露到公网**：JWT 走 HTTP 明文传输，且无防爆破限流。推荐：
+
+- **Tailscale**（最简单）：NAS 与手机都装 Tailscale，App 里服务器地址填 Tailscale IP（`http://100.x.x.x:8630`），全链路 WireGuard 加密，零配置证书
+- 或 NAS 反向代理（Nginx Proxy Manager / 群晖反向代理）上 HTTPS 证书，App 地址填 `https://` 域名
+
+## 备份与恢复
+
+`/app/data`（宿主机数据目录挂载点）即全量数据：`tidy.db`（SQLite WAL）+ 三档图片目录 + `.secret_key`。**拷贝整个目录 = 完整备份**。
+
+- **备份**：建议先 `docker stop tidy` 再打包（运行中直接拷 SQLite 有损坏风险；程序自身也会在每次迁移前自动生成 `.bak`，保留 3 份）：
+  ```bash
+  docker stop tidy && tar czf tidy-backup-$(date +%F).tar.gz /volume1/docker/tidy && docker start tidy
+  ```
+- **恢复**：解压到原目录 → `docker start tidy`。迁移到新 NAS 只需目录 + 重新 `docker run`。
+
+更细的备份/恢复操作见 [docs/DEPLOY.md](docs/DEPLOY.md)。
+
+## 手机 App 安装
+
+本仓库 CI 自动构建 APK（GitHub Actions → build-apk 工作流 → Artifacts 下载）：
+
+- **日常使用**：手动触发 workflow（`workflow_dispatch`）构建 **release** 版（arm64 约 30~40MB，自动落 debug 签名，自用可直装）
+- **开发调试**：每次 push 自动构建 **debug** 版（体积大，仅调试用）
+
+## 文档
+
+| 文档 | 内容 |
+| --- | --- |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | 部署详解（compose 坑、镜像拉取、Tailscale、备份恢复） |
+| [docs/API.md](docs/API.md) | REST API 参考 |
+| [docs/DATABASE.md](docs/DATABASE.md) | 数据库表结构与数据目录布局 |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构设计与改造决策 |
+
+### 🤖 AI 部署助手提示词
+
+把下面这段连同你的实际情况（NAS 型号/系统、是否装过 Docker）发给任意 AI，即可获得手把手部署引导：
+
+```
+我在家用 NAS 上自托管了一个叫 tidy 的家庭收纳应用，后端是单个 Docker 容器
+（镜像 ghcr.io/skandy03/tidy:latest，多架构 amd64/arm64），
+容器内监听 8000，数据全部存在容器 /app/data 目录（SQLite 库 tidy.db + 三档图片目录 + .secret_key），
+推荐宿主端口映射 8630:8000，数据卷必须用绝对路径挂载到 /app/data。
+首次启动自动建库并生成 SECRET_KEY 持久化到 /app/data/.secret_key（重启不掉登录）。
+健康检查：GET /api/health 返回 {"status":"ok"}；docker ps 应显示 healthy。
+手机 App 从 GitHub 仓库 Actions 的 Artifacts 下载 APK 安装，App 内填服务器地址
+（局域网 http://IP:8630 或 Tailscale IP），首用户注册制（第一个注册的用户即管理员）。
+备份方式：停容器后打包整个数据目录；恢复即解压回原目录再启动。
+请根据我的 NAS 系统给出完整部署步骤，并帮我检查数据卷路径、端口占用和远程访问方案。
+```
+
+## 项目结构
+
+```
+tidy/
+├── app/                 # Flutter 客户端（基于 NestBack 改造，REST API 数据源）
+├── server/              # FastAPI + SQLAlchemy + SQLite 后端
+│   ├── app/             #   main / models / schemas / auth / routers / migrations
+│   └── tests/           #   pytest 全链路冒烟
+├── Dockerfile           # python:3.12-slim，HEALTHCHECK，单 worker
+├── docker-compose.yml
+└── .github/workflows/   # build-image（GHCR 多架构+冒烟）/ build-apk（Flutter 云端构建）
+```
+
+## Roadmap
+
+- [ ] 家庭共享协作（成员邀请 + 视图/编辑权限）
+- [ ] 空间/物品唯一码 + 扫码直达、二维码标签打印（A4 分页 + 标签机）
+- [ ] 服务端 AI 配置（家庭公用 Key，个人 Key 本地覆盖优先）
+- [ ] 孤儿图片 GC 扫描（图片目录中无表引用文件的清理脚本）
+- [ ] 原图 EXIF 隐私剥离选项
+
+## 许可证
+
+[AGPL-3.0](LICENSE)（因客户端基于 AGPL-3.0 的 NestBack 修改）。自用不分发不触发开源义务；如分发或对外提供网络服务，需按 AGPL-3.0 开源。第三方组件声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
