@@ -284,7 +284,7 @@ class _ImportExportPageState extends State<ImportExportPage> {
         return;
     }
 
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: allowedExtensions,
     );

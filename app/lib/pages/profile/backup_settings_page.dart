@@ -97,7 +97,7 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
   Future<void> _importSettings() async {
     setState(() => _isImportingSettings = true);
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final result = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['json'],
       );
