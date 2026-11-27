@@ -107,26 +107,13 @@ jobs:
           open('pubspec.yaml', 'w').write(s)
           b = open('android/app/build.gradle.kts').read()
           b = b.replace('com.tidy.hello', 'com.tidy.hello.fln')
-          # fln 要求开启 core library desugaring（同 tidy 主工程）
-          b = b.replace("""    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }""",
-"""    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-        isCoreLibraryDesugaringEnabled = true
-    }""")
-          b = b.replace("""flutter {
-    source = "../.."
-}""",
-"""flutter {
-    source = "../.."
-}
-
-dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
-}""")
+          # fln 要求开启 core library desugaring（同 tidy 主工程）；注意保持单行 \n 转义，避免破坏 YAML 块
+          co_old = "    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }"
+          co_new = "    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n        isCoreLibraryDesugaringEnabled = true\n    }"
+          b = b.replace(co_old, co_new)
+          fl_old = 'flutter {\n    source = "../.."\n}'
+          fl_new = 'flutter {\n    source = "../.."\n}\n\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")\n}'
+          b = b.replace(fl_old, fl_new)
           open('android/app/build.gradle.kts', 'w').write(b)
           m = open('android/app/src/main/AndroidManifest.xml').read().replace('Hello Bisect', 'Hello Notif')
           open('android/app/src/main/AndroidManifest.xml', 'w').write(m)
