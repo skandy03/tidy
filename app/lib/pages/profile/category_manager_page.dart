@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/attribute_provider.dart';
-import '../../models/models.dart';
+import '../../models/models.dart' as models;
 import 'category_edit_page.dart';
 
 class CategoryManagerPage extends StatefulWidget {
@@ -109,7 +109,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
     );
   }
 
-  Widget _buildCategoryCard(BuildContext context, CategoryProvider provider, Category category) {
+  Widget _buildCategoryCard(BuildContext context, CategoryProvider provider, models.Category category) {
     final isOther = category.name == '其他';
 
     return Card(
@@ -254,7 +254,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
     );
   }
 
-  void _showEditCategoryDialog(BuildContext context, CategoryProvider provider, Category category) {
+  void _showEditCategoryDialog(BuildContext context, CategoryProvider provider, models.Category category) {
     final controller = TextEditingController(text: category.name);
     String? errorText;
     showDialog(
@@ -312,7 +312,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
     );
   }
 
-  void _confirmDeleteCategory(BuildContext context, CategoryProvider provider, Category category) {
+  void _confirmDeleteCategory(BuildContext context, CategoryProvider provider, models.Category category) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -337,7 +337,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
     );
   }
 
-  void _showCategoryAttributesDialog(BuildContext context, Category category) {
+  void _showCategoryAttributesDialog(BuildContext context, models.Category category) {
     final attributeProvider = context.read<AttributeProvider>();
     final currentHouse = context.read<HouseProvider>().currentHouse;
     if (currentHouse == null) return;
@@ -346,7 +346,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) {
-          return FutureBuilder<List<Attribute>>(
+          return FutureBuilder<List<models.Attribute>>(
             future: attributeProvider.getAttributesForCategory(category.id),
             builder: (context, snapshot) {
               if (!snapshot.hasData) {

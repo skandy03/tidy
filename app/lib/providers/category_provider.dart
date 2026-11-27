@@ -2,22 +2,22 @@ import 'package:flutter/foundation.dart';
 import '../api/api_client.dart';
 import '../api/items_api.dart';
 import '../api/meta_api.dart';
-import '../models/models.dart';
+import '../models/models.dart' as models;
 
 class CategoryProvider extends ChangeNotifier {
   final ApiClient _api;
   late final MetaApi _metaApi;
   late final ItemsApi _itemsApi;
-  List<Category> _categories = [];
-  List<Subcategory> _subcategories = [];
+  List<models.Category> _categories = [];
+  List<models.Subcategory> _subcategories = [];
 
   CategoryProvider(this._api) {
     _metaApi = MetaApi(_api);
     _itemsApi = ItemsApi(_api);
   }
 
-  List<Category> get categories => _categories;
-  List<Subcategory> get subcategories => _subcategories;
+  List<models.Category> get categories => _categories;
+  List<models.Subcategory> get subcategories => _subcategories;
 
   Future<void> loadCategories() async {
     _categories = await _metaApi.listCategories();
@@ -181,7 +181,7 @@ class CategoryProvider extends ChangeNotifier {
     await _createDefaultAttributes(houseId, created.id, categoryType);
   }
 
-  Future<void> updateCategory(Category category, String newName, {String? newIcon}) async {
+  Future<void> updateCategory(models.Category category, String newName, {String? newIcon}) async {
     if (await isCategoryNameExists(newName, excludeId: category.id)) {
       return;
     }
@@ -194,7 +194,7 @@ class CategoryProvider extends ChangeNotifier {
     await loadCategories();
   }
 
-  Future<void> updateCategoryIcon(Category category, String? newIcon) async {
+  Future<void> updateCategoryIcon(models.Category category, String? newIcon) async {
     await _metaApi.updateCategory(
       category.id,
       name: category.name,
@@ -204,7 +204,7 @@ class CategoryProvider extends ChangeNotifier {
     await loadCategories();
   }
 
-  Future<void> deleteCategory(Category category) async {
+  Future<void> deleteCategory(models.Category category) async {
     // 服务端：删除二级分类、属性绑定，物品的 category_id/subcategory_id 置空（保留名称冗余）
     await _metaApi.deleteCategory(category.id);
     await loadCategories();
@@ -249,7 +249,7 @@ class CategoryProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<Subcategory> getSubcategoriesForCategory(String categoryId) {
+  List<models.Subcategory> getSubcategoriesForCategory(String categoryId) {
     return _subcategories.where((s) => s.categoryId == categoryId).toList();
   }
 
@@ -284,7 +284,7 @@ class CategoryProvider extends ChangeNotifier {
   }
 
   /// 服务端无二级分类更新接口：用 删除+重建 近似实现（id 会变化）
-  Future<void> updateSubcategory(Subcategory subcategory, String newName) async {
+  Future<void> updateSubcategory(models.Subcategory subcategory, String newName) async {
     if (await isSubcategoryNameExists(subcategory.categoryId, newName, excludeId: subcategory.id)) {
       return;
     }
@@ -297,7 +297,7 @@ class CategoryProvider extends ChangeNotifier {
     await loadSubcategories(subcategory.categoryId);
   }
 
-  Future<void> deleteSubcategory(Subcategory subcategory) async {
+  Future<void> deleteSubcategory(models.Subcategory subcategory) async {
     await _metaApi.deleteSubcategory(subcategory.id);
     await loadSubcategories(subcategory.categoryId);
   }

@@ -19,7 +19,7 @@ import '../../providers/tag_provider.dart';
 import '../../providers/attribute_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/ai_provider.dart';
-import '../../models/models.dart';
+import '../../models/models.dart' as models;
 import 'barcode_scanner_page.dart';
 import 'ai_vision_scan_page.dart';
 import 'ai_chat_page.dart';
@@ -74,7 +74,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     if (currentHouse != null) {
       final otherCategory = categoryProvider.categories.firstWhere(
         (c) => c.name == '其他',
-        orElse: () => Category(id: '', houseId: currentHouse.id, name: '其他', icon: null, sortOrder: 0, createdAt: DateTime.now()),
+        orElse: () => models.Category(id: '', houseId: currentHouse.id, name: '其他', icon: null, sortOrder: 0, createdAt: DateTime.now()),
       );
       setState(() {
         _selectedCategory = '其他';
@@ -113,7 +113,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     if (result.category != null && result.category!.isNotEmpty) {
       final matchedCategory = categoryProvider.categories.firstWhere(
         (c) => c.name == result.category,
-        orElse: () => Category(id: '', houseId: '', name: '', icon: null, sortOrder: 0, createdAt: DateTime.now()),
+        orElse: () => models.Category(id: '', houseId: '', name: '', icon: null, sortOrder: 0, createdAt: DateTime.now()),
       );
       if (matchedCategory.id.isNotEmpty) {
         setState(() {
@@ -127,7 +127,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     if (categoryId != null && categoryId.isNotEmpty) {
       final attributes = await attributeProvider.getAttributesForCategory(categoryId);
 
-      final attributeNameMap = <String, Attribute>{};
+      final attributeNameMap = <String, models.Attribute>{};
       for (final attr in attributes) {
         attributeNameMap[attr.name] = attr;
       }
@@ -227,7 +227,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     if (result.category.isNotEmpty) {
       final matchedCategory = categoryProvider.categories.firstWhere(
         (c) => c.name == result.category,
-        orElse: () => Category(
+        orElse: () => models.Category(
           id: '',
           houseId: '',
           name: '',
@@ -245,7 +245,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
         // 不属于现有分类，默认"其他"
         final otherCategory = categoryProvider.categories.firstWhere(
           (c) => c.name == '其他',
-          orElse: () => Category(
+          orElse: () => models.Category(
             id: '',
             houseId: '',
             name: '其他',
@@ -296,7 +296,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     final categoryId = _selectedCategoryId;
     if (categoryId != null && categoryId.isNotEmpty) {
       final attributes = await attributeProvider.getAttributesForCategory(categoryId);
-      final attributeNameMap = <String, Attribute>{};
+      final attributeNameMap = <String, models.Attribute>{};
       for (final attr in attributes) {
         attributeNameMap[attr.name] = attr;
       }
@@ -382,7 +382,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
       if (currentHouse != null) {
         final allSpaces = spaceProvider.getAllSpacesExceptSpecial(currentHouse.id);
         // 精确匹配或模糊匹配空间名称
-        Space? matchedSpace;
+        models.Space? matchedSpace;
         try {
           matchedSpace = allSpaces.firstWhere((s) => s.name == result.location);
         } catch (_) {
@@ -406,7 +406,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     if (result.category.isNotEmpty) {
       final matchedCategory = categoryProvider.categories.firstWhere(
         (c) => c.name == result.category,
-        orElse: () => Category(
+        orElse: () => models.Category(
           id: '',
           houseId: '',
           name: '',
@@ -423,7 +423,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
       } else {
         final otherCategory = categoryProvider.categories.firstWhere(
           (c) => c.name == '其他',
-          orElse: () => Category(
+          orElse: () => models.Category(
             id: '',
             houseId: '',
             name: '其他',
@@ -478,7 +478,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     final categoryId = _selectedCategoryId;
     if (categoryId != null && categoryId.isNotEmpty) {
       final attributes = await attributeProvider.getAttributesForCategory(categoryId);
-      final attributeNameMap = <String, Attribute>{};
+      final attributeNameMap = <String, models.Attribute>{};
       for (final attr in attributes) {
         attributeNameMap[attr.name] = attr;
       }
@@ -1328,7 +1328,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
   Future<String?> _showAddSubcategoryDialog(
     BuildContext context,
     CategoryProvider categoryProvider,
-    House? currentHouse,
+    models.House? currentHouse,
   ) async {
     final controller = TextEditingController();
     return showDialog<String>(
@@ -1520,7 +1520,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     );
   }
 
-  List<Widget> _buildSpaceTreeItems(List<Space> allSpaces, String? parentId, SpaceProvider spaceProvider, int level, BuildContext sheetContext) {
+  List<Widget> _buildSpaceTreeItems(List<models.Space> allSpaces, String? parentId, SpaceProvider spaceProvider, int level, BuildContext sheetContext) {
     final children = allSpaces.where((s) => s.parentId == parentId).toList();
     return children.map((space) {
       final subChildren = allSpaces.where((s) => s.parentId == space.id).toList();
@@ -1558,7 +1558,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     }).toList();
   }
 
-  void _onSpaceChanged(Space space) {
+  void _onSpaceChanged(models.Space space) {
     // Auto-fill category from space's default category
     if (space.defaultCategoryId != null && space.defaultCategoryId!.isNotEmpty) {
       final categoryProvider = context.read<CategoryProvider>();
@@ -1850,7 +1850,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     );
   }
 
-  Future<void> _showAddTagDialog(TagProvider tagProvider, House? currentHouse) async {
+  Future<void> _showAddTagDialog(TagProvider tagProvider, models.House? currentHouse) async {
     final controller = TextEditingController();
     final result = await showDialog<String>(
       context: context,
@@ -1918,10 +1918,10 @@ class _ItemFormPageState extends State<ItemFormPage> {
 
         final category = categoryProvider.categories.firstWhere(
           (c) => c.name == _selectedCategory,
-          orElse: () => Category(id: '', houseId: currentHouse.id, name: '其他', icon: null, sortOrder: 0, createdAt: DateTime.now()),
+          orElse: () => models.Category(id: '', houseId: currentHouse.id, name: '其他', icon: null, sortOrder: 0, createdAt: DateTime.now()),
         );
 
-        return FutureBuilder<List<Attribute>>(
+        return FutureBuilder<List<models.Attribute>>(
           future: attributeProvider.getAttributesForCategory(category.id),
           builder: (context, snapshot) {
             if (!snapshot.hasData) {
@@ -1987,7 +1987,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     );
   }
 
-  Widget _buildAttributeField(Attribute attribute) {
+  Widget _buildAttributeField(models.Attribute attribute) {
     final options = attribute.options?.split(';') ?? [];
     final currentValue = _customAttributes[attribute.id] ?? '';
 
@@ -2007,7 +2007,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     );
   }
 
-  Widget _buildAttributeInput(Attribute attribute, String currentValue, List<String> options) {
+  Widget _buildAttributeInput(models.Attribute attribute, String currentValue, List<String> options) {
     switch (attribute.type) {
       case 'number':
         return TextFormField(
@@ -2183,7 +2183,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     }
   }
 
-  Future<void> _showAddAttributeOptionDialog(Attribute attribute) async {
+  Future<void> _showAddAttributeOptionDialog(models.Attribute attribute) async {
     final controller = TextEditingController();
     final result = await showDialog<String>(
       context: context,
@@ -2228,7 +2228,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     }
   }
 
-  Widget _buildDurationField(Attribute attribute, String currentValue, List<String> options, String targetDateField, String sourceDateField) {
+  Widget _buildDurationField(models.Attribute attribute, String currentValue, List<String> options, String targetDateField, String sourceDateField) {
     final valueParts = currentValue.split('|');
     final durationValue = valueParts.length > 0 ? valueParts[0] : '';
     final selectedUnit = valueParts.length > 1 ? valueParts[1] : options.first;
@@ -2326,7 +2326,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     );
   }
 
-  Attribute? _findAttributeByName(String name) {
+  models.Attribute? _findAttributeByName(String name) {
     final attributeProvider = Provider.of<AttributeProvider>(context, listen: false);
     final categoryProvider = Provider.of<CategoryProvider>(context, listen: false);
     final houseProvider = Provider.of<HouseProvider>(context, listen: false);
@@ -2335,12 +2335,12 @@ class _ItemFormPageState extends State<ItemFormPage> {
     
     final category = categoryProvider.categories.firstWhere(
       (c) => c.name == _selectedCategory,
-      orElse: () => Category(id: '', houseId: houseProvider.currentHouse!.id, name: '其他', icon: null, sortOrder: 0, createdAt: DateTime.now()),
+      orElse: () => models.Category(id: '', houseId: houseProvider.currentHouse!.id, name: '其他', icon: null, sortOrder: 0, createdAt: DateTime.now()),
     );
     
     return attributeProvider.attributes.firstWhere(
       (a) => a.name == name,
-      orElse: () => Attribute(
+      orElse: () => models.Attribute(
         id: '',
         houseId: houseProvider.currentHouse!.id,
         name: '',

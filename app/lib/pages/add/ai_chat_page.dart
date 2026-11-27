@@ -13,7 +13,7 @@ import '../../providers/space_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/attribute_provider.dart';
-import '../../models/models.dart';
+import '../../models/models.dart' as models;
 import 'ai_vision_scan_page.dart';
 import 'item_form_page.dart';
 
@@ -846,7 +846,7 @@ class _AiChatPageState extends State<AiChatPage> {
     String categoryName = result.category.isNotEmpty ? result.category : '其他';
     String? categoryId;
 
-    Category? matchedCategory;
+    models.Category? matchedCategory;
     try {
       matchedCategory = categoryProvider.categories.firstWhere((c) => c.name == categoryName);
     } catch (_) {
@@ -863,7 +863,7 @@ class _AiChatPageState extends State<AiChatPage> {
     String? subcategoryId;
     if (result.subcategory.isNotEmpty && categoryId != null) {
       final subcategories = categoryProvider.getSubcategoriesForCategory(categoryId);
-      Subcategory? matchedSub;
+      models.Subcategory? matchedSub;
       try {
         matchedSub = subcategories.firstWhere((s) => s.name == result.subcategory);
       } catch (_) {}
@@ -886,7 +886,7 @@ class _AiChatPageState extends State<AiChatPage> {
     String? spaceId;
     if (result.location != null && result.location!.isNotEmpty) {
       final allSpaces = spaceProvider.getAllSpacesExceptSpecial(currentHouse.id);
-      Space? matchedSpace;
+      models.Space? matchedSpace;
       try {
         matchedSpace = allSpaces.firstWhere((s) => s.name == result.location);
       } catch (_) {
@@ -926,7 +926,7 @@ class _AiChatPageState extends State<AiChatPage> {
 
     if (categoryId != null && categoryId.isNotEmpty) {
       final attributes = await attributeProvider.getAttributesForCategory(categoryId);
-      final attributeNameMap = <String, Attribute>{};
+      final attributeNameMap = <String, models.Attribute>{};
       for (final attr in attributes) {
         attributeNameMap[attr.name] = attr;
       }

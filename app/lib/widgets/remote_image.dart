@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
 import '../api/api_client.dart';
 import '../api/images_api.dart';
@@ -91,17 +92,18 @@ class RemoteImage extends StatelessWidget {
 enum ImageTier { thumb, medium, original }
 
 /// 全局图片缓存管理：LRU 上限 2000 个对象，90 天过期。
-class AppImageCacheManager extends CacheManager {
+class AppImageCacheManager extends CacheManager with Config {
   static const key = 'nestbackImageCache';
   static AppImageCacheManager? _instance;
 
-  AppImageCacheManager._() : super(
-        config: CacheConfig(
-          key: key,
-          maxNrOfCacheObjects: 2000,
-          stalePeriod: const Duration(days: 90),
-        ),
-      );
+  factory AppImageCacheManager() =>
+      _instance ??= AppImageCacheManager._();
 
-  static AppImageCacheManager get instance => _instance ??= AppImageCacheManager._();
+  static AppImageCacheManager get instance =>
+      _instance ??= AppImageCacheManager._();
+
+  AppImageCacheManager._() : super(key) {
+    config.stalePeriod = const Duration(days: 90);
+    config.maxNrOfCacheObjects = 2000;
+  }
 }

@@ -3,10 +3,10 @@ import 'package:provider/provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/attribute_provider.dart';
-import '../../models/models.dart';
+import '../../models/models.dart' as models;
 
 class CategoryEditPage extends StatefulWidget {
-  final Category category;
+  final models.Category category;
 
   const CategoryEditPage({super.key, required this.category});
 
@@ -17,8 +17,8 @@ class CategoryEditPage extends StatefulWidget {
 class _CategoryEditPageState extends State<CategoryEditPage> {
   late TextEditingController _nameController;
   late Set<String> _selectedAttributeIds;
-  late Future<List<Attribute>> _attributesFuture;
-  late Future<List<Attribute>> _categoryAttributesFuture;
+  late Future<List<models.Attribute>> _attributesFuture;
+  late Future<List<models.Attribute>> _categoryAttributesFuture;
   bool _isLoading = true;
 
   @override
@@ -202,7 +202,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                             style: TextStyle(color: Colors.grey[600], fontSize: 12),
                           ),
                           const SizedBox(height: 16),
-                          FutureBuilder<List<Attribute>>(
+                          FutureBuilder<List<models.Attribute>>(
                             future: _attributesFuture,
                             builder: (context, snapshot) {
                               if (!snapshot.hasData) {
@@ -363,7 +363,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
     );
   }
 
-  void _showEditSubcategoryDialog(Subcategory subcategory) {
+  void _showEditSubcategoryDialog(models.Subcategory subcategory) {
     final controller = TextEditingController(text: subcategory.name);
     showDialog(
       context: context,
@@ -404,7 +404,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
     );
   }
 
-  void _showDeleteSubcategoryDialog(Subcategory subcategory) {
+  void _showDeleteSubcategoryDialog(models.Subcategory subcategory) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(

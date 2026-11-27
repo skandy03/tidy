@@ -6,10 +6,10 @@ import '../../providers/attribute_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/space_provider.dart';
-import '../../models/models.dart';
+import '../../models/models.dart' as models;
 
 class RestockPage extends StatefulWidget {
-  final Item item;
+  final models.Item item;
 
   const RestockPage({super.key, required this.item});
 
@@ -288,12 +288,12 @@ class _RestockPageState extends State<RestockPage> {
       if (houseProvider.currentHouse != null) {
         final category = categoryProvider.categories.firstWhere(
           (c) => c.name == widget.item.category,
-          orElse: () => Category(id: '', houseId: houseProvider.currentHouse!.id, name: '其他', icon: null, sortOrder: 0, createdAt: DateTime.now()),
+          orElse: () => models.Category(id: '', houseId: houseProvider.currentHouse!.id, name: '其他', icon: null, sortOrder: 0, createdAt: DateTime.now()),
         );
 
         final productionDateAttr = attributeProvider.attributes.firstWhere(
           (a) => a.name == '生产日期',
-          orElse: () => Attribute(id: '', houseId: '', name: '', type: '', hint: null, options: null, required: false, sortOrder: 0, createdAt: DateTime.now(), updatedAt: DateTime.now()),
+          orElse: () => models.Attribute(id: '', houseId: '', name: '', type: '', hint: null, options: null, required: false, sortOrder: 0, createdAt: DateTime.now(), updatedAt: DateTime.now()),
         );
 
         if (productionDateAttr.id.isNotEmpty) {
@@ -303,7 +303,7 @@ class _RestockPageState extends State<RestockPage> {
         if (_shelfLifeValueController.text.isNotEmpty) {
           final shelfLifeAttr = attributeProvider.attributes.firstWhere(
             (a) => a.name == '保质期',
-            orElse: () => Attribute(id: '', houseId: '', name: '', type: '', hint: null, options: null, required: false, sortOrder: 0, createdAt: DateTime.now(), updatedAt: DateTime.now()),
+            orElse: () => models.Attribute(id: '', houseId: '', name: '', type: '', hint: null, options: null, required: false, sortOrder: 0, createdAt: DateTime.now(), updatedAt: DateTime.now()),
           );
 
           if (shelfLifeAttr.id.isNotEmpty) {

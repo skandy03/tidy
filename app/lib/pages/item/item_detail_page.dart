@@ -8,7 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'dart:io';
 import '../../api/api_client.dart';
 import '../../api/images_api.dart';
-import '../../models/models.dart';
+import '../../models/models.dart' as models;
 import '../../providers/item_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/attribute_provider.dart';
@@ -20,7 +20,7 @@ import '../../widgets/remote_image.dart';
 import '../../widgets/space_target_selector.dart';
 
 class ItemDetailPage extends StatefulWidget {
-  final Item item;
+  final models.Item item;
   final bool isCopy;
   final bool isSplit;
 
@@ -395,7 +395,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             }
           });
         } else if (_selectedCategory != null && (_selectedCategoryId == null || _selectedCategoryId!.isEmpty)) {
-          // Category name exists but ID is not set, look it up
+          // models.Category name exists but ID is not set, look it up
           final matchedCategory = categoryProvider.categories.firstWhereOrNull((c) => c.name == _selectedCategory);
           if (matchedCategory != null) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -550,7 +550,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   Future<String?> _showAddSubcategoryDialog(
     BuildContext context,
     CategoryProvider categoryProvider,
-    House? currentHouse,
+    models.House? currentHouse,
   ) async {
     final controller = TextEditingController();
     return showDialog<String>(
@@ -737,7 +737,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     );
   }
 
-  List<Widget> _buildSpaceTreeItems(List<Space> allSpaces, String? parentId, int level, BuildContext sheetContext) {
+  List<Widget> _buildSpaceTreeItems(List<models.Space> allSpaces, String? parentId, int level, BuildContext sheetContext) {
     final children = allSpaces.where((s) => s.parentId == parentId).toList();
     return children.map((space) {
       final subChildren = allSpaces.where((s) => s.parentId == space.id).toList();
@@ -781,7 +781,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     }).toList();
   }
 
-  void _onSpaceChanged(Space space) {
+  void _onSpaceChanged(models.Space space) {
     // Auto-fill category from space's default category
     if (space.defaultCategoryId != null && space.defaultCategoryId!.isNotEmpty) {
       final categoryProvider = context.read<CategoryProvider>();
@@ -1090,7 +1090,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     );
   }
 
-  Future<void> _showAddTagDialog(TagProvider tagProvider, House? currentHouse) async {
+  Future<void> _showAddTagDialog(TagProvider tagProvider, models.House? currentHouse) async {
     final controller = TextEditingController();
     final result = await showDialog<String>(
       context: context,
@@ -1158,10 +1158,10 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
 
         final category = categoryProvider.categories.firstWhere(
           (c) => c.name == _selectedCategory,
-          orElse: () => Category(id: '', houseId: currentHouse.id, name: '其他', icon: null, sortOrder: 0, createdAt: DateTime.now()),
+          orElse: () => models.Category(id: '', houseId: currentHouse.id, name: '其他', icon: null, sortOrder: 0, createdAt: DateTime.now()),
         );
 
-        return FutureBuilder<List<Attribute>>(
+        return FutureBuilder<List<models.Attribute>>(
           future: attributeProvider.getAttributesForCategory(category.id),
           builder: (context, snapshot) {
             if (!snapshot.hasData) {
@@ -1227,7 +1227,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     );
   }
 
-  Widget _buildAttributeField(Attribute attribute) {
+  Widget _buildAttributeField(models.Attribute attribute) {
     final options = attribute.options?.split(';') ?? [];
     final currentValue = _customAttributes[attribute.id] ?? '';
 
@@ -1246,7 +1246,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     );
   }
 
-  Widget _buildAttributeInput(Attribute attribute, String currentValue, List<String> options) {
+  Widget _buildAttributeInput(models.Attribute attribute, String currentValue, List<String> options) {
     switch (attribute.type) {
       case 'number':
         return TextFormField(
@@ -1428,7 +1428,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     }
   }
 
-  Future<void> _showAddAttributeOptionDialog(Attribute attribute) async {
+  Future<void> _showAddAttributeOptionDialog(models.Attribute attribute) async {
     final controller = TextEditingController();
     final result = await showDialog<String>(
       context: context,
@@ -1473,7 +1473,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     }
   }
 
-  Widget _buildDurationField(Attribute attribute, String currentValue, List<String> options, String targetDateField, String sourceDateField) {
+  Widget _buildDurationField(models.Attribute attribute, String currentValue, List<String> options, String targetDateField, String sourceDateField) {
     final valueParts = currentValue.split('|');
     final durationValue = valueParts.length > 0 ? valueParts[0] : '';
     final selectedUnit = valueParts.length > 1 ? valueParts[1] : options.first;
@@ -1569,7 +1569,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     );
   }
 
-  Attribute? _findAttributeByName(String name) {
+  models.Attribute? _findAttributeByName(String name) {
     final attributeProvider = Provider.of<AttributeProvider>(context, listen: false);
     final categoryProvider = Provider.of<CategoryProvider>(context, listen: false);
     final houseProvider = Provider.of<HouseProvider>(context, listen: false);
@@ -1578,12 +1578,12 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     
     final category = categoryProvider.categories.firstWhere(
       (c) => c.name == _selectedCategory,
-      orElse: () => Category(id: '', houseId: houseProvider.currentHouse!.id, name: '其他', icon: null, sortOrder: 0, createdAt: DateTime.now()),
+      orElse: () => models.Category(id: '', houseId: houseProvider.currentHouse!.id, name: '其他', icon: null, sortOrder: 0, createdAt: DateTime.now()),
     );
     
     return attributeProvider.attributes.firstWhere(
       (a) => a.name == name,
-      orElse: () => Attribute(
+      orElse: () => models.Attribute(
         id: '',
         houseId: houseProvider.currentHouse!.id,
         name: '',
@@ -1765,7 +1765,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     if (!mounted) return;
 
     // 第一步：选择目标家庭
-    final selectedHouse = await showModalBottomSheet<House>(
+    final selectedHouse = await showModalBottomSheet<models.House>(
       context: context,
       isScrollControlled: true,
       builder: (context) => ConstrainedBox(
@@ -1964,7 +1964,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
       // 减少原物品数量
       final remainingQuantity = widget.item.quantity - newQuantity;
       if (remainingQuantity > 0) {
-        final updatedItem = Item(
+        final updatedItem = models.Item(
           id: widget.item.id,
           houseId: widget.item.houseId,
           spaceId: widget.item.spaceId,
@@ -1997,7 +1997,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     // 普通模式：直接更新物品
     final tagsStr = _selectedTags.isNotEmpty ? _selectedTags.join(',') : null;
     
-    final updatedItem = Item(
+    final updatedItem = models.Item(
       id: widget.item.id,
       houseId: widget.item.houseId,
       spaceId: _selectedSpaceId ?? widget.item.spaceId,
