@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
-import '../database/database.dart' as db;
+import '../models/models.dart' as db;
 
 class CategoryProvider extends ChangeNotifier {
   List<db.Category> _categories = [];

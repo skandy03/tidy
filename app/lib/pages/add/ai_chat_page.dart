@@ -13,7 +13,7 @@ import '../../providers/space_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/attribute_provider.dart';
-import '../../database/database.dart';
+import '../../models/models.dart';
 import 'ai_vision_scan_page.dart';
 import 'item_form_page.dart';
 

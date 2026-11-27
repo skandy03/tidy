@@ -8,7 +8,7 @@ import '../../providers/space_provider.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../providers/attribute_provider.dart';
 import '../../providers/house_provider.dart';
-import '../../database/database.dart';
+import '../../models/models.dart';
 
 class TotalValueItemsPage extends StatefulWidget {
   const TotalValueItemsPage({super.key});

@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../providers/settings_provider.dart';
-import '../../database/database.dart';
+import '../../models/models.dart';
 import '../../services/notification_service.dart';
 import '../../utils/alarm_settings.dart';
 

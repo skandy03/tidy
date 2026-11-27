@@ -6,7 +6,7 @@ import '../../providers/attribute_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/space_provider.dart';
-import '../../database/database.dart';
+import '../../models/models.dart';
 
 class RestockPage extends StatefulWidget {
   final Item item;

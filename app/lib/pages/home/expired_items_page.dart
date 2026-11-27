@@ -6,7 +6,7 @@ import '../../providers/house_provider.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/settings_provider.dart';
-import '../../database/database.dart';
+import '../../models/models.dart';
 import '../item/item_detail_page.dart';
 import 'restock_page.dart';
 import '../../widgets/space_target_selector.dart';

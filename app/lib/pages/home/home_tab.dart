@@ -13,7 +13,7 @@ import '../../providers/tag_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/attribute_provider.dart';
-import '../../database/database.dart';
+import '../../models/models.dart';
 import '../item/item_detail_page.dart';
 import '../notification/notification_page.dart';
 import '../stats/total_value_items_page.dart';

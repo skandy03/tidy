@@ -5,7 +5,7 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:drift/drift.dart' as drift;
 import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../database/database.dart';
+import '../../models/models.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/item_provider.dart';

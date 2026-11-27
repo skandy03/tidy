@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
-import '../../database/database.dart';
+import '../../models/models.dart';
 import '../../providers/notification_provider.dart';
 
 class NotificationPage extends StatelessWidget {

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/attribute_provider.dart';
-import '../../database/database.dart';
+import '../../models/models.dart';
 
 class AttributeManagerPage extends StatelessWidget {
   const AttributeManagerPage({super.key});

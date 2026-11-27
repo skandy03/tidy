@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:drift/drift.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:android_intent_plus/android_intent.dart';
-import '../database/database.dart';
+import '../models/models.dart';
 import '../providers/settings_provider.dart';
 import '../main.dart';
 

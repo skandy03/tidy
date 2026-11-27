@@ -3,7 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqlite3_flutter_libs/sqlite3_flutter_libs.dart';
-import 'database/database.dart';
+import 'models/models.dart';
 import 'providers/house_provider.dart';
 import 'providers/item_provider.dart';
 import 'providers/space_provider.dart';

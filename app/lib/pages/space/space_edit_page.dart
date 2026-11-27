@@ -4,7 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'dart:io';
-import '../../database/database.dart';
+import '../../models/models.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/house_provider.dart';

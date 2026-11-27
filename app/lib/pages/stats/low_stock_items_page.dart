@@ -7,7 +7,7 @@ import '../item/item_detail_page.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/house_provider.dart';
-import '../../database/database.dart';
+import '../../models/models.dart';
 import '../../widgets/space_target_selector.dart';
 
 class LowStockItemsPage extends StatefulWidget {

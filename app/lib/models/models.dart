@@ -1,0 +1,908 @@
+/// 纯 Dart 数据模型（替代原 Drift 生成数据类）。
+/// 字段名保持与原 Drift 生成类一致（camelCase），UI 层无需改动。
+/// fromJson 做服务端 snake_case -> camelCase 映射；toJson 输出服务端 snake_case。
+/// 图片字段：JSON 的 image_file 映射到 imagePath（值为服务端文件名，如 "uuid.jpg"）。
+
+DateTime _parseDate(dynamic v) {
+  if (v == null) return DateTime.now();
+  if (v is DateTime) return v;
+  return DateTime.parse(v.toString());
+}
+
+DateTime? _parseDateOrNull(dynamic v) {
+  if (v == null) return null;
+  if (v is DateTime) return v;
+  return DateTime.tryParse(v.toString());
+}
+
+String _parseString(dynamic v, [String fallback = '']) =>
+    v == null ? fallback : v.toString();
+
+String? _parseStringOrNull(dynamic v) => v == null ? null : v.toString();
+
+int _parseInt(dynamic v, [int fallback = 0]) =>
+    v == null ? fallback : (v is num ? v.toInt() : int.tryParse(v.toString()) ?? fallback);
+
+int? _parseIntOrNull(dynamic v) {
+  if (v == null) return null;
+  if (v is num) return v.toInt();
+  return int.tryParse(v.toString());
+}
+
+double? _parseDoubleOrNull(dynamic v) {
+  if (v == null) return null;
+  if (v is num) return v.toDouble();
+  return double.tryParse(v.toString());
+}
+
+bool _parseBool(dynamic v, [bool fallback = false]) {
+  if (v == null) return fallback;
+  if (v is bool) return v;
+  if (v is num) return v != 0;
+  final s = v.toString().toLowerCase();
+  if (s == 'true' || s == '1') return true;
+  if (s == 'false' || s == '0') return false;
+  return fallback;
+}
+
+String? _dateToJson(DateTime? v) => v?.toIso8601String();
+
+class House {
+  final String id;
+  final String name;
+  final bool isDefault;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  const House({
+    required this.id,
+    required this.name,
+    required this.isDefault,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory House.fromJson(Map<String, dynamic> json) => House(
+        id: _parseString(json['id']),
+        name: _parseString(json['name']),
+        isDefault: _parseBool(json['is_default']),
+        createdAt: _parseDate(json['created_at']),
+        updatedAt: _parseDate(json['updated_at']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'is_default': isDefault,
+        'created_at': _dateToJson(createdAt),
+        'updated_at': _dateToJson(updatedAt),
+      };
+
+  House copyWith({
+    String? id,
+    String? name,
+    bool? isDefault,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) =>
+      House(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        isDefault: isDefault ?? this.isDefault,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+}
+
+class Space {
+  final String id;
+  final String houseId;
+  final String name;
+  final String? icon;
+  final String? imagePath;
+  final String? parentId;
+  final String type;
+  final String? position;
+  final String? defaultCategoryId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  const Space({
+    required this.id,
+    required this.houseId,
+    required this.name,
+    this.icon,
+    this.imagePath,
+    this.parentId,
+    required this.type,
+    this.position,
+    this.defaultCategoryId,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory Space.fromJson(Map<String, dynamic> json) => Space(
+        id: _parseString(json['id']),
+        houseId: _parseString(json['house_id']),
+        name: _parseString(json['name']),
+        icon: _parseStringOrNull(json['icon']),
+        imagePath: _parseStringOrNull(json['image_file']),
+        parentId: _parseStringOrNull(json['parent_id']),
+        type: _parseString(json['type']),
+        position: _parseStringOrNull(json['position']),
+        defaultCategoryId: _parseStringOrNull(json['default_category_id']),
+        createdAt: _parseDate(json['created_at']),
+        updatedAt: _parseDate(json['updated_at']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'house_id': houseId,
+        'name': name,
+        'icon': icon,
+        'image_file': imagePath,
+        'parent_id': parentId,
+        'type': type,
+        'position': position,
+        'default_category_id': defaultCategoryId,
+        'created_at': _dateToJson(createdAt),
+        'updated_at': _dateToJson(updatedAt),
+      };
+
+  Space copyWith({
+    String? id,
+    String? houseId,
+    String? name,
+    String? icon,
+    String? imagePath,
+    String? parentId,
+    String? type,
+    String? position,
+    String? defaultCategoryId,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) =>
+      Space(
+        id: id ?? this.id,
+        houseId: houseId ?? this.houseId,
+        name: name ?? this.name,
+        icon: icon ?? this.icon,
+        imagePath: imagePath ?? this.imagePath,
+        parentId: parentId ?? this.parentId,
+        type: type ?? this.type,
+        position: position ?? this.position,
+        defaultCategoryId: defaultCategoryId ?? this.defaultCategoryId,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+}
+
+class Item {
+  final String id;
+  final String houseId;
+  final String spaceId;
+  final String name;
+  final int quantity;
+  final String unit;
+  final double? price;
+  final DateTime? productionDate;
+  final int? shelfLife;
+  final DateTime? expireDate;
+  final String? category;
+  final String? categoryId;
+  final String? subcategoryId;
+  final String? tags;
+  final String? imagePath;
+  final String? note;
+  final String? customAttributes;
+  final String? barcode;
+  final String? brand;
+  final String? color;
+  final int? minStock;
+  final String? storageMethod;
+  final DateTime? openedDate;
+  final DateTime? purchaseDate;
+  final int? warrantyMonths;
+  final String creatorId;
+  final String modifierId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  const Item({
+    required this.id,
+    required this.houseId,
+    required this.spaceId,
+    required this.name,
+    required this.quantity,
+    required this.unit,
+    this.price,
+    this.productionDate,
+    this.shelfLife,
+    this.expireDate,
+    this.category,
+    this.categoryId,
+    this.subcategoryId,
+    this.tags,
+    this.imagePath,
+    this.note,
+    this.customAttributes,
+    this.barcode,
+    this.brand,
+    this.color,
+    this.minStock,
+    this.storageMethod,
+    this.openedDate,
+    this.purchaseDate,
+    this.warrantyMonths,
+    required this.creatorId,
+    required this.modifierId,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory Item.fromJson(Map<String, dynamic> json) => Item(
+        id: _parseString(json['id']),
+        houseId: _parseString(json['house_id']),
+        spaceId: _parseString(json['space_id']),
+        name: _parseString(json['name']),
+        quantity: _parseInt(json['quantity'], 1),
+        unit: _parseString(json['unit'], '个'),
+        price: _parseDoubleOrNull(json['price']),
+        productionDate: _parseDateOrNull(json['production_date']),
+        shelfLife: _parseIntOrNull(json['shelf_life']),
+        expireDate: _parseDateOrNull(json['expire_date']),
+        category: _parseStringOrNull(json['category']),
+        categoryId: _parseStringOrNull(json['category_id']),
+        subcategoryId: _parseStringOrNull(json['subcategory_id']),
+        tags: _parseStringOrNull(json['tags']),
+        imagePath: _parseStringOrNull(json['image_file']),
+        note: _parseStringOrNull(json['note']),
+        customAttributes: _parseStringOrNull(json['custom_attributes']),
+        barcode: _parseStringOrNull(json['barcode']),
+        brand: _parseStringOrNull(json['brand']),
+        color: _parseStringOrNull(json['color']),
+        minStock: _parseIntOrNull(json['min_stock']),
+        storageMethod: _parseStringOrNull(json['storage_method']),
+        openedDate: _parseDateOrNull(json['opened_date']),
+        purchaseDate: _parseDateOrNull(json['purchase_date']),
+        warrantyMonths: _parseIntOrNull(json['warranty_months']),
+        creatorId: _parseString(json['creator_id']),
+        modifierId: _parseString(json['modifier_id']),
+        createdAt: _parseDate(json['created_at']),
+        updatedAt: _parseDate(json['updated_at']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'house_id': houseId,
+        'space_id': spaceId,
+        'name': name,
+        'quantity': quantity,
+        'unit': unit,
+        'price': price,
+        'production_date': _dateToJson(productionDate),
+        'shelf_life': shelfLife,
+        'expire_date': _dateToJson(expireDate),
+        'category': category,
+        'category_id': categoryId,
+        'subcategory_id': subcategoryId,
+        'tags': tags,
+        'image_file': imagePath,
+        'note': note,
+        'custom_attributes': customAttributes,
+        'barcode': barcode,
+        'brand': brand,
+        'color': color,
+        'min_stock': minStock,
+        'storage_method': storageMethod,
+        'opened_date': _dateToJson(openedDate),
+        'purchase_date': _dateToJson(purchaseDate),
+        'warranty_months': warrantyMonths,
+        'creator_id': creatorId,
+        'modifier_id': modifierId,
+        'created_at': _dateToJson(createdAt),
+        'updated_at': _dateToJson(updatedAt),
+      };
+
+  Item copyWith({
+    String? id,
+    String? houseId,
+    String? spaceId,
+    String? name,
+    int? quantity,
+    String? unit,
+    double? price,
+    DateTime? productionDate,
+    int? shelfLife,
+    DateTime? expireDate,
+    String? category,
+    String? categoryId,
+    String? subcategoryId,
+    String? tags,
+    String? imagePath,
+    String? note,
+    String? customAttributes,
+    String? barcode,
+    String? brand,
+    String? color,
+    int? minStock,
+    String? storageMethod,
+    DateTime? openedDate,
+    DateTime? purchaseDate,
+    int? warrantyMonths,
+    String? creatorId,
+    String? modifierId,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) =>
+      Item(
+        id: id ?? this.id,
+        houseId: houseId ?? this.houseId,
+        spaceId: spaceId ?? this.spaceId,
+        name: name ?? this.name,
+        quantity: quantity ?? this.quantity,
+        unit: unit ?? this.unit,
+        price: price ?? this.price,
+        productionDate: productionDate ?? this.productionDate,
+        shelfLife: shelfLife ?? this.shelfLife,
+        expireDate: expireDate ?? this.expireDate,
+        category: category ?? this.category,
+        categoryId: categoryId ?? this.categoryId,
+        subcategoryId: subcategoryId ?? this.subcategoryId,
+        tags: tags ?? this.tags,
+        imagePath: imagePath ?? this.imagePath,
+        note: note ?? this.note,
+        customAttributes: customAttributes ?? this.customAttributes,
+        barcode: barcode ?? this.barcode,
+        brand: brand ?? this.brand,
+        color: color ?? this.color,
+        minStock: minStock ?? this.minStock,
+        storageMethod: storageMethod ?? this.storageMethod,
+        openedDate: openedDate ?? this.openedDate,
+        purchaseDate: purchaseDate ?? this.purchaseDate,
+        warrantyMonths: warrantyMonths ?? this.warrantyMonths,
+        creatorId: creatorId ?? this.creatorId,
+        modifierId: modifierId ?? this.modifierId,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+}
+
+class Category {
+  final String id;
+  final String houseId;
+  final String name;
+  final String? icon;
+  final int sortOrder;
+  final DateTime createdAt;
+
+  const Category({
+    required this.id,
+    required this.houseId,
+    required this.name,
+    this.icon,
+    required this.sortOrder,
+    required this.createdAt,
+  });
+
+  factory Category.fromJson(Map<String, dynamic> json) => Category(
+        id: _parseString(json['id']),
+        houseId: _parseString(json['house_id']),
+        name: _parseString(json['name']),
+        icon: _parseStringOrNull(json['icon']),
+        sortOrder: _parseInt(json['sort_order']),
+        createdAt: _parseDate(json['created_at']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'house_id': houseId,
+        'name': name,
+        'icon': icon,
+        'sort_order': sortOrder,
+        'created_at': _dateToJson(createdAt),
+      };
+
+  Category copyWith({
+    String? id,
+    String? houseId,
+    String? name,
+    String? icon,
+    int? sortOrder,
+    DateTime? createdAt,
+  }) =>
+      Category(
+        id: id ?? this.id,
+        houseId: houseId ?? this.houseId,
+        name: name ?? this.name,
+        icon: icon ?? this.icon,
+        sortOrder: sortOrder ?? this.sortOrder,
+        createdAt: createdAt ?? this.createdAt,
+      );
+}
+
+class Subcategory {
+  final String id;
+  final String categoryId;
+  final String name;
+  final int sortOrder;
+  final DateTime createdAt;
+
+  const Subcategory({
+    required this.id,
+    required this.categoryId,
+    required this.name,
+    required this.sortOrder,
+    required this.createdAt,
+  });
+
+  factory Subcategory.fromJson(Map<String, dynamic> json) => Subcategory(
+        id: _parseString(json['id']),
+        categoryId: _parseString(json['category_id']),
+        name: _parseString(json['name']),
+        sortOrder: _parseInt(json['sort_order']),
+        createdAt: _parseDate(json['created_at']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'category_id': categoryId,
+        'name': name,
+        'sort_order': sortOrder,
+        'created_at': _dateToJson(createdAt),
+      };
+
+  Subcategory copyWith({
+    String? id,
+    String? categoryId,
+    String? name,
+    int? sortOrder,
+    DateTime? createdAt,
+  }) =>
+      Subcategory(
+        id: id ?? this.id,
+        categoryId: categoryId ?? this.categoryId,
+        name: name ?? this.name,
+        sortOrder: sortOrder ?? this.sortOrder,
+        createdAt: createdAt ?? this.createdAt,
+      );
+}
+
+class Tag {
+  final String id;
+  final String houseId;
+  final String name;
+  final int sortOrder;
+  final DateTime createdAt;
+
+  const Tag({
+    required this.id,
+    required this.houseId,
+    required this.name,
+    required this.sortOrder,
+    required this.createdAt,
+  });
+
+  factory Tag.fromJson(Map<String, dynamic> json) => Tag(
+        id: _parseString(json['id']),
+        houseId: _parseString(json['house_id']),
+        name: _parseString(json['name']),
+        sortOrder: _parseInt(json['sort_order']),
+        createdAt: _parseDate(json['created_at']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'house_id': houseId,
+        'name': name,
+        'sort_order': sortOrder,
+        'created_at': _dateToJson(createdAt),
+      };
+
+  Tag copyWith({
+    String? id,
+    String? houseId,
+    String? name,
+    int? sortOrder,
+    DateTime? createdAt,
+  }) =>
+      Tag(
+        id: id ?? this.id,
+        houseId: houseId ?? this.houseId,
+        name: name ?? this.name,
+        sortOrder: sortOrder ?? this.sortOrder,
+        createdAt: createdAt ?? this.createdAt,
+      );
+}
+
+class Attribute {
+  final String id;
+  final String houseId;
+  final String name;
+  final String type;
+  final String? hint;
+  final String? options;
+  final bool required;
+  final int sortOrder;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  const Attribute({
+    required this.id,
+    required this.houseId,
+    required this.name,
+    required this.type,
+    this.hint,
+    this.options,
+    required this.required,
+    required this.sortOrder,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory Attribute.fromJson(Map<String, dynamic> json) => Attribute(
+        id: _parseString(json['id']),
+        houseId: _parseString(json['house_id']),
+        name: _parseString(json['name']),
+        type: _parseString(json['type']),
+        hint: _parseStringOrNull(json['hint']),
+        options: _parseStringOrNull(json['options']),
+        required: _parseBool(json['required']),
+        sortOrder: _parseInt(json['sort_order']),
+        createdAt: _parseDate(json['created_at']),
+        updatedAt: _parseDate(json['updated_at']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'house_id': houseId,
+        'name': name,
+        'type': type,
+        'hint': hint,
+        'options': options,
+        'required': required,
+        'sort_order': sortOrder,
+        'created_at': _dateToJson(createdAt),
+        'updated_at': _dateToJson(updatedAt),
+      };
+
+  Attribute copyWith({
+    String? id,
+    String? houseId,
+    String? name,
+    String? type,
+    String? hint,
+    String? options,
+    bool? required,
+    int? sortOrder,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) =>
+      Attribute(
+        id: id ?? this.id,
+        houseId: houseId ?? this.houseId,
+        name: name ?? this.name,
+        type: type ?? this.type,
+        hint: hint ?? this.hint,
+        options: options ?? this.options,
+        required: required ?? this.required,
+        sortOrder: sortOrder ?? this.sortOrder,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+}
+
+class CategoryAttribute {
+  final String categoryId;
+  final String attributeId;
+  final int sortOrder;
+
+  const CategoryAttribute({
+    required this.categoryId,
+    required this.attributeId,
+    required this.sortOrder,
+  });
+
+  factory CategoryAttribute.fromJson(Map<String, dynamic> json) =>
+      CategoryAttribute(
+        categoryId: _parseString(json['category_id']),
+        attributeId: _parseString(json['attribute_id']),
+        sortOrder: _parseInt(json['sort_order']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'category_id': categoryId,
+        'attribute_id': attributeId,
+        'sort_order': sortOrder,
+      };
+
+  CategoryAttribute copyWith({
+    String? categoryId,
+    String? attributeId,
+    int? sortOrder,
+  }) =>
+      CategoryAttribute(
+        categoryId: categoryId ?? this.categoryId,
+        attributeId: attributeId ?? this.attributeId,
+        sortOrder: sortOrder ?? this.sortOrder,
+      );
+}
+
+class ItemAttribute {
+  final String itemId;
+  final String attributeId;
+  final String? value;
+
+  const ItemAttribute({
+    required this.itemId,
+    required this.attributeId,
+    this.value,
+  });
+
+  factory ItemAttribute.fromJson(Map<String, dynamic> json) => ItemAttribute(
+        itemId: _parseString(json['item_id']),
+        attributeId: _parseString(json['attribute_id']),
+        value: _parseStringOrNull(json['value']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'item_id': itemId,
+        'attribute_id': attributeId,
+        'value': value,
+      };
+
+  ItemAttribute copyWith({
+    String? itemId,
+    String? attributeId,
+    String? value,
+  }) =>
+      ItemAttribute(
+        itemId: itemId ?? this.itemId,
+        attributeId: attributeId ?? this.attributeId,
+        value: value ?? this.value,
+      );
+}
+
+class AiProvider {
+  final String id;
+  final String name;
+  final String apiBaseUrl;
+  final String apiPath;
+  final String apiKey;
+  final String builtInApiKey;
+  final String customHeaders;
+  final bool isBuiltIn;
+  final bool isEnabled;
+  final String? rateLimit;
+  final String? registerUrl;
+  final String? freeQuota;
+  final int sortOrder;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  const AiProvider({
+    required this.id,
+    required this.name,
+    required this.apiBaseUrl,
+    required this.apiPath,
+    required this.apiKey,
+    required this.builtInApiKey,
+    required this.customHeaders,
+    required this.isBuiltIn,
+    required this.isEnabled,
+    this.rateLimit,
+    this.registerUrl,
+    this.freeQuota,
+    required this.sortOrder,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory AiProvider.fromJson(Map<String, dynamic> json) => AiProvider(
+        id: _parseString(json['id']),
+        name: _parseString(json['name']),
+        apiBaseUrl: _parseString(json['api_base_url']),
+        apiPath: _parseString(json['api_path'], '/chat/completions'),
+        apiKey: _parseString(json['api_key']),
+        builtInApiKey: _parseString(json['built_in_api_key']),
+        customHeaders: _parseString(json['custom_headers'], '{}'),
+        isBuiltIn: _parseBool(json['is_built_in']),
+        isEnabled: _parseBool(json['is_enabled'], true),
+        rateLimit: _parseStringOrNull(json['rate_limit']),
+        registerUrl: _parseStringOrNull(json['register_url']),
+        freeQuota: _parseStringOrNull(json['free_quota']),
+        sortOrder: _parseInt(json['sort_order']),
+        createdAt: _parseDate(json['created_at']),
+        updatedAt: _parseDate(json['updated_at']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'api_base_url': apiBaseUrl,
+        'api_path': apiPath,
+        'api_key': apiKey,
+        'built_in_api_key': builtInApiKey,
+        'custom_headers': customHeaders,
+        'is_built_in': isBuiltIn,
+        'is_enabled': isEnabled,
+        'rate_limit': rateLimit,
+        'register_url': registerUrl,
+        'free_quota': freeQuota,
+        'sort_order': sortOrder,
+        'created_at': _dateToJson(createdAt),
+        'updated_at': _dateToJson(updatedAt),
+      };
+
+  AiProvider copyWith({
+    String? id,
+    String? name,
+    String? apiBaseUrl,
+    String? apiPath,
+    String? apiKey,
+    String? builtInApiKey,
+    String? customHeaders,
+    bool? isBuiltIn,
+    bool? isEnabled,
+    String? rateLimit,
+    String? registerUrl,
+    String? freeQuota,
+    int? sortOrder,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) =>
+      AiProvider(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        apiBaseUrl: apiBaseUrl ?? this.apiBaseUrl,
+        apiPath: apiPath ?? this.apiPath,
+        apiKey: apiKey ?? this.apiKey,
+        builtInApiKey: builtInApiKey ?? this.builtInApiKey,
+        customHeaders: customHeaders ?? this.customHeaders,
+        isBuiltIn: isBuiltIn ?? this.isBuiltIn,
+        isEnabled: isEnabled ?? this.isEnabled,
+        rateLimit: rateLimit ?? this.rateLimit,
+        registerUrl: registerUrl ?? this.registerUrl,
+        freeQuota: freeQuota ?? this.freeQuota,
+        sortOrder: sortOrder ?? this.sortOrder,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+}
+
+class AiModel {
+  final String id;
+  final String providerId;
+  final String modelId;
+  final String name;
+  final String type;
+  final bool isBuiltIn;
+  final bool isEnabled;
+  final int sortOrder;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  const AiModel({
+    required this.id,
+    required this.providerId,
+    required this.modelId,
+    required this.name,
+    required this.type,
+    required this.isBuiltIn,
+    required this.isEnabled,
+    required this.sortOrder,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory AiModel.fromJson(Map<String, dynamic> json) => AiModel(
+        id: _parseString(json['id']),
+        providerId: _parseString(json['provider_id']),
+        modelId: _parseString(json['model_id']),
+        name: _parseString(json['name']),
+        type: _parseString(json['type'], 'chat'),
+        isBuiltIn: _parseBool(json['is_built_in']),
+        isEnabled: _parseBool(json['is_enabled'], true),
+        sortOrder: _parseInt(json['sort_order']),
+        createdAt: _parseDate(json['created_at']),
+        updatedAt: _parseDate(json['updated_at']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'provider_id': providerId,
+        'model_id': modelId,
+        'name': name,
+        'type': type,
+        'is_built_in': isBuiltIn,
+        'is_enabled': isEnabled,
+        'sort_order': sortOrder,
+        'created_at': _dateToJson(createdAt),
+        'updated_at': _dateToJson(updatedAt),
+      };
+
+  AiModel copyWith({
+    String? id,
+    String? providerId,
+    String? modelId,
+    String? name,
+    String? type,
+    bool? isBuiltIn,
+    bool? isEnabled,
+    int? sortOrder,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) =>
+      AiModel(
+        id: id ?? this.id,
+        providerId: providerId ?? this.providerId,
+        modelId: modelId ?? this.modelId,
+        name: name ?? this.name,
+        type: type ?? this.type,
+        isBuiltIn: isBuiltIn ?? this.isBuiltIn,
+        isEnabled: isEnabled ?? this.isEnabled,
+        sortOrder: sortOrder ?? this.sortOrder,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+}
+
+class AppNotification {
+  final String id;
+  final String title;
+  final String body;
+  final String type;
+  final String? itemId;
+  final bool isRead;
+  final DateTime createdAt;
+
+  const AppNotification({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.type,
+    this.itemId,
+    required this.isRead,
+    required this.createdAt,
+  });
+
+  factory AppNotification.fromJson(Map<String, dynamic> json) =>
+      AppNotification(
+        id: _parseString(json['id']),
+        title: _parseString(json['title']),
+        body: _parseString(json['body']),
+        type: _parseString(json['type'], 'expire'),
+        itemId: _parseStringOrNull(json['item_id']),
+        isRead: _parseBool(json['is_read']),
+        createdAt: _parseDate(json['created_at']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'body': body,
+        'type': type,
+        'item_id': itemId,
+        'is_read': isRead,
+        'created_at': _dateToJson(createdAt),
+      };
+
+  AppNotification copyWith({
+    String? id,
+    String? title,
+    String? body,
+    String? type,
+    String? itemId,
+    bool? isRead,
+    DateTime? createdAt,
+  }) =>
+      AppNotification(
+        id: id ?? this.id,
+        title: title ?? this.title,
+        body: body ?? this.body,
+        type: type ?? this.type,
+        itemId: itemId ?? this.itemId,
+        isRead: isRead ?? this.isRead,
+        createdAt: createdAt ?? this.createdAt,
+      );
+}

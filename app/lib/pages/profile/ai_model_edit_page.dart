@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../database/database.dart';
+import '../../models/models.dart';
 import '../../providers/ai_provider.dart';
 
 class AiModelEditPage extends StatefulWidget {

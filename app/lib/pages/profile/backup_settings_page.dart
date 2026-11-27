@@ -8,7 +8,7 @@ import '../../providers/category_provider.dart';
 import '../../providers/tag_provider.dart';
 import '../../providers/attribute_provider.dart';
 import '../../providers/ai_provider.dart';
-import '../../database/database.dart';
+import '../../models/models.dart';
 import '../../services/webdav_backup_service.dart';
 import '../../services/settings_backup_service.dart';
 import '../../services/import_export_service.dart';

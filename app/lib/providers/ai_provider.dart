@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
-import '../database/database.dart';
+import '../models/models.dart';
 
 class AiProviderProvider extends ChangeNotifier {
   final AppDatabase _db;

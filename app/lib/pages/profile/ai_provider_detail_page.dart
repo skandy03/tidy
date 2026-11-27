@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../database/database.dart';
+import '../../models/models.dart';
 import '../../providers/ai_provider.dart';
 import 'ai_model_edit_page.dart';
 

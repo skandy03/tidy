@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/attribute_provider.dart';
-import '../../database/database.dart';
+import '../../models/models.dart';
 
 class CategoryEditPage extends StatefulWidget {
   final Category category;

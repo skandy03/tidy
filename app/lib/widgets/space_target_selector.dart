@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../database/database.dart';
+import '../models/models.dart';
 import '../providers/space_provider.dart';
 
 /// 可复用的空间目标选择器。

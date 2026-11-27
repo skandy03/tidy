@@ -5,7 +5,7 @@ import 'package:encrypt/encrypt.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:webdav_client/webdav_client.dart' as webdav;
-import '../database/database.dart';
+import '../models/models.dart';
 import 'import_export_service.dart';
 
 class WebDavBackupService {

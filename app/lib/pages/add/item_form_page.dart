@@ -15,7 +15,7 @@ import '../../providers/tag_provider.dart';
 import '../../providers/attribute_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/ai_provider.dart';
-import '../../database/database.dart';
+import '../../models/models.dart';
 import 'barcode_scanner_page.dart';
 import 'ai_vision_scan_page.dart';
 import 'ai_chat_page.dart';

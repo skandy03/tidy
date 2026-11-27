@@ -8,7 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
-import '../database/database.dart';
+import '../models/models.dart';
 
 class ImportExportService {
   final AppDatabase _db;

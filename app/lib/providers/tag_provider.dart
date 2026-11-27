@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
-import '../database/database.dart';
+import '../models/models.dart';
 
 class TagProvider extends ChangeNotifier {
   final AppDatabase _db;
