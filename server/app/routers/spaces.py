@@ -79,6 +79,7 @@ def update_space(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="不能改为特殊空间类型")
     space.name = body.name.strip() or space.name
     space.icon = body.icon
+    space.image_file = body.image_file
     space.position = body.position
     space.default_category_id = body.default_category_id
     # 允许移动到其他父空间（同家庭）

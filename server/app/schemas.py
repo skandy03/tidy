@@ -52,6 +52,7 @@ class SpaceIn(BaseModel):
     house_id: str
     name: str
     icon: Optional[str] = None
+    image_file: Optional[str] = None
     parent_id: Optional[str] = None
     type: str = "container"
     position: Optional[str] = None
