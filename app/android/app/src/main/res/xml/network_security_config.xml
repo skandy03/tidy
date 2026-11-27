@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自托管局域网场景：服务器地址由用户配置（如 http://192.168.x.x:8000），
+     动态 IP 无法预先枚举域名，故全局允许明文 HTTP。 -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
