@@ -57,7 +57,7 @@ dependencies:
   mobile_scanner: ^7.1.0
   csv: ^6.0.0
   archive: ^4.0.4
-  file_picker: ^11.0.2
+  file_selector: ^1.2.0
   collection: ^1.18.0
 
 dev_dependencies:

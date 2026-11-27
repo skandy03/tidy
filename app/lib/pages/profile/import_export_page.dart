@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -284,17 +284,14 @@ class _ImportExportPageState extends State<ImportExportPage> {
         return;
     }
 
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: allowedExtensions,
+    final picked = await openFile(
+      acceptedTypeGroups: [
+        XTypeGroup(label: format.toUpperCase(), fileExtensions: allowedExtensions),
+      ],
     );
 
-    if (result == null || result.files.isEmpty) return;
-    final filePath = result.files.single.path;
-    if (filePath == null) {
-      _showMessage('无法获取文件路径');
-      return;
-    }
+    if (picked == null) return;
+    final filePath = picked.path;
 
     final houseProvider = context.read<HouseProvider>();
     final house = houseProvider.currentHouse;

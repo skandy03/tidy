@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -97,16 +97,14 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
   Future<void> _importSettings() async {
     setState(() => _isImportingSettings = true);
     try {
-      final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['json'],
+      final file = await openFile(
+        acceptedTypeGroups: [
+          XTypeGroup(label: 'JSON', fileExtensions: ['json']),
+        ],
       );
-      if (result == null || result.files.isEmpty) return;
+      if (file == null) return;
 
-      final path = result.files.single.path;
-      if (path == null) return;
-
-      final content = await File(path).readAsString();
+      final content = await file.readAsString();
       final service = SettingsBackupService();
       final (success, message) = await service.importSettings(content);
 
