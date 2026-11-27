@@ -58,7 +58,9 @@ jobs:
           cp -r ../app/android/app/src/main/res/. android/app/src/main/res/
           sed -i 's/android:label="Hello Bisect"/android:label="Hello Res"/' android/app/src/main/AndroidManifest.xml
           sed -i 's|android:icon="@android:drawable/sym_def_app_icon"|android:icon="@mipmap/launcher_icon"|' android/app/src/main/AndroidManifest.xml
-          sed -i 's/com.tidy.hello/com.tidy.hello.res/' android/app/build.gradle.kts
+          # ⚠️ 只改 applicationId，绝不能动 namespace——namespace 变了会让
+          # Manifest 的 .MainActivity 解析到不存在的类，启动即崩溃（第二轮假象根因）
+          sed -i 's/applicationId = "com.tidy.hello"/applicationId = "com.tidy.hello.res"/' android/app/build.gradle.kts
           flutter pub get
           flutter build apk --release --target-platform android-arm64
           cp build/app/outputs/flutter-apk/app-release.apk ../out/hello-res.apk
