@@ -48,41 +48,9 @@ flutter {
     source = "../.."
 }
 
-tasks.register("renameApks") {
-    doLast {
-        val appName = "nestback"
-        val versionName = android.defaultConfig.versionName!!
-        val flutterApkDir = File(project.rootDir.parent, "build/app/outputs/flutter-apk")
-        
-        if (flutterApkDir.exists()) {
-            flutterApkDir.listFiles { file -> file.isFile && file.name.endsWith(".apk") }?.forEach { apkFile ->
-                val originalName = apkFile.name
-                
-                val abiMatch = Regex("app-(.+)-release\\.apk").find(originalName)
-                val abi = abiMatch?.groupValues?.get(1)
-                
-                val newFileName = if (abi != null) {
-                    "${appName}-${versionName}-${abi}-release.apk"
-                } else if (originalName == "app-release.apk") {
-                    "${appName}-${versionName}-release.apk"
-                } else {
-                    return@forEach
-                }
-                
-                val newFile = File(flutterApkDir, newFileName)
-                if (newFile.exists()) {
-                    newFile.delete()
-                }
-                apkFile.renameTo(newFile)
-                println("Renamed: $originalName -> $newFileName")
-            }
-        }
-    }
-}
-
-afterEvaluate {
-    tasks.findByName("assembleRelease")?.finalizedBy("renameApks")
-}
+// 注意：不要加"APK 改名"类的 finalizedBy 钩子——--split-per-abi 模式下
+// Flutter 工具按标准文件名（app-<abi>-release.apk）找产物，改名会导致
+// "Gradle build failed to produce an .apk file" 假性失败。
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
