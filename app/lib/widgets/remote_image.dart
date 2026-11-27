@@ -92,8 +92,9 @@ class RemoteImage extends StatelessWidget {
 enum ImageTier { thumb, medium, original }
 
 /// 全局图片缓存管理：LRU 上限 2000 个对象，90 天过期。
-class AppImageCacheManager extends CacheManager with Config {
-  static const key = 'nestbackImageCache';
+/// 新版 flutter_cache_manager：Config 为抽象类，通过 super 构造参数配置。
+class AppImageCacheManager extends CacheManager {
+  static const _key = 'nestbackImageCache';
   static AppImageCacheManager? _instance;
 
   factory AppImageCacheManager() =>
@@ -102,8 +103,10 @@ class AppImageCacheManager extends CacheManager with Config {
   static AppImageCacheManager get instance =>
       _instance ??= AppImageCacheManager._();
 
-  AppImageCacheManager._() : super(key) {
-    config.stalePeriod = const Duration(days: 90);
-    config.maxNrOfCacheObjects = 2000;
-  }
+  AppImageCacheManager._()
+      : super(
+          Config(_key),
+          stalePeriod: const Duration(days: 90),
+          maxNrOfCacheObjects: 2000,
+        );
 }
