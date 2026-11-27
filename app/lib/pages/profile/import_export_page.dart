@@ -286,7 +286,7 @@ class _ImportExportPageState extends State<ImportExportPage> {
 
     final picked = await openFile(
       acceptedTypeGroups: [
-        XTypeGroup(label: format.toUpperCase(), fileExtensions: allowedExtensions),
+        XTypeGroup(label: format.toUpperCase(), extensions: allowedExtensions),
       ],
     );
 

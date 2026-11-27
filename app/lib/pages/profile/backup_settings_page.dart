@@ -99,7 +99,7 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
     try {
       final file = await openFile(
         acceptedTypeGroups: [
-          XTypeGroup(label: 'JSON', fileExtensions: ['json']),
+          XTypeGroup(label: 'JSON', extensions: ['json']),
         ],
       );
       if (file == null) return;
