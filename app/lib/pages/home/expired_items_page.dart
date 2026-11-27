@@ -357,7 +357,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
     );
   }
 
-  String _getSpacePath(Space space, SpaceProvider spaceProvider) {
+  Widget _buildItemCard(BuildContext context, dynamic item, ItemProvider itemProvider, SpaceProvider spaceProvider) {
     final space = spaceProvider.spaces.firstWhere(
       (s) => s.id == item.spaceId,
       orElse: () => Space(id: '', houseId: item.houseId, name: '未知位置', type: 'room', createdAt: DateTime.now(), updatedAt: DateTime.now()),
