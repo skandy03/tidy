@@ -67,7 +67,6 @@ class _ItemFormPageState extends State<ItemFormPage> {
 
   void _initializeDefaults() {
     final houseProvider = context.read<HouseProvider>();
-    final spaceProvider = context.read<SpaceProvider>();
     final categoryProvider = context.read<CategoryProvider>();
     final currentHouse = houseProvider.currentHouse;
 
@@ -597,30 +596,6 @@ class _ItemFormPageState extends State<ItemFormPage> {
     }
   }
 
-  void _updateDefaultSpace() {
-    // 如果已经选择了位置，不再更新
-    if (_selectedSpaceId != null) return;
-    
-    final houseProvider = context.read<HouseProvider>();
-    final spaceProvider = context.read<SpaceProvider>();
-    final currentHouse = houseProvider.currentHouse;
-
-    if (currentHouse != null) {
-      // 确保空间数据已加载
-      if (spaceProvider.spaces.isEmpty) {
-        // 如果空间数据为空，不尝试设置，用户需要自己选择
-        return;
-      }
-      
-      final pendingSpace = spaceProvider.getPendingSpace(currentHouse.id);
-      if (pendingSpace != null) {
-        setState(() {
-          _selectedSpaceId = pendingSpace.id;
-        });
-      }
-    }
-  }
-
   @override
   void dispose() {
     _nameController.dispose();
@@ -631,15 +606,6 @@ class _ItemFormPageState extends State<ItemFormPage> {
     _noteController.dispose();
     _lowStockThresholdController.dispose();
     super.dispose();
-  }
-
-  double? get _totalPrice {
-    final quantity = int.tryParse(_quantityController.text) ?? 0;
-    final price = double.tryParse(_priceController.text);
-    if (price != null) {
-      return quantity * price;
-    }
-    return null;
   }
 
   Future<void> _navigateToAiVision(BuildContext context) async {
@@ -2328,16 +2294,10 @@ class _ItemFormPageState extends State<ItemFormPage> {
 
   models.Attribute? _findAttributeByName(String name) {
     final attributeProvider = Provider.of<AttributeProvider>(context, listen: false);
-    final categoryProvider = Provider.of<CategoryProvider>(context, listen: false);
     final houseProvider = Provider.of<HouseProvider>(context, listen: false);
-    
+
     if (houseProvider.currentHouse == null) return null;
-    
-    final category = categoryProvider.categories.firstWhere(
-      (c) => c.name == _selectedCategory,
-      orElse: () => models.Category(id: '', houseId: houseProvider.currentHouse!.id, name: '其他', icon: null, sortOrder: 0, createdAt: DateTime.now()),
-    );
-    
+
     return attributeProvider.attributes.firstWhere(
       (a) => a.name == name,
       orElse: () => models.Attribute(
@@ -2517,7 +2477,6 @@ class _ItemFormPageState extends State<ItemFormPage> {
     }
 
     final houseProvider = context.read<HouseProvider>();
-    final spaceProvider = context.read<SpaceProvider>();
     final itemProvider = context.read<ItemProvider>();
     final tagProvider = context.read<TagProvider>();
     final currentHouse = houseProvider.currentHouse;

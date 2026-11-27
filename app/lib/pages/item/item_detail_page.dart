@@ -62,7 +62,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     super.initState();
     _nameController.text = widget.item.name;
     _quantityController.text = (widget.isCopy || widget.isSplit) ? '1' : widget.item.quantity.toString();
-    _unitController.text = widget.item.unit ?? '件';
+    _unitController.text = widget.item.unit;
     _priceController.text = widget.item.price?.toString() ?? '';
     if (widget.item.price != null) {
       _totalPriceController.text = (widget.item.price! * widget.item.quantity).toStringAsFixed(2);
@@ -615,10 +615,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         if (currentHouse == null) {
           return const SizedBox();
         }
-
-        final spaces = spaceProvider.spaces
-            .where((s) => s.houseId == currentHouse.id && s.type != 'trash')
-            .toList();
 
         final selectedSpace = _selectedSpaceId != null
             ? spaceProvider.getSpaceById(_selectedSpaceId)
@@ -1571,16 +1567,10 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
 
   models.Attribute? _findAttributeByName(String name) {
     final attributeProvider = Provider.of<AttributeProvider>(context, listen: false);
-    final categoryProvider = Provider.of<CategoryProvider>(context, listen: false);
     final houseProvider = Provider.of<HouseProvider>(context, listen: false);
-    
+
     if (houseProvider.currentHouse == null) return null;
-    
-    final category = categoryProvider.categories.firstWhere(
-      (c) => c.name == _selectedCategory,
-      orElse: () => models.Category(id: '', houseId: houseProvider.currentHouse!.id, name: '其他', icon: null, sortOrder: 0, createdAt: DateTime.now()),
-    );
-    
+
     return attributeProvider.attributes.firstWhere(
       (a) => a.name == name,
       orElse: () => models.Attribute(
@@ -1941,7 +1931,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
 
     // 拆分模式：创建新物品，原物品数量减少
     if (widget.isSplit) {
-      final newItemId = await itemProvider.addItem(
+      await itemProvider.addItem(
         houseId: widget.item.houseId,
         spaceId: _selectedSpaceId ?? widget.item.spaceId,
         name: _nameController.text,

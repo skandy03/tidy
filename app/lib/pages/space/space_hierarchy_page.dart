@@ -14,7 +14,6 @@ class SpaceHierarchyPage extends StatefulWidget {
 
 class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
   final Map<String, bool> _expandedNodes = {};
-  static const int _defaultExpandLevel = 3;
   Space? _draggedSpace;
   Space? _dropTarget;
 
@@ -81,9 +80,6 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
   }
 
   Widget _buildSpaceCard(BuildContext context, Space space, bool hasChildren, int level, bool isDragged, bool isDropTarget) {
-    final spaceProvider = Provider.of<SpaceProvider>(context, listen: false);
-    final childCount = spaceProvider.getChildSpaces(space.id).length;
-
     return LongPressDraggable<Space>(
       data: space,
       onDragStarted: () {

@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../api/api_client.dart';
-import '../../models/models.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/space_provider.dart';
@@ -323,13 +322,13 @@ class _ImportExportPageState extends State<ImportExportPage> {
 
       switch (format) {
         case 'json':
-          importResult = await service.importFromJson(filePath, house!.id);
+          importResult = await service.importFromJson(filePath, house.id);
           break;
         case 'csv':
-          importResult = await service.importFromCsv(filePath, house!.id);
+          importResult = await service.importFromCsv(filePath, house.id);
           break;
         case 'zip':
-          importResult = await service.importFromZip(filePath, house!.id);
+          importResult = await service.importFromZip(filePath, house.id);
           break;
         default:
           throw Exception('不支持的格式');

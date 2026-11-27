@@ -11,7 +11,6 @@ import '../api/api_client.dart';
 import '../api/houses_api.dart';
 import '../api/items_api.dart';
 import '../api/meta_api.dart';
-import '../models/models.dart';
 import '../providers/settings_provider.dart';
 import '../main.dart';
 

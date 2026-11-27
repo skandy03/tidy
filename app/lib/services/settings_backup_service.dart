@@ -110,9 +110,6 @@ class SettingsBackupService {
       if (data.containsKey('aiModels')) {
         final modelList = data['aiModels'] as List<dynamic>;
         final existingModels = await _prefs.loadAiModels();
-        final existingByKey = {
-          for (var m in existingModels) '${m.providerId}_${m.modelId}': m
-        };
         final now = DateTime.now();
 
         // providerId 映射：备份中的旧 providerId → 本地同名提供商 id

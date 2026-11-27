@@ -346,7 +346,7 @@ class ItemProvider extends ChangeNotifier {
 
     if (customAttributes != null) {
       final attrs = customAttributes.entries
-          .where((e) => e.value != null && e.value!.isNotEmpty)
+          .where((e) => e.value.isNotEmpty)
           .map((e) => ItemAttribute(
                 itemId: item.id,
                 attributeId: e.key,

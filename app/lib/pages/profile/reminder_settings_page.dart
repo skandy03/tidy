@@ -4,7 +4,6 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../api/api_client.dart';
 import '../../providers/settings_provider.dart';
-import '../../models/models.dart';
 import '../../services/notification_service.dart';
 import '../../utils/alarm_settings.dart';
 

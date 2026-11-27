@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/category_provider.dart';
-import '../../providers/attribute_provider.dart';
 import '../../models/models.dart' as models;
 import 'category_edit_page.dart';
 
@@ -254,64 +253,6 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
     );
   }
 
-  void _showEditCategoryDialog(BuildContext context, CategoryProvider provider, models.Category category) {
-    final controller = TextEditingController(text: category.name);
-    String? errorText;
-    showDialog(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('编辑分类'),
-          content: TextField(
-            controller: controller,
-            decoration: InputDecoration(
-              labelText: '分类名称',
-              errorText: errorText,
-            ),
-            autofocus: true,
-            onChanged: (value) {
-              if (errorText != null) {
-                setState(() {
-                  errorText = null;
-                });
-              }
-            },
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                final name = controller.text.trim();
-                if (name.isEmpty) {
-                  setState(() {
-                    errorText = '请输入分类名称';
-                  });
-                  return;
-                }
-
-                if (name != category.name && await provider.isCategoryNameExists(name, excludeId: category.id)) {
-                  setState(() {
-                    errorText = '该分类名称已存在';
-                  });
-                  return;
-                }
-
-                await provider.updateCategory(category, name);
-                if (dialogContext.mounted) {
-                  Navigator.pop(dialogContext);
-                }
-              },
-              child: const Text('保存'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   void _confirmDeleteCategory(BuildContext context, CategoryProvider provider, models.Category category) {
     showDialog(
       context: context,
@@ -335,93 +276,5 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
         ],
       ),
     );
-  }
-
-  void _showCategoryAttributesDialog(BuildContext context, models.Category category) {
-    final attributeProvider = context.read<AttributeProvider>();
-    final currentHouse = context.read<HouseProvider>().currentHouse;
-    if (currentHouse == null) return;
-
-    showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          return FutureBuilder<List<models.Attribute>>(
-            future: attributeProvider.getAttributesForCategory(category.id),
-            builder: (context, snapshot) {
-              if (!snapshot.hasData) {
-                attributeProvider.loadAttributes();
-                return const AlertDialog(
-                  title: Text('配置扩展属性'),
-                  content: Center(child: CircularProgressIndicator()),
-                );
-              }
-
-              final allAttributes = attributeProvider.attributes;
-              final categoryAttributes = snapshot.data!;
-              final selectedAttributeIds = categoryAttributes.map((a) => a.id).toSet();
-
-              return AlertDialog(
-                title: Text('配置"${category.name}"扩展属性'),
-                content: SingleChildScrollView(
-                  child: Column(
-                    children: allAttributes
-                        .map((attr) => CheckboxListTile(
-                              title: Text(attr.name),
-                              subtitle: Text(_getAttributeTypeName(attr.type)),
-                              value: selectedAttributeIds.contains(attr.id),
-                              onChanged: (value) {
-                                setState(() {
-                                  if (value == true) {
-                                    selectedAttributeIds.add(attr.id);
-                                  } else {
-                                    selectedAttributeIds.remove(attr.id);
-                                  }
-                                });
-                              },
-                            ))
-                        .toList(),
-                  ),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('取消'),
-                  ),
-                  FilledButton(
-                    onPressed: () async {
-                      await attributeProvider.setCategoryAttributes(category.id, selectedAttributeIds.toList());
-                      Navigator.pop(context);
-                    },
-                    child: const Text('保存'),
-                  ),
-                ],
-              );
-            },
-          );
-        },
-      ),
-    );
-  }
-
-  String _getAttributeTypeName(String type) {
-    switch (type) {
-      case 'text':
-        return '文本';
-      case 'number':
-        return '数字';
-      case 'date':
-        return '日期';
-      case 'select':
-        return '单选';
-      case 'multi_select':
-        return '多选';
-      case 'duration':
-        return '时长';
-      case 'link':
-        return '链接';
-      default:
-        return type;
-    }
   }
 }

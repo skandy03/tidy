@@ -26,7 +26,6 @@ class SpaceTab extends StatefulWidget {
 class _SpaceTabState extends State<SpaceTab> {
   bool _isSelectionMode = false;
   final Set<String> _selectedItemIds = {};
-  bool _isReordering = false;
   String _displayMode = 'default'; // default, expire, price
 
   void _toggleSelectionMode() {
@@ -286,7 +285,6 @@ class _SpaceTabState extends State<SpaceTab> {
         }
 
         final breadcrumb = spaceProvider.breadcrumb;
-        final currentSpaces = spaceProvider.currentSpaces;
         final allItems = itemProvider.allItems;
         final currentSpace = spaceProvider.currentSpace;
         final currentSpaceItems = currentSpace != null
@@ -724,134 +722,6 @@ class _SpaceTabState extends State<SpaceTab> {
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSpaceCard(BuildContext context, dynamic space,
-      SpaceProvider spaceProvider, String houseId) {
-    final allItems = context.read<ItemProvider>().allItems;
-    final childCount = spaceProvider.getChildSpaces(space.id).length;
-    final directCount = spaceProvider.getItemsInSpace(allItems, space.id).length;
-    final totalCount = directCount + _getChildItemsCount(spaceProvider, allItems, space.id);
-    final itemCountText = childCount > 0 && totalCount != directCount
-        ? '$directCount ($totalCount) 个物品'
-        : '$directCount 个物品';
-    final isSpecial = spaceProvider.isSpecialSpace(space);
-
-    if (isSpecial) {
-      return Card(
-        margin: const EdgeInsets.only(bottom: 12),
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: InkWell(
-          onTap: () => _navigateToSpace(context, space),
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                _buildSpaceAvatar(context, space),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        space.name,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      Text(
-                        childCount > 0
-                            ? '$childCount 个子空间 · $itemCountText'
-                            : itemCountText,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right, color: Colors.grey),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Slidable(
-      endActionPane: ActionPane(
-        motion: const ScrollMotion(),
-        extentRatio: 0.5,
-        children: [
-          SlidableAction(
-            onPressed: (context) => _editSpace(context, spaceProvider, space),
-            backgroundColor: Colors.blue,
-            foregroundColor: Colors.white,
-            icon: Icons.edit,
-            label: '编辑',
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(12),
-              bottomLeft: Radius.circular(12),
-              topRight: Radius.circular(12),
-              bottomRight: Radius.circular(12),
-            ),
-            flex: 1,
-          ),
-          SlidableAction(
-            onPressed: (context) => _deleteSpace(context, spaceProvider, space),
-            backgroundColor: Colors.red,
-            foregroundColor: Colors.white,
-            icon: Icons.delete,
-            label: '删除',
-            borderRadius: const BorderRadius.only(
-              topRight: Radius.circular(12),
-              bottomRight: Radius.circular(12),
-              topLeft: Radius.circular(12),
-              bottomLeft: Radius.circular(12),
-            ),
-            flex: 1,
-          ),
-        ],
-      ),
-      child: Card(
-        margin: const EdgeInsets.only(bottom: 12),
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: InkWell(
-          onTap: () => _navigateToSpace(context, space),
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                _buildSpaceAvatar(context, space),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        space.name,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      Text(
-                        childCount > 0
-                            ? '$childCount 个子空间 · $itemCountText'
-                            : itemCountText,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right, color: Colors.grey),
-              ],
-            ),
           ),
         ),
       ),
@@ -1547,99 +1417,6 @@ class _SpaceTabState extends State<SpaceTab> {
 
     if (currentHouse != null) {
       await spaceProvider.loadCurrentLevel(currentHouse.id, parentId: space.id);
-    }
-  }
-
-  void _showSpaceItems(BuildContext context, dynamic space) async {
-    final itemProvider = context.read<ItemProvider>();
-    final spaceProvider = context.read<SpaceProvider>();
-    final items = spaceProvider.getItemsInSpace(itemProvider.allItems, space.id);
-
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.7,
-        minChildSize: 0.5,
-        maxChildSize: 0.95,
-        expand: false,
-        builder: (context, scrollController) => Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      space.name,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: items.isEmpty
-                  ? Center(
-                      child: Text(
-                        '暂无物品',
-                        style: TextStyle(color: Colors.grey[600]),
-                      ),
-                    )
-                  : ListView.builder(
-                      controller: scrollController,
-                      itemCount: items.length,
-                      itemBuilder: (context, index) {
-                        final item = items[index];
-                        return ListTile(
-                          title: Text(item.name),
-                          subtitle: Text('x${item.quantity}'),
-                          trailing: space.type == 'trash'
-                              ? Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                      icon: const Icon(Icons.restore),
-                                      onPressed: () async {
-                                        final spaceProvider =
-                                            context.read<SpaceProvider>();
-                                        final pendingSpace =
-                                            spaceProvider.getPendingSpace(
-                                                item.houseId);
-                                        if (pendingSpace != null) {
-                                          await itemProvider.restoreItem(
-                                              item, pendingSpace.id);
-                                          Navigator.pop(context);
-                                        }
-                                      },
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.delete_forever,
-                                          color: Colors.red),
-                                      onPressed: () async {
-                                        await itemProvider.deleteItem(item);
-                                        Navigator.pop(context);
-                                      },
-                                    ),
-                                  ],
-                                )
-                              : null,
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
-      ),
-    );
-    
-    // 弹窗关闭后刷新数据
-    if (mounted) {
-      await _refreshData();
     }
   }
 

@@ -4,7 +4,6 @@ import '../providers/house_provider.dart';
 import '../providers/item_provider.dart';
 import '../providers/space_provider.dart';
 import '../providers/category_provider.dart';
-import '../providers/attribute_provider.dart';
 import '../providers/tag_provider.dart';
 import 'home/home_tab.dart';
 import 'space/space_tab.dart';

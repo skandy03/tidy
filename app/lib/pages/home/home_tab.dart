@@ -1463,39 +1463,6 @@ class _HomeTabState extends State<HomeTab> {
     }
   }
 
-  void _showAddHouseDialog(BuildContext context, HouseProvider houseProvider) {
-    final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('创建新家庭'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            labelText: '家庭名称',
-            hintText: '例如：我的家',
-          ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (controller.text.isNotEmpty) {
-                houseProvider.createHouse(controller.text);
-                Navigator.pop(context);
-              }
-            },
-            child: const Text('创建'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _batchMoveItems(BuildContext context, ItemProvider itemProvider, SpaceProvider spaceProvider) async {
     final allItems = itemProvider.allItems;
     final selectedItems = allItems.where((item) => _selectedItemIds.contains(item.id)).toList();
@@ -1653,28 +1620,6 @@ class _HomeTabState extends State<HomeTab> {
     itemProvider.setSpaceNames(spaceNames);
   }
 
-  Widget _buildActionButton(BuildContext context, IconData icon, VoidCallback onPressed) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: IconButton(
-        icon: Icon(icon, size: 24),
-        onPressed: onPressed,
-        padding: const EdgeInsets.all(12),
-        constraints: const BoxConstraints(),
-      ),
-    );
-  }
-
   Widget _buildNotificationButton(BuildContext context) {
     final notificationProvider = context.watch<NotificationProvider>();
     final unreadCount = notificationProvider.unreadCount;
@@ -1785,21 +1730,19 @@ class _HomeTabState extends State<HomeTab> {
           );
         }).toList(),
         onSelected: (houseId) async {
-          if (houseId != null) {
-            final house =
-                houseProvider.houses.firstWhere((h) => h.id == houseId);
-            houseProvider.switchHouse(house);
-            await itemProvider.loadItems(houseId);
-            if (!mounted) return;
-            await categoryProvider.loadCategories();
-            if (!mounted) return;
-            await spaceProvider.loadSpaces(houseId);
-            if (!mounted) return;
-            await tagProvider.loadTags();
-            if (!mounted) return;
-            
-            _setSpecialSpaceIds(spaceProvider, itemProvider, houseId);
-          }
+          final house =
+              houseProvider.houses.firstWhere((h) => h.id == houseId);
+          houseProvider.switchHouse(house);
+          await itemProvider.loadItems(houseId);
+          if (!mounted) return;
+          await categoryProvider.loadCategories();
+          if (!mounted) return;
+          await spaceProvider.loadSpaces(houseId);
+          if (!mounted) return;
+          await tagProvider.loadTags();
+          if (!mounted) return;
+
+          _setSpecialSpaceIds(spaceProvider, itemProvider, houseId);
         },
       ),
     );

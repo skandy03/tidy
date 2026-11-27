@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import 'package:collection/collection.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/attribute_provider.dart';
-import '../../providers/category_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../models/models.dart' as models;
@@ -229,7 +228,6 @@ class _RestockPageState extends State<RestockPage> {
     });
 
     final itemProvider = context.read<ItemProvider>();
-    final houseProvider = context.read<HouseProvider>();
 
     DateTime? expireDate;
     if (newExpireDateStr.isNotEmpty) {
@@ -254,7 +252,7 @@ class _RestockPageState extends State<RestockPage> {
       spaceId: targetSpaceId,
       name: _nameController.text.trim(),
       quantity: int.tryParse(_quantityController.text) ?? 1,
-      unit: widget.item.unit ?? '件',
+      unit: widget.item.unit,
       price: price,
       category: widget.item.category,
       categoryId: widget.item.categoryId,
@@ -282,15 +280,9 @@ class _RestockPageState extends State<RestockPage> {
 
     if (_productionDateController.text.isNotEmpty) {
       final attributeProvider = context.read<AttributeProvider>();
-      final categoryProvider = context.read<CategoryProvider>();
       final houseProvider = context.read<HouseProvider>();
 
       if (houseProvider.currentHouse != null) {
-        final category = categoryProvider.categories.firstWhere(
-          (c) => c.name == widget.item.category,
-          orElse: () => models.Category(id: '', houseId: houseProvider.currentHouse!.id, name: '其他', icon: null, sortOrder: 0, createdAt: DateTime.now()),
-        );
-
         final productionDateAttr = attributeProvider.attributes.firstWhere(
           (a) => a.name == '生产日期',
           orElse: () => models.Attribute(id: '', houseId: '', name: '', type: '', hint: null, options: null, required: false, sortOrder: 0, createdAt: DateTime.now(), updatedAt: DateTime.now()),
