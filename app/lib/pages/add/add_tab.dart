@@ -235,7 +235,7 @@ class _AddTabState extends State<AddTab> {
     final settingsProvider = context.read<SettingsProvider>();
     if (!settingsProvider.isBarcodeConfigured) {
       ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
+        ..removeCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             content: const Text('请先在"我的 → 扫码设置"中配置商品 API'),
@@ -277,7 +277,7 @@ class _AddTabState extends State<AddTab> {
     final aiProvider = context.read<AiProviderProvider>();
     if (aiProvider.defaultVisionModelId.isEmpty) {
       ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
+        ..removeCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             content: const Text('请先在"我的 → AI设置"中配置默认识图模型'),
@@ -310,7 +310,7 @@ class _AddTabState extends State<AddTab> {
     final aiProvider = context.read<AiProviderProvider>();
     if (aiProvider.defaultChatModelId.isEmpty) {
       ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
+        ..removeCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             content: const Text('请先在"我的 → AI设置"中配置默认聊天模型'),

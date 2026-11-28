@@ -7,6 +7,7 @@ import '../../providers/item_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/tag_provider.dart';
 import '../home/expired_items_page.dart';
 import './pending_value_items_page.dart';
 import './low_stock_items_page.dart';
@@ -69,8 +70,10 @@ class _StatsTabState extends State<StatsTab> {
             return Scaffold(
               appBar: AppBar(
                 title: const Text('统计'),
-                leading: _buildHouseSelector(
-                    context, houseProvider, currentHouse, itemProvider, spaceProvider),
+                actions: [
+                  _buildHouseSelector(
+                      context, houseProvider, currentHouse, itemProvider, spaceProvider),
+                ],
               ),
               body: SingleChildScrollView(
                 padding: const EdgeInsets.all(16),
@@ -100,51 +103,71 @@ class _StatsTabState extends State<StatsTab> {
     );
   }
 
-  /// 左上角家庭切换（与首页右上角小房子一致，当前家庭置顶）
+  /// 右上角家庭切换（与首页右上角小房子一致，当前家庭置顶）
   Widget _buildHouseSelector(BuildContext context, HouseProvider houseProvider,
       dynamic currentHouse, ItemProvider itemProvider, SpaceProvider spaceProvider) {
-    return PopupMenuButton<String>(
-      icon: const Icon(Icons.home, size: 24),
-      padding: const EdgeInsets.all(12),
-      constraints: const BoxConstraints(),
-      // 当前选中的家庭排在最上面（其余保持原有顺序）
-      itemBuilder: (context) {
-        final houses = [...houseProvider.houses]..sort((a, b) =>
-            (a.id == currentHouse.id ? 0 : 1)
-                .compareTo(b.id == currentHouse.id ? 0 : 1));
-        return houses.map((house) {
-          return PopupMenuItem<String>(
-            value: house.id,
-            child: Row(
-              children: [
-                Icon(
-                  Icons.home,
-                  size: 18,
-                  color: house.id == currentHouse.id
-                      ? Theme.of(context).colorScheme.primary
-                      : null,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  house.name,
-                  style: TextStyle(
-                    fontWeight: house.id == currentHouse.id
-                        ? FontWeight.bold
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.1),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: PopupMenuButton<String>(
+        icon: const Icon(Icons.home, size: 24),
+        padding: const EdgeInsets.all(12),
+        constraints: const BoxConstraints(),
+        // 当前选中的家庭排在最上面（其余保持原有顺序）
+        itemBuilder: (context) {
+          final houses = [...houseProvider.houses]..sort((a, b) =>
+              (a.id == currentHouse.id ? 0 : 1)
+                  .compareTo(b.id == currentHouse.id ? 0 : 1));
+          return houses.map((house) {
+            final selected = house.id == currentHouse.id;
+            return PopupMenuItem<String>(
+              value: house.id,
+              // 已选中家庭加深底色
+              color: selected
+                  ? Theme.of(context).colorScheme.primary.withOpacity(0.10)
+                  : null,
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.home,
+                    size: 18,
+                    color: selected
+                        ? Theme.of(context).colorScheme.primary
                         : null,
                   ),
-                ),
-              ],
-            ),
-          );
-        }).toList();
-      },
-      onSelected: (houseId) async {
-        final house = houseProvider.houses.firstWhere((h) => h.id == houseId);
-        houseProvider.switchHouse(house);
-        await itemProvider.loadItems(houseId);
-        if (!mounted) return;
-        await spaceProvider.loadSpaces(houseId);
-      },
+                  const SizedBox(width: 8),
+                  Text(
+                    house.name,
+                    style: TextStyle(
+                      fontWeight: selected ? FontWeight.bold : null,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }).toList();
+        },
+        onSelected: (houseId) async {
+          final house = houseProvider.houses.firstWhere((h) => h.id == houseId);
+          houseProvider.switchHouse(house);
+          await itemProvider.loadItems(houseId);
+          if (!mounted) return;
+          await context.read<CategoryProvider>().loadCategories();
+          if (!mounted) return;
+          await spaceProvider.loadSpaces(houseId);
+          if (!mounted) return;
+          await context.read<TagProvider>().loadTags();
+        },
+      ),
     );
   }
 

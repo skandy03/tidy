@@ -8,6 +8,7 @@ import '../../providers/house_provider.dart';
 import '../../models/models.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/remote_image.dart';
+import '../../widgets/category_icon.dart';
 
 class LowStockItemsPage extends StatefulWidget {
   const LowStockItemsPage({super.key});
@@ -606,7 +607,7 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
 
     return CircleAvatar(
       backgroundColor: iconColor.withOpacity(0.15),
-      child: Icon(iconData, color: iconColor),
+      child: CategoryIcon(category: category, fallback: iconData, color: iconColor),
     );
   }
 }

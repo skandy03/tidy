@@ -353,7 +353,7 @@ class _BootFlowState extends State<_BootFlow> {
         darkTheme: _appTheme(Brightness.dark),
         themeMode: ThemeMode.system,
         home: Scaffold(
-          backgroundColor: const Color(0xFFF7F8FA),
+          backgroundColor: Colors.white,
           body: Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,

@@ -11,6 +11,7 @@ import '../../providers/space_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../widgets/remote_image.dart';
+import '../../widgets/category_icon.dart';
 
 class SpaceEditPage extends StatefulWidget {
   final bool isAdd;
@@ -261,6 +262,13 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
         } catch (_) {
           localFile = File(pickedFile.path);
         }
+        // 拍照来源且压缩成功：删除相机缓存临时文件（相册图片不动；压缩失败时缓存文件仍被使用，不删）
+        if (source == ImageSource.camera && localFile.path != pickedFile.path) {
+          try {
+            final f = File(pickedFile.path);
+            if (await f.exists()) await f.delete();
+          } catch (_) {}
+        }
         if (mounted) {
           setState(() {
             _localPickedFile = localFile;
@@ -273,6 +281,13 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
             setState(() {
               _imagePath = serverFile;
             });
+          }
+          // 拍照来源：上传成功后删除本地压缩副本，预览回退服务器图
+          if (source == ImageSource.camera) {
+            try {
+              if (mounted) setState(() => _localPickedFile = null);
+              if (await localFile.exists()) await localFile.delete();
+            } catch (_) {}
           }
         } catch (e) {
           debugPrint('图片上传失败: $e');
@@ -431,7 +446,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                         ),
                         ...categories.map((category) => ListTile(
                           title: Text(category.name),
-                          leading: Icon(_getCategoryIcon(category.name)),
+                          leading: CategoryIcon(category: category.name, fallback: _getCategoryIcon(category.name)),
                           selected: _selectedDefaultCategoryId == category.id,
                           onTap: () {
                             setState(() => _selectedDefaultCategoryId = category.id);

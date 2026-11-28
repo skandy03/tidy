@@ -221,7 +221,8 @@ class _ItemFormPageState extends State<ItemFormPage> {
 
     // 设置封面图片
     if (result.imagePath.isNotEmpty) {
-      await _adoptLocalImage(result.imagePath);
+      await _adoptLocalImage(result.imagePath,
+          deleteAfterUpload: result.imageFromCamera);
     }
 
     // 匹配分类
@@ -444,7 +445,8 @@ class _ItemFormPageState extends State<ItemFormPage> {
 
     // 设置封面图片
     if (result.imagePath.isNotEmpty) {
-      await _adoptLocalImage(result.imagePath);
+      await _adoptLocalImage(result.imagePath,
+          deleteAfterUpload: result.imageFromCamera);
     }
 
     // 匹配二级分类
@@ -614,7 +616,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     final aiProvider = context.read<AiProviderProvider>();
     if (aiProvider.defaultVisionModelId.isEmpty) {
       ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
+        ..removeCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             content: const Text('请先在"我的 → AI设置"中配置默认识图模型'),
@@ -939,7 +941,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     final settingsProvider = context.read<SettingsProvider>();
     if (!settingsProvider.isBarcodeConfigured) {
       ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
+        ..removeCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             content: const Text('请先在"我的 → 扫码设置"中配置商品 API'),
@@ -1092,7 +1094,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
   }
 
   /// AI 识图 / 扫码流程产出的本地图片：先本地预览，再上传服务器
-  Future<void> _adoptLocalImage(String path) async {
+  Future<void> _adoptLocalImage(String path, {bool deleteAfterUpload = false}) async {
     final file = File(path);
     if (!await file.exists()) return;
     setState(() => _localPickedFile = file);
@@ -1101,6 +1103,13 @@ class _ItemFormPageState extends State<ItemFormPage> {
       final serverFile = await imagesApi.uploadImage(file);
       if (mounted) {
         setState(() => _imagePath = serverFile);
+      }
+      // 拍照来源（AI识图/扫码拍照）：上传成功后删除本地副本，预览回退服务器图
+      if (deleteAfterUpload) {
+        try {
+          if (mounted) setState(() => _localPickedFile = null);
+          if (await file.exists()) await file.delete();
+        } catch (_) {}
       }
     } catch (e) {
       debugPrint('图片上传失败: $e');
@@ -1138,6 +1147,14 @@ class _ItemFormPageState extends State<ItemFormPage> {
 
         await _compressAndSaveImage(pickedFile.path, targetPath);
 
+        // 拍照来源：压缩完成后删除相机缓存临时文件（相册图片不动）
+        if (source == ImageSource.camera) {
+          try {
+            final f = File(pickedFile.path);
+            if (await f.exists()) await f.delete();
+          } catch (_) {}
+        }
+
         // 先用本地文件预览，再上传服务器
         setState(() {
           _localPickedFile = File(targetPath);
@@ -1149,6 +1166,14 @@ class _ItemFormPageState extends State<ItemFormPage> {
             setState(() {
               _imagePath = serverFile;
             });
+          }
+          // 拍照来源：上传成功后删除本地压缩副本，预览回退服务器图
+          if (source == ImageSource.camera) {
+            try {
+              if (mounted) setState(() => _localPickedFile = null);
+              final f = File(targetPath);
+              if (await f.exists()) await f.delete();
+            } catch (_) {}
           }
         } catch (e) {
           debugPrint('图片上传失败: $e');

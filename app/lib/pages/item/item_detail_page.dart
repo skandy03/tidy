@@ -277,6 +277,14 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         
         await _compressAndSaveImage(pickedFile.path, targetPath);
 
+        // 拍照来源：压缩完成后删除相机缓存临时文件（相册图片不动）
+        if (source == ImageSource.camera) {
+          try {
+            final f = File(pickedFile.path);
+            if (await f.exists()) await f.delete();
+          } catch (_) {}
+        }
+
         // 先本地预览，再上传服务器
         setState(() {
           _localPickedFile = File(targetPath);
@@ -288,6 +296,14 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             setState(() {
               _imagePath = serverFile;
             });
+          }
+          // 拍照来源：上传成功后删除本地压缩副本，预览回退服务器图
+          if (source == ImageSource.camera) {
+            try {
+              if (mounted) setState(() => _localPickedFile = null);
+              final f = File(targetPath);
+              if (await f.exists()) await f.delete();
+            } catch (_) {}
           }
         } catch (e) {
           debugPrint('图片上传失败: $e');

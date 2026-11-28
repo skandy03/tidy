@@ -186,22 +186,23 @@ class HouseManagerPage extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 56,
+                height: 56,
                 decoration: BoxDecoration(
                   color: isCurrent
                       ? Theme.of(context).colorScheme.primaryContainer
                       : Colors.grey[100],
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 child: Icon(
                   isCurrent ? Icons.home : Icons.home_outlined,
+                  size: 32,
                   color: isCurrent
                       ? Theme.of(context).colorScheme.primary
                       : Colors.grey[600],
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -209,7 +210,7 @@ class HouseManagerPage extends StatelessWidget {
                     Text(
                       house.name,
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: 18,
                         fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
                       ),
                     ),
@@ -288,31 +289,42 @@ class HouseManagerPage extends StatelessWidget {
               Navigator.pop(context);
               await _switchHouse(context, house);
             },
-            child: Row(
-              children: [
-                Icon(
-                  isCurrent ? Icons.check_circle : Icons.circle_outlined,
-                  color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.grey,
-                  size: 20,
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  house.name,
-                  style: TextStyle(
-                    fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                // 已选中家庭加深底色
+                color: isCurrent
+                    ? Theme.of(context).colorScheme.primary.withOpacity(0.10)
+                    : null,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    isCurrent ? Icons.check_circle : Icons.circle_outlined,
+                    color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.grey,
+                    size: 20,
                   ),
-                ),
-                if (isCurrent) ...[
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 12),
                   Text(
-                    '(当前)',
+                    house.name,
                     style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
                     ),
                   ),
+                  if (isCurrent) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      '(当前)',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           );
         }).toList(),

@@ -19,6 +19,7 @@ import 'expired_items_page.dart';
 import 'restock_page.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/remote_image.dart';
+import '../../widgets/category_icon.dart';
 
 class HomeTab extends StatefulWidget {
   const HomeTab({super.key});
@@ -635,6 +636,7 @@ class _HomeTabState extends State<HomeTab> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
+        alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? Theme.of(context).colorScheme.primary : Colors.white,
@@ -1391,8 +1393,9 @@ class _HomeTabState extends State<HomeTab> {
 
     return CircleAvatar(
       backgroundColor: iconColor.withOpacity(0.15),
-      child: Icon(
-        iconData,
+      child: CategoryIcon(
+        category: category,
+        fallback: iconData,
         color: iconColor,
       ),
     );
@@ -1722,14 +1725,19 @@ class _HomeTabState extends State<HomeTab> {
               (a.id == currentHouse.id ? 0 : 1)
                   .compareTo(b.id == currentHouse.id ? 0 : 1));
           return houses.map((house) {
+            final selected = house.id == currentHouse.id;
           return PopupMenuItem<String>(
             value: house.id,
+            // 已选中家庭加深底色
+            color: selected
+                ? Theme.of(context).colorScheme.primary.withOpacity(0.10)
+                : null,
             child: Row(
               children: [
                 Icon(
                   Icons.home,
                   size: 18,
-                  color: house.id == currentHouse.id
+                  color: selected
                       ? Theme.of(context).colorScheme.primary
                       : null,
                 ),
@@ -1737,9 +1745,7 @@ class _HomeTabState extends State<HomeTab> {
                 Text(
                   house.name,
                   style: TextStyle(
-                    fontWeight: house.id == currentHouse.id
-                        ? FontWeight.bold
-                        : null,
+                    fontWeight: selected ? FontWeight.bold : null,
                   ),
                 ),
               ],

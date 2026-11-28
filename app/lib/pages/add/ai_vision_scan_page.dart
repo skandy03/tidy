@@ -21,6 +21,7 @@ class AiVisionScanPage extends StatefulWidget {
 class _AiVisionScanPageState extends State<AiVisionScanPage> {
   File? _selectedImage;
   String? _compressedImagePath;
+  bool _pickedFromCamera = false;
   bool _isProcessing = false;
   String _statusText = '';
 
@@ -296,6 +297,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
     final picker = ImagePicker();
     final pickedFile = await picker.pickImage(source: source, maxWidth: 2400, maxHeight: 2400);
     if (pickedFile == null) return;
+    _pickedFromCamera = source == ImageSource.camera;
 
     setState(() {
       _isProcessing = true;
@@ -308,6 +310,14 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
       final targetPath = '${appDir.path}/$fileName';
 
       await _compressAndSaveImage(pickedFile.path, targetPath);
+
+      // 拍照来源：压缩完成后删除相机缓存临时文件（相册图片不动）
+      if (source == ImageSource.camera) {
+        try {
+          final f = File(pickedFile.path);
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+      }
 
       setState(() {
         _selectedImage = File(targetPath);
@@ -349,7 +359,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
 
     if (aiProvider.defaultVisionModelId.isEmpty) {
       ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
+        ..removeCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             content: const Text('请先在"我的 → AI设置"中配置默认识图模型'),
@@ -599,6 +609,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
       price: parsePrice(json['price']),
       description: json['description'] as String? ?? '',
       imagePath: _compressedImagePath ?? '',
+      imageFromCamera: _pickedFromCamera,
     );
   }
 
@@ -645,6 +656,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
         price: parsePrice(data['price']),
         description: data['description'] ?? '',
         imagePath: _compressedImagePath ?? '',
+      imageFromCamera: _pickedFromCamera,
       );
     } catch (e) {
       debugPrint('解析键值对格式失败: $e');
@@ -664,6 +676,7 @@ class VisionScanResult {
   final double? price;
   final String description;
   final String imagePath;
+  final bool imageFromCamera;
   final int? quantity;
   final String? unit;
   // AI聊天录入扩展字段
@@ -686,6 +699,7 @@ class VisionScanResult {
     this.price,
     required this.description,
     required this.imagePath,
+    this.imageFromCamera = false,
     this.quantity,
     this.unit,
     this.location,

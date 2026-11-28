@@ -10,6 +10,7 @@ import '../item/item_detail_page.dart';
 import 'restock_page.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/remote_image.dart';
+import '../../widgets/category_icon.dart';
 
 class ExpiredItemsPage extends StatefulWidget {
   final bool isExpiring;
@@ -253,8 +254,9 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
 
     return CircleAvatar(
       backgroundColor: iconColor.withOpacity(0.15),
-      child: Icon(
-        iconData,
+      child: CategoryIcon(
+        category: category,
+        fallback: iconData,
         color: iconColor,
       ),
     );

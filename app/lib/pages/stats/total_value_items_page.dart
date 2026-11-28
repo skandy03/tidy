@@ -9,6 +9,7 @@ import '../../widgets/remote_image.dart';
 import '../../providers/attribute_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../models/models.dart';
+import '../../widgets/category_icon.dart';
 
 class TotalValueItemsPage extends StatefulWidget {
   const TotalValueItemsPage({super.key});
@@ -670,7 +671,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
     return CircleAvatar(
       backgroundColor: iconColor.withOpacity(0.15),
       radius: 24,
-      child: Icon(iconData, color: iconColor),
+      child: CategoryIcon(category: category, fallback: iconData, color: iconColor),
     );
   }
 }

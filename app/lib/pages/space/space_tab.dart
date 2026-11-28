@@ -15,6 +15,7 @@ import '../item/item_detail_page.dart';
 import '../home/restock_page.dart';
 import '../../main.dart';
 import '../../widgets/space_target_selector.dart';
+import '../../widgets/category_icon.dart';
 
 class SpaceTab extends StatefulWidget {
   const SpaceTab({super.key});
@@ -1391,8 +1392,9 @@ class _SpaceTabState extends State<SpaceTab> {
 
     return CircleAvatar(
       backgroundColor: iconColor.withValues(alpha: 0.15),
-      child: Icon(
-        iconData,
+      child: CategoryIcon(
+        category: category,
+        fallback: iconData,
         color: iconColor,
       ),
     );

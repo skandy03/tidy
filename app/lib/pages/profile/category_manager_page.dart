@@ -4,6 +4,7 @@ import '../../providers/house_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../models/models.dart' as models;
 import 'category_edit_page.dart';
+import '../../widgets/category_icon.dart';
 
 class CategoryManagerPage extends StatefulWidget {
   const CategoryManagerPage({super.key});
@@ -194,8 +195,9 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
 
     return CircleAvatar(
       backgroundColor: iconColor.withOpacity(0.15),
-      child: Icon(
-        iconData,
+      child: CategoryIcon(
+        category: categoryName,
+        fallback: iconData,
         color: iconColor,
       ),
     );

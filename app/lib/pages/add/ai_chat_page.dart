@@ -32,6 +32,7 @@ class _AiChatPageState extends State<AiChatPage> {
   bool _isProcessing = false;
   VisionScanResult? _extractedResult;
   String? _compressedImagePath;
+  bool _pickedFromCamera = false;
 
   @override
   void initState() {
@@ -110,6 +111,13 @@ class _AiChatPageState extends State<AiChatPage> {
 
     try {
       final result = await _callChatLlm(text, imagePath);
+      // 拍照来源：发送成功后删除本地压缩副本（相册图片不动）
+      if (result != null && _pickedFromCamera && imagePath != null) {
+        try {
+          final f = File(imagePath);
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+      }
       setState(() {
         _isProcessing = false;
         if (result != null) {
@@ -728,6 +736,7 @@ class _AiChatPageState extends State<AiChatPage> {
     final picker = ImagePicker();
     final pickedFile = await picker.pickImage(source: source);
     if (pickedFile == null) return;
+    _pickedFromCamera = source == ImageSource.camera;
 
     try {
       final appDir = await getApplicationDocumentsDirectory();
@@ -737,6 +746,13 @@ class _AiChatPageState extends State<AiChatPage> {
       setState(() {
         _compressedImagePath = targetPath;
       });
+      // 拍照来源：压缩完成后删除相机缓存临时文件（相册图片不动）
+      if (source == ImageSource.camera) {
+        try {
+          final f = File(pickedFile.path);
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+      }
     } catch (e) {
       debugPrint('图片压缩失败: $e');
       setState(() {

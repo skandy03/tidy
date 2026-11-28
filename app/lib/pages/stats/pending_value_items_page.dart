@@ -9,6 +9,7 @@ import '../../providers/house_provider.dart';
 import '../../models/models.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/remote_image.dart';
+import '../../widgets/category_icon.dart';
 
 class PendingValueItemsPage extends StatefulWidget {
   const PendingValueItemsPage({super.key});
@@ -594,7 +595,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
 
     return CircleAvatar(
       backgroundColor: iconColor.withOpacity(0.15),
-      child: Icon(iconData, color: iconColor),
+      child: CategoryIcon(category: category, fallback: iconData, color: iconColor),
     );
   }
 }
