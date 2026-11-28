@@ -140,10 +140,6 @@ class _BootstrapApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 启动阶段结束（加载页消失）后，错误只走 SnackBar，不再全屏接管
-    if (!_loading && StartupDiagnostics.startupPhase) {
-      StartupDiagnostics.startupPhase = false;
-    }
     // 启动过程中出现过错误（含异步错误）时，直接显示错误详情页而非灰屏/卡加载
     return ValueListenableBuilder<List<String>>(
       valueListenable: StartupDiagnostics.errors,
@@ -345,6 +341,10 @@ class _BootFlowState extends State<_BootFlow> {
 
   @override
   Widget build(BuildContext context) {
+    // 启动阶段结束（加载页消失）后，错误只走 SnackBar，不再全屏接管
+    if (!_loading && StartupDiagnostics.startupPhase) {
+      StartupDiagnostics.startupPhase = false;
+    }
     if (_loading) {
       return Scaffold(
         backgroundColor: Colors.white,
