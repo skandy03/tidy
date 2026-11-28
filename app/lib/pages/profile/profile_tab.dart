@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/tag_provider.dart';
@@ -11,10 +10,8 @@ import 'attribute_manager_page.dart';
 import 'category_manager_page.dart';
 import 'tag_manager_page.dart';
 import 'reminder_settings_page.dart';
-import 'donation_page.dart';
 import 'about_app_page.dart';
 import 'house_manager_page.dart';
-import 'feedback_page.dart';
 import 'barcode_settings_page.dart';
 import 'import_export_page.dart';
 import 'backup_settings_page.dart';
@@ -315,25 +312,6 @@ class ProfileTab extends StatelessWidget {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.favorite_outline),
-            title: const Text('捐赠支持'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _showDonationPage(context),
-          ),
-          ListTile(
-            leading: const Icon(Icons.help_outline),
-            title: const Text('使用帮助'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _launchHelpUrl(),
-          ),
-          ListTile(
-            leading: const Icon(Icons.feedback_outlined),
-            title: const Text('建议反馈'),
-            subtitle: const Text('多种反馈方式可选'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _showFeedbackPage(context),
-          ),
-          ListTile(
             leading: const Icon(Icons.info_outline),
             title: const Text('关于应用'),
             subtitle: Text('版本 ${AppInfo.version}'),
@@ -389,24 +367,6 @@ class ProfileTab extends StatelessWidget {
     );
   }
 
-  void _showDonationPage(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const DonationPage(),
-      ),
-    );
-  }
-
-  Future<void> _launchHelpUrl() async {
-    const url = 'https://ima.qq.com/wiki/?shareId=1791d940244efe8451e53720d4fa14ce8fddfbbbc1c0df612685231e4a20e960';
-    if (await canLaunchUrl(Uri.parse(url))) {
-      await launchUrl(Uri.parse(url));
-    }
-  }
-
-
-
   void _showAboutAppPage(BuildContext context) {
     Navigator.push(
       context,
@@ -421,15 +381,6 @@ class ProfileTab extends StatelessWidget {
       context,
       MaterialPageRoute(
         builder: (context) => const HouseManagerPage(),
-      ),
-    );
-  }
-
-  void _showFeedbackPage(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const FeedbackPage(),
       ),
     );
   }

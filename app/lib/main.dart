@@ -353,24 +353,31 @@ class _BootFlowState extends State<_BootFlow> {
         darkTheme: _appTheme(Brightness.dark),
         themeMode: ThemeMode.system,
         home: Scaffold(
-          backgroundColor: Colors.white,
+          backgroundColor: const Color(0xFFF7F8FA),
           body: Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Image(
-                  image: AssetImage('assets/logo.png'),
-                  width: 120,
-                  height: 120,
+                // 启动页主视觉（万物至简，生活 Tidy）
+                Flexible(
+                  child: Image.asset(
+                    'assets/splash_welcome.jpg',
+                    fit: BoxFit.contain,
+                  ),
                 ),
-                const SizedBox(height: 32),
-                const CircularProgressIndicator(),
+                const SizedBox(height: 40),
+                const SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                ),
                 if (_stage.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Text(_stage,
                       style: const TextStyle(
                           fontSize: 13, color: Colors.black54)),
                 ],
+                const SizedBox(height: 60),
               ],
             ),
           ),

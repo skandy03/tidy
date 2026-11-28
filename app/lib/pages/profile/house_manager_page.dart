@@ -126,7 +126,10 @@ class HouseManagerPage extends StatelessWidget {
   }
 
   Widget _buildHouseListSection(BuildContext context, HouseProvider houseProvider) {
-    final houses = houseProvider.houses;
+    // 当前选中的家庭排在最上面（其余保持原有顺序）
+    final houses = [...houseProvider.houses]..sort((a, b) =>
+        (a.id == houseProvider.currentHouse?.id ? 0 : 1)
+            .compareTo(b.id == houseProvider.currentHouse?.id ? 0 : 1));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

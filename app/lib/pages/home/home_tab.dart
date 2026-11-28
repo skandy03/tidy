@@ -1706,7 +1706,12 @@ class _HomeTabState extends State<HomeTab> {
         icon: const Icon(Icons.home, size: 24),
         padding: const EdgeInsets.all(12),
         constraints: const BoxConstraints(),
-        itemBuilder: (context) => houseProvider.houses.map((house) {
+        // 当前选中的家庭排在最上面（其余保持原有顺序）
+        itemBuilder: (context) {
+          final houses = [...houseProvider.houses]..sort((a, b) =>
+              (a.id == currentHouse.id ? 0 : 1)
+                  .compareTo(b.id == currentHouse.id ? 0 : 1));
+          return houses.map((house) {
           return PopupMenuItem<String>(
             value: house.id,
             child: Row(
@@ -1730,7 +1735,8 @@ class _HomeTabState extends State<HomeTab> {
               ],
             ),
           );
-        }).toList(),
+        });
+        },
         onSelected: (houseId) async {
           final house =
               houseProvider.houses.firstWhere((h) => h.id == houseId);
