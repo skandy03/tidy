@@ -69,7 +69,7 @@ class _AboutAppPageState extends State<AboutAppPage> {
           FilledButton(
             onPressed: () async {
               Navigator.pop(context);
-              await _launchUrl('https://github.com/wxnan/nestback/releases');
+              await _launchUrl('https://github.com/skandy03/tidy/releases');
             },
             child: const Text('立即更新'),
           ),
@@ -147,7 +147,7 @@ class _AboutAppPageState extends State<AboutAppPage> {
             title: const Text('开源代码'),
             subtitle: const Text('查看 GitHub 仓库'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => _launchUrl('https://github.com/wxnan/nestback'),
+            onTap: () => _launchUrl('https://github.com/skandy03/tidy'),
           ),
           const Divider(),
           ListTile(

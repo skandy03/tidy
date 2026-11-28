@@ -135,6 +135,13 @@ class _StartupErrorPage extends StatelessWidget {
 }
 
 /// 启动壳：先读服务器配置，未配置时显示服务器配置页，配置完成后热切换到主应用。
+///
+/// ⚠️ 任意时刻全树只能有一个 MaterialApp。
+/// 之前这里还包了一层外层 MaterialApp，导致 showDialog（默认
+/// useRootNavigator: true）把弹窗挂到外层导航器上——那棵树里没有任何
+/// Provider，弹窗里 context.read<HouseProvider>() 必然 ProviderNotFoundException
+/// （「创建新家庭报错」的根因）。现在加载页/配置页各自短暂持有独立的
+/// MaterialApp，进入主应用后只剩内层（带 Provider 的）那一个。
 class _BootstrapApp extends StatelessWidget {
   const _BootstrapApp();
 
@@ -152,38 +159,19 @@ class _BootstrapApp extends StatelessWidget {
         }
         return child ?? const SizedBox.shrink();
       },
-      child: MaterialApp(
-      debugShowCheckedModeBanner: false,
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: const [
-        Locale('zh', 'CN'),
-        Locale('en', 'US'),
-      ],
-      locale: const Locale('zh', 'CN'),
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.blue,
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.blue,
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-      ),
-      themeMode: ThemeMode.system,
-          home: const _BootFlow(),
-      ),
+      child: const _BootFlow(),
     );
   }
 }
+
+/// 全局共用 MaterialApp 参数（加载页 / 配置页 / 主应用三阶段主题一致）
+ThemeData _appTheme(Brightness brightness) => ThemeData(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: Colors.blue,
+        brightness: brightness,
+      ),
+      useMaterial3: true,
+    );
 
 class _BootFlow extends StatefulWidget {
   const _BootFlow();
@@ -197,6 +185,7 @@ class _BootFlowState extends State<_BootFlow> {
   bool _loading = true;
   String _stage = '';
   ServerSettingsProvider? _serverProvider;
+  ApiClient? _api;
   Timer? _watchdog;
 
   void _setStage(String s) {
@@ -241,6 +230,7 @@ class _BootFlowState extends State<_BootFlow> {
     final prefsStore = PrefsStore();
     final serverProvider = ServerSettingsProvider(api, prefsStore);
     _serverProvider = serverProvider;
+    _api = api;
 
     _setStage('读取服务器配置…');
     try {
@@ -346,48 +336,89 @@ class _BootFlowState extends State<_BootFlow> {
       StartupDiagnostics.startupPhase = false;
     }
     if (_loading) {
-      return Scaffold(
-        backgroundColor: Colors.white,
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Image(
-                image: AssetImage('assets/logo.png'),
-                width: 120,
-                height: 120,
-              ),
-              const SizedBox(height: 32),
-              const CircularProgressIndicator(),
-              if (_stage.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Text(_stage,
-                    style: const TextStyle(fontSize: 13, color: Colors.black54)),
+      // 阶段一：加载页（独立 MaterialApp，进入下一阶段时整个换掉）
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [
+          Locale('zh', 'CN'),
+          Locale('en', 'US'),
+        ],
+        locale: const Locale('zh', 'CN'),
+        theme: _appTheme(Brightness.light),
+        darkTheme: _appTheme(Brightness.dark),
+        themeMode: ThemeMode.system,
+        home: Scaffold(
+          backgroundColor: Colors.white,
+          body: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Image(
+                  image: AssetImage('assets/logo.png'),
+                  width: 120,
+                  height: 120,
+                ),
+                const SizedBox(height: 32),
+                const CircularProgressIndicator(),
+                if (_stage.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(_stage,
+                      style: const TextStyle(
+                          fontSize: 13, color: Colors.black54)),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       );
     }
     if (_app != null) {
+      // 阶段三：主应用（NestBackApp 内部有唯一的 MaterialApp，
+      // Provider 全部挂在这棵 MaterialApp 之上，弹窗也在树内）
       // key 保证配置完成后重建 provider 树
       return KeyedSubtree(
         key: ValueKey(DateTime.now().microsecondsSinceEpoch),
         child: _app!,
       );
     }
+    // 阶段二：服务器配置页。
     // 关键：ServerSettingsPage 的 initState 会 context.read<ServerSettingsProvider>()，
-    // 这里必须显式提供，否则首次启动（未配置服务器）必然 ProviderNotFoundException
+    // 这里必须显式提供，否则首次启动（未配置服务器）必然 ProviderNotFoundException。
+    // 登录成功后 onConfigured → _bootstrap 切到阶段三。
     final sp = _serverProvider;
     if (sp == null) {
-      return const Scaffold(
-        backgroundColor: Colors.white,
-        body: Center(child: CircularProgressIndicator()),
+      return const Material(
+        color: Colors.white,
+        child: Center(child: CircularProgressIndicator()),
       );
     }
-    return ChangeNotifierProvider<ServerSettingsProvider>.value(
-      value: sp,
-      child: ServerSettingsPage(onConfigured: _bootstrap),
+    return MultiProvider(
+      providers: [
+        Provider<ApiClient>.value(value: _api!),
+        ChangeNotifierProvider<ServerSettingsProvider>.value(value: sp),
+      ],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [
+          Locale('zh', 'CN'),
+          Locale('en', 'US'),
+        ],
+        locale: const Locale('zh', 'CN'),
+        theme: _appTheme(Brightness.light),
+        darkTheme: _appTheme(Brightness.dark),
+        themeMode: ThemeMode.system,
+        home: ServerSettingsPage(onConfigured: _bootstrap),
+      ),
     );
   }
 }

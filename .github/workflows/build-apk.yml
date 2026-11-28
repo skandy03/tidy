@@ -91,10 +91,13 @@ jobs:
           TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
+          # 产物带项目名+版本号，如 tidy-v1.2.3-arm64.apk（版本取自 pubspec.yaml）
+          VERSION=$(grep -E '^version:' app/pubspec.yaml | head -1 | awk '{print $2}' | cut -d '+' -f 1)
+          NAME="tidy-v${VERSION}-arm64.apk"
           mkdir -p out
           shopt -s nullglob
           for f in app/build/app/outputs/flutter-apk/*.apk; do
-            cp "$f" out/
+            cp "$f" "out/$NAME"
           done
           ls -la out/
           for f in out/*.apk; do

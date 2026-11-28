@@ -337,7 +337,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     ListTile(
-                      title: const Text('顶层空间（我的家）'),
+                      title: Text('顶层空间（${currentHouse.name}）'),
                       leading: const Icon(Icons.home),
                       selected: _selectedParentId == null,
                       onTap: () {
@@ -362,7 +362,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                 child: Text(
                   parentSpace != null
                       ? spaceProvider.getSpacePath(parentSpace, includeSelf: true)
-                      : '顶层空间（我的家）',
+                      : '顶层空间（${currentHouse.name}）',
                 ),
               ),
               const Icon(Icons.arrow_drop_down, color: Colors.grey),
