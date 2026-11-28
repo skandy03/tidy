@@ -167,6 +167,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
       '日用品': Icons.cleaning_services,
       '数码': Icons.devices,
       '美妆': Icons.spa,
+      '书籍': Icons.menu_book,
       '其他': Icons.inventory_2,
     };
     final iconData = icons[categoryName] ?? Icons.category;
@@ -176,6 +177,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
       '日用品': Colors.blue,
       '数码': Colors.purple,
       '美妆': Colors.pink,
+      '书籍': Colors.teal,
       '其他': Colors.grey,
     };
     final iconColor = colors[categoryName] ?? Colors.grey;

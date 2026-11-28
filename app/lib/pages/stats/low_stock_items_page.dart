@@ -580,6 +580,7 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
       '日用品': Icons.cleaning_services,
       '数码': Icons.devices,
       '美妆': Icons.spa,
+      '书籍': Icons.menu_book,
     };
     final colors = {
       '食品': Colors.amber,
@@ -587,6 +588,7 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
       '日用品': Colors.blue,
       '数码': Colors.purple,
       '美妆': Colors.pink,
+      '书籍': Colors.teal,
     };
 
     final iconData = icons[category] ?? Icons.category;

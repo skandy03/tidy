@@ -1323,14 +1323,25 @@ class _ItemFormPageState extends State<ItemFormPage> {
             onPressed: () async {
               final name = controller.text.trim();
               if (name.isEmpty) return;
-              
+
               if (currentHouse != null && _selectedCategoryId != null) {
-                await categoryProvider.addSubcategory(
-                  categoryId: _selectedCategoryId!,
-                  name: name,
-                );
+                try {
+                  await categoryProvider.addSubcategory(
+                    categoryId: _selectedCategoryId!,
+                    name: name,
+                  );
+                } catch (e) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('添加失败：$e'),
+                      backgroundColor: const Color(0xFFB3402A),
+                    ),
+                  );
+                  return;
+                }
               }
-              Navigator.pop(context, name);
+              if (context.mounted) Navigator.pop(context, name);
             },
             child: const Text('添加'),
           ),

@@ -349,12 +349,22 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                 );
                 return;
               }
+              final provider = context.read<CategoryProvider>();
+              final messenger = ScaffoldMessenger.of(context);
               Navigator.pop(context);
-              final categoryProvider = context.read<CategoryProvider>();
-              await categoryProvider.addSubcategory(
-                categoryId: widget.category.id,
-                name: name,
-              );
+              try {
+                await provider.addSubcategory(
+                  categoryId: widget.category.id,
+                  name: name,
+                );
+              } catch (e) {
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text('添加失败：$e'),
+                    backgroundColor: const Color(0xFFB3402A),
+                  ),
+                );
+              }
             },
             child: const Text('添加'),
           ),

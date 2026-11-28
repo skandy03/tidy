@@ -405,13 +405,23 @@ class HouseManagerPage extends StatelessWidget {
             child: const Text('取消'),
           ),
           FilledButton(
-            onPressed: () {
+            onPressed: () async {
               final name = controller.text.trim();
-              if (name.isNotEmpty) {
-                context.read<HouseProvider>().createHouse(name);
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
+              if (name.isEmpty) return;
+              final provider = context.read<HouseProvider>();
+              final messenger = ScaffoldMessenger.of(context);
+              Navigator.pop(context);
+              try {
+                await provider.createHouse(name);
+                messenger.showSnackBar(
                   SnackBar(content: Text('已创建"$name"')),
+                );
+              } catch (e) {
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text('创建失败：$e'),
+                    backgroundColor: const Color(0xFFB3402A),
+                  ),
                 );
               }
             },

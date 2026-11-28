@@ -32,8 +32,30 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 /// 真机出问题时用户截图即可定位。问题修复后可整体移除。
 class StartupDiagnostics {
   static final ValueNotifier<List<String>> errors = ValueNotifier<List<String>>([]);
+
+  /// 启动阶段（加载页期间）为 true：错误全屏显示帮助定位。
+  /// 启动完成后置 false：错误只弹提示条，绝不再接管整个界面。
+  static bool startupPhase = true;
+
   static void report(String message) {
-    errors.value = [...errors.value, message];
+    if (startupPhase) {
+      errors.value = [...errors.value, message];
+      return;
+    }
+    // 启动完成后：错误弹 SnackBar（红底），不打断正常使用
+    final ctx = navigatorKey.currentState?.context;
+    if (ctx != null) {
+      ScaffoldMessenger.maybeOf(ctx)?.hideCurrentSnackBar();
+      ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(
+        SnackBar(
+          content: Text(
+            message.length > 160 ? '${message.substring(0, 160)}…' : message,
+          ),
+          backgroundColor: const Color(0xFFB3402A),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    }
   }
 
   static bool get hasErrors => errors.value.isNotEmpty;
@@ -118,11 +140,15 @@ class _BootstrapApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 启动阶段结束（加载页消失）后，错误只走 SnackBar，不再全屏接管
+    if (!_loading && StartupDiagnostics.startupPhase) {
+      StartupDiagnostics.startupPhase = false;
+    }
     // 启动过程中出现过错误（含异步错误）时，直接显示错误详情页而非灰屏/卡加载
     return ValueListenableBuilder<List<String>>(
       valueListenable: StartupDiagnostics.errors,
       builder: (context, errs, child) {
-        if (errs.isNotEmpty) {
+        if (errs.isNotEmpty && StartupDiagnostics.startupPhase) {
           return _StartupErrorPage(
             title: '启动出错（共 ${errs.length} 条）',
             message: errs.join('\n\n──────────\n\n'),

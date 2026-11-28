@@ -99,6 +99,11 @@ class HouseProvider extends ChangeNotifier {
       {'name': '颜色', 'type': 'text', 'hint': '产品颜色', 'options': null, 'required': 'false'},
       {'name': '条形码', 'type': 'text', 'hint': '产品条形码或二维码', 'options': null, 'required': 'false'},
     ],
+    '书籍': [
+      {'name': '作者', 'type': 'text', 'hint': '书籍作者', 'options': null, 'required': 'false'},
+      {'name': '出版社', 'type': 'text', 'hint': '出版社名称', 'options': null, 'required': 'false'},
+      {'name': '条形码', 'type': 'text', 'hint': 'ISBN 条码', 'options': null, 'required': 'false'},
+    ],
     '其他': [
       {'name': '品牌', 'type': 'text', 'hint': '产品品牌名称', 'options': null, 'required': 'false'},
       {'name': '厂商', 'type': 'text', 'hint': '生产厂商或供应商名称', 'options': null, 'required': 'false'},
@@ -109,7 +114,7 @@ class HouseProvider extends ChangeNotifier {
   };
 
   Future<void> _createDefaultCategories(String houseId) async {
-    final categoryNames = ['食品', '药品', '日用品', '数码', '美妆', '其他'];
+    final categoryNames = ['食品', '药品', '日用品', '数码', '美妆', '书籍', '其他'];
 
     // 全局共享分类/属性，先查服务端已有记录
     final existingCats = await _metaApi.listCategories();

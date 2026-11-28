@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -18,6 +19,10 @@ class ApiException implements Exception {
 class ApiClient {
   ApiClient._();
   static final ApiClient instance = ApiClient._();
+
+  /// 所有请求的统一超时：超时抛 ApiException 而不是永远挂起
+  /// （挂起表现为界面「假死」——点了没反应也不报错）。
+  static const Duration _timeout = Duration(seconds: 20);
 
   final http.Client _client = http.Client();
 
@@ -109,36 +114,46 @@ class ApiClient {
     return _decodeBody(response);
   }
 
+  /// 统一超时包装：任何请求 20 秒无响应即抛错，绝不无限等待
+  Future<T> _guard<T>(Future<T> future) async {
+    try {
+      return await future.timeout(_timeout);
+    } on TimeoutException {
+      throw ApiException(
+          0, '请求超时（20 秒无响应）：请检查手机与服务器网络是否互通、服务器是否在线');
+    }
+  }
+
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
-    final r = await _client.get(_uri(path, query), headers: _headers());
+    final r = await _guard(_client.get(_uri(path, query), headers: _headers()));
     return _check(r);
   }
 
   Future<dynamic> post(String path, Map<String, dynamic> body) async {
-    final r = await _client.post(
+    final r = await _guard(_client.post(
       _uri(path),
       headers: _headers(extra: {'Content-Type': 'application/json'}),
       body: jsonEncode(body),
-    );
+    ));
     return _check(r);
   }
 
   Future<dynamic> postForm(String path, Map<String, String> fields) async {
-    final r = await _client.post(_uri(path), headers: _headers(), body: fields);
+    final r = await _guard(_client.post(_uri(path), headers: _headers(), body: fields));
     return _check(r);
   }
 
   Future<dynamic> put(String path, Map<String, dynamic> body) async {
-    final r = await _client.put(
+    final r = await _guard(_client.put(
       _uri(path),
       headers: _headers(extra: {'Content-Type': 'application/json'}),
       body: jsonEncode(body),
-    );
+    ));
     return _check(r);
   }
 
   Future<dynamic> delete(String path, [Map<String, String>? query]) async {
-    final r = await _client.delete(_uri(path, query), headers: _headers());
+    final r = await _guard(_client.delete(_uri(path, query), headers: _headers()));
     return _check(r);
   }
 
@@ -151,15 +166,15 @@ class ApiClient {
     final request = http.MultipartRequest('POST', _uri(path))
       ..headers.addAll(_headers())
       ..files.add(await http.MultipartFile.fromPath(fileField, file.path));
-    final streamed = await _client.send(request);
-    final response = await http.Response.fromStream(streamed);
+    final streamed = await _guard(_client.send(request));
+    final response = await _guard(http.Response.fromStream(streamed));
     return _check(response);
   }
 
   /// 下载二进制（导出 zip / 图片），需鉴权时走这里。
   Future<http.Response> getBytes(String path,
       [Map<String, String>? query]) async {
-    final r = await _client.get(_uri(path, query), headers: _headers());
+    final r = await _guard(_client.get(_uri(path, query), headers: _headers()));
     // 不走 _check：二进制响应由调用方按 statusCode 处理
     if (r.statusCode == 401) {
       onUnauthorized.value = onUnauthorized.value + 1;
