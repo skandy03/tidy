@@ -1735,7 +1735,7 @@ class _HomeTabState extends State<HomeTab> {
               ],
             ),
           );
-        });
+          }).toList();
         },
         onSelected: (houseId) async {
           final house =
