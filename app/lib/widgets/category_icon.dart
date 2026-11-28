@@ -40,6 +40,7 @@ class CategoryIcon extends StatelessWidget {
     final main = composite.$1;
     final badge = composite.$2;
     final badgeDiameter = size * 0.48;
+    final borderColor = color ?? Colors.grey;
     return SizedBox(
       width: size,
       height: size,
@@ -58,7 +59,7 @@ class CategoryIcon extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.white,
                 shape: BoxShape.circle,
-                border: Border.all(color: color, width: size * 0.03),
+                border: Border.all(color: borderColor, width: size * 0.03),
               ),
               child: Icon(badge, size: badgeDiameter * 0.6, color: color),
             ),

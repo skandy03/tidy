@@ -131,27 +131,33 @@ class _StatsTabState extends State<StatsTab> {
             final selected = house.id == currentHouse.id;
             return PopupMenuItem<String>(
               value: house.id,
-              // 已选中家庭加深底色
-              color: selected
-                  ? Theme.of(context).colorScheme.primary.withOpacity(0.10)
-                  : null,
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.home,
-                    size: 18,
-                    color: selected
-                        ? Theme.of(context).colorScheme.primary
-                        : null,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    house.name,
-                    style: TextStyle(
-                      fontWeight: selected ? FontWeight.bold : null,
+              child: Container(
+                // 已选中家庭加深底色
+                decoration: BoxDecoration(
+                  color: selected
+                      ? Theme.of(context).colorScheme.primary.withOpacity(0.10)
+                      : null,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.home,
+                      size: 18,
+                      color: selected
+                          ? Theme.of(context).colorScheme.primary
+                          : null,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    Text(
+                      house.name,
+                      style: TextStyle(
+                        fontWeight: selected ? FontWeight.bold : null,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             );
           }).toList();
