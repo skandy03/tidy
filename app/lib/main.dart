@@ -22,7 +22,6 @@ import 'pages/home/expired_items_page.dart';
 import 'pages/notification/notification_page.dart';
 import 'pages/profile/server_settings_page.dart';
 import 'utils/app_info.dart';
-import 'utils/version_checker.dart';
 import 'services/notification_service.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -79,7 +78,10 @@ void main() {
     runApp(const _BootstrapApp());
   }, (Object error, StackTrace stack) {
     // 未被 Flutter 捕获的异步错误
-    StartupDiagnostics.report('$error\n$stack');
+    final message = error is FlutterErrorDetails
+        ? error.exceptionAsString()
+        : error.toString();
+    StartupDiagnostics.report('$message\n$stack');
   });
 }
 
@@ -309,7 +311,6 @@ class _BootFlowState extends State<_BootFlow> {
           .checkAndSendImmediateReminders(api, settingsProvider);
       await NotificationService()
           .checkAndScheduleExpireReminders(api, settingsProvider);
-      await _checkWeeklyUpdate(notificationProvider);
     } catch (e) {
       debugPrint('Notification initialization error: $e');
     }
@@ -427,31 +428,6 @@ class _BootFlowState extends State<_BootFlow> {
         home: ServerSettingsPage(onConfigured: _bootstrap),
       ),
     );
-  }
-}
-
-Future<void> _checkWeeklyUpdate(NotificationProvider notificationProvider) async {
-  try {
-    final now = DateTime.now();
-    if (now.weekday != DateTime.monday && now.weekday != DateTime.friday) return;
-
-    final todayStr = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-    final prefs = await SharedPreferences.getInstance();
-    final lastCheck = prefs.getString('last_update_check_date');
-    if (lastCheck == todayStr) return;
-
-    final result = await VersionChecker.checkForUpdate(AppInfo.version).timeout(const Duration(seconds: 5));
-    if (result.hasUpdate) {
-      await notificationProvider.addNotification(
-        title: '发现新版本 ${result.latestVersion}',
-        body: '当前版本 ${result.currentVersion}，可前往“我的 → 关于”查看更新',
-        type: 'update',
-      );
-    }
-
-    await prefs.setString('last_update_check_date', todayStr);
-  } catch (e) {
-    debugPrint('Weekly update check error: $e');
   }
 }
 

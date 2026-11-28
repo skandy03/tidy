@@ -181,7 +181,8 @@ class CategoryProvider extends ChangeNotifier {
     await _createDefaultAttributes(houseId, created.id, categoryType);
   }
 
-  Future<void> updateCategory(models.Category category, String newName, {String? newIcon}) async {
+  Future<void> updateCategory(models.Category category, String newName,
+      {String? newIcon, String? newDescription}) async {
     if (await isCategoryNameExists(newName, excludeId: category.id)) {
       return;
     }
@@ -189,6 +190,7 @@ class CategoryProvider extends ChangeNotifier {
       category.id,
       name: newName,
       icon: newIcon ?? category.icon,
+      description: newDescription ?? category.description,
       sortOrder: category.sortOrder,
     );
     await loadCategories();

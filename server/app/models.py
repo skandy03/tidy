@@ -140,6 +140,7 @@ class Category(Base):
     house_id: Mapped[str | None] = mapped_column(String(36), nullable=True)  # v17: 仅记录，不隔离
     name: Mapped[str] = mapped_column(String(100), unique=True)  # v17: 全局唯一
     icon: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)  # 涵盖内容说明
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(default=_now)

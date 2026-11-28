@@ -7,6 +7,8 @@ import 'ai_chat_page.dart';
 import '../home_page.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/ai_provider.dart';
+import '../profile/ai_settings_page.dart';
+import '../profile/barcode_settings_page.dart';
 
 class AddTab extends StatefulWidget {
   const AddTab({super.key});
@@ -232,17 +234,25 @@ class _AddTabState extends State<AddTab> {
   Future<void> _navigateToScanner(BuildContext context) async {
     final settingsProvider = context.read<SettingsProvider>();
     if (!settingsProvider.isBarcodeConfigured) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('请先在"我的 → 扫码设置"中配置商品 API'),
-          action: SnackBarAction(
-            label: '去设置',
-            onPressed: () {
-              Navigator.pushNamed(context, '/barcode-settings');
-            },
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text('请先在"我的 → 扫码设置"中配置商品 API'),
+            duration: const Duration(seconds: 4),
+            action: SnackBarAction(
+              label: '去设置',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const BarcodeSettingsPage(),
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-      );
+        );
       return;
     }
 
@@ -266,15 +276,25 @@ class _AddTabState extends State<AddTab> {
   void _navigateToAiVision(BuildContext context) {
     final aiProvider = context.read<AiProviderProvider>();
     if (aiProvider.defaultVisionModelId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('请先在"我的 → AI设置"中配置默认识图模型'),
-          action: SnackBarAction(
-            label: '去设置',
-            onPressed: () => Navigator.pushNamed(context, '/ai-settings'),
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text('请先在"我的 → AI设置"中配置默认识图模型'),
+            duration: const Duration(seconds: 4),
+            action: SnackBarAction(
+              label: '去设置',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AiSettingsPage(),
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-      );
+        );
       return;
     }
 
@@ -289,15 +309,25 @@ class _AddTabState extends State<AddTab> {
   void _navigateToAiChat(BuildContext context) {
     final aiProvider = context.read<AiProviderProvider>();
     if (aiProvider.defaultChatModelId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('请先在"我的 → AI设置"中配置默认聊天模型'),
-          action: SnackBarAction(
-            label: '去设置',
-            onPressed: () => Navigator.pushNamed(context, '/ai-settings'),
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text('请先在"我的 → AI设置"中配置默认聊天模型'),
+            duration: const Duration(seconds: 4),
+            action: SnackBarAction(
+              label: '去设置',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AiSettingsPage(),
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-      );
+        );
       return;
     }
 

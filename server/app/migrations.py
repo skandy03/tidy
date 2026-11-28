@@ -12,7 +12,7 @@ from datetime import datetime
 from .database import DB_PATH, Base, engine
 from . import models  # noqa: F401  确保模型已注册到 Base.metadata
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 _BACKUP_KEEP = 3
 
 
@@ -37,7 +37,16 @@ def _backup(db_path: str, target_version: int) -> str | None:
 
 def _migrations():
     """版本号 -> 迁移函数列表。V1 只有建表，后续版本在此追加。"""
-    return {}
+    return {
+        2: [_v2_category_description],
+    }
+
+
+def _v2_category_description(conn) -> None:
+    """v2: categories 增加 description（涵盖内容说明）列。"""
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(categories)").fetchall()}
+    if "description" not in cols:
+        conn.execute("ALTER TABLE categories ADD COLUMN description TEXT")
 
 
 def run_migrations() -> list[str]:

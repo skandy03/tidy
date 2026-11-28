@@ -14,20 +14,28 @@ class MetaApi {
   }
 
   Future<Category> createCategory(
-      {required String name, String? icon, int sortOrder = 0}) async {
+      {required String name,
+      String? icon,
+      String? description,
+      int sortOrder = 0}) async {
     final data = await client.post('/api/categories', {
       'name': name,
       'icon': icon,
+      'description': description,
       'sort_order': sortOrder,
     });
     return Category.fromJson(data);
   }
 
   Future<Category> updateCategory(String id,
-      {required String name, String? icon, int sortOrder = 0}) async {
+      {required String name,
+      String? icon,
+      String? description,
+      int sortOrder = 0}) async {
     final data = await client.put('/api/categories/$id', {
       'name': name,
       'icon': icon,
+      'description': description,
       'sort_order': sortOrder,
     });
     return Category.fromJson(data);

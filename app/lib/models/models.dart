@@ -373,6 +373,7 @@ class Category {
   final String houseId;
   final String name;
   final String? icon;
+  final String? description;
   final int sortOrder;
   final DateTime createdAt;
 
@@ -381,6 +382,7 @@ class Category {
     required this.houseId,
     required this.name,
     this.icon,
+    this.description,
     required this.sortOrder,
     required this.createdAt,
   });
@@ -390,6 +392,7 @@ class Category {
         houseId: _parseString(json['house_id']),
         name: _parseString(json['name']),
         icon: _parseStringOrNull(json['icon']),
+        description: _parseStringOrNull(json['description']),
         sortOrder: _parseInt(json['sort_order']),
         createdAt: _parseDate(json['created_at']),
       );
@@ -399,6 +402,7 @@ class Category {
         'house_id': houseId,
         'name': name,
         'icon': icon,
+        'description': description,
         'sort_order': sortOrder,
         'created_at': _dateToJson(createdAt),
       };
@@ -408,6 +412,7 @@ class Category {
     String? houseId,
     String? name,
     String? icon,
+    String? description,
     int? sortOrder,
     DateTime? createdAt,
   }) =>
@@ -416,6 +421,7 @@ class Category {
         houseId: houseId ?? this.houseId,
         name: name ?? this.name,
         icon: icon ?? this.icon,
+        description: description ?? this.description,
         sortOrder: sortOrder ?? this.sortOrder,
         createdAt: createdAt ?? this.createdAt,
       );

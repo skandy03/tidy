@@ -5,6 +5,7 @@ import '../../providers/category_provider.dart';
 import '../../providers/tag_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/ai_provider.dart';
+import '../../providers/server_settings_provider.dart';
 import '../../utils/app_info.dart';
 import 'attribute_manager_page.dart';
 import 'category_manager_page.dart';
@@ -63,9 +64,14 @@ class ProfileTab extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '简物用户',
-                    style: Theme.of(context).textTheme.titleLarge,
+                  Consumer<ServerSettingsProvider>(
+                    builder: (context, serverProvider, _) {
+                      final username = serverProvider.username;
+                      return Text(
+                        username.isNotEmpty ? username : '简物用户',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      );
+                    },
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -201,19 +207,18 @@ class ProfileTab extends StatelessWidget {
           ),
           Column(
             children: [
-              _buildSettingTile(
-                context,
-                icon: Icons.cloud,
-                title: '同步设置',
-                subtitle: 'Supabase 配置',
-                onTap: () => _showFeatureComingSoon(context, '同步设置'),
-              ),
-              _buildSettingTile(
-                context,
-                icon: Icons.backup,
-                title: '服务器与备份',
-                subtitle: '自托管服务器 / 设置备份',
-                onTap: () => _showBackupSettings(context),
+              Consumer<ServerSettingsProvider>(
+                builder: (context, serverProvider, _) {
+                  return _buildSettingTile(
+                    context,
+                    icon: Icons.backup,
+                    title: '服务器与备份',
+                    subtitle: '自托管服务器 / 设置备份',
+                    configured: serverProvider.isConfigured,
+                    statusText: serverProvider.isConfigured ? '已配置' : null,
+                    onTap: () => _showBackupSettings(context),
+                  );
+                },
               ),
               Consumer2<SettingsProvider, AiProviderProvider>(
                 builder: (context, settingsProvider, aiProvider, _) {

@@ -104,6 +104,31 @@ class HouseProvider extends ChangeNotifier {
       {'name': '出版社', 'type': 'text', 'hint': '出版社名称', 'options': null, 'required': 'false'},
       {'name': '条形码', 'type': 'text', 'hint': 'ISBN 条码', 'options': null, 'required': 'false'},
     ],
+    '衣物鞋包': [
+      {'name': '季节', 'type': 'multi_select', 'hint': '适用季节', 'options': '春;夏;秋;冬', 'required': 'false'},
+      {'name': '尺码', 'type': 'text', 'hint': '衣物尺码，如 M、26 码', 'options': null, 'required': 'false'},
+      {'name': '品牌', 'type': 'text', 'hint': '产品品牌名称', 'options': null, 'required': 'false'},
+    ],
+    '玩具文具': [
+      {'name': '适合年龄', 'type': 'text', 'hint': '适用年龄段，如 3 岁+', 'options': null, 'required': 'false'},
+      {'name': '品牌', 'type': 'text', 'hint': '产品品牌名称', 'options': null, 'required': 'false'},
+      {'name': '类型', 'type': 'text', 'hint': '玩具或文具类型', 'options': null, 'required': 'false'},
+    ],
+    '家居工具': [
+      {'name': '品牌', 'type': 'text', 'hint': '产品品牌名称', 'options': null, 'required': 'false'},
+      {'name': '规格', 'type': 'text', 'hint': '产品规格型号', 'options': null, 'required': 'false'},
+      {'name': '颜色', 'type': 'text', 'hint': '产品颜色', 'options': null, 'required': 'false'},
+    ],
+    '户外出行': [
+      {'name': '品牌', 'type': 'text', 'hint': '产品品牌名称', 'options': null, 'required': 'false'},
+      {'name': '容量规格', 'type': 'text', 'hint': '容量或规格，如 40L', 'options': null, 'required': 'false'},
+      {'name': '适用场景', 'type': 'multi_select', 'hint': '适用场景', 'options': '登山;露营;骑行;旅行;日常', 'required': 'false'},
+    ],
+    '证件票据': [
+      {'name': '证件类型', 'type': 'text', 'hint': '证件或票据类型', 'options': null, 'required': 'false'},
+      {'name': '有效期', 'type': 'date', 'hint': '证件有效截止日期', 'options': null, 'required': 'false'},
+      {'name': '持有者', 'type': 'text', 'hint': '证件持有人', 'options': null, 'required': 'false'},
+    ],
     '其他': [
       {'name': '品牌', 'type': 'text', 'hint': '产品品牌名称', 'options': null, 'required': 'false'},
       {'name': '厂商', 'type': 'text', 'hint': '生产厂商或供应商名称', 'options': null, 'required': 'false'},
@@ -113,27 +138,62 @@ class HouseProvider extends ChangeNotifier {
     ],
   };
 
+  /// 默认分类的「涵盖内容」说明文案
+  static const Map<String, String> _defaultCategoryDescriptions = {
+    '食品': '米面粮油、零食饮料、干货调料及保健品（重点管保质期）。',
+    '药品': '常备药、儿童药、外伤消毒用品及小型医疗器械（重点管有效期）。',
+    '美妆': '护肤品、彩妆、香水及未拆封囤货小样（重点管开封日期）。',
+    '日用品': '纸巾、洗护清洁剂、垃圾袋等高频消耗品（重点管余量补货）。',
+    '书籍': '各类读物、绘本、杂志及孩子教辅练习册（支持扫码录入）。',
+    '数码': '电子设备、充电头、数据线、耳机及配件包装盒。',
+    '衣物鞋包': '换季衣物、鞋靴、箱包配饰及孩子穿小待存的衣物。',
+    '玩具文具': '积木桌游、毛绒玩具、绘画手工材料及学习文具。',
+    '家居工具': '换季床品被褥、五金维修工具、备用电池及节日装饰。',
+    '户外出行': '露营装备、儿童车/头盔、泳具及旅行收纳用品。',
+    '证件票据': '户口本、护照、出生证明、房产证、合同发票及保修卡。',
+    '其他': '纪念品、收藏品及暂未归类的特殊杂物。',
+  };
+
   Future<void> _createDefaultCategories(String houseId) async {
-    final categoryNames = ['食品', '药品', '日用品', '数码', '美妆', '书籍', '其他'];
+    final categoryNames = [
+      '食品', '药品', '日用品', '数码', '美妆', '书籍',
+      '衣物鞋包', '玩具文具', '家居工具', '户外出行', '证件票据', '其他',
+    ];
 
     // 全局共享分类/属性，先查服务端已有记录
     final existingCats = await _metaApi.listCategories();
-    final catNameToId = {for (var c in existingCats) c.name: c.id};
+    final catMap = {for (var c in existingCats) c.name: c};
     final existingAttrs = await _metaApi.listAttributes();
     final attrNameToId = {for (var a in existingAttrs) a.name: a.id};
 
     for (int i = 0; i < categoryNames.length; i++) {
       final categoryName = categoryNames[i];
+      final defaultDesc = _defaultCategoryDescriptions[categoryName];
 
       // 复用已有分类，避免 UNIQUE 冲突
       String categoryId;
-      if (catNameToId.containsKey(categoryName)) {
-        categoryId = catNameToId[categoryName]!;
+      if (catMap.containsKey(categoryName)) {
+        final existing = catMap[categoryName]!;
+        categoryId = existing.id;
+        // 旧分类补充默认「涵盖内容」说明（仅当为空时，不覆盖用户已编辑的内容）
+        final desc = existing.description;
+        if (defaultDesc != null && (desc == null || desc.isEmpty)) {
+          await _metaApi.updateCategory(
+            categoryId,
+            name: existing.name,
+            icon: existing.icon,
+            description: defaultDesc,
+            sortOrder: existing.sortOrder,
+          );
+        }
       } else {
-        final created =
-            await _metaApi.createCategory(name: categoryName, sortOrder: i);
+        final created = await _metaApi.createCategory(
+          name: categoryName,
+          description: defaultDesc,
+          sortOrder: i,
+        );
         categoryId = created.id;
-        catNameToId[categoryName] = categoryId;
+        catMap[categoryName] = created;
       }
 
       final attrConfigs = _categoryAttributeConfigs[categoryName];

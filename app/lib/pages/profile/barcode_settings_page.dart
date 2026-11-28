@@ -247,6 +247,8 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             const SizedBox(height: 8),
             _buildInfoRow('数据源', providerInfo['source']!),
             const SizedBox(height: 8),
+            _buildInfoRow('返回数据', providerInfo['returns']!),
+            const SizedBox(height: 8),
             _buildInfoRow('支持条码', providerInfo['barcode']!),
             const SizedBox(height: 12),
             _buildApplyUrlRow(provider),
@@ -326,6 +328,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
           'quota': '无 Key：每日 20 次 · QPS 1\n有 Key：每日 200 次 · QPS 2',
           'keyRequired': '可选（无 Key 也可使用）',
           'source': '聚合数据源，覆盖国内日常消费品',
+          'returns': '名称/品牌/厂商/规格/价格/分类/描述/图片',
           'barcode': 'EAN-13、UPC-A、EAN-8、UPC-E',
         };
       case 'apizero-pro':
@@ -335,6 +338,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
           'quota': '每日 20 次 · QPS 1（匿名/登录相同）',
           'keyRequired': '可选（无 Key 也可使用）',
           'source': 'GS1 中国官方数据库，权威可追溯',
+          'returns': '同 apizero，多了 images 图片列表（取第一张）、feature 特征',
           'barcode': 'EAN-13、GTIN-14、EAN-8 等',
         };
       case 'apibyte':
@@ -344,6 +348,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
           'quota': '需 Key：每日 100 次 · QPS 5',
           'keyRequired': '必填',
           'source': '聚合数据源',
+          'returns': '名称(goods_name)/品牌/厂商(company)/规格/价格/分类/描述/图片',
           'barcode': 'EAN-13、UPC-A、EAN-8、UPC-E',
         };
       case 'rollapi':
@@ -353,6 +358,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
           'quota': '需 Key：每日 1000 次 · QPS 1',
           'keyRequired': '必填（App ID + App Secret）',
           'source': '聚合数据源',
+          'returns': '只有名称/品牌/供应商/规格/价格，没有分类、描述、图片',
           'barcode': 'EAN-13、EAN-8、UPC-A 等',
         };
       default:
@@ -362,6 +368,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
           'quota': '无 Key：每日 20 次 · QPS 1\n有 Key：每日 200 次 · QPS 2',
           'keyRequired': '可选（无 Key 也可使用）',
           'source': '聚合数据源，覆盖国内日常消费品',
+          'returns': '名称/品牌/厂商/规格/价格/分类/描述/图片',
           'barcode': 'EAN-13、UPC-A、EAN-8、UPC-E',
         };
     }

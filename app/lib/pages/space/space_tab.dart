@@ -1366,6 +1366,11 @@ class _SpaceTabState extends State<SpaceTab> {
       '数码': Icons.devices,
       '美妆': Icons.spa,
       '书籍': Icons.menu_book,
+      '衣物鞋包': Icons.checkroom,
+      '玩具文具': Icons.toys,
+      '家居工具': Icons.handyman,
+      '户外出行': Icons.hiking,
+      '证件票据': Icons.receipt_long,
     };
 
     final iconData = icons[category] ?? Icons.inventory_2;
@@ -1376,6 +1381,11 @@ class _SpaceTabState extends State<SpaceTab> {
       '数码': Colors.purple,
       '美妆': Colors.pink,
       '书籍': Colors.teal,
+      '衣物鞋包': Colors.indigo,
+      '玩具文具': Colors.orange,
+      '家居工具': Colors.brown,
+      '户外出行': Colors.cyan,
+      '证件票据': Colors.deepOrange,
     };
     final iconColor = colors[category] ?? Colors.grey;
 

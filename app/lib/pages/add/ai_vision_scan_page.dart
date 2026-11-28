@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import '../../providers/ai_provider.dart';
 import '../../providers/category_provider.dart';
 import 'item_form_page.dart';
+import '../profile/ai_settings_page.dart';
 
 class AiVisionScanPage extends StatefulWidget {
   const AiVisionScanPage({super.key});
@@ -347,15 +348,25 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
     final aiProvider = context.read<AiProviderProvider>();
 
     if (aiProvider.defaultVisionModelId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('请先在"我的 → AI设置"中配置默认识图模型'),
-          action: SnackBarAction(
-            label: '去设置',
-            onPressed: () => Navigator.pushNamed(context, '/ai-settings'),
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text('请先在"我的 → AI设置"中配置默认识图模型'),
+            duration: const Duration(seconds: 4),
+            action: SnackBarAction(
+              label: '去设置',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AiSettingsPage(),
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-      );
+        );
       return;
     }
 

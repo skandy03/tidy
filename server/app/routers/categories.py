@@ -24,7 +24,10 @@ def create_category(
 ):
     if db.query(models.Category).filter(models.Category.name == body.name).first():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="分类已存在")
-    cat = models.Category(name=body.name, icon=body.icon, sort_order=body.sort_order)
+    cat = models.Category(
+        name=body.name, icon=body.icon, description=body.description,
+        sort_order=body.sort_order,
+    )
     db.add(cat)
     db.commit()
     db.refresh(cat)
@@ -50,6 +53,7 @@ def update_category(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="分类已存在")
     cat.name = body.name
     cat.icon = body.icon
+    cat.description = body.description
     cat.sort_order = body.sort_order
     db.commit()
     db.refresh(cat)

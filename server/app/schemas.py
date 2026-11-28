@@ -167,6 +167,7 @@ class ItemAttributeOut(ORMModel):
 class CategoryIn(BaseModel):
     name: str
     icon: Optional[str] = None
+    description: Optional[str] = None
     sort_order: int = 0
 
 
@@ -206,6 +207,7 @@ class CategoryOut(ORMModel):
     id: str
     name: str
     icon: Optional[str] = None
+    description: Optional[str] = None
     sort_order: int
     created_at: datetime
 

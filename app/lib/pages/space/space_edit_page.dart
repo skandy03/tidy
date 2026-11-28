@@ -471,6 +471,11 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
       '数码': Icons.devices,
       '美妆': Icons.spa,
       '书籍': Icons.menu_book,
+      '衣物鞋包': Icons.checkroom,
+      '玩具文具': Icons.toys,
+      '家居工具': Icons.handyman,
+      '户外出行': Icons.hiking,
+      '证件票据': Icons.receipt_long,
       '其他': Icons.inventory_2,
     };
     return icons[categoryName] ?? Icons.category;

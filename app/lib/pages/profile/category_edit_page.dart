@@ -16,6 +16,7 @@ class CategoryEditPage extends StatefulWidget {
 
 class _CategoryEditPageState extends State<CategoryEditPage> {
   late TextEditingController _nameController;
+  late TextEditingController _descriptionController;
   late Set<String> _selectedAttributeIds;
   late Future<List<models.Attribute>> _attributesFuture;
   late Future<List<models.Attribute>> _categoryAttributesFuture;
@@ -25,6 +26,8 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.category.name);
+    _descriptionController =
+        TextEditingController(text: widget.category.description ?? '');
     _selectedAttributeIds = {};
 
     final attributeProvider = context.read<AttributeProvider>();
@@ -53,6 +56,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
   @override
   void dispose() {
     _nameController.dispose();
+    _descriptionController.dispose();
     super.dispose();
   }
 
@@ -97,6 +101,39 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               hintText: isOther ? '"其他"分类名称不可修改' : null,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '涵盖内容',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '说明该分类下通常收纳哪些物品',
+                            style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                          ),
+                          const SizedBox(height: 16),
+                          TextField(
+                            controller: _descriptionController,
+                            maxLines: 4,
+                            keyboardType: TextInputType.multiline,
+                            decoration: InputDecoration(
+                              labelText: '涵盖内容',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              hintText: '例如：米面粮油、零食饮料、干货调料及保健品',
                             ),
                           ),
                         ],
@@ -446,8 +483,14 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
     final attributeProvider = context.read<AttributeProvider>();
 
     final newName = _nameController.text.trim();
-    if (newName.isNotEmpty && newName != widget.category.name) {
-      await categoryProvider.updateCategory(widget.category, newName);
+    final newDescription = _descriptionController.text.trim();
+    final descriptionChanged = newDescription != (widget.category.description ?? '');
+    if ((newName.isNotEmpty && newName != widget.category.name) || descriptionChanged) {
+      await categoryProvider.updateCategory(
+        widget.category,
+        newName.isNotEmpty ? newName : widget.category.name,
+        newDescription: newDescription,
+      );
     }
 
     await attributeProvider.setCategoryAttributes(
