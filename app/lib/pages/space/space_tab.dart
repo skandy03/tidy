@@ -403,11 +403,15 @@ class _SpaceTabState extends State<SpaceTab> {
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                 child: Row(
                   children: [
-                    Icon(Icons.home, size: 16, color: Theme.of(context).colorScheme.primary),
-                    SizedBox(width: 4),
+                    Icon(Icons.home, size: 22, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 6),
                     Text(
                       houseName,
-                      style: TextStyle(color: Theme.of(context).colorScheme.primary),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),

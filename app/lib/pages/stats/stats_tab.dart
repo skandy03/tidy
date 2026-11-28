@@ -107,6 +107,8 @@ class _StatsTabState extends State<StatsTab> {
   Widget _buildHouseSelector(BuildContext context, HouseProvider houseProvider,
       dynamic currentHouse, ItemProvider itemProvider, SpaceProvider spaceProvider) {
     return Container(
+      // 与首页一致：圆距屏幕右缘 16px（AppBar actions 默认右缘 4px）
+      margin: const EdgeInsets.only(right: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         shape: BoxShape.circle,
