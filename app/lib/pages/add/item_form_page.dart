@@ -65,6 +65,9 @@ class _ItemFormPageState extends State<ItemFormPage> {
   // ISBN 查书兜底状态
   bool _showBookNotFoundHint = false;
   bool _isRetryingBook = false;
+
+  // 防重复提交：保存按钮在 await addItem 期间仍可点击，连点会写出两条记录。
+  bool _isSubmitting = false;
   final _lowStockThresholdController = TextEditingController();
 
   @override
@@ -2688,7 +2691,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
         children: [
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: () => _submitForm(stayOnPage: true),
+              onPressed: _isSubmitting ? null : () => _submitForm(stayOnPage: true),
               icon: const Icon(Icons.save),
               label: const Text('保存继续'),
               style: OutlinedButton.styleFrom(
@@ -2702,8 +2705,14 @@ class _ItemFormPageState extends State<ItemFormPage> {
           const SizedBox(width: 12),
           Expanded(
             child: FilledButton.icon(
-              onPressed: () => _submitForm(stayOnPage: false),
-              icon: const Icon(Icons.save),
+              onPressed: _isSubmitting ? null : () => _submitForm(stayOnPage: false),
+              icon: _isSubmitting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.save),
               label: const Text('保存返回'),
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 16),
@@ -2766,6 +2775,21 @@ class _ItemFormPageState extends State<ItemFormPage> {
   }
 
   Future<void> _submitForm({required bool stayOnPage}) async {
+    // 防止连点/异步期间二次提交：整段提交过程持锁，结束（含异常）后释放。
+    if (_isSubmitting) return;
+    if (!mounted) return;
+    setState(() => _isSubmitting = true);
+
+    try {
+      await _submitFormLocked(stayOnPage: stayOnPage);
+    } finally {
+      if (mounted && _isSubmitting) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
+
+  Future<void> _submitFormLocked({required bool stayOnPage}) async {
     debugPrint('[_submitForm] _selectedSubcategoryId: $_selectedSubcategoryId');
     debugPrint('[_submitForm] _selectedCategoryId: $_selectedCategoryId');
 
