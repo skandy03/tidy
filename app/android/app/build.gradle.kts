@@ -13,6 +13,13 @@ kotlin {
     }
 }
 
+// Validation build identity. Default values keep main's output unchanged:
+//   com.tidy.app / "简物"
+// CI passes TIDY_APP_ID_SUFFIX=.book + TIDY_APP_LABEL=简物 Book for the
+// side-by-side validation APK. On merge day simply stop passing the env vars.
+val appIdSuffix = System.getenv("TIDY_APP_ID_SUFFIX") ?: ""
+val appLabel = System.getenv("TIDY_APP_LABEL") ?: "简物"
+
 android {
     namespace = "com.nestback.shouna"
     compileSdk = 36
@@ -26,7 +33,8 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.tidy.app"
+        applicationId = "com.tidy.app$appIdSuffix"
+        manifestPlaceholders["appLabel"] = appLabel
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // minSdk = flutter.minSdkVersion

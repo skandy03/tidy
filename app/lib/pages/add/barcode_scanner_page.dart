@@ -3,6 +3,9 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/barcode_service.dart';
+import '../../api/books_api.dart';
+import '../../api/book_transport.dart';
+import '../../config/book_config.dart';
 
 class BarcodeScannerPage extends StatefulWidget {
   const BarcodeScannerPage({super.key});
@@ -61,15 +64,73 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
     _handleBarcode(barcode.rawValue!);
   }
 
-  Future<void> _handleBarcode(String barcode) async {
+  Future<void> _handleBarcode(String rawBarcode) async {
     setState(() => _isProcessing = true);
 
     final settingsProvider = context.read<SettingsProvider>();
+    final isbn = normalizeIsbn(rawBarcode);
+    final looksIsbn13 = RegExp(r'^97[89][0-9]{10}$').hasMatch(isbn);
+
+    // ISBN must be handled before isBarcodeConfigured: apizero is always
+    // "configured", so falling through would silently send books to the
+    // grocery product API.
+    if (kUseBookService && looksIsbn13) {
+      if (!isValidIsbn13(isbn)) {
+        _resumeScan('不是有效的 ISBN-13，请重新扫描');
+        return;
+      }
+      final baseUrl = settingsProvider.bookSvcUrl.trim();
+      if (baseUrl.isEmpty) {
+        _resumeScan(kBookGuardMessage);
+        return;
+      }
+      try {
+        final book = await BooksApi(
+          BookHttpTransport(baseUrl),
+          sourceConfig: settingsProvider.bookSourceConfig,
+        ).lookup(isbn);
+        if (!mounted) return;
+        setState(() => _isProcessing = false);
+        Navigator.pop(context, BarcodeScanResult(
+          barcode: isbn,
+          found: book?.found ?? false,
+          name: (book?.title ?? '').isNotEmpty ? book!.title : isbn,
+          authors: (book?.authors ?? []).isEmpty ? null : book!.authors.join('、'),
+          publisher: (book?.publisher ?? '').isNotEmpty ? book!.publisher : null,
+          category: '书籍',
+          price: double.tryParse(book?.price ?? ''),
+          description: (book?.intro ?? '').isNotEmpty ? _clip(book!.intro, 200) : null,
+          coverUrl: book?.coverUrl,
+        ));
+        return;
+      } on BookSvcUnavailable catch (_) {
+        if (!mounted) return;
+        setState(() => _isProcessing = false);
+        ScaffoldMessenger.of(context)
+          ..removeCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text(kBookUnavailableMessage)));
+        Navigator.pop(context, BarcodeScanResult(
+          barcode: isbn,
+          found: false,
+          category: '书籍',
+        ));
+        return;
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _isProcessing = false);
+        Navigator.pop(context, BarcodeScanResult(
+          barcode: isbn,
+          found: false,
+          category: '书籍',
+        ));
+        return;
+      }
+    }
 
     if (!settingsProvider.isBarcodeConfigured) {
       if (mounted) {
         setState(() => _isProcessing = false);
-        Navigator.pop(context, BarcodeScanResult(barcode: barcode, found: false));
+        Navigator.pop(context, BarcodeScanResult(barcode: rawBarcode, found: false));
       }
       return;
     }
@@ -78,7 +139,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
       final result = await BarcodeService.queryBarcode(
         provider: settingsProvider.barcodeApiProvider,
         apiKey: settingsProvider.getBarcodeApiKey(settingsProvider.barcodeApiProvider),
-        barcode: barcode,
+        barcode: rawBarcode,
       );
 
       if (mounted) {
@@ -99,10 +160,27 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
     } catch (e) {
       if (mounted) {
         setState(() => _isProcessing = false);
-        Navigator.pop(context, BarcodeScanResult(barcode: barcode, found: false));
+        Navigator.pop(context, BarcodeScanResult(barcode: rawBarcode, found: false));
       }
     }
   }
+
+  /// Reset BOTH guards. `_onBarcodeDetected` checks `_isProcessing || _hasScanned`,
+  /// so resetting only one of them makes the camera stop reacting on the next scan.
+  void _resumeScan(String message) {
+    if (!mounted) return;
+    setState(() {
+      _hasScanned = false;
+      _isProcessing = false;
+    });
+    _controller.start();
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  static String _clip(String text, int max) =>
+      text.length <= max ? text : text.substring(0, max);
 
   @override
   Widget build(BuildContext context) {
@@ -294,6 +372,10 @@ class BarcodeScanResult {
   final String? category;
   final String? description;
   final String? imageUrl;
+  // Book-only fields. Optional so all existing product call sites stay valid.
+  final String? authors;
+  final String? publisher;
+  final String? coverUrl;
 
   BarcodeScanResult({
     required this.barcode,
@@ -306,5 +388,8 @@ class BarcodeScanResult {
     this.category,
     this.description,
     this.imageUrl,
+    this.authors,
+    this.publisher,
+    this.coverUrl,
   });
 }

@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../providers/settings_provider.dart';
+import '../../config/book_config.dart';
 import '../../services/barcode_service.dart';
+import '../../api/api_client.dart';
+import '../../api/book_transport.dart';
+import '../../api/books_api.dart';
 
 class BarcodeSettingsPage extends StatefulWidget {
   const BarcodeSettingsPage({super.key});
@@ -18,13 +22,24 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   final _rollapiAppIdController = TextEditingController();
   final _rollapiAppSecretController = TextEditingController();
   final _testBarcodeController = TextEditingController(text: '6921168509256');
+  final _bookSvcUrlController = TextEditingController();
   bool _isTesting = false;
   String? _testResult;
+  bool _isTestingBookSvc = false;
+  String? _bookSvcTestResult;
+  late BookSourceConfig _sourceConfig;
+  late Map<String, TextEditingController> _sourceKeyControllers;
 
   @override
   void initState() {
     super.initState();
     final provider = context.read<SettingsProvider>();
+    _bookSvcUrlController.text = provider.bookSvcUrl;
+    _sourceConfig = provider.bookSourceConfig;
+    _sourceKeyControllers = {
+      for (final entry in kBookSourceKeyField.keys)
+        entry: TextEditingController(text: _sourceConfig.keys[entry] ?? ''),
+    };
     final currentProvider = provider.barcodeApiProvider;
     if (currentProvider == 'rollapi') {
       _loadRollapiKeys(provider.getBarcodeApiKey('rollapi'));
@@ -51,6 +66,10 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     _rollapiAppIdController.dispose();
     _rollapiAppSecretController.dispose();
     _testBarcodeController.dispose();
+    _bookSvcUrlController.dispose();
+    for (final controller in _sourceKeyControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -136,6 +155,8 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               _buildApiKeyCard(settingsProvider),
               const SizedBox(height: 16),
               _buildTestCard(settingsProvider),
+              const SizedBox(height: 16),
+              _buildBookSvcCard(settingsProvider),
             ],
           );
         },
@@ -682,5 +703,204 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
         ),
       ),
     );
+  }
+
+  Widget _buildBookSvcCard(SettingsProvider settingsProvider) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.menu_book_outlined,
+                    size: 20, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
+                const Text('查书服务（实验）',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              '独立查书服务，与主服务无关；留空则扫码不查书。扫到 ISBN 时会优先走这里。',
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _bookSvcUrlController,
+              decoration: const InputDecoration(
+                labelText: '查书服务地址',
+                hintText: 'http://192.168.1.10:8631',
+                border: OutlineInputBorder(),
+              ),
+              keyboardType: TextInputType.url,
+              onChanged: (_) => setState(() => _bookSvcTestResult = null),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      final base = ApiClient.instance.baseUrl;
+                      if (base.isEmpty) {
+                        setState(() => _bookSvcTestResult = '请先配置主服务地址');
+                        return;
+                      }
+                      final uri = Uri.tryParse(base);
+                      if (uri == null || uri.host.isEmpty) {
+                        setState(() => _bookSvcTestResult = '主服务地址无法解析');
+                        return;
+                      }
+                      _bookSvcUrlController.text =
+                          '${uri.scheme}://${uri.host}:8631';
+                      setState(() => _bookSvcTestResult = null);
+                    },
+                    icon: const Icon(Icons.content_paste_go),
+                    label: const Text('填入本机地址'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _isTestingBookSvc
+                        ? null
+                        : () => _testBookSvc(settingsProvider),
+                    icon: _isTestingBookSvc
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.play_arrow),
+                    label: Text(_isTestingBookSvc ? '测试中...' : '测试'),
+                  ),
+                ),
+              ],
+            ),
+            if (_bookSvcTestResult != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _bookSvcTestResult!,
+                style: const TextStyle(fontSize: 13),
+              ),
+            ],
+            const Divider(height: 24),
+            const Text('启用数据源',
+                style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            const Text(
+              '勾选后按此顺序查找；豆瓣与 OpenLibrary 无 Key。留空的 Key 沿用服务端设置。',
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+            const SizedBox(height: 8),
+            ...kBookSources.map((source) => SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(kBookSourceLabels[source] ?? source,
+                      style: const TextStyle(fontSize: 14)),
+                  value: _sourceConfig.enabled[source] ?? false,
+                  onChanged: (value) => setState(() {
+                    _sourceConfig = _sourceConfig.copyWith(
+                      enabled: {
+                        ..._sourceConfig.enabled,
+                        source: value,
+                      },
+                    );
+                  }),
+                )),
+            const SizedBox(height: 8),
+            ...kBookSourceKeyField.entries.map((entry) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: TextField(
+                    controller: _sourceKeyControllers[entry.key],
+                    obscureText: entry.key.toLowerCase().contains('secret'),
+                    decoration: InputDecoration(
+                      labelText: entry.value,
+                      hintText: '留空则沿用服务端',
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                )),
+            const SizedBox(height: 4),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => _saveSourceConfig(settingsProvider),
+                icon: const Icon(Icons.save_outlined),
+                label: const Text('保存数据源设置'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  BookSourceConfig _collectSourceConfig() {
+    final keys = <String, String>{};
+    for (final entry in _sourceKeyControllers.entries) {
+      keys[entry.key] = entry.value.text.trim();
+    }
+    return BookSourceConfig(
+      enabled: Map<String, bool>.from(_sourceConfig.enabled),
+      keys: keys,
+    );
+  }
+
+  Future<void> _saveSourceConfig(SettingsProvider settingsProvider) async {
+    final config = _collectSourceConfig();
+    setState(() => _sourceConfig = config);
+    await settingsProvider.setBookSourceConfig(config);
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('查书数据源设置已保存')));
+    }
+  }
+
+  Future<void> _testBookSvc(SettingsProvider settingsProvider) async {
+    final url = _bookSvcUrlController.text.trim();
+    await settingsProvider.setBookSvcUrl(url);
+    final config = _collectSourceConfig();
+    await settingsProvider.setBookSourceConfig(config);
+    if (url.isEmpty) {
+      setState(() => _bookSvcTestResult = '未连接：地址为空');
+      return;
+    }
+    setState(() {
+      _isTestingBookSvc = true;
+      _bookSvcTestResult = null;
+    });
+    try {
+      final api = BooksApi(BookHttpTransport(url), sourceConfig: config);
+      final result = await api.lookup('9787536692930');
+      if (!mounted) return;
+      setState(() {
+        _isTestingBookSvc = false;
+        if (result != null && result.found && result.title.isNotEmpty) {
+          _bookSvcTestResult = '已连接：${result.title}';
+        } else if (result?.reason == 'offline') {
+          _bookSvcTestResult = '已连接（离线模式）';
+        } else {
+          _bookSvcTestResult = '已连接，但查无此书';
+        }
+      });
+    } on BookSvcUnavailable catch (_) {
+      if (mounted) {
+        setState(() {
+          _isTestingBookSvc = false;
+          _bookSvcTestResult = '未连接：请检查地址与端口 8631';
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isTestingBookSvc = false;
+          _bookSvcTestResult = '未连接：$e';
+        });
+      }
+    }
   }
 }
