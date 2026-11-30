@@ -96,6 +96,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
           price: double.tryParse(book?.price ?? ''),
           description: (book?.intro ?? '').isNotEmpty ? _clip(book!.intro, 200) : null,
           coverUrl: book?.coverUrl,
+          subcategory: (book?.subcategory ?? '').isNotEmpty ? book!.subcategory : null,
         ));
         return;
       } on BookSvcUnavailable catch (_) {
@@ -371,6 +372,7 @@ class BarcodeScanResult {
   final String? authors;
   final String? publisher;
   final String? coverUrl;
+  final String? subcategory;
 
   BarcodeScanResult({
     required this.barcode,
@@ -386,5 +388,6 @@ class BarcodeScanResult {
     this.authors,
     this.publisher,
     this.coverUrl,
+    this.subcategory,
   });
 }

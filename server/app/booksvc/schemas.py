@@ -24,6 +24,9 @@ class BookRecord:
     cached: bool = False
     # item_form_page.dart matches category names exactly.
     category: str = "书籍"
+    # 二级分类提示（豆瓣 tags / Google categories / OpenLibrary subjects 提取），
+    # 空串表示该源没有可用分类；App 端 match-or-create。
+    subcategory: str = ""
     # Internal only, dropped from the HTTP response.
     fetched_at: int = 0
 
@@ -51,5 +54,6 @@ def lookup_miss(isbn: str, reason: str) -> dict[str, Any]:
         "isbn": isbn,
         "reason": reason,
         "category": "书籍",
+        "subcategory": "",
         "cached": False,
     }

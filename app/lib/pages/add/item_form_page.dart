@@ -138,6 +138,11 @@ class _ItemFormPageState extends State<ItemFormPage> {
       }
     }
 
+    // 书籍扫码：查书返回的二级分类提示（如"小说"）match-or-create
+    if (result.subcategory != null && result.subcategory!.isNotEmpty) {
+      await _applySubcategoryHint(result.subcategory!);
+    }
+
     final categoryId = _selectedCategoryId;
     if (categoryId != null && categoryId.isNotEmpty) {
       final attributes = await attributeProvider.getAttributesForCategory(categoryId);
@@ -1239,7 +1244,31 @@ class _ItemFormPageState extends State<ItemFormPage> {
     if (book.coverUrl != null && book.coverUrl!.isNotEmpty) {
       await _downloadAndSetImage(book.coverUrl!);
     }
+    // 重查路径同样应用二级分类提示
+    await _applySubcategoryHint(book.subcategory);
     if (mounted) setState(() => _showBookNotFoundHint = false);
+  }
+
+  /// 二级分类 match-or-create：已存在同名则选中，不存在则自动创建（与 AI 识别一致）。
+  Future<void> _applySubcategoryHint(String hint) async {
+    if (hint.isEmpty) return;
+    final categoryId = _selectedCategoryId;
+    if (categoryId == null || categoryId.isEmpty) return;
+    final categoryProvider = context.read<CategoryProvider>();
+    final existing = categoryProvider.getSubcategoriesForCategory(categoryId);
+    final matched = existing.firstWhereOrNull((s) => s.name == hint);
+    if (matched != null) {
+      if (mounted) setState(() => _selectedSubcategoryId = matched.id);
+      return;
+    }
+    final currentHouse = context.read<HouseProvider>().currentHouse;
+    if (currentHouse == null) return;
+    await categoryProvider.addSubcategory(categoryId: categoryId, name: hint);
+    final refreshed = categoryProvider.getSubcategoriesForCategory(categoryId);
+    final created = refreshed.firstWhereOrNull((s) => s.name == hint);
+    if (created != null && mounted) {
+      setState(() => _selectedSubcategoryId = created.id);
+    }
   }
 
   Widget _buildBasicInfoSection() {

@@ -73,6 +73,32 @@ def _price(value: Any) -> str:
     return match.group(0) if match else ""
 
 
+def _subcategory(
+    candidates: Any, title: str = "", authors: list[str] | None = None
+) -> str:
+    """Pick the first usable category hint from a source's tags/subjects.
+
+    Accepts a list of plain strings (Google BISAC, openlibrary /isbn fallback)
+    or dicts with a ``name``/``title`` key (douban tags, openlibrary subjects).
+    Rules: strip whitespace, take the last "/" segment ("Fiction / Thriller"
+    -> "Thriller"), keep <=12 chars, skip anything equal to the title or an
+    author name. Returns "" when nothing usable.
+    """
+    if not isinstance(candidates, (list, tuple)):
+        return ""
+    skip = {title.strip()} if title else set()
+    skip.update(a.strip() for a in (authors or []))
+    for item in candidates:
+        if isinstance(item, dict):
+            raw = item.get("name") or item.get("title") or ""
+        else:
+            raw = str(item or "")
+        text = raw.strip().split("/")[-1].strip()
+        if text and len(text) <= 12 and text not in skip:
+            return text
+    return ""
+
+
 def _record(
     *,
     title: str = "",
@@ -83,6 +109,7 @@ def _record(
     price: str = "",
     intro: str = "",
     cover_url: str = "",
+    subcategory: str = "",
     source: str,
 ) -> dict[str, Any] | None:
     title = (title or "").strip()
@@ -97,6 +124,7 @@ def _record(
         "price": price,
         "intro": intro,
         "cover_url": cover_url,
+        "subcategory": subcategory,
         "cover_referer": DOUBAN_COVER_REFERER if source == "douban" else "",
         "sources": [source],
     }
@@ -136,6 +164,9 @@ def _parse_douban(body: Any) -> dict[str, Any] | None:
         price=_price(body.get("price")),
         intro=_intro(body.get("intro") or body.get("summary")),
         cover_url=str(cover or ""),
+        subcategory=_subcategory(
+            body.get("tags"), _text(body.get("title")), _authors(body.get("author"))
+        ),
         source="douban",
     )
 
@@ -415,6 +446,9 @@ async def lookup_google(
         price="",
         intro=_intro(info.get("description")),
         cover_url=cover,
+        subcategory=_subcategory(
+            info.get("categories"), _text(info.get("title")), _authors(info.get("authors"))
+        ),
         source="google",
     )
     return record, record is None
@@ -473,6 +507,7 @@ async def lookup_openlibrary(
                     "publishers": [{"name": str(p)} for p in publishers],
                     "publish_date": raw.get("publish_date") or "",
                     "number_of_pages": raw.get("number_of_pages") or "",
+                    "subjects": raw.get("subjects") or [],
                 }
         except Exception:
             return None, False
@@ -500,6 +535,9 @@ async def lookup_openlibrary(
         pages=_text(entry.get("number_of_pages") or entry.get("pages")),
         intro=_intro(entry.get("notes") or entry.get("description")),
         cover_url=str(cover),
+        subcategory=_subcategory(
+            entry.get("subjects"), _text(entry.get("title")), [a for a in authors if a]
+        ),
         source="openlibrary",
     )
     return record, record is None

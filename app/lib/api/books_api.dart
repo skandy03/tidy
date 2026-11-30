@@ -18,6 +18,9 @@ class BookLookup {
   final List<String> sources;
   final bool cached;
   final String category;
+  /// 二级分类提示（豆瓣 tags / Google categories / OpenLibrary subjects 提取），
+  /// 空串表示没有可用分类。
+  final String subcategory;
   final String? reason;
 
   BookLookup({
@@ -35,6 +38,7 @@ class BookLookup {
     required this.sources,
     required this.cached,
     required this.category,
+    this.subcategory = '',
     this.reason,
   });
 
@@ -63,6 +67,7 @@ class BookLookup {
       sources: _stringList(json['sources']),
       cached: json['cached'] == true,
       category: (json['category'] as String?) ?? '书籍',
+      subcategory: (json['subcategory'] as String?) ?? '',
       reason: json['reason'] as String?,
     );
   }
