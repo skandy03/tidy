@@ -1679,7 +1679,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   }
 
   /// 物品在回收站且服务端记住了原位置 → 显示「恢复到原位置」按钮。
-  bool _isInRecycleWithOriginal() {
+  bool get _isInRecycleWithOriginal {
     if (widget.isCopy || widget.isSplit) return false;
     if ((widget.item.originalSpaceId ?? '').isEmpty) return false;
     final spaceProvider = Provider.of<SpaceProvider>(context, listen: false);
