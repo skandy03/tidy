@@ -138,6 +138,7 @@ def _record_from_merged(code: str, merged: dict[str, Any]) -> BookRecord:
         pages=str(merged.get("pages") or ""),
         price=str(merged.get("price") or ""),
         intro=str(merged.get("intro") or ""),
+        subcategory=str(merged.get("subcategory") or ""),
         sources=list(merged.get("sources") or []),
         fetched_at=int(time.time()),
     )
@@ -195,7 +196,9 @@ async def lookup(
 
             day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
             count = await store.bump_quota(day)
-            if count > settings.daily_limit:
+            # App 经 X-Book-Config 下发的每日配额优先，未下发时用服务端 env
+            limit = cfg.daily_limit if cfg.daily_limit is not None else settings.daily_limit
+            if count > limit:
                 return lookup_miss(code, "quota")
 
             deadline = time.monotonic() + TOTAL_BUDGET

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../providers/settings_provider.dart';
@@ -28,6 +29,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   String? _bookSvcTestResult;
   late BookSourceConfig _sourceConfig;
   late Map<String, TextEditingController> _sourceKeyControllers;
+  late TextEditingController _dailyLimitController;
 
   @override
   void initState() {
@@ -38,6 +40,8 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
       for (final entry in kBookSourceKeyField.keys)
         entry: TextEditingController(text: _sourceConfig.keys[entry] ?? ''),
     };
+    _dailyLimitController =
+        TextEditingController(text: _sourceConfig.limit.toString());
     final currentProvider = provider.barcodeApiProvider;
     if (currentProvider == 'rollapi') {
       _loadRollapiKeys(provider.getBarcodeApiKey('rollapi'));
@@ -67,6 +71,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     for (final controller in _sourceKeyControllers.values) {
       controller.dispose();
     }
+    _dailyLimitController.dispose();
     super.dispose();
   }
 
@@ -784,6 +789,18 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                     ),
                   ),
                 )),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _dailyLimitController,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                labelText: '每日查询上限',
+                hintText: '1 ~ 100000，默认 300',
+                helperText: '超过后当日查询返回配额不足；保存后立即生效',
+                border: OutlineInputBorder(),
+              ),
+            ),
             const SizedBox(height: 4),
             SizedBox(
               width: double.infinity,
@@ -807,6 +824,10 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     return BookSourceConfig(
       enabled: Map<String, bool>.from(_sourceConfig.enabled),
       keys: keys,
+      limit: (int.tryParse(_dailyLimitController.text.trim())
+              ?.clamp(1, 100000) ??
+          BookSourceConfig.defaultLimit)
+          .toInt(),
     );
   }
 

@@ -6,8 +6,12 @@ The App sends one header, ``X-Book-Config``, containing a compact JSON object:
       "enabled": {"douban": true, "showapi": false, "isbnwork": true,
                   "juhe": true, "google": false, "openlibrary": true},
       "keys": {"showapi_appid": "", "showapi_secret": "", "isbnwork_key": "",
-               "juhe_key": "", "google_key": ""}
+               "juhe_key": "", "google_key": ""},
+      "limit": 300
     }
+
+``limit`` (optional) is the per-request daily lookup quota; clamped to
+1..100000, missing/invalid means "use the server env BOOKSVC_DAILY_LIMIT".
 
 When the header is absent or malformed we fall back to the server environment
 settings, so existing clients and NAS deployments keep working unchanged.
@@ -25,6 +29,23 @@ HEADER = "X-Book-Config"
 
 SOURCE_NAMES = ("douban", "showapi", "isbnwork", "juhe", "google", "openlibrary")
 
+DAILY_LIMIT_MIN = 1
+DAILY_LIMIT_MAX = 100000
+
+
+def _clamp_limit(value: Any) -> int | None:
+    """Clamp an incoming per-request daily limit; None when absent/invalid."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, str):
+        try:
+            value = int(value.strip())
+        except (ValueError, AttributeError):
+            return None
+    if isinstance(value, int):
+        return max(DAILY_LIMIT_MIN, min(value, DAILY_LIMIT_MAX))
+    return None
+
 
 @dataclass(frozen=True)
 class SourceConfig:
@@ -34,6 +55,7 @@ class SourceConfig:
     isbnwork_key: str
     juhe_key: str
     google_key: str
+    daily_limit: int | None = None  # App 下发的每日配额；None=沿用服务端 env
 
 
 def _enabled_from_env(settings: Any) -> dict[str, bool]:
@@ -102,4 +124,5 @@ def parse_source_config(headers: Mapping[str, str], settings: Any) -> SourceConf
         isbnwork_key=key_of("isbnwork_key", base.isbnwork_key),
         juhe_key=key_of("juhe_key", base.juhe_key),
         google_key=key_of("google_key", base.google_key),
+        daily_limit=_clamp_limit(obj.get("limit")),
     )

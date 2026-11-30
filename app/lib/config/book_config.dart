@@ -40,7 +40,16 @@ class BookSourceConfig {
   final Map<String, bool> enabled;
   final Map<String, String> keys;
 
-  const BookSourceConfig({required this.enabled, required this.keys});
+  /// 每日查询上限（BOOKSVC_DAILY_LIMIT），默认 300，恒发送；服务端 clamp 1~100000。
+  final int limit;
+
+  static const int defaultLimit = 300;
+
+  const BookSourceConfig({
+    required this.enabled,
+    required this.keys,
+    this.limit = defaultLimit,
+  });
 
   factory BookSourceConfig.defaults() {
     return BookSourceConfig(
@@ -81,12 +90,19 @@ class BookSourceConfig {
         if (keys.containsKey(k)) keys[k] = (v ?? '').toString();
       });
     }
-    return BookSourceConfig(enabled: enabled, keys: keys);
+    return BookSourceConfig(enabled: enabled, keys: keys, limit: _parseLimit(json['limit']));
+  }
+
+  static int _parseLimit(dynamic value) {
+    final parsed = value is int ? value : int.tryParse((value ?? '').toString());
+    if (parsed == null) return defaultLimit;
+    return parsed.clamp(1, 100000).toInt();
   }
 
   Map<String, dynamic> toJson() => {
         'enabled': Map<String, bool>.from(enabled),
         'keys': Map<String, String>.from(keys),
+        'limit': limit,
       };
 
   String toPrefsString() => jsonEncode(toJson());
@@ -108,10 +124,12 @@ class BookSourceConfig {
   BookSourceConfig copyWith({
     Map<String, bool>? enabled,
     Map<String, String>? keys,
+    int? limit,
   }) {
     return BookSourceConfig(
       enabled: enabled != null ? Map<String, bool>.from(enabled) : this.enabled,
       keys: keys != null ? Map<String, String>.from(keys) : this.keys,
+      limit: limit ?? this.limit,
     );
   }
 }

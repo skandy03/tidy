@@ -96,8 +96,10 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 | `BOOKSVC_ISBNWORK_KEY` | isbn.work |
 | `BOOKSVC_JUHE_KEY` | 聚合数据 726 |
 | `BOOKSVC_GOOGLE_KEY` | Google Books（无 Key 时该源自动跳过） |
-| `BOOKSVC_DAILY_LIMIT` | 每日外网查询配额（默认 300） |
+| `BOOKSVC_DAILY_LIMIT` | 每日外网查询配额（默认 300）；App「扫码设置 → 每日查询上限」保存后按请求下发并覆盖此值 |
 | `BOOKSVC_OFFLINE` | 置 `1` 强制离线（CI/内网调试用） |
+
+> 每日上限口径：新版 App 恒在 `X-Book-Config` 里携带 `limit`（默认 300，可在 App 内改），因此改动 `BOOKSVC_DAILY_LIMIT` 环境变量只影响旧版 App 或未带配置头的请求；自用请直接在 App 里改。
 
 > 从独立 booksvc（8631）升级：把旧 compose 里的 Key 搬到主服务环境变量即可；8631 容器可 `docker compose -f docker-compose.booksvc.yml down` 退役，旧缓存不迁移（自动重建）。
 

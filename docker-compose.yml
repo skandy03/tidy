@@ -15,6 +15,8 @@ services:
       # - BOOKSVC_ISBNWORK_KEY=
       # - BOOKSVC_JUHE_KEY=
       # - BOOKSVC_GOOGLE_KEY=
+      # - BOOKSVC_OFFLINE=1          # 置 1 强制离线（调试用；上线保持注释）
+      # - BOOKSVC_DAILY_LIMIT=300    # 每日外网查询配额（App 内配置并保存后以 App 下发的值为准）
     volumes:
       # 生产用绝对路径（群晖 /volume1/... · 威联通 /share/Container/... · 飞牛 /vol1/1000/...）
       # 别写 ./data：相对路径会落到 compose 文件旁的子目录，容易误以为数据丢了
