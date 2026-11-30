@@ -220,6 +220,7 @@ App 的「我的 → 扫码设置 → 查书服务（实验）」里可勾选启
 ```
 
 - 请求头缺省或 JSON 非法时回退到上面的环境变量配置（旧客户端、旧部署不受影响）。
+- **Key 留空 = 沿用服务端环境变量**：App 默认全勾选但 Key 全空，因此升级后行为与之前一致（服务端 compose 里配的 Key 继续生效）；只有填了值的 Key 才覆盖服务端。想清空服务端 Key 需到 NAS 改 compose。
 - 缓存按「启用的源组合」隔离：勾选不同源不会互相命中旧缓存；同一组合改动 Key 后如需强制重查，App 会用 `refresh=1`。
 - 豆瓣 / OpenLibrary 无 Key；ShowAPI 需 appid + secret；isbn.work / 聚合 / Google 各一个 Key。Google 无 Key 时即使勾选也会跳过（必 429）。
 - 设置里的 Key 会随 App 设置备份导出（与商品 API Key 同样处理，不导登录 token）。
@@ -235,8 +236,8 @@ App 的「我的 → 扫码设置 → 查书服务（实验）」里可勾选启
 
 ## 当前状态
 
-- 分支 `feature/booksvc-server`，本地与远端一致（远端 `7b08009`）。
-- CI：镜像构建 + smoke 已通过；README 改写会触发一次镜像重建（内容不变）。
+- 分支 `feature/booksvc-server`，本地与远端一致（远端 `75ba7a6`）。
+- CI：镜像构建 + smoke 已通过（含本次请求头配置改造）。
 - 全仓未改 `server/**` 与根 Docker/compose/原 workflow；`main` 保持 `41df653` 不变。
 
 ## 已知限制 / 本版不做
