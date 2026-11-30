@@ -1124,7 +1124,10 @@ class _ItemFormPageState extends State<ItemFormPage> {
 
     setState(() => _isRetryingBook = true);
     try {
-      final api = BooksApi(BookHttpTransport(baseUrl));
+      final api = BooksApi(
+        BookHttpTransport(baseUrl),
+        sourceConfig: context.read<SettingsProvider>().bookSourceConfig,
+      );
       final candidates = await api.search(title);
       if (!mounted) return;
       if (candidates.isEmpty) {

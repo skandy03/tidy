@@ -30,6 +30,7 @@ class SettingsBackupService {
       'apiKeyApibyte': prefs.getString('barcode_api_key_apibyte') ?? '',
       'apiKeyRollapi': prefs.getString('barcode_api_key_rollapi') ?? '',
       'bookSvcUrl': prefs.getString('book_svc_url') ?? '',
+      'bookSourceConfig': prefs.getString('book_source_config') ?? '',
     };
 
     // AI 设置 - 提供商（存储在 shared_preferences JSON）
@@ -81,6 +82,10 @@ class SettingsBackupService {
         }
         if (barcode.containsKey('bookSvcUrl')) {
           await prefs.setString('book_svc_url', barcode['bookSvcUrl'] as String);
+        }
+        if (barcode.containsKey('bookSourceConfig')) {
+          await prefs.setString(
+              'book_source_config', barcode['bookSourceConfig'] as String);
         }
       }
 

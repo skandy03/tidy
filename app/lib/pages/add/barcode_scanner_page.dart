@@ -85,7 +85,10 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
         return;
       }
       try {
-        final book = await BooksApi(BookHttpTransport(baseUrl)).lookup(isbn);
+        final book = await BooksApi(
+          BookHttpTransport(baseUrl),
+          sourceConfig: settingsProvider.bookSourceConfig,
+        ).lookup(isbn);
         if (!mounted) return;
         setState(() => _isProcessing = false);
         Navigator.pop(context, BarcodeScanResult(

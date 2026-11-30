@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../config/book_config.dart';
+
 class SettingsProvider extends ChangeNotifier {
   static const String _keyExpiringThresholdDays = 'expiring_threshold_days';
   static const String _keyExpireWarningOffsets = 'expire_warning_offsets';
@@ -14,6 +16,7 @@ class SettingsProvider extends ChangeNotifier {
   static const String _keyBarcodeApiKeyApibyte = 'barcode_api_key_apibyte';
   static const String _keyBarcodeApiKeyRollapi = 'barcode_api_key_rollapi';
   static const String _keyBookSvcUrl = 'book_svc_url';
+  static const String _keyBookSourceConfig = 'book_source_config';
 
   int _expiringThresholdDays = 30;
   List<int> _expireWarningOffsets = [0, 7];
@@ -25,6 +28,7 @@ class SettingsProvider extends ChangeNotifier {
   String _barcodeApiKeyApibyte = '';
   String _barcodeApiKeyRollapi = '';
   String _bookSvcUrl = '';
+  BookSourceConfig _bookSourceConfig = BookSourceConfig.defaults();
 
   int get expiringThresholdDays => _expiringThresholdDays;
   List<int> get expireWarningOffsets => _expireWarningOffsets;
@@ -36,6 +40,7 @@ class SettingsProvider extends ChangeNotifier {
   String get barcodeApiKeyApibyte => _barcodeApiKeyApibyte;
   String get barcodeApiKeyRollapi => _barcodeApiKeyRollapi;
   String get bookSvcUrl => _bookSvcUrl;
+  BookSourceConfig get bookSourceConfig => _bookSourceConfig;
 
   String getBarcodeApiKey(String provider) {
     switch (provider) {
@@ -90,6 +95,8 @@ class SettingsProvider extends ChangeNotifier {
     _barcodeApiKeyApibyte = prefs.getString(_keyBarcodeApiKeyApibyte) ?? '';
     _barcodeApiKeyRollapi = prefs.getString(_keyBarcodeApiKeyRollapi) ?? '';
     _bookSvcUrl = prefs.getString(_keyBookSvcUrl) ?? '';
+    _bookSourceConfig =
+        BookSourceConfig.fromPrefsString(prefs.getString(_keyBookSourceConfig) ?? '');
 
     notifyListeners();
   }
@@ -157,6 +164,13 @@ class SettingsProvider extends ChangeNotifier {
     _bookSvcUrl = url.trim();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyBookSvcUrl, _bookSvcUrl);
+    notifyListeners();
+  }
+
+  Future<void> setBookSourceConfig(BookSourceConfig config) async {
+    _bookSourceConfig = config;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyBookSourceConfig, config.toPrefsString());
     notifyListeners();
   }
 }

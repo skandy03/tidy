@@ -19,7 +19,8 @@ class BookSvcUnavailable implements Exception {
 abstract class BookTransport {
   String get baseUrl;
 
-  Future<dynamic> get(String path, [Map<String, String>? query]);
+  Future<dynamic> get(String path,
+      [Map<String, String>? query, Map<String, String>? headers]);
 }
 
 class BookHttpTransport implements BookTransport {
@@ -29,14 +30,17 @@ class BookHttpTransport implements BookTransport {
   final String baseUrl;
 
   @override
-  Future<dynamic> get(String path, [Map<String, String>? query]) async {
+  Future<dynamic> get(String path,
+      [Map<String, String>? query, Map<String, String>? headers]) async {
     final base = baseUrl.trim();
     if (base.isEmpty) throw const BookSvcUnavailable(0);
     try {
       final normalized = base.endsWith('/') ? base : '$base/';
       final relative = path.startsWith('/') ? path.substring(1) : path;
       final uri = Uri.parse('$normalized$relative').replace(queryParameters: query);
-      final response = await http.get(uri).timeout(const Duration(seconds: 15));
+      final response = await http
+          .get(uri, headers: headers ?? const <String, String>{})
+          .timeout(const Duration(seconds: 15));
       if (response.statusCode != 200) {
         throw BookSvcUnavailable(response.statusCode);
       }

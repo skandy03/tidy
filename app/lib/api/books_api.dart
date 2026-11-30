@@ -1,3 +1,4 @@
+import '../config/book_config.dart';
 import 'book_transport.dart';
 
 /// Mirrors the booksvc /api/lookup response. Field names are an API contract.
@@ -100,16 +101,24 @@ List<String> _stringList(dynamic value) {
 
 /// Book API with an injectable transport. Merge day: `BooksApi(BookMainTransport(ApiClient.instance))`.
 class BooksApi {
-  BooksApi(this.transport);
+  BooksApi(this.transport, {BookSourceConfig? sourceConfig})
+      : _config = sourceConfig ?? BookSourceConfig.defaults();
 
   final BookTransport transport;
+  final BookSourceConfig _config;
+
+  /// Header carrying per-request source toggles and keys. The standalone build
+  /// always sends it; on merge day BookMainTransport may simply ignore headers.
+  Map<String, String> get _headers => {
+        'X-Book-Config': _config.toHeaderValue(),
+      };
 
   Future<BookLookup?> lookup(String isbn, {bool refresh = false}) async {
     try {
       final data = await transport.get('/api/lookup', {
         'isbn': isbn,
         'refresh': refresh ? '1' : '0',
-      }) as Map<String, dynamic>;
+      }, _headers) as Map<String, dynamic>;
       return BookLookup.fromJson(data, baseUrl: transport.baseUrl);
     } on BookSvcUnavailable {
       rethrow;
@@ -123,7 +132,7 @@ class BooksApi {
       final data = await transport.get('/api/search', {
         'q': query,
         'limit': '$limit',
-      }) as Map<String, dynamic>;
+      }, _headers) as Map<String, dynamic>;
       final items = data['items'] as List? ?? [];
       return items
           .whereType<Map<String, dynamic>>()
@@ -139,7 +148,8 @@ class BooksApi {
 
   Future<BookLookup?> fetchBySubject(String id) async {
     try {
-      final data = await transport.get('/api/subject/$id') as Map<String, dynamic>;
+      final data = await transport.get('/api/subject/$id', null, _headers)
+          as Map<String, dynamic>;
       return BookLookup.fromJson(data, baseUrl: transport.baseUrl);
     } on BookSvcUnavailable {
       rethrow;
