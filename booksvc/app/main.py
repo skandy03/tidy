@@ -1,0 +1,259 @@
+"""FastAPI app: routing, lifespan, single-flight, quota and the 8s budget."""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from typing import Any, Awaitable, Callable
+
+import httpx
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+
+from . import config, cover as cover_mod, isbn as isbn_mod, sources, store as store_mod
+from .schemas import BookCandidate, BookRecord, lookup_miss
+
+TOTAL_BUDGET = 8.0
+TTL_FOUND = 30 * 24 * 3600
+TTL_MISS = 24 * 3600
+
+settings = config.load_settings()
+store = store_mod.BookStore(settings.db_path)
+covers = cover_mod.LocalCoverStore(settings.covers_dir)
+
+_client: httpx.AsyncClient | None = None
+_locks: dict[str, asyncio.Lock] = {}
+_guard = asyncio.Lock()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global _client
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    covers.ensure_dir()
+    await store.init_schema()
+    _client = httpx.AsyncClient(
+        follow_redirects=True,
+        limits=httpx.Limits(max_connections=20),
+        headers={"User-Agent": "TidyBookSvc/0.1 (mailto:tidy@localhost)"},
+    )
+    try:
+        yield
+    finally:
+        await _client.aclose()
+        _client = None
+
+
+app = FastAPI(title="Tidy BookSvc", version="0.1.0", lifespan=lifespan)
+
+
+def _http() -> httpx.AsyncClient:
+    if _client is None:
+        raise RuntimeError("HTTP client is not ready")
+    return _client
+
+
+async def bounded(
+    factory: Callable[[float], Awaitable[Any]], cap: float, deadline: float
+) -> Any:
+    left = deadline - time.monotonic()
+    if left <= 0.3:
+        return None
+    budget = min(cap, left - 0.15)
+    try:
+        # wait_for is 0.15s looser than httpx so httpx raises its own
+        # TimeoutException instead of being cancelled by us.
+        return await asyncio.wait_for(factory(budget), timeout=budget + 0.15)
+    except (asyncio.TimeoutError, httpx.TimeoutException):
+        return None
+
+
+async def _get_lock(key: str) -> asyncio.Lock:
+    async with _guard:
+        return _locks.setdefault(key, asyncio.Lock())
+
+
+async def _release_lock(key: str, lock: asyncio.Lock) -> None:
+    if not lock.locked():
+        async with _guard:
+            _locks.pop(key, None)
+
+
+async def _source_chain(code: str) -> list[tuple[str, float, Callable[[float], Awaitable[Any]]]]:
+    client = _http()
+    chain: list[tuple[str, float, Callable[[float], Awaitable[Any]]]] = [
+        ("douban", 4.0, lambda t: sources.lookup_douban(client, code, t))
+    ]
+    if settings.showapi_appid and settings.showapi_secret:
+        chain.append(
+            (
+                "showapi",
+                3.0,
+                lambda t: sources.lookup_showapi(
+                    client, code, settings.showapi_appid, settings.showapi_secret, t
+                ),
+            )
+        )
+    if settings.isbnwork_key:
+        chain.append(
+            ("isbnwork", 2.5, lambda t: sources.lookup_isbnwork(client, code, settings.isbnwork_key, t))
+        )
+    if settings.juhe_key:
+        chain.append(
+            ("juhe", 2.5, lambda t: sources.lookup_juhe(client, code, settings.juhe_key, t))
+        )
+    # Keyless Google is always 429 - skip it entirely unless a key is configured.
+    if settings.google_key:
+        chain.append(
+            ("google", 2.0, lambda t: sources.lookup_google(client, code, settings.google_key, t))
+        )
+    chain.append(
+        ("openlibrary", 3.0, lambda t: sources.lookup_openlibrary(client, code, t))
+    )
+    return chain
+
+
+def _record_from_merged(code: str, merged: dict[str, Any]) -> BookRecord:
+    return BookRecord(
+        isbn=code,
+        title=str(merged.get("title") or ""),
+        authors=[str(a) for a in (merged.get("authors") or []) if str(a)],
+        publisher=str(merged.get("publisher") or ""),
+        publish_date=str(merged.get("publish_date") or ""),
+        pages=str(merged.get("pages") or ""),
+        price=str(merged.get("price") or ""),
+        intro=str(merged.get("intro") or ""),
+        sources=list(merged.get("sources") or []),
+        fetched_at=int(time.time()),
+    )
+
+
+@app.get("/api/health")
+@app.get("/health")
+async def health() -> dict[str, Any]:
+    # The main service has only {"status": "ok"}; `offline` lets CI smoke tell
+    # the two services apart even when both answer /api/health.
+    return {"status": "ok", "offline": settings.offline}
+
+
+@app.get("/api/lookup")
+async def lookup(isbn: str = "", refresh: str = "0") -> dict[str, Any]:
+    code = isbn_mod.normalize_isbn(isbn)
+    if not isbn_mod.is_valid_isbn13(code):
+        raise HTTPException(status_code=400, detail="invalid ISBN-13")
+
+    want_refresh = refresh.strip().lower() not in ("", "0", "false", "no", "off")
+    key = code
+    lock = await _get_lock(key)
+    try:
+        async with lock:
+            if not want_refresh:
+                cached = await store.get(key, TTL_FOUND, TTL_MISS)
+                if cached is not None:
+                    cached["cached"] = True
+                    return cached
+
+            if settings.offline:
+                return lookup_miss(code, "offline")
+
+            day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            count = await store.bump_quota(day)
+            if count > settings.daily_limit:
+                return lookup_miss(code, "quota")
+
+            deadline = time.monotonic() + TOTAL_BUDGET
+            merged: dict[str, Any] = {}
+            all_definite = False
+            for _name, cap, factory in await _source_chain(code):
+                result = await bounded(factory, cap, deadline)
+                if result is None:
+                    all_definite = False
+                    continue
+                record, definite = result
+                if not definite:
+                    all_definite = False
+                if record:
+                    sources._merge_into(merged, record)
+                if merged.get("title") and len(merged.get("sources") or []) >= 2:
+                    break
+
+            if merged.get("title"):
+                record_obj = _record_from_merged(code, merged)
+                cover_url = str(merged.get("cover_url") or "")
+                if cover_url and deadline - time.monotonic() >= 1.5:
+                    record_obj.cover = await covers.save_from_url(
+                        _http(),
+                        cover_url,
+                        min(2.0, max(0.2, deadline - time.monotonic() - 0.2)),
+                        referer=str(merged.get("cover_referer") or ""),
+                    )
+                payload = record_obj.to_dict()
+                await store.put(key, payload, True)
+                return payload
+
+            miss = lookup_miss(code, "not_found")
+            # A timeout / 5xx / 429 must never poison the 24h negative cache.
+            if all_definite:
+                await store.put(key, miss, False)
+            return miss
+    finally:
+        await _release_lock(key, lock)
+
+
+@app.get("/api/search")
+async def search(q: str = "", limit: str = "20") -> dict[str, Any]:
+    try:
+        size = max(1, min(int((limit or "20").strip()), 50))
+    except ValueError:
+        size = 20
+    query = (q or "").strip()
+    if not query:
+        return {"items": []}
+    items = await sources.search_douban(_http(), query, size, 4.0)
+    return {"items": [BookCandidate(**item).to_dict() for item in items]}
+
+
+@app.get("/api/subject/{subject_id}")
+async def subject(subject_id: str) -> dict[str, Any]:
+    key = f"subj:{subject_id}"
+    cached = await store.get(key, TTL_FOUND, TTL_MISS)
+    if cached is not None:
+        cached["cached"] = True
+        return cached
+
+    if settings.offline:
+        return lookup_miss("", "offline")
+
+    deadline = time.monotonic() + TOTAL_BUDGET
+    result = await bounded(
+        lambda t: sources.fetch_douban_subject(_http(), subject_id, t), 4.0, deadline
+    )
+    if not result or not result[0]:
+        raise HTTPException(status_code=404, detail="subject not found")
+    merged: dict[str, Any] = {}
+    sources._merge_into(merged, result[0])
+    record_obj = _record_from_merged("", merged)
+    cover_url = str(merged.get("cover_url") or "")
+    if cover_url and deadline - time.monotonic() >= 1.5:
+        record_obj.cover = await covers.save_from_url(
+            _http(),
+            cover_url,
+            min(2.0, max(0.2, deadline - time.monotonic() - 0.2)),
+            referer=str(merged.get("cover_referer") or ""),
+        )
+    payload = record_obj.to_dict()
+    await store.put(key, payload, True)
+    return payload
+
+
+@app.get("/covers/{name}")
+async def get_cover(name: str) -> FileResponse:
+    try:
+        path = covers.resolve(name)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="not found")
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="not found")
+    return FileResponse(path, media_type="image/jpeg")
