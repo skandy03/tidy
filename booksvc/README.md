@@ -208,6 +208,22 @@ docker start tidy-booksvc
 
 OpenLibrary 若在国内部署机不可达，需要给容器配代理（本服务不内置代理配置，由运行环境提供）。
 
+### 在 App 里配置数据源（推荐，无需登录 NAS）
+
+App 的「我的 → 扫码设置 → 查书服务（实验）」里可勾选启用哪些数据源，并直接填写各源 Key。App 查书时把配置放进请求头 `X-Book-Config`（一个 JSON，示例见下），服务端**按本次请求**只走被勾选且有 Key 的源：
+
+```json
+{
+  "enabled": {"douban": true, "showapi": false, "isbnwork": true, "juhe": true, "google": false, "openlibrary": true},
+  "keys": {"showapi_appid": "", "showapi_secret": "", "isbnwork_key": "...", "juhe_key": "...", "google_key": ""}
+}
+```
+
+- 请求头缺省或 JSON 非法时回退到上面的环境变量配置（旧客户端、旧部署不受影响）。
+- 缓存按「启用的源组合」隔离：勾选不同源不会互相命中旧缓存；同一组合改动 Key 后如需强制重查，App 会用 `refresh=1`。
+- 豆瓣 / OpenLibrary 无 Key；ShowAPI 需 appid + secret；isbn.work / 聚合 / Google 各一个 Key。Google 无 Key 时即使勾选也会跳过（必 429）。
+- 设置里的 Key 会随 App 设置备份导出（与商品 API Key 同样处理，不导登录 token）。
+
 ## CI
 
 `.github/workflows/build-booksvc-image.yml`：

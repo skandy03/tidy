@@ -9,10 +9,11 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 
 from . import config, cover as cover_mod, isbn as isbn_mod, sources, store as store_mod
+from .request_config import SourceConfig, parse_source_config
 from .schemas import BookCandidate, BookRecord, lookup_miss
 
 TOTAL_BUDGET = 8.0
@@ -81,37 +82,43 @@ async def _release_lock(key: str, lock: asyncio.Lock) -> None:
             _locks.pop(key, None)
 
 
-async def _source_chain(code: str) -> list[tuple[str, float, Callable[[float], Awaitable[Any]]]]:
+async def _source_chain(
+    code: str, cfg: SourceConfig
+) -> list[tuple[str, float, Callable[[float], Awaitable[Any]]]]:
+    """Build the lookup chain from per-request config (App header or env fallback)."""
     client = _http()
-    chain: list[tuple[str, float, Callable[[float], Awaitable[Any]]]] = [
-        ("douban", 4.0, lambda t: sources.lookup_douban(client, code, t))
-    ]
-    if settings.showapi_appid and settings.showapi_secret:
+    chain: list[tuple[str, float, Callable[[float], Awaitable[Any]]]] = []
+    if cfg.enabled.get("douban", True):
+        chain.append(
+            ("douban", 4.0, lambda t: sources.lookup_douban(client, code, t))
+        )
+    if cfg.enabled.get("showapi") and cfg.showapi_appid and cfg.showapi_secret:
         chain.append(
             (
                 "showapi",
                 3.0,
                 lambda t: sources.lookup_showapi(
-                    client, code, settings.showapi_appid, settings.showapi_secret, t
+                    client, code, cfg.showapi_appid, cfg.showapi_secret, t
                 ),
             )
         )
-    if settings.isbnwork_key:
+    if cfg.enabled.get("isbnwork") and cfg.isbnwork_key:
         chain.append(
-            ("isbnwork", 2.5, lambda t: sources.lookup_isbnwork(client, code, settings.isbnwork_key, t))
+            ("isbnwork", 2.5, lambda t: sources.lookup_isbnwork(client, code, cfg.isbnwork_key, t))
         )
-    if settings.juhe_key:
+    if cfg.enabled.get("juhe") and cfg.juhe_key:
         chain.append(
-            ("juhe", 2.5, lambda t: sources.lookup_juhe(client, code, settings.juhe_key, t))
+            ("juhe", 2.5, lambda t: sources.lookup_juhe(client, code, cfg.juhe_key, t))
         )
     # Keyless Google is always 429 - skip it entirely unless a key is configured.
-    if settings.google_key:
+    if cfg.enabled.get("google") and cfg.google_key:
         chain.append(
-            ("google", 2.0, lambda t: sources.lookup_google(client, code, settings.google_key, t))
+            ("google", 2.0, lambda t: sources.lookup_google(client, code, cfg.google_key, t))
         )
-    chain.append(
-        ("openlibrary", 3.0, lambda t: sources.lookup_openlibrary(client, code, t))
-    )
+    if cfg.enabled.get("openlibrary", True):
+        chain.append(
+            ("openlibrary", 3.0, lambda t: sources.lookup_openlibrary(client, code, t))
+        )
     return chain
 
 
@@ -139,13 +146,19 @@ async def health() -> dict[str, Any]:
 
 
 @app.get("/api/lookup")
-async def lookup(isbn: str = "", refresh: str = "0") -> dict[str, Any]:
+async def lookup(request: Request, isbn: str = "", refresh: str = "0") -> dict[str, Any]:
     code = isbn_mod.normalize_isbn(isbn)
     if not isbn_mod.is_valid_isbn13(code):
         raise HTTPException(status_code=400, detail="invalid ISBN-13")
 
+    cfg = parse_source_config(request.headers, settings)
     want_refresh = refresh.strip().lower() not in ("", "0", "false", "no", "off")
-    key = code
+    # Cache is isolated per enabled-source combination: switching sources in the
+    # App must not serve a stale record produced by a different source set.
+    active = ",".join(
+        name for name in sorted(cfg.enabled) if cfg.enabled[name]
+    )
+    key = f"{code}:{active}" if active != "douban,openlibrary" else code
     lock = await _get_lock(key)
     try:
         async with lock:
@@ -166,7 +179,7 @@ async def lookup(isbn: str = "", refresh: str = "0") -> dict[str, Any]:
             deadline = time.monotonic() + TOTAL_BUDGET
             merged: dict[str, Any] = {}
             all_definite = False
-            for _name, cap, factory in await _source_chain(code):
+            for _name, cap, factory in await _source_chain(code, cfg):
                 result = await bounded(factory, cap, deadline)
                 if result is None:
                     all_definite = False
@@ -203,13 +216,17 @@ async def lookup(isbn: str = "", refresh: str = "0") -> dict[str, Any]:
 
 
 @app.get("/api/search")
-async def search(q: str = "", limit: str = "20") -> dict[str, Any]:
+async def search(request: Request, q: str = "", limit: str = "20") -> dict[str, Any]:
     try:
         size = max(1, min(int((limit or "20").strip()), 50))
     except ValueError:
         size = 20
     query = (q or "").strip()
     if not query:
+        return {"items": []}
+    cfg = parse_source_config(request.headers, settings)
+    # Search is Douban-only; if the App disables Douban there is nothing to query.
+    if not cfg.enabled.get("douban", True):
         return {"items": []}
     items = await sources.search_douban(_http(), query, size, 4.0)
     return {"items": [BookCandidate(**item).to_dict() for item in items]}
