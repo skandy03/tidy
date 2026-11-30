@@ -13,6 +13,7 @@ class SettingsProvider extends ChangeNotifier {
   static const String _keyBarcodeApiKeyApizeroPro = 'barcode_api_key_apizero_pro';
   static const String _keyBarcodeApiKeyApibyte = 'barcode_api_key_apibyte';
   static const String _keyBarcodeApiKeyRollapi = 'barcode_api_key_rollapi';
+  static const String _keyBookSvcUrl = 'book_svc_url';
 
   int _expiringThresholdDays = 30;
   List<int> _expireWarningOffsets = [0, 7];
@@ -23,6 +24,7 @@ class SettingsProvider extends ChangeNotifier {
   String _barcodeApiKeyApizeroPro = '';
   String _barcodeApiKeyApibyte = '';
   String _barcodeApiKeyRollapi = '';
+  String _bookSvcUrl = '';
 
   int get expiringThresholdDays => _expiringThresholdDays;
   List<int> get expireWarningOffsets => _expireWarningOffsets;
@@ -33,6 +35,7 @@ class SettingsProvider extends ChangeNotifier {
   String get barcodeApiKeyApizeroPro => _barcodeApiKeyApizeroPro;
   String get barcodeApiKeyApibyte => _barcodeApiKeyApibyte;
   String get barcodeApiKeyRollapi => _barcodeApiKeyRollapi;
+  String get bookSvcUrl => _bookSvcUrl;
 
   String getBarcodeApiKey(String provider) {
     switch (provider) {
@@ -86,6 +89,7 @@ class SettingsProvider extends ChangeNotifier {
     _barcodeApiKeyApizeroPro = prefs.getString(_keyBarcodeApiKeyApizeroPro) ?? '';
     _barcodeApiKeyApibyte = prefs.getString(_keyBarcodeApiKeyApibyte) ?? '';
     _barcodeApiKeyRollapi = prefs.getString(_keyBarcodeApiKeyRollapi) ?? '';
+    _bookSvcUrl = prefs.getString(_keyBookSvcUrl) ?? '';
 
     notifyListeners();
   }
@@ -146,6 +150,13 @@ class SettingsProvider extends ChangeNotifier {
         await prefs.setString(_keyBarcodeApiKeyRollapi, key);
         break;
     }
+    notifyListeners();
+  }
+
+  Future<void> setBookSvcUrl(String url) async {
+    _bookSvcUrl = url.trim();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyBookSvcUrl, _bookSvcUrl);
     notifyListeners();
   }
 }

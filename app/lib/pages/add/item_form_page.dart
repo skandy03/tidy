@@ -4,9 +4,13 @@ import 'package:collection/collection.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:flutter/services.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 import '../../api/api_client.dart';
 import '../../api/images_api.dart';
+import '../../api/books_api.dart';
+import '../../api/book_transport.dart';
 import '../../widgets/remote_image.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -57,6 +61,10 @@ class _ItemFormPageState extends State<ItemFormPage> {
   String? _imagePath;
   // 刚拍照/选图后尚未上传成功时的本地预览文件
   File? _localPickedFile;
+
+  // ISBN 查书兜底状态
+  bool _showBookNotFoundHint = false;
+  bool _isRetryingBook = false;
   final _lowStockThresholdController = TextEditingController();
 
   @override
@@ -100,6 +108,10 @@ class _ItemFormPageState extends State<ItemFormPage> {
     final categoryProvider = context.read<CategoryProvider>();
     final attributeProvider = context.read<AttributeProvider>();
 
+    setState(() {
+      _showBookNotFoundHint = result.category == '书籍' && !result.found;
+    });
+
     if (result.name != null && result.name!.isNotEmpty) {
       _nameController.text = result.name!;
     } else {
@@ -138,7 +150,9 @@ class _ItemFormPageState extends State<ItemFormPage> {
         '厂商': result.manufacturer,
         '规格': result.spec,
         '条形码': result.barcode,
-        '描述': result.description,
+        '描述': result.description == null ? null : _clipText(result.description!, 200),
+        '作者': result.authors,
+        '出版社': result.publisher,
       };
 
       final matchedFieldNames = <String>{};
@@ -197,8 +211,11 @@ class _ItemFormPageState extends State<ItemFormPage> {
       _noteController.text = noteParts.join('\n');
     }
 
-    if (result.imageUrl != null && result.imageUrl!.isNotEmpty) {
-      _downloadAndSetImage(result.imageUrl!);
+    // Use the dedicated coverUrl for books: reusing imageUrl would write
+    // "图片: http://...:8631/..." into every book's remark as a dead link.
+    final coverUrl = result.coverUrl ?? result.imageUrl;
+    if (coverUrl != null && coverUrl.isNotEmpty) {
+      await _downloadAndSetImage(coverUrl);
     }
 
     setState(() {});
@@ -555,7 +572,9 @@ class _ItemFormPageState extends State<ItemFormPage> {
 
   Future<void> _downloadAndSetImage(String imageUrl) async {
     try {
-      final response = await http.get(Uri.parse(imageUrl));
+      final response = await http
+          .get(Uri.parse(imageUrl))
+          .timeout(const Duration(seconds: 15));
       if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
         final appDir = await getApplicationDocumentsDirectory();
         final tempFileName = 'temp_${DateTime.now().millisecondsSinceEpoch}.jpg';
@@ -939,7 +958,8 @@ class _ItemFormPageState extends State<ItemFormPage> {
 
   Future<void> _navigateToScanner(BuildContext context) async {
     final settingsProvider = context.read<SettingsProvider>();
-    if (!settingsProvider.isBarcodeConfigured) {
+    if (!settingsProvider.isBarcodeConfigured &&
+        settingsProvider.bookSvcUrl.trim().isEmpty) {
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
         ..showSnackBar(
@@ -997,6 +1017,8 @@ class _ItemFormPageState extends State<ItemFormPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (_showBookNotFoundHint) _buildBookNotFoundHint(),
+            if (_showBookNotFoundHint) const SizedBox(height: 16),
             _buildBasicInfoSection(),
             const SizedBox(height: 16),
             _buildExtendedInfoSection(),
@@ -1006,6 +1028,234 @@ class _ItemFormPageState extends State<ItemFormPage> {
       ),
       bottomNavigationBar: _buildSubmitButton(),
     );
+  }
+
+  static String _clipText(String text, int max) =>
+      text.length <= max ? text : text.substring(0, max);
+
+  void _showBookSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Widget _buildBookNotFoundHint() {
+    return Card(
+      color: Colors.orange.withValues(alpha: 0.12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '未查到这本书的信息，已填好 ISBN。可改书名重查，或手动补书名后保存。',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                TextButton.icon(
+                  onPressed: _isRetryingBook ? null : _retryBookByTitle,
+                  icon: const Icon(Icons.search),
+                  label: const Text('按书名重查'),
+                ),
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: _aiDescribeBook,
+                  icon: const Icon(Icons.auto_awesome),
+                  label: const Text('AI 描述录入'),
+                ),
+              ],
+            ),
+            if (_isRetryingBook)
+              const LinearProgressIndicator(minHeight: 2),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _aiDescribeBook() async {
+    await Clipboard.setData(ClipboardData(text: _nameController.text));
+    if (!mounted) return;
+    // pushReplacement: AiChatPage pushes a form again on completion.
+    await Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (context) => const AiChatPage()),
+    );
+  }
+
+  Future<void> _retryBookByTitle() async {
+    final baseUrl = context.read<SettingsProvider>().bookSvcUrl.trim();
+    if (baseUrl.isEmpty) {
+      _showBookSnack('请先到「我的 → 扫码设置」配置查书服务地址');
+      return;
+    }
+
+    final initial = _nameController.text;
+    final controller = TextEditingController(text: initial);
+    controller.selection = TextSelection(baseOffset: 0, extentOffset: initial.length);
+    final title = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('按书名重查'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: '书名',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('搜索'),
+          ),
+        ],
+      ),
+    );
+    if (title == null || title.isEmpty) return;
+
+    setState(() => _isRetryingBook = true);
+    try {
+      final api = BooksApi(BookHttpTransport(baseUrl));
+      final candidates = await api.search(title);
+      if (!mounted) return;
+      if (candidates.isEmpty) {
+        setState(() => _isRetryingBook = false);
+        _showBookSnack('没搜到，表单内容已保留');
+        return;
+      }
+
+      BookLookup? book;
+      if (candidates.length == 1) {
+        book = await api.fetchBySubject(candidates.first.subjectId);
+      } else {
+        book = await _pickBookCandidate(context, candidates, api);
+      }
+      if (!mounted) return;
+      setState(() => _isRetryingBook = false);
+      if (book == null || !book.found) {
+        _showBookSnack('没搜到，表单内容已保留');
+        return;
+      }
+      await _applyBookLookup(book);
+    } on BookSvcUnavailable catch (_) {
+      if (mounted) setState(() => _isRetryingBook = false);
+      _showBookSnack('查书服务未连接');
+    } catch (e) {
+      if (mounted) setState(() => _isRetryingBook = false);
+      _showBookSnack('重查失败：$e');
+    }
+  }
+
+  Future<BookLookup?> _pickBookCandidate(
+    BuildContext context,
+    List<BookCandidate> candidates,
+    BooksApi api,
+  ) async {
+    return showModalBottomSheet<BookLookup>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('选择版本', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: candidates.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (_, index) {
+                  final candidate = candidates[index];
+                  return ListTile(
+                    leading: candidate.coverUrl.isNotEmpty
+                        ? CachedNetworkImage(
+                            imageUrl: candidate.coverUrl,
+                            httpHeaders: const {'Referer': 'https://m.douban.com/'},
+                            width: 36,
+                            height: 50,
+                            fit: BoxFit.cover,
+                            placeholder: (_, __) => const Icon(Icons.book),
+                            errorWidget: (_, __, ___) => const Icon(Icons.book),
+                          )
+                        : const Icon(Icons.book),
+                    title: Text(candidate.title),
+                    subtitle: Text(candidate.subtitle),
+                    onTap: () async {
+                      final result = await api.fetchBySubject(candidate.subjectId);
+                      if (ctx.mounted) Navigator.pop(ctx, result);
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _applyBookLookup(BookLookup book) async {
+    if (book.title.isNotEmpty) _nameController.text = book.title;
+
+    final attributeProvider = context.read<AttributeProvider>();
+    // Drop stale book fields from the first scan so a retry cannot duplicate them.
+    final noteParts = _noteController.text
+        .split('\n')
+        .where((line) =>
+            !line.startsWith('描述:') &&
+            !line.startsWith('作者:') &&
+            !line.startsWith('出版社:'))
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
+
+    final categoryId = _selectedCategoryId;
+    if (categoryId != null && categoryId.isNotEmpty) {
+      // Category may have changed from 其他 to 书籍; re-read its attributes.
+      final attributes = await attributeProvider.getAttributesForCategory(categoryId);
+      final attrByName = {for (final attr in attributes) attr.name: attr};
+      final fields = <String, String>{
+        '作者': book.authors.join('、'),
+        '出版社': book.publisher,
+        '描述': _clipText(book.intro, 200),
+      };
+      final matched = <String>{};
+      for (final entry in fields.entries) {
+        if (entry.value.isEmpty) continue;
+        final attr = attrByName[entry.key];
+        if (attr != null) {
+          _customAttributes[attr.id] = entry.value;
+          matched.add(entry.key);
+        }
+      }
+      for (final entry in fields.entries) {
+        if (entry.value.isNotEmpty && !matched.contains(entry.key)) {
+          noteParts.add('${entry.key}: ${entry.value}');
+        }
+      }
+    } else {
+      if (book.authors.isNotEmpty) noteParts.add('作者: ${book.authors.join('、')}');
+      if (book.publisher.isNotEmpty) noteParts.add('出版社: ${book.publisher}');
+      if (book.intro.isNotEmpty) noteParts.add('描述: ${_clipText(book.intro, 200)}');
+    }
+    _noteController.text = noteParts.join('\n');
+
+    if (book.coverUrl != null && book.coverUrl!.isNotEmpty) {
+      await _downloadAndSetImage(book.coverUrl!);
+    }
+    if (mounted) setState(() => _showBookNotFoundHint = false);
   }
 
   Widget _buildBasicInfoSection() {

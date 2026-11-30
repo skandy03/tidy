@@ -19,6 +19,9 @@ class SettingsBackupService {
     data['version'] = 1;
     data['exportTime'] = DateTime.now().toIso8601String();
 
+    // 主服务地址（只导地址，不导 token —— 登录态必须重新输入）
+    data['serverUrl'] = prefs.getString('serverUrl') ?? '';
+
     // 扫码设置
     data['barcode'] = {
       'provider': prefs.getString('barcode_api_provider') ?? 'apizero',
@@ -26,6 +29,7 @@ class SettingsBackupService {
       'apiKeyApizeroPro': prefs.getString('barcode_api_key_apizero_pro') ?? '',
       'apiKeyApibyte': prefs.getString('barcode_api_key_apibyte') ?? '',
       'apiKeyRollapi': prefs.getString('barcode_api_key_rollapi') ?? '',
+      'bookSvcUrl': prefs.getString('book_svc_url') ?? '',
     };
 
     // AI 设置 - 提供商（存储在 shared_preferences JSON）
@@ -50,6 +54,12 @@ class SettingsBackupService {
     try {
       final data = jsonDecode(jsonStr) as Map<String, dynamic>;
 
+      // 旧版备份没有 serverUrl，跳过即可（version 保持 1，双向兼容）
+      if (data.containsKey('serverUrl')) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('serverUrl', (data['serverUrl'] as String?) ?? '');
+      }
+
       // 导入扫码设置
       if (data.containsKey('barcode')) {
         final barcode = data['barcode'] as Map<String, dynamic>;
@@ -68,6 +78,9 @@ class SettingsBackupService {
         }
         if (barcode.containsKey('apiKeyRollapi')) {
           await prefs.setString('barcode_api_key_rollapi', barcode['apiKeyRollapi'] as String);
+        }
+        if (barcode.containsKey('bookSvcUrl')) {
+          await prefs.setString('book_svc_url', barcode['bookSvcUrl'] as String);
         }
       }
 

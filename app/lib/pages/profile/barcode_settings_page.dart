@@ -3,6 +3,9 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/barcode_service.dart';
+import '../../api/api_client.dart';
+import '../../api/book_transport.dart';
+import '../../api/books_api.dart';
 
 class BarcodeSettingsPage extends StatefulWidget {
   const BarcodeSettingsPage({super.key});
@@ -18,13 +21,17 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   final _rollapiAppIdController = TextEditingController();
   final _rollapiAppSecretController = TextEditingController();
   final _testBarcodeController = TextEditingController(text: '6921168509256');
+  final _bookSvcUrlController = TextEditingController();
   bool _isTesting = false;
   String? _testResult;
+  bool _isTestingBookSvc = false;
+  String? _bookSvcTestResult;
 
   @override
   void initState() {
     super.initState();
     final provider = context.read<SettingsProvider>();
+    _bookSvcUrlController.text = provider.bookSvcUrl;
     final currentProvider = provider.barcodeApiProvider;
     if (currentProvider == 'rollapi') {
       _loadRollapiKeys(provider.getBarcodeApiKey('rollapi'));
@@ -51,6 +58,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     _rollapiAppIdController.dispose();
     _rollapiAppSecretController.dispose();
     _testBarcodeController.dispose();
+    _bookSvcUrlController.dispose();
     super.dispose();
   }
 
@@ -136,6 +144,8 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               _buildApiKeyCard(settingsProvider),
               const SizedBox(height: 16),
               _buildTestCard(settingsProvider),
+              const SizedBox(height: 16),
+              _buildBookSvcCard(settingsProvider),
             ],
           );
         },
@@ -682,5 +692,134 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
         ),
       ),
     );
+  }
+
+  Widget _buildBookSvcCard(SettingsProvider settingsProvider) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.menu_book_outlined,
+                    size: 20, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
+                const Text('查书服务（实验）',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              '独立查书服务，与主服务无关；留空则扫码不查书。扫到 ISBN 时会优先走这里。',
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _bookSvcUrlController,
+              decoration: const InputDecoration(
+                labelText: '查书服务地址',
+                hintText: 'http://192.168.1.10:8631',
+                border: OutlineInputBorder(),
+              ),
+              keyboardType: TextInputType.url,
+              onChanged: (_) => setState(() => _bookSvcTestResult = null),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      final base = ApiClient.instance.baseUrl;
+                      if (base.isEmpty) {
+                        setState(() => _bookSvcTestResult = '请先配置主服务地址');
+                        return;
+                      }
+                      final uri = Uri.tryParse(base);
+                      if (uri == null || uri.host.isEmpty) {
+                        setState(() => _bookSvcTestResult = '主服务地址无法解析');
+                        return;
+                      }
+                      _bookSvcUrlController.text =
+                          '${uri.scheme}://${uri.host}:8631';
+                      setState(() => _bookSvcTestResult = null);
+                    },
+                    icon: const Icon(Icons.content_paste_go),
+                    label: const Text('填入本机地址'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _isTestingBookSvc
+                        ? null
+                        : () => _testBookSvc(settingsProvider),
+                    icon: _isTestingBookSvc
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.play_arrow),
+                    label: Text(_isTestingBookSvc ? '测试中...' : '测试'),
+                  ),
+                ),
+              ],
+            ),
+            if (_bookSvcTestResult != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _bookSvcTestResult!,
+                style: const TextStyle(fontSize: 13),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _testBookSvc(SettingsProvider settingsProvider) async {
+    final url = _bookSvcUrlController.text.trim();
+    await settingsProvider.setBookSvcUrl(url);
+    if (url.isEmpty) {
+      setState(() => _bookSvcTestResult = '未连接：地址为空');
+      return;
+    }
+    setState(() {
+      _isTestingBookSvc = true;
+      _bookSvcTestResult = null;
+    });
+    try {
+      final api = BooksApi(BookHttpTransport(url));
+      final result = await api.lookup('9787536692930');
+      if (!mounted) return;
+      setState(() {
+        _isTestingBookSvc = false;
+        if (result != null && result.found && result.title.isNotEmpty) {
+          _bookSvcTestResult = '已连接：${result.title}';
+        } else if (result?.reason == 'offline') {
+          _bookSvcTestResult = '已连接（离线模式）';
+        } else {
+          _bookSvcTestResult = '已连接，但查无此书';
+        }
+      });
+    } on BookSvcUnavailable catch (_) {
+      if (mounted) {
+        setState(() {
+          _isTestingBookSvc = false;
+          _bookSvcTestResult = '未连接：请检查地址与端口 8631';
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isTestingBookSvc = false;
+          _bookSvcTestResult = '未连接：$e';
+        });
+      }
+    }
   }
 }

@@ -10,7 +10,7 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     
     <application
-        android:label="简物"
+        android:label="${appLabel}"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon"
         android:networkSecurityConfig="@xml/network_security_config">

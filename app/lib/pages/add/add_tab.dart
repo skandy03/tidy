@@ -233,7 +233,8 @@ class _AddTabState extends State<AddTab> {
 
   Future<void> _navigateToScanner(BuildContext context) async {
     final settingsProvider = context.read<SettingsProvider>();
-    if (!settingsProvider.isBarcodeConfigured) {
+    if (!settingsProvider.isBarcodeConfigured &&
+        settingsProvider.bookSvcUrl.trim().isEmpty) {
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
         ..showSnackBar(

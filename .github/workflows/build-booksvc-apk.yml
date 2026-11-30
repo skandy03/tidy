@@ -1,0 +1,112 @@
+# Independent validation APK: com.tidy.app.book / "简物 Book".
+# Coexists with the installed v1.2.7. Does not modify build-apk.yml.
+name: build-booksvc-apk
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: '构建模式（验证版默认 release）'
+        required: false
+        default: 'release'
+        type: choice
+        options: [release, debug]
+      release_tag:
+        description: '发版 tag（默认 v1.2.8-booksvc）'
+        required: false
+        default: 'v1.2.8-booksvc'
+  push:
+    branches:
+      - feature/booksvc-app # MERGE-HOOK-2: on merge day change to main
+    paths:
+      - 'app/**'
+      - '.github/workflows/build-booksvc-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write # gh release create/upload needs this at job level
+    env:
+      TIDY_APP_ID_SUFFIX: .book
+      TIDY_APP_LABEL: 简物 Book
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Pub get
+        working-directory: app
+        run: flutter pub get
+
+      - name: Analyze
+        working-directory: app
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build (debug)
+        if: ${{ inputs.build_mode == 'debug' }}
+        working-directory: app
+        run: flutter build apk --debug
+
+      - name: Build (validation release)
+        if: ${{ inputs.build_mode != 'debug' }}
+        working-directory: app
+        run: |
+          flutter build apk --release --target-platform android-arm64 \
+            --build-name 1.2.8 --build-number 24
+
+      - name: Ensure prerelease exists
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease \
+              --title "简物 Book 验证版" \
+              --notes "ISBN 查书验证版，与 v1.2.7 并存安装，需单独配置查书服务地址" \
+              --target "$GITHUB_SHA"
+          fi
+
+      - name: Publish APK to prerelease
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          NAME="tidy-v1.2.8-booksvc-arm64.apk"
+          shopt -s nullglob
+          for f in app/build/app/outputs/flutter-apk/*.apk; do
+            cp "$f" "out/$NAME"
+          done
+          for f in out/*.apk; do
+            gh release upload "$TAG" "$f" --clobber --repo "$GITHUB_REPOSITORY"
+          done
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: tidy-booksvc-apk # MERGE-HOOK-3
+          path: |
+            app/build/app/outputs/flutter-apk/*.apk
+            app/build/app/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 30
