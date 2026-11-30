@@ -40,10 +40,9 @@ jobs:
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
-          # file: is relative to context. ./booksvc/Dockerfile here would
-          # resolve to booksvc/booksvc/Dockerfile and fail.
+          # file: is resolved against repo root by build-push-action, not context.
           context: ./booksvc
-          file: Dockerfile
+          file: booksvc/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
