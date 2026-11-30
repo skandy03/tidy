@@ -9,6 +9,8 @@ with empty data), never on timeout, 429 or 5xx.
 from __future__ import annotations
 
 import hashlib
+import html as html_mod
+import re
 from typing import Any
 
 import httpx
@@ -33,6 +35,27 @@ def _text(value: Any) -> str:
     if isinstance(value, (list, tuple)):
         return str(value[0]).strip() if value else ""
     return str(value).strip()
+
+
+_TAG_RE = re.compile(r"<[^>]+>")
+_WS_RE = re.compile(r"[ \t\r\f\v]+")
+
+
+def _intro(value: Any) -> str:
+    """Plain-text book description: decode HTML entities, drop tags, collapse spaces.
+
+    Douban/Google/Juhe descriptions contain entities such as `&nbsp;` and inline
+    HTML (`<br>`, `<p>`). Sending them verbatim makes the app show literal
+    `&nbsp;` in the item remark. Newlines are kept as paragraph breaks.
+    """
+    text = _text(value)
+    if not text:
+        return ""
+    text = html_mod.unescape(text)
+    text = _TAG_RE.sub(" ", text)
+    text = text.replace("\u00a0", " ").replace("\u3000", " ")
+    lines = [_WS_RE.sub(" ", line).strip() for line in text.splitlines()]
+    return "\n".join(line for line in lines if line)
 
 
 def _authors(value: Any) -> list[str]:
@@ -111,7 +134,7 @@ def _parse_douban(body: Any) -> dict[str, Any] | None:
         publish_date=_text(body.get("pubdate") or body.get("publish_date")),
         pages=_text(body.get("pages")),
         price=_price(body.get("price")),
-        intro=_text(body.get("intro") or body.get("summary")),
+        intro=_intro(body.get("intro") or body.get("summary")),
         cover_url=str(cover or ""),
         source="douban",
     )
@@ -249,7 +272,7 @@ async def lookup_showapi(
         publish_date=_text(root.get("pubdate") or root.get("pressDate") or root.get("pubDate")),
         pages=_text(root.get("pages") or root.get("page")),
         price=_price(root.get("price")),
-        intro=_text(root.get("intro") or root.get("summary") or root.get("bookDesc")),
+        intro=_intro(root.get("intro") or root.get("summary") or root.get("bookDesc")),
         cover_url=str(cover or ""),
         source="showapi",
     )
@@ -296,7 +319,7 @@ async def lookup_isbnwork(
         publish_date=_text(data.get("pressDate")),
         pages=_text(data.get("page") or data.get("pages")),
         price=price,
-        intro=_text(data.get("bookDesc") or data.get("intro")),
+        intro=_intro(data.get("bookDesc") or data.get("intro")),
         cover_url=str(cover or ""),
         source="isbnwork",
     )
@@ -345,7 +368,7 @@ async def lookup_juhe(
         publish_date=_text(data.get("pubDate")),
         pages=_text(data.get("page")),
         price=_price(data.get("price")),
-        intro=_text(data.get("gist") or data.get("bookCatalog")),
+        intro=_intro(data.get("gist") or data.get("bookCatalog")),
         cover_url=str(data.get("img") or data.get("smallImg") or ""),
         source="juhe",
     )
@@ -390,7 +413,7 @@ async def lookup_google(
         publish_date=_text(info.get("publishedDate")),
         pages=str(page_count) if page_count else "",
         price="",
-        intro=_text(info.get("description")),
+        intro=_intro(info.get("description")),
         cover_url=cover,
         source="google",
     )
@@ -475,7 +498,7 @@ async def lookup_openlibrary(
         publisher=publishers[0] if publishers else "",
         publish_date=_text(entry.get("publish_date")),
         pages=_text(entry.get("number_of_pages") or entry.get("pages")),
-        intro=_text(entry.get("notes") or entry.get("description")),
+        intro=_intro(entry.get("notes") or entry.get("description")),
         cover_url=str(cover),
         source="openlibrary",
     )
