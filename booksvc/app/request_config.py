@@ -90,7 +90,10 @@ def parse_source_config(headers: Mapping[str, str], settings: Any) -> SourceConf
         value = keys.get(name, None)
         if value is None:
             return fallback
-        return str(value).strip()
+        # Empty means "not set on the App" -> keep the server env value, so a
+        # fresh App with blank keys still uses keys configured in NAS compose.
+        text = str(value).strip()
+        return text if text else fallback
 
     return SourceConfig(
         enabled=enabled,
