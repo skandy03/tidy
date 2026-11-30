@@ -15,8 +15,8 @@ kotlin {
 
 // Validation build identity. Default values keep main's output unchanged:
 //   com.tidy.app / "简物"
-// CI passes TIDY_APP_ID_SUFFIX=.book + TIDY_APP_LABEL=简物 Book for the
-// side-by-side validation APK. On merge day simply stop passing the env vars.
+// TIDY_APP_ID_SUFFIX / TIDY_APP_LABEL 仅独立验证分支（feature/booksvc-app）
+// 使用：CI 传 .book / 简物 Book 得到并存验证包。正式包不传 → com.tidy.app / 简物。
 val appIdSuffix = System.getenv("TIDY_APP_ID_SUFFIX") ?: ""
 val appLabel = System.getenv("TIDY_APP_LABEL") ?: "简物"
 

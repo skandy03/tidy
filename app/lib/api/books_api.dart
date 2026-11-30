@@ -13,7 +13,7 @@ class BookLookup {
   final String price;
   final String intro;
   final String? cover;
-  /// Absolute URL resolved from `cover` + the configured bookSvcUrl.
+  /// Absolute URL resolved from `cover` + the server base URL.
   final String? coverUrl;
   final List<String> sources;
   final bool cached;
@@ -99,7 +99,8 @@ List<String> _stringList(dynamic value) {
   return [];
 }
 
-/// Book API with an injectable transport. Merge day: `BooksApi(BookMainTransport(ApiClient.instance))`.
+/// Book API with an injectable transport. 正式版注入 `BookMainTransport`，
+/// 走主服务 /api/books/*（JWT + X-Book-Config）。
 class BooksApi {
   BooksApi(this.transport, {BookSourceConfig? sourceConfig})
       : _config = sourceConfig ?? BookSourceConfig.defaults();
@@ -107,8 +108,8 @@ class BooksApi {
   final BookTransport transport;
   final BookSourceConfig _config;
 
-  /// Header carrying per-request source toggles and keys. The standalone build
-  /// always sends it; on merge day BookMainTransport may simply ignore headers.
+  /// Header carrying per-request source toggles and keys; forwarded by both
+  /// transports to the books endpoints.
   Map<String, String> get _headers => {
         'X-Book-Config': _config.toHeaderValue(),
       };

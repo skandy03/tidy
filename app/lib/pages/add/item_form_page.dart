@@ -575,8 +575,16 @@ class _ItemFormPageState extends State<ItemFormPage> {
 
   Future<void> _downloadAndSetImage(String imageUrl) async {
     try {
+      // 图书封面来自主服务 /api/books/covers/（JWT 鉴权）；
+      // 仅当 URL 属于主服务时附加 token，绝不把 token 发给第三方图床。
+      final headers = <String, String>{};
+      final base = ApiClient.instance.baseUrl;
+      if (base.isNotEmpty && imageUrl.startsWith(base)) {
+        final token = ApiClient.instance.token;
+        if (token.isNotEmpty) headers['Authorization'] = 'Bearer $token';
+      }
       final response = await http
-          .get(Uri.parse(imageUrl))
+          .get(Uri.parse(imageUrl), headers: headers)
           .timeout(const Duration(seconds: 15));
       if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
         final appDir = await getApplicationDocumentsDirectory();
@@ -960,31 +968,8 @@ class _ItemFormPageState extends State<ItemFormPage> {
   }
 
   Future<void> _navigateToScanner(BuildContext context) async {
-    final settingsProvider = context.read<SettingsProvider>();
-    if (!settingsProvider.isBarcodeConfigured &&
-        settingsProvider.bookSvcUrl.trim().isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..removeCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: const Text('请先在"我的 → 扫码设置"中配置商品 API'),
-            duration: const Duration(seconds: 4),
-            action: SnackBarAction(
-              label: '去设置',
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const BarcodeSettingsPage(),
-                  ),
-                );
-              },
-            ),
-          ),
-        );
-      return;
-    }
-
+    // 图书查询已并入主服务（只需登录），这里不再前置拦截；
+    // 非图书条码的商品 API 门禁由扫码页内部处理。
     final result = await Navigator.push<BarcodeScanResult>(
       context,
       MaterialPageRoute(
@@ -1090,12 +1075,6 @@ class _ItemFormPageState extends State<ItemFormPage> {
   }
 
   Future<void> _retryBookByTitle() async {
-    final baseUrl = context.read<SettingsProvider>().bookSvcUrl.trim();
-    if (baseUrl.isEmpty) {
-      _showBookSnack('请先到「我的 → 扫码设置」配置查书服务地址');
-      return;
-    }
-
     final initial = _nameController.text;
     final controller = TextEditingController(text: initial);
     controller.selection = TextSelection(baseOffset: 0, extentOffset: initial.length);
@@ -1128,7 +1107,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     setState(() => _isRetryingBook = true);
     try {
       final api = BooksApi(
-        BookHttpTransport(baseUrl),
+        const BookMainTransport(),
         sourceConfig: context.read<SettingsProvider>().bookSourceConfig,
       );
       final candidates = await api.search(title);

@@ -1,12 +1,9 @@
 import 'dart:convert';
 
-/// Compile-time switches for the standalone book validation build.
-///
-/// Merge day: set [kUseBookService] to false and inject BookMainTransport
-/// (ApiClient.instance) instead of BookHttpTransport. No other call site changes.
+/// ISBN 图书查询总开关（并入主服务后恒为 true）。
+/// 查询经 BookMainTransport 走主服务 /api/books/*，JWT 鉴权。
 const bool kUseBookService = true;
 
-const String kBookGuardMessage = '查书服务未配置，请到「我的 → 扫码设置」填写查书服务地址';
 const String kBookUnavailableMessage = '查书服务未连接，可手动填写';
 
 /// Data sources understood by booksvc. Order here is display order in settings.

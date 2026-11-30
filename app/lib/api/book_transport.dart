@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'api_client.dart';
+
 /// Raised for network failures, timeouts and non-200 responses.
 /// Callers catch only this type, so the transport must translate TimeoutException.
 class BookSvcUnavailable implements Exception {
@@ -14,13 +16,36 @@ class BookSvcUnavailable implements Exception {
   String toString() => '查书服务不可用（$statusCode）';
 }
 
-/// The seam that makes merging trivial: branch build injects BookHttpTransport
-/// (independent booksvc), merge-day build injects BookMainTransport (ApiClient).
+/// 图书查询传输抽象。
+/// 正式版注入 [BookMainTransport]（主服务 /api/books/*，JWT 鉴权）；
+/// [BookHttpTransport] 保留给独立 booksvc 验证分支（8631，无鉴权）。
 abstract class BookTransport {
   String get baseUrl;
 
   Future<dynamic> get(String path,
       [Map<String, String>? query, Map<String, String>? headers]);
+}
+
+/// 合并日传输层：图书查询走主服务 /api/books/*（JWT 鉴权 + X-Book-Config）。
+///
+/// baseUrl 即主服务 serverUrl；请求经 ApiClient 单例自动带 Bearer token，
+/// 401 时 ApiClient 会触发全局重新登录流程。
+class BookMainTransport implements BookTransport {
+  const BookMainTransport();
+
+  @override
+  String get baseUrl => ApiClient.instance.baseUrl;
+
+  @override
+  Future<dynamic> get(String path,
+      [Map<String, String>? query, Map<String, String>? headers]) async {
+    try {
+      return await ApiClient.instance.get(path, query, headers);
+    } on ApiException catch (e) {
+      // 统一翻译成 BooksApi/scanner 已处理的类型。
+      throw BookSvcUnavailable(e.statusCode);
+    }
+  }
 }
 
 class BookHttpTransport implements BookTransport {

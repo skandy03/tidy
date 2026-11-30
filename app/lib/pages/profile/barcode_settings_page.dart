@@ -22,7 +22,6 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   final _rollapiAppIdController = TextEditingController();
   final _rollapiAppSecretController = TextEditingController();
   final _testBarcodeController = TextEditingController(text: '6921168509256');
-  final _bookSvcUrlController = TextEditingController();
   bool _isTesting = false;
   String? _testResult;
   bool _isTestingBookSvc = false;
@@ -34,7 +33,6 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   void initState() {
     super.initState();
     final provider = context.read<SettingsProvider>();
-    _bookSvcUrlController.text = provider.bookSvcUrl;
     _sourceConfig = provider.bookSourceConfig;
     _sourceKeyControllers = {
       for (final entry in kBookSourceKeyField.keys)
@@ -66,7 +64,6 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     _rollapiAppIdController.dispose();
     _rollapiAppSecretController.dispose();
     _testBarcodeController.dispose();
-    _bookSvcUrlController.dispose();
     for (final controller in _sourceKeyControllers.values) {
       controller.dispose();
     }
@@ -723,61 +720,25 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             ),
             const SizedBox(height: 8),
             const Text(
-              '独立查书服务，与主服务无关；留空则扫码不查书。扫到 ISBN 时会优先走这里。',
+              '图书查询已并入主服务：扫到 ISBN 时自动通过主服务器查询（需已登录）。',
               style: TextStyle(fontSize: 12, color: Colors.grey),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _bookSvcUrlController,
-              decoration: const InputDecoration(
-                labelText: '查书服务地址',
-                hintText: 'http://192.168.1.10:8631',
-                border: OutlineInputBorder(),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _isTestingBookSvc
+                    ? null
+                    : () => _testBookSvc(settingsProvider),
+                icon: _isTestingBookSvc
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.play_arrow),
+                label: Text(_isTestingBookSvc ? '测试中...' : '测试连接'),
               ),
-              keyboardType: TextInputType.url,
-              onChanged: (_) => setState(() => _bookSvcTestResult = null),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      final base = ApiClient.instance.baseUrl;
-                      if (base.isEmpty) {
-                        setState(() => _bookSvcTestResult = '请先配置主服务地址');
-                        return;
-                      }
-                      final uri = Uri.tryParse(base);
-                      if (uri == null || uri.host.isEmpty) {
-                        setState(() => _bookSvcTestResult = '主服务地址无法解析');
-                        return;
-                      }
-                      _bookSvcUrlController.text =
-                          '${uri.scheme}://${uri.host}:8631';
-                      setState(() => _bookSvcTestResult = null);
-                    },
-                    icon: const Icon(Icons.content_paste_go),
-                    label: const Text('填入本机地址'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _isTestingBookSvc
-                        ? null
-                        : () => _testBookSvc(settingsProvider),
-                    icon: _isTestingBookSvc
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.play_arrow),
-                    label: Text(_isTestingBookSvc ? '测试中...' : '测试'),
-                  ),
-                ),
-              ],
             ),
             if (_bookSvcTestResult != null) ...[
               const SizedBox(height: 12),
@@ -861,12 +822,10 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   }
 
   Future<void> _testBookSvc(SettingsProvider settingsProvider) async {
-    final url = _bookSvcUrlController.text.trim();
-    await settingsProvider.setBookSvcUrl(url);
     final config = _collectSourceConfig();
     await settingsProvider.setBookSourceConfig(config);
-    if (url.isEmpty) {
-      setState(() => _bookSvcTestResult = '未连接：地址为空');
+    if (ApiClient.instance.baseUrl.isEmpty) {
+      setState(() => _bookSvcTestResult = '请先配置并登录主服务');
       return;
     }
     setState(() {
@@ -874,7 +833,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
       _bookSvcTestResult = null;
     });
     try {
-      final api = BooksApi(BookHttpTransport(url), sourceConfig: config);
+      final api = BooksApi(const BookMainTransport(), sourceConfig: config);
       final result = await api.lookup('9787536692930');
       if (!mounted) return;
       setState(() {
@@ -891,7 +850,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
       if (mounted) {
         setState(() {
           _isTestingBookSvc = false;
-          _bookSvcTestResult = '未连接：请检查地址与端口 8631';
+          _bookSvcTestResult = '未连接：请检查主服务地址与登录状态';
         });
       }
     } catch (e) {

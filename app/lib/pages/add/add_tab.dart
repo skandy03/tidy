@@ -5,10 +5,8 @@ import 'barcode_scanner_page.dart';
 import 'ai_vision_scan_page.dart';
 import 'ai_chat_page.dart';
 import '../home_page.dart';
-import '../../providers/settings_provider.dart';
 import '../../providers/ai_provider.dart';
 import '../profile/ai_settings_page.dart';
-import '../profile/barcode_settings_page.dart';
 
 class AddTab extends StatefulWidget {
   const AddTab({super.key});
@@ -232,31 +230,8 @@ class _AddTabState extends State<AddTab> {
   }
 
   Future<void> _navigateToScanner(BuildContext context) async {
-    final settingsProvider = context.read<SettingsProvider>();
-    if (!settingsProvider.isBarcodeConfigured &&
-        settingsProvider.bookSvcUrl.trim().isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..removeCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: const Text('请先在"我的 → 扫码设置"中配置商品 API'),
-            duration: const Duration(seconds: 4),
-            action: SnackBarAction(
-              label: '去设置',
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const BarcodeSettingsPage(),
-                  ),
-                );
-              },
-            ),
-          ),
-        );
-      return;
-    }
-
+    // 图书查询已并入主服务（只需登录），这里不再前置拦截；
+    // 非图书条码的商品 API 门禁由扫码页内部处理。
     final result = await Navigator.push<BarcodeScanResult>(
       context,
       MaterialPageRoute(

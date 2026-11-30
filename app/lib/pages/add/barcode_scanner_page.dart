@@ -79,14 +79,9 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
         _resumeScan('不是有效的 ISBN-13，请重新扫描');
         return;
       }
-      final baseUrl = settingsProvider.bookSvcUrl.trim();
-      if (baseUrl.isEmpty) {
-        _resumeScan(kBookGuardMessage);
-        return;
-      }
       try {
         final book = await BooksApi(
-          BookHttpTransport(baseUrl),
+          const BookMainTransport(),
           sourceConfig: settingsProvider.bookSourceConfig,
         ).lookup(isbn);
         if (!mounted) return;

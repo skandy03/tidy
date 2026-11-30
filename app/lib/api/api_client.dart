@@ -124,8 +124,11 @@ class ApiClient {
     }
   }
 
-  Future<dynamic> get(String path, [Map<String, String>? query]) async {
-    final r = await _guard(_client.get(_uri(path, query), headers: _headers()));
+  /// [extraHeaders] 用于图书查询等需要附加请求头的场景（如 X-Book-Config）。
+  Future<dynamic> get(String path,
+      [Map<String, String>? query, Map<String, String>? extraHeaders]) async {
+    final r =
+        await _guard(_client.get(_uri(path, query), headers: _headers(extra: extraHeaders)));
     return _check(r);
   }
 
