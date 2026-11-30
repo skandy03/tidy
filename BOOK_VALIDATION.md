@@ -34,12 +34,13 @@
    - 「未连接：请检查地址与端口 8631」说明地址或端口不对；
    - 地址留空则扫码**不会**查书，也不会静默落到商品条码 API。
 3. 该地址与正式的**主服务地址（8630）是两个独立配置**：`bookSvcUrl` 只管查书，`serverUrl` 仍是简物数据后端。
+4. 同一卡片下方可**勾选启用哪些数据源**并填各源 Key（ShowAPI 需 AppId+Secret；isbn.work / 聚合 / Google 各一个 Key；豆瓣 / OpenLibrary 无 Key），点「保存数据源设置」。查书时通过请求头 `X-Book-Config` 传给服务端，服务端只走被勾选且有 Key 的源。**Key 留空表示沿用 NAS 服务端 compose 里配的 Key**——升级后无需立刻改 NAS 配置；只有填了值才覆盖。默认全勾选、Key 全空，行为与改造前一致。
 
 ## 扫码查书的链路
 
 1. 首页「添加」页进扫码；扫到 EAN-13 / ISBN-13 后先做校验（去 `-`/空格，ISBN-10 转 13，mod-10 校验位）。无效码提示「不是有效的 ISBN-13」并**复位扫描状态**，可继续扫。
 2. ISBN 分支在商品 API 门控**之前**处理——否则 `isBarcodeConfigured` 对 apizero 恒为 true，书会被当商品发出去。
-3. 调 `BooksApi(BookHttpTransport(baseUrl)).lookup(isbn)`，15 秒超时；服务不可达时提示「查书服务未连接，可手动填写」，并把 ISBN 原样带进表单，不阻断录入。
+3. 调 `BooksApi(BookHttpTransport(baseUrl), sourceConfig: settingsProvider.bookSourceConfig).lookup(isbn)`，15 秒超时；服务不可达时提示「查书服务未连接，可手动填写」，并把 ISBN 原样带进表单，不阻断录入。
 4. 命中后回填：书名、作者（数组 join '、'）、出版社进自定义属性，价格、简介（截断 200 字）、封面（独立 `coverUrl`，不写进备注），分类固定「书籍」。
 5. 查不到时表单底部出现两个按钮：
    - **按书名重查**：输书名 → `/api/search` 选候选 → `/api/subject/{id}` 取详情；候选缩略图是豆瓣绝对地址，需要 Referer；条形码字段保持原 ISBN。
@@ -52,13 +53,15 @@
 
 - 顶层 `serverUrl`（主服务地址）
 - `barcode.bookSvcUrl`（查书服务地址）
+- `barcode.bookSourceConfig`（数据源开关与 Key 的 JSON）
 
-**不导出任何 token / API key**（含 AI key），导入后需在设备上重新填。`data['version']` 仍是 `1`，导入全部用 `containsKey` 守卫：旧备份缺这两个键就跳过，新备份给旧版 App 导入则多出的键被忽略——双向兼容。
+**不导出登录 token**，但**查书数据源 Key 与商品 API Key 会随设置备份导出**（这是查书配置的一部分，方便换机迁移）；AI 提供商的 Key 仍按原逻辑导出。导入后登录态仍需重新输入。`data['version']` 仍是 `1`，导入全部用 `containsKey` 守卫：旧备份缺这些键就跳过，新备份给旧版 App 导入则多出的键被忽略——双向兼容。
 
 ## 已知限制
 
 - 验证版无鉴权依赖，但查书服务 8631 本身也无鉴权，**不要暴露公网**；建议只在局域网或 Tailscale 内用。
-- 数据源里 Google 必须带 key（无 key 必 429），OpenLibrary 国内直连常失败；两者默认关闭/可配代理，由服务端 env 控制。
+- 数据源里 Google 必须带 key（无 key 必 429），OpenLibrary 国内直连常失败；两者默认勾选，无 Key 时服务端自动跳过，可配代理。
+- 数据源开关按 App 设置逐请求生效；缓存按「启用的源组合」隔离，改 Key 后强制重查用 `refresh=1`。
 - 每日查询上限默认 300 次（`BOOKSVC_DAILY_LIMIT`），超出返回 `reason:"quota"`。
 - 本分支不改 `server/**`、根 `Dockerfile` / `docker-compose.yml` / 原两个 workflow、`app/pubspec.yaml`；`main` 全程保持 `41df653`。
 
@@ -80,6 +83,6 @@
 
 ## 当前状态
 
-- 分支 `feature/booksvc-app`，本地与远端一致（远端 `ee0d290`）。
-- CI 已通过：`flutter analyze` 无错误，验证版 release APK 构建成功；prerelease `v1.2.8-booksvc` 已上传 APK。
+- 分支 `feature/booksvc-app`，本地与远端一致（远端 `b3e1744`）。
+- CI 已通过：`flutter analyze` 无错误，验证版 release APK 构建成功；prerelease `v1.2.8-booksvc` 已上传含数据源开关与 Key 配置的 APK。
 - `main` 保持 `41df653`，不含本分支任何改动。
