@@ -82,6 +82,25 @@ tidy 是私有仓库，其 GHCR 包默认**私有**。NAS 拉取两种方式任�
 
 更细的备份/恢复操作见 [docs/DEPLOY.md](docs/DEPLOY.md)。
 
+## 图书查询（ISBN 扫码录入）
+
+App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作者/出版社/封面/简介），**需已登录**，接口在 `/api/books/*`（JWT 鉴权）。
+
+- 数据源：豆瓣 → ShowAPI → isbn.work → 聚合数据 → Google Books → OpenLibrary 依次合并，8 秒总预算；单飞去重 + SQLite 缓存（命中 30 天 / 未命中 24 小时）+ 每日配额（默认 300）
+- 缓存与封面在 `/app/data/booksvc/`（随数据卷一起备份）
+- 数据源 Key 可在 App「我的 → 扫码设置」里逐项填写（经 `X-Book-Config` 请求头下发，留空沿用服务端），或在服务端用环境变量配置：
+
+| 环境变量 | 说明 |
+| --- | --- |
+| `BOOKSVC_SHOWAPI_APPID` / `BOOKSVC_SHOWAPI_SECRET` | ShowAPI 1626-1 |
+| `BOOKSVC_ISBNWORK_KEY` | isbn.work |
+| `BOOKSVC_JUHE_KEY` | 聚合数据 726 |
+| `BOOKSVC_GOOGLE_KEY` | Google Books（无 Key 时该源自动跳过） |
+| `BOOKSVC_DAILY_LIMIT` | 每日外网查询配额（默认 300） |
+| `BOOKSVC_OFFLINE` | 置 `1` 强制离线（CI/内网调试用） |
+
+> 从独立 booksvc（8631）升级：把旧 compose 里的 Key 搬到主服务环境变量即可；8631 容器可 `docker compose -f docker-compose.booksvc.yml down` 退役，旧缓存不迁移（自动重建）。
+
 ## 手机 App 安装
 
 本仓库 CI 自动构建 APK（GitHub Actions → build-apk 工作流 → Artifacts 下载）：

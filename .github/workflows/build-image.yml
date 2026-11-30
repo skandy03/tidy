@@ -81,10 +81,11 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: 一条命令启动（不传 SECRET_KEY，验证自动生成）
+      - name: 一条命令启动（不传 SECRET_KEY，验证自动生成；图书子服务离线模式）
         run: |
           mkdir -p "$PWD/_data"
-          docker run -d --name tidy -p 8630:8000 -v "$PWD/_data:/app/data" tidy:smoke
+          docker run -d --name tidy -p 8630:8000 -v "$PWD/_data:/app/data" \
+            -e BOOKSVC_OFFLINE=1 tidy:smoke
           sleep 3; docker logs tidy || true
 
       - name: 等 healthy
@@ -134,6 +135,17 @@ jobs:
           thumb=$(echo "$resp" | python3 -c 'import json,sys;print(json.load(sys.stdin)["thumb"])')
           curl -fsS -o /dev/null -w '✓ 原图 %{http_code} %{size_download}B\n' "$B/api/images/original/$orig" -H "Authorization: Bearer $tok"
           curl -fsS -o /dev/null -w '✓ 缩略图 %{http_code} %{size_download}B\n' "$B/api/images/thumb/$thumb" -H "Authorization: Bearer $tok"
+          # 5) 图书子服务（并入主服务）：健康、鉴权、离线查询
+          curl -fsS "$B/api/books/health" \
+            | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d["status"]=="ok" and d["offline"] is True, d'
+          echo "✓ /api/books/health offline"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' "$B/api/books/lookup?isbn=9787536692930")
+          [ "$code" = "401" ] || { echo "lookup 未登录应 401，得 $code"; exit 1; }
+          echo "✓ books 未登录 401"
+          curl -fsS "$B/api/books/lookup?isbn=9787536692930" -H "Authorization: Bearer $tok" \
+            | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d["found"] is False and d["reason"]=="offline", d'
+          echo "✓ books 离线查询"
+          curl -fsS -o /dev/null -w '✓ ISBN 校验 400 %{http_code}\n' "$B/api/books/lookup?isbn=9787536692931" -H "Authorization: Bearer $tok"
 
       - name: 数据卷里确实落了东西
         if: always()

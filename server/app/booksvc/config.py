@@ -45,9 +45,16 @@ class Settings:
         return self.data_dir / "covers"
 
 
+def _default_data_dir() -> str:
+    # 并入主服务后默认落在 TIDY_DATA_DIR（容器内 /app/data，即持久卷）下；
+    # 独立部署仍可用 BOOKSVC_DATA_DIR 覆盖。
+    tidy_dir = os.environ.get("TIDY_DATA_DIR", "").strip()
+    return os.path.join(tidy_dir, "booksvc") if tidy_dir else "./data"
+
+
 def load_settings() -> Settings:
     return Settings(
-        data_dir=Path(_get("DATA_DIR", "./data")).expanduser(),
+        data_dir=Path(_get("DATA_DIR", _default_data_dir())).expanduser(),
         offline=_get("OFFLINE", "0").strip().lower() in ("1", "true", "yes", "on"),
         daily_limit=_get_int("DAILY_LIMIT", 300),
         showapi_appid=_get("SHOWAPI_APPID").strip(),

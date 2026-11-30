@@ -4,10 +4,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .booksvc import runtime
 from .migrations import run_migrations
 from .routers import (
     attributes,
     auth,
+    books,
     categories,
     export,
     houses,
@@ -22,7 +24,12 @@ from .routers import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     run_migrations()
-    yield
+    # 图书查询子服务（原独立 booksvc）：建目录、建缓存表、开 HTTP 客户端
+    await runtime.init()
+    try:
+        yield
+    finally:
+        await runtime.shutdown()
 
 
 app = FastAPI(
@@ -52,6 +59,7 @@ app.include_router(attributes.bind_router)
 app.include_router(notifications.router)
 app.include_router(images.router)
 app.include_router(export.router)
+app.include_router(books.router)
 
 
 @app.get("/api/health", tags=["meta"])

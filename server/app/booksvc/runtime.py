@@ -1,16 +1,17 @@
-"""FastAPI app: routing, lifespan, single-flight, quota and the 8s budget."""
+"""图书查询运行时：设置、缓存、单飞与 8s 总预算的纯业务模块。
+
+不含 FastAPI——HTTP 路由层在 server/app/routers/books.py。本模块由独立
+booksvc 的 main.py 改造而来，业务逻辑（源链、合并、缓存隔离、配额）保持一致。
+"""
 
 from __future__ import annotations
 
 import asyncio
 import time
-from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable
+from typing import Any, Awaitable, Callable, Mapping
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
 
 from . import config, cover as cover_mod, isbn as isbn_mod, sources, store as store_mod
 from .request_config import SourceConfig, parse_source_config
@@ -29,8 +30,8 @@ _locks: dict[str, asyncio.Lock] = {}
 _guard = asyncio.Lock()
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
+async def init() -> None:
+    """主服务 lifespan 启动时调用：建目录、建表、开 HTTP 客户端。"""
     global _client
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     covers.ensure_dir()
@@ -40,14 +41,19 @@ async def lifespan(app: FastAPI):
         limits=httpx.Limits(max_connections=20),
         headers={"User-Agent": "TidyBookSvc/0.1 (mailto:tidy@localhost)"},
     )
-    try:
-        yield
-    finally:
+
+
+async def shutdown() -> None:
+    global _client
+    if _client is not None:
         await _client.aclose()
-        _client = None
+    _client = None
 
 
-app = FastAPI(title="Tidy BookSvc", version="0.1.0", lifespan=lifespan)
+def health() -> dict[str, Any]:
+    # 主服务自身 /api/health 只有 {"status": "ok"}；`offline` 字段用于
+    # CI smoke 区分图书子服务是否处于离线模式。
+    return {"status": "ok", "offline": settings.offline}
 
 
 def _http() -> httpx.AsyncClient:
@@ -137,21 +143,37 @@ def _record_from_merged(code: str, merged: dict[str, Any]) -> BookRecord:
     )
 
 
-@app.get("/api/health")
-@app.get("/health")
-async def health() -> dict[str, Any]:
-    # The main service has only {"status": "ok"}; `offline` lets CI smoke tell
-    # the two services apart even when both answer /api/health.
-    return {"status": "ok", "offline": settings.offline}
+def _rewrite_cover_path(payload: dict[str, Any]) -> dict[str, Any]:
+    """封面相对路径改到主服务鉴权路由下。
+
+    独立 booksvc 时代是 /covers/<name>（无鉴权）；并入主服务后所有图片都走
+    JWT，App 用 serverUrl 拼 /api/books/covers/<name> 并带 token 下载。
+    """
+    cover = payload.get("cover")
+    if isinstance(cover, str) and cover.startswith("/covers/"):
+        payload["cover"] = "/api/books/covers/" + cover[len("/covers/"):]
+    return payload
 
 
-@app.get("/api/lookup")
-async def lookup(request: Request, isbn: str = "", refresh: str = "0") -> dict[str, Any]:
+def cover_file(name: str):
+    """Resolve a cover name to a local path, or None when invalid/missing."""
+    try:
+        path = covers.resolve(name)
+    except ValueError:
+        return None
+    if not path.is_file():
+        return None
+    return path
+
+
+async def lookup(
+    headers: Mapping[str, str], isbn: str, refresh: str = "0"
+) -> dict[str, Any]:
     code = isbn_mod.normalize_isbn(isbn)
     if not isbn_mod.is_valid_isbn13(code):
-        raise HTTPException(status_code=400, detail="invalid ISBN-13")
+        raise ValueError("invalid ISBN-13")
 
-    cfg = parse_source_config(request.headers, settings)
+    cfg = parse_source_config(headers, settings)
     want_refresh = refresh.strip().lower() not in ("", "0", "false", "no", "off")
     # Cache is isolated per enabled-source combination: switching sources in the
     # App must not serve a stale record produced by a different source set.
@@ -166,7 +188,7 @@ async def lookup(request: Request, isbn: str = "", refresh: str = "0") -> dict[s
                 cached = await store.get(key, TTL_FOUND, TTL_MISS)
                 if cached is not None:
                     cached["cached"] = True
-                    return cached
+                    return _rewrite_cover_path(cached)
 
             if settings.offline:
                 return lookup_miss(code, "offline")
@@ -204,7 +226,7 @@ async def lookup(request: Request, isbn: str = "", refresh: str = "0") -> dict[s
                     )
                 payload = record_obj.to_dict()
                 await store.put(key, payload, True)
-                return payload
+                return _rewrite_cover_path(payload)
 
             miss = lookup_miss(code, "not_found")
             # A timeout / 5xx / 429 must never poison the 24h negative cache.
@@ -215,8 +237,9 @@ async def lookup(request: Request, isbn: str = "", refresh: str = "0") -> dict[s
         await _release_lock(key, lock)
 
 
-@app.get("/api/search")
-async def search(request: Request, q: str = "", limit: str = "20") -> dict[str, Any]:
+async def search(
+    headers: Mapping[str, str], q: str = "", limit: str = "20"
+) -> dict[str, Any]:
     try:
         size = max(1, min(int((limit or "20").strip()), 50))
     except ValueError:
@@ -224,7 +247,7 @@ async def search(request: Request, q: str = "", limit: str = "20") -> dict[str, 
     query = (q or "").strip()
     if not query:
         return {"items": []}
-    cfg = parse_source_config(request.headers, settings)
+    cfg = parse_source_config(headers, settings)
     # Search is Douban-only; if the App disables Douban there is nothing to query.
     if not cfg.enabled.get("douban", True):
         return {"items": []}
@@ -232,13 +255,12 @@ async def search(request: Request, q: str = "", limit: str = "20") -> dict[str, 
     return {"items": [BookCandidate(**item).to_dict() for item in items]}
 
 
-@app.get("/api/subject/{subject_id}")
-async def subject(subject_id: str) -> dict[str, Any]:
+async def subject(subject_id: str) -> dict[str, Any] | None:
     key = f"subj:{subject_id}"
     cached = await store.get(key, TTL_FOUND, TTL_MISS)
     if cached is not None:
         cached["cached"] = True
-        return cached
+        return _rewrite_cover_path(cached)
 
     if settings.offline:
         return lookup_miss("", "offline")
@@ -248,7 +270,7 @@ async def subject(subject_id: str) -> dict[str, Any]:
         lambda t: sources.fetch_douban_subject(_http(), subject_id, t), 4.0, deadline
     )
     if not result or not result[0]:
-        raise HTTPException(status_code=404, detail="subject not found")
+        return None
     merged: dict[str, Any] = {}
     sources._merge_into(merged, result[0])
     record_obj = _record_from_merged("", merged)
@@ -262,15 +284,4 @@ async def subject(subject_id: str) -> dict[str, Any]:
         )
     payload = record_obj.to_dict()
     await store.put(key, payload, True)
-    return payload
-
-
-@app.get("/covers/{name}")
-async def get_cover(name: str) -> FileResponse:
-    try:
-        path = covers.resolve(name)
-    except ValueError:
-        raise HTTPException(status_code=404, detail="not found")
-    if not path.is_file():
-        raise HTTPException(status_code=404, detail="not found")
-    return FileResponse(path, media_type="image/jpeg")
+    return _rewrite_cover_path(payload)

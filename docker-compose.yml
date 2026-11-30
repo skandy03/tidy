@@ -9,6 +9,12 @@ services:
       - TZ=Asia/Shanghai
       # SECRET_KEY 不用传：entrypoint 首启自动生成并持久化到 /app/data/.secret_key
       - TIDY_DATA_DIR=/app/data
+      # 图书查询（ISBN 扫码）数据源 Key，均可选；App 内也可逐请求下发 Key
+      # - BOOKSVC_SHOWAPI_APPID=
+      # - BOOKSVC_SHOWAPI_SECRET=
+      # - BOOKSVC_ISBNWORK_KEY=
+      # - BOOKSVC_JUHE_KEY=
+      # - BOOKSVC_GOOGLE_KEY=
     volumes:
       # 生产用绝对路径（群晖 /volume1/... · 威联通 /share/Container/... · 飞牛 /vol1/1000/...）
       # 别写 ./data：相对路径会落到 compose 文件旁的子目录，容易误以为数据丢了

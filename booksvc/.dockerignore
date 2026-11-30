@@ -1,8 +1,0 @@
-data/
-__pycache__/
-*.pyc
-.venv/
-*.db*
-*.db-shm
-*.db-wal
-.DS_Store
