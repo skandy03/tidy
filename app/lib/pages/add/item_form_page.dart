@@ -29,7 +29,6 @@ import 'ai_vision_scan_page.dart';
 import 'ai_chat_page.dart';
 import '../profile/category_edit_page.dart';
 import '../profile/ai_settings_page.dart';
-import '../profile/barcode_settings_page.dart';
 
 class ItemFormPage extends StatefulWidget {
   final BarcodeScanResult? barcodeResult;

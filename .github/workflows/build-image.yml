@@ -145,7 +145,9 @@ jobs:
           curl -fsS "$B/api/books/lookup?isbn=9787536692930" -H "Authorization: Bearer $tok" \
             | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d["found"] is False and d["reason"]=="offline", d'
           echo "✓ books 离线查询"
-          curl -fsS -o /dev/null -w '✓ ISBN 校验 400 %{http_code}\n' "$B/api/books/lookup?isbn=9787536692931" -H "Authorization: Bearer $tok"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' "$B/api/books/lookup?isbn=9787536692931" -H "Authorization: Bearer $tok")
+          [ "$code" = "400" ] || { echo "坏 ISBN 应 400，得 $code"; exit 1; }
+          echo "✓ ISBN 校验 400"
 
       - name: 数据卷里确实落了东西
         if: always()
