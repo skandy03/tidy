@@ -100,6 +100,11 @@ jobs:
             cp "$f" "out/$NAME"
           done
           ls -la out/
+          # 守卫：release 不存在则先创建（gh release upload 只能往已有 release 传）
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "简物 $TAG" --notes "自动发布：build-apk workflow_dispatch" \
+              --latest=true
           for f in out/*.apk; do
             gh release upload "$TAG" "$f" --clobber --repo "$GITHUB_REPOSITORY"
           done
