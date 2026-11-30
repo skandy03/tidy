@@ -71,6 +71,49 @@ class _SpaceTabState extends State<SpaceTab> {
     final selectedItems = allItems.where((item) => _selectedItemIds.contains(item.id)).toList();
     if (selectedItems.isEmpty) return;
 
+    // 回收站批量恢复：全部物品在回收站且原位置一致时，先询问是否一键恢复
+    final sharedOriginal = _sharedOriginalLocation(selectedItems, spaceProvider);
+    if (sharedOriginal != null) {
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('恢复到原位置'),
+          content: Text('将 ${selectedItems.length} 个物品恢复到「${sharedOriginal.name}」吗？'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, 'cancel'),
+              child: const Text('取消'),
+            ),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(dialogContext, 'pick'),
+              child: const Text('选择其他位置'),
+            ),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(dialogContext, 'restore'),
+              icon: const Icon(Icons.restore),
+              label: const Text('恢复到原位置'),
+            ),
+          ],
+        ),
+      );
+      if (choice == 'restore') {
+        for (final item in selectedItems) {
+          await itemProvider.moveItem(item, sharedOriginal.id);
+        }
+        _clearSelection();
+        _toggleSelectionMode();
+        await _refreshData();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('已恢复 ${selectedItems.length} 个物品到「${sharedOriginal.name}」')),
+          );
+        }
+        return;
+      }
+      if (choice == 'cancel' || choice == null) return;
+      // choice == 'pick' → 继续走原选择器
+    }
+
     final result = await SpaceTargetSelector.show(
       context: context,
       spaceProvider: spaceProvider,
@@ -93,6 +136,21 @@ class _SpaceTabState extends State<SpaceTab> {
         );
       }
     }
+  }
+
+  /// 全部选中物品都在回收站、原位置一致且原空间仍存在时，返回该原空间；否则 null。
+  Space? _sharedOriginalLocation(List<Item> selectedItems, SpaceProvider spaceProvider) {
+    if (selectedItems.isEmpty) return null;
+    String? original;
+    for (final item in selectedItems) {
+      final space = spaceProvider.getSpaceById(item.spaceId);
+      if (space?.type != 'recycle') return null;
+      final orig = item.originalSpaceId ?? '';
+      if (orig.isEmpty) return null;
+      original ??= orig;
+      if (original != orig) return null;
+    }
+    return spaceProvider.getSpaceById(original);
   }
 
   void _showBatchDeleteDialog(BuildContext context, ItemProvider itemProvider, SpaceProvider spaceProvider) {

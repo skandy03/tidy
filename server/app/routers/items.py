@@ -159,6 +159,17 @@ def move_item(
     target = db.get(models.Space, body.space_id)
     if not target:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="目标空间不存在")
+    current = db.get(models.Space, item.space_id)
+    target_is_recycle = target.type == "recycle"
+    current_is_recycle = current is not None and current.type == "recycle"
+    if target_is_recycle and not current_is_recycle:
+        # 进回收站：记住原位置（服务端管理字段）
+        item.original_space_id = item.space_id
+        item.original_house_id = item.house_id
+    elif current_is_recycle and not target_is_recycle:
+        # 移出回收站：清空记忆，避免陈旧数据
+        item.original_space_id = None
+        item.original_house_id = None
     item.space_id = target.id
     item.house_id = target.house_id
     item.modifier_id = user.id
@@ -208,7 +219,12 @@ def delete_item(
     if not permanent:
         recycle = _special_space(db, item.house_id, "recycle")
         if recycle:
-            item.space_id = recycle.id
+            if item.space_id != recycle.id:
+                # 首次进回收站：记住原位置；重复软删不覆盖（防止记成回收站自己）
+                item.original_space_id = item.space_id
+                item.original_house_id = item.house_id
+                item.space_id = recycle.id
+                item.house_id = recycle.house_id
             db.commit()
         return None
     # 物理删除：image_file 引用计数检查（复制/拆分物品会共享同一文件）

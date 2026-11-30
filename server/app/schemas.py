@@ -110,6 +110,9 @@ class ItemOut(ORMModel):
     id: str
     house_id: str
     space_id: str
+    # v3 回收站原位置记忆（服务端管理，客户端只读）
+    original_space_id: Optional[str] = None
+    original_house_id: Optional[str] = None
     name: str
     quantity: int
     unit: str

@@ -12,7 +12,7 @@ from datetime import datetime
 from .database import DB_PATH, Base, engine
 from . import models  # noqa: F401  确保模型已注册到 Base.metadata
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 _BACKUP_KEEP = 3
 
 
@@ -39,6 +39,7 @@ def _migrations():
     """版本号 -> 迁移函数列表。V1 只有建表，后续版本在此追加。"""
     return {
         2: [_v2_category_description],
+        3: [_v3_item_original_location],
     }
 
 
@@ -47,6 +48,15 @@ def _v2_category_description(conn) -> None:
     cols = {row[1] for row in conn.execute("PRAGMA table_info(categories)").fetchall()}
     if "description" not in cols:
         conn.execute("ALTER TABLE categories ADD COLUMN description TEXT")
+
+
+def _v3_item_original_location(conn) -> None:
+    """v3: items 增加 original_space_id / original_house_id（回收站恢复原位置）。"""
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(items)").fetchall()}
+    if "original_space_id" not in cols:
+        conn.execute("ALTER TABLE items ADD COLUMN original_space_id TEXT")
+    if "original_house_id" not in cols:
+        conn.execute("ALTER TABLE items ADD COLUMN original_house_id TEXT")
 
 
 def run_migrations() -> list[str]:

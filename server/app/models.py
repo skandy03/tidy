@@ -100,6 +100,9 @@ class Item(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     house_id: Mapped[str] = mapped_column(String(36))
     space_id: Mapped[str] = mapped_column(String(36))
+    # v3: 进入回收站前的原位置（服务端管理，客户端只读），移出回收站后清空
+    original_space_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    original_house_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     name: Mapped[str] = mapped_column(String(200))
     quantity: Mapped[int] = mapped_column(Integer, default=1)
     unit: Mapped[str] = mapped_column(String(20), default="个")

@@ -181,6 +181,9 @@ class Item {
   final String id;
   final String houseId;
   final String spaceId;
+  // v3 回收站原位置记忆（服务端管理，客户端只读）
+  final String? originalSpaceId;
+  final String? originalHouseId;
   final String name;
   final int quantity;
   final String unit;
@@ -212,6 +215,8 @@ class Item {
     required this.id,
     required this.houseId,
     required this.spaceId,
+    this.originalSpaceId,
+    this.originalHouseId,
     required this.name,
     required this.quantity,
     required this.unit,
@@ -244,6 +249,8 @@ class Item {
         id: _parseString(json['id']),
         houseId: _parseString(json['house_id']),
         spaceId: _parseString(json['space_id']),
+        originalSpaceId: _parseStringOrNull(json['original_space_id']),
+        originalHouseId: _parseStringOrNull(json['original_house_id']),
         name: _parseString(json['name']),
         quantity: _parseInt(json['quantity'], 1),
         unit: _parseString(json['unit'], '个'),
@@ -276,6 +283,8 @@ class Item {
         'id': id,
         'house_id': houseId,
         'space_id': spaceId,
+        'original_space_id': originalSpaceId,
+        'original_house_id': originalHouseId,
         'name': name,
         'quantity': quantity,
         'unit': unit,
@@ -308,6 +317,8 @@ class Item {
     String? id,
     String? houseId,
     String? spaceId,
+    String? originalSpaceId,
+    String? originalHouseId,
     String? name,
     int? quantity,
     String? unit,
@@ -339,6 +350,8 @@ class Item {
         id: id ?? this.id,
         houseId: houseId ?? this.houseId,
         spaceId: spaceId ?? this.spaceId,
+        originalSpaceId: originalSpaceId ?? this.originalSpaceId,
+        originalHouseId: originalHouseId ?? this.originalHouseId,
         name: name ?? this.name,
         quantity: quantity ?? this.quantity,
         unit: unit ?? this.unit,

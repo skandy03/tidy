@@ -138,6 +138,10 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             _buildExtendedInfoSection(),
             const SizedBox(height: 16),
             if (!widget.isCopy && !widget.isSplit) ...[
+              if (_isInRecycleWithOriginal) ...[
+                _buildRestoreToOriginalButton(),
+                const SizedBox(height: 8),
+              ],
               _buildMoveButton(),
               const SizedBox(height: 8),
               _buildMoveToOtherHouseButton(),
@@ -1671,6 +1675,61 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
       });
     } catch (_) {
       // 日期解析失败
+    }
+  }
+
+  /// 物品在回收站且服务端记住了原位置 → 显示「恢复到原位置」按钮。
+  bool _isInRecycleWithOriginal() {
+    if (widget.isCopy || widget.isSplit) return false;
+    if ((widget.item.originalSpaceId ?? '').isEmpty) return false;
+    final spaceProvider = Provider.of<SpaceProvider>(context, listen: false);
+    final current = spaceProvider.getSpaceById(widget.item.spaceId);
+    return current?.type == 'recycle';
+  }
+
+  Widget _buildRestoreToOriginalButton() {
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        onPressed: () => _restoreToOriginal(context),
+        icon: const Icon(Icons.restore),
+        label: const Text('恢复到原位置'),
+        style: FilledButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 16),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _restoreToOriginal(BuildContext context) async {
+    final spaceProvider = context.read<SpaceProvider>();
+    final itemProvider = context.read<ItemProvider>();
+    final original = spaceProvider.getSpaceById(widget.item.originalSpaceId);
+    if (original == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('原位置已被删除，请手动选择位置')),
+      );
+      return;
+    }
+    try {
+      await itemProvider.moveItem(widget.item, original.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('已恢复到「${original.name}」')),
+        );
+        setState(() {
+          _selectedSpaceId = original.id;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('恢复失败，请手动选择位置')),
+        );
+      }
     }
   }
 
