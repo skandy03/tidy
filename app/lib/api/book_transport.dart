@@ -22,6 +22,9 @@ class BookSvcUnavailable implements Exception {
 abstract class BookTransport {
   String get baseUrl;
 
+  /// 图书接口路径前缀：主服务为 /api/books，独立 booksvc 为 /api。
+  String get booksPrefix;
+
   Future<dynamic> get(String path,
       [Map<String, String>? query, Map<String, String>? headers]);
 }
@@ -35,6 +38,9 @@ class BookMainTransport implements BookTransport {
 
   @override
   String get baseUrl => ApiClient.instance.baseUrl;
+
+  @override
+  String get booksPrefix => '/api/books';
 
   @override
   Future<dynamic> get(String path,
@@ -53,6 +59,9 @@ class BookHttpTransport implements BookTransport {
 
   @override
   final String baseUrl;
+
+  @override
+  String get booksPrefix => '/api';
 
   @override
   Future<dynamic> get(String path,

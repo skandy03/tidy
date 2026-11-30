@@ -116,7 +116,7 @@ class BooksApi {
 
   Future<BookLookup?> lookup(String isbn, {bool refresh = false}) async {
     try {
-      final data = await transport.get('/api/lookup', {
+      final data = await transport.get('${transport.booksPrefix}/lookup', {
         'isbn': isbn,
         'refresh': refresh ? '1' : '0',
       }, _headers) as Map<String, dynamic>;
@@ -130,7 +130,7 @@ class BooksApi {
 
   Future<List<BookCandidate>> search(String query, {int limit = 20}) async {
     try {
-      final data = await transport.get('/api/search', {
+      final data = await transport.get('${transport.booksPrefix}/search', {
         'q': query,
         'limit': '$limit',
       }, _headers) as Map<String, dynamic>;
@@ -149,8 +149,8 @@ class BooksApi {
 
   Future<BookLookup?> fetchBySubject(String id) async {
     try {
-      final data = await transport.get('/api/subject/$id', null, _headers)
-          as Map<String, dynamic>;
+      final data = await transport.get('${transport.booksPrefix}/subject/$id',
+          null, _headers) as Map<String, dynamic>;
       return BookLookup.fromJson(data, baseUrl: transport.baseUrl);
     } on BookSvcUnavailable {
       rethrow;

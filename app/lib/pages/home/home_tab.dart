@@ -1538,7 +1538,7 @@ class _HomeTabState extends State<HomeTab> {
           FilledButton(
             onPressed: () async {
               Navigator.pop(context);
-              await _batchDeleteItems(context, itemProvider, spaceProvider, hasItemsInRecycleBin);
+              await _batchDeleteItems(itemProvider, spaceProvider, hasItemsInRecycleBin);
             },
             style: FilledButton.styleFrom(
               backgroundColor: hasItemsInRecycleBin ? Colors.red : null,
@@ -1550,11 +1550,16 @@ class _HomeTabState extends State<HomeTab> {
     );
   }
 
-  Future<void> _batchDeleteItems(BuildContext context, ItemProvider itemProvider, SpaceProvider spaceProvider, bool permanentDelete) async {
+  /// 批量删除。注意：确认弹窗 pop 之后其 context 会失效，
+  /// 因此这里必须用页面自身的 [context]（State.context），
+  /// 并在异步循环开始前就取好 ScaffoldMessenger 句柄。
+  Future<void> _batchDeleteItems(ItemProvider itemProvider, SpaceProvider spaceProvider, bool permanentDelete) async {
     final allItems = itemProvider.allItems;
     final selectedItems = allItems.where((item) => _selectedItemIds.contains(item.id)).toList();
-    
+
     if (selectedItems.isEmpty) return;
+
+    final messenger = ScaffoldMessenger.of(context);
 
     if (permanentDelete) {
       for (final item in selectedItems) {
@@ -1562,19 +1567,15 @@ class _HomeTabState extends State<HomeTab> {
       }
       _clearSelection();
       _toggleSelectionMode();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已彻底删除 ${selectedItems.length} 个物品')),
-        );
-      }
+      messenger.showSnackBar(
+        SnackBar(content: Text('已彻底删除 ${selectedItems.length} 个物品')),
+      );
     } else {
       final recycleSpace = spaceProvider.getRecycleBinSpace(selectedItems.first.houseId);
       if (recycleSpace == null) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('未找到回收站')),
-          );
-        }
+        messenger.showSnackBar(
+          const SnackBar(content: Text('未找到回收站')),
+        );
         return;
       }
 
@@ -1583,11 +1584,9 @@ class _HomeTabState extends State<HomeTab> {
       }
       _clearSelection();
       _toggleSelectionMode();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已移至回收站 ${selectedItems.length} 个物品')),
-        );
-      }
+      messenger.showSnackBar(
+        SnackBar(content: Text('已移至回收站 ${selectedItems.length} 个物品')),
+      );
     }
   }
 
