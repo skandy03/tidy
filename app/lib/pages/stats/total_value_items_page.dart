@@ -10,6 +10,7 @@ import '../../providers/attribute_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../models/models.dart';
 import '../../widgets/category_icon.dart';
+import '../../widgets/error_state_view.dart';
 
 class TotalValueItemsPage extends StatefulWidget {
   const TotalValueItemsPage({super.key});
@@ -150,8 +151,14 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
       builder: (context, houseProvider, itemProvider, spaceProvider, _) {
         final currentHouse = houseProvider.currentHouse;
         if (currentHouse == null) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+          return Scaffold(
+            appBar: AppBar(title: const Text('物品总价')),
+            body: ErrorStateView(
+              message: '未能加载家庭信息',
+              detail: houseProvider.loadError ??
+                  '请检查服务器连接后重试，或到「我的 → 服务器设置」确认地址。',
+              onRetry: () => houseProvider.init(),
+            ),
           );
         }
 

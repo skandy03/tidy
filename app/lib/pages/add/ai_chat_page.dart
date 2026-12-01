@@ -16,6 +16,7 @@ import '../../providers/attribute_provider.dart';
 import '../../models/models.dart' as models;
 import 'ai_vision_scan_page.dart';
 import 'item_form_page.dart';
+import 'entry_mode.dart';
 
 class AiChatPage extends StatefulWidget {
   const AiChatPage({super.key});
@@ -826,14 +827,32 @@ class _AiChatPageState extends State<AiChatPage> {
     });
   }
 
-  void _navigateToForm() {
+  Future<void> _navigateToForm() async {
     if (_extractedResult == null) return;
-    Navigator.push(
+    final signal = await Navigator.push<ContinueSignal>(
       context,
       MaterialPageRoute(
-        builder: (context) => ItemFormPage(chatResult: _extractedResult),
+        builder: (context) => ItemFormPage(
+          chatResult: _extractedResult,
+          entryMode: EntryMode.chat,
+        ),
       ),
     );
+    if (!mounted) return;
+    // 系统返回键（signal == null）：保留待确认结果，让用户还能再进表单
+    if (signal == null) return;
+    setState(() {
+      _extractedResult = null;
+      if (signal == ContinueSignal.next) {
+        _messages.add(_ChatMessage(
+          text: '物品已录入成功！继续描述其他物品吧。',
+          isUser: false,
+        ));
+      }
+    });
+    if (signal == ContinueSignal.next) {
+      _scrollToBottom();
+    }
   }
 
   Future<void> _confirmAndSave() async {

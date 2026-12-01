@@ -4,8 +4,11 @@ import 'item_form_page.dart';
 import 'barcode_scanner_page.dart';
 import 'ai_vision_scan_page.dart';
 import 'ai_chat_page.dart';
+import 'entry_mode.dart';
+import 'entry_defaults_store.dart';
 import '../home_page.dart';
 import '../../providers/ai_provider.dart';
+import '../../widgets/error_state_view.dart';
 import '../profile/ai_settings_page.dart';
 
 class AddTab extends StatefulWidget {
@@ -17,6 +20,7 @@ class AddTab extends StatefulWidget {
 
 class _AddTabState extends State<AddTab> {
   bool _isLoading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -25,10 +29,30 @@ class _AddTabState extends State<AddTab> {
   }
 
   Future<void> _ensureDataLoaded() async {
-    await HomePage.initializeDataIfNeeded(context);
-    setState(() {
-      _isLoading = false;
-    });
+    // 重试时重新显示转圈（initState 首调时 _isLoading 已是 true，不会误 setState）
+    if (mounted && !_isLoading) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+    }
+    try {
+      await HomePage.initializeDataIfNeeded(context);
+    } catch (e) {
+      // 之前没有 try/catch/finally：网络失败后 _isLoading 永远是 true，
+      // 这个 Tab 又在 IndexedStack 里常驻不会重建 → 永久转圈。
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 
   @override
@@ -40,7 +64,19 @@ class _AddTabState extends State<AddTab> {
         ),
       );
     }
-    
+
+    if (_error != null) {
+      return Scaffold(
+        body: SafeArea(
+          child: ErrorStateView(
+            message: '未能加载录入所需数据',
+            detail: _error,
+            onRetry: _ensureDataLoaded,
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -220,32 +256,48 @@ class _AddTabState extends State<AddTab> {
     );
   }
 
-  void _navigateToItemForm(BuildContext context) {
-    Navigator.push(
+  Future<void> _navigateToItemForm(BuildContext context) async {
+    EntryDefaultsStore.instance.beginBatch();
+    await Navigator.push<ContinueSignal>(
       context,
       MaterialPageRoute(
-        builder: (context) => const ItemFormPage(),
+        builder: (context) =>
+            const ItemFormPage(entryMode: EntryMode.manual),
       ),
     );
   }
 
+  /// 扫码录入：可重入循环。
+  ///
+  /// 表单「保存继续」pop 出 [ContinueSignal.next] 时，这里重新打开相机扫下一件，
+  /// 而不是退回手动录入表单——这是连续录入效率的关键。
+  /// 栈顺序：AddTab → Scanner → pop(result) → AddTab → Form → pop(next) → AddTab → 下一轮。
   Future<void> _navigateToScanner(BuildContext context) async {
     // 图书查询已并入主服务（只需登录），这里不再前置拦截；
     // 非图书条码的商品 API 门禁由扫码页内部处理。
-    final result = await Navigator.push<BarcodeScanResult>(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const BarcodeScannerPage(),
-      ),
-    );
-
-    if (result != null && mounted) {
-      Navigator.push(
+    // 每次进入扫码录入即新的一批：清掉上一批的沿用值，避免串批。
+    EntryDefaultsStore.instance.beginBatch();
+    while (true) {
+      final result = await Navigator.push<BarcodeScanResult>(
         context,
         MaterialPageRoute(
-          builder: (context) => ItemFormPage(barcodeResult: result),
+          builder: (context) => const BarcodeScannerPage(),
         ),
       );
+      if (!mounted) break;
+      if (result == null) break;
+
+      final signal = await Navigator.push<ContinueSignal>(
+        context,
+        MaterialPageRoute(
+          builder: (context) => ItemFormPage(
+            entryMode: EntryMode.barcode,
+            barcodeResult: result,
+          ),
+        ),
+      );
+      if (!mounted) break;
+      if (signal != ContinueSignal.next) break;
     }
   }
 
@@ -274,6 +326,7 @@ class _AddTabState extends State<AddTab> {
       return;
     }
 
+    EntryDefaultsStore.instance.beginBatch();
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -307,6 +360,7 @@ class _AddTabState extends State<AddTab> {
       return;
     }
 
+    EntryDefaultsStore.instance.beginBatch();
     Navigator.push(
       context,
       MaterialPageRoute(

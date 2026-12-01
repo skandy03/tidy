@@ -13,19 +13,32 @@ class HouseProvider extends ChangeNotifier {
   bool _isInitialized = false;
   bool _isLoading = true;
 
+  /// 最近一次加载失败的原因（null 表示没有错误），供页面显示错误态与重试。
+  String? _loadError;
+
   HouseProvider(this._api) {
     _housesApi = HousesApi(_api);
     _metaApi = MetaApi(_api);
   }
 
   bool get isLoading => _isLoading;
+  String? get loadError => _loadError;
 
   Future<void> init() async {
     _isLoading = true;
+    _loadError = null;
     notifyListeners();
-    await _loadHouses();
-    _isLoading = false;
-    notifyListeners();
+    try {
+      await _loadHouses();
+    } catch (e) {
+      // 之前没有 try/catch：异常会让 _isLoading 永远为真，所有以它为条件的
+      // 页面就永久转圈。失败时保留已有 _houses，只记录错误。
+      _loadError = e.toString();
+      debugPrint('HouseProvider.init failed: $e');
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 
   House? get currentHouse => _currentHouse;

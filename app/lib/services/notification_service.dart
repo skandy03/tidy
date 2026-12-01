@@ -257,14 +257,30 @@ class NotificationService {
     }
   }
 
-  Future<int?> _getItemExpireReminderOffset(ItemsApi itemsApi, MetaApi metaApi, String itemId) async {
-    final attrs = await metaApi.listAttributes();
-    final expireReminderAttrs = attrs.where((a) => a.name == '过期提醒').toList();
-    if (expireReminderAttrs.isEmpty) return null;
+  /// 「过期提醒」属性 id 只与元数据有关，与物品无关：
+  /// 之前每个物品都请求一次 listAttributes()，弱网下 N 件物品 = N 次串行请求，
+  /// 启动时能卡几分钟。改为每个批次只查一次，把结果传下去。
+  Future<String?> _findExpireReminderAttributeId(MetaApi metaApi) async {
+    try {
+      final attrs = await metaApi.listAttributes();
+      final matched = attrs.where((a) => a.name == '过期提醒').toList();
+      return matched.isEmpty ? null : matched.first.id;
+    } catch (e) {
+      print('[NotificationService] Failed to load attributes: $e');
+      return null;
+    }
+  }
+
+  Future<int?> _getItemExpireReminderOffset(
+    ItemsApi itemsApi,
+    String? expireReminderAttributeId,
+    String itemId,
+  ) async {
+    if (expireReminderAttributeId == null) return null;
 
     final itemAttrs = await itemsApi.listAttributes(itemId);
     final matched = itemAttrs
-        .where((a) => a.attributeId == expireReminderAttrs.first.id)
+        .where((a) => a.attributeId == expireReminderAttributeId)
         .toList();
     if (matched.isEmpty) return null;
 
@@ -301,6 +317,8 @@ class NotificationService {
       final houses = await housesApi.list();
       print('[NotificationService] Found ${houses.length} houses');
 
+      final expireReminderAttributeId = await _findExpireReminderAttributeId(metaApi);
+
       int scheduledCount = 0;
 
       for (final house in houses) {
@@ -314,7 +332,8 @@ class NotificationService {
 
           print('[NotificationService] Processing: ${item.name}, expire: ${item.expireDate}');
 
-          final itemOffset = await _getItemExpireReminderOffset(itemsApi, metaApi, item.id);
+          final itemOffset =
+              await _getItemExpireReminderOffset(itemsApi, expireReminderAttributeId, item.id);
           final offsets = List<int>.from(settingsProvider.expireWarningOffsets);
           if (itemOffset != null && itemOffset >= 0 && !offsets.contains(itemOffset)) {
             offsets.add(itemOffset);
@@ -394,6 +413,8 @@ class NotificationService {
       final houses = await housesApi.list();
       print('[NotificationService] Found ${houses.length} houses');
 
+      final expireReminderAttributeId = await _findExpireReminderAttributeId(metaApi);
+
       int notificationCount = 0;
 
       for (final house in houses) {
@@ -405,7 +426,8 @@ class NotificationService {
         for (final item in items) {
           if (item.expireDate == null) continue;
 
-          final itemOffset = await _getItemExpireReminderOffset(itemsApi, metaApi, item.id);
+          final itemOffset =
+              await _getItemExpireReminderOffset(itemsApi, expireReminderAttributeId, item.id);
           final offsets = List<int>.from(settingsProvider.expireWarningOffsets);
           if (itemOffset != null && itemOffset >= 0 && !offsets.contains(itemOffset)) {
             offsets.add(itemOffset);

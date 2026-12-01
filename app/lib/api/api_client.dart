@@ -15,6 +15,17 @@ class ApiException implements Exception {
   String toString() => message.isEmpty ? '请求失败（$statusCode）' : message;
 }
 
+/// 连通性探测结果。探测过程不抛异常，失败原因放在 [message]。
+class HealthCheckResult {
+  final bool ok;
+  final int elapsedMs;
+  final String? message;
+
+  const HealthCheckResult({required this.ok, required this.elapsedMs, this.message});
+
+  String get elapsedText => '${(elapsedMs / 1000).toStringAsFixed(1)}s';
+}
+
 /// 单例 API 客户端：持有 baseUrl 与 token，自动带 Bearer 认证。
 class ApiClient {
   ApiClient._();
@@ -123,6 +134,85 @@ class ApiClient {
           0, '请求超时（20 秒无响应）：请检查手机与服务器网络是否互通、服务器是否在线');
     }
   }
+
+  /// 用**指定地址**做免鉴权连通性探测（`GET /api/health`）。
+  ///
+  /// - 不读也不写 SharedPreferences：纯探测，用于「连接服务器」页的手动测试，
+  ///   因此输入框里改了地址、还没保存也能先验证通不通；
+  /// - 不走 [_check]，所以**绝不会**触发 [onUnauthorized]（health 免鉴权，与 token 无关）；
+  /// - 超时默认 6 秒，弱网下快速给出结论而不是长时间转圈。
+  Future<HealthCheckResult> checkHealthAt(
+    String rawUrl, {
+    Duration timeout = const Duration(seconds: 6),
+  }) async {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) {
+      return const HealthCheckResult(
+          ok: false, elapsedMs: 0, message: '请先填写服务器地址');
+    }
+    var base = _normalize(trimmed);
+    if (base.endsWith('/')) base = base.substring(0, base.length - 1);
+    final uri = Uri.tryParse('$base/api/health');
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      return const HealthCheckResult(
+          ok: false, elapsedMs: 0, message: '服务器地址格式不正确');
+    }
+
+    final sw = Stopwatch()..start();
+    try {
+      final r = await _client.get(uri).timeout(timeout);
+      sw.stop();
+      if (r.statusCode >= 200 && r.statusCode < 300) {
+        return HealthCheckResult(ok: true, elapsedMs: sw.elapsedMilliseconds);
+      }
+      if (r.statusCode == 404) {
+        return HealthCheckResult(
+          ok: false,
+          elapsedMs: sw.elapsedMilliseconds,
+          message: '能连上，但该地址不是本应用的服务（/api/health 返回 404）',
+        );
+      }
+      return HealthCheckResult(
+        ok: false,
+        elapsedMs: sw.elapsedMilliseconds,
+        message: '服务器返回 ${r.statusCode}',
+      );
+    } on TimeoutException {
+      sw.stop();
+      return HealthCheckResult(
+        ok: false,
+        elapsedMs: sw.elapsedMilliseconds,
+        message: '连接超时（${timeout.inSeconds} 秒无响应）',
+      );
+    } on HandshakeException {
+      sw.stop();
+      return HealthCheckResult(
+        ok: false,
+        elapsedMs: sw.elapsedMilliseconds,
+        message: 'HTTPS 证书校验失败，请确认地址与证书是否匹配',
+      );
+    } on SocketException catch (e) {
+      sw.stop();
+      return HealthCheckResult(
+        ok: false,
+        elapsedMs: sw.elapsedMilliseconds,
+        message: '无法连接服务器：${e.osError?.message ?? e.message}',
+      );
+    } catch (e) {
+      sw.stop();
+      return HealthCheckResult(
+        ok: false,
+        elapsedMs: sw.elapsedMilliseconds,
+        message: '无法连接服务器：$e',
+      );
+    }
+  }
+
+  /// 用当前已保存的 baseUrl 做连通性探测，供启动预检使用。
+  Future<HealthCheckResult> checkHealth({
+    Duration timeout = const Duration(seconds: 6),
+  }) =>
+      checkHealthAt(_baseUrl, timeout: timeout);
 
   /// [extraHeaders] 用于图书查询等需要附加请求头的场景（如 X-Book-Config）。
   Future<dynamic> get(String path,

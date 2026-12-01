@@ -16,6 +16,7 @@ import 'providers/attribute_provider.dart';
 import 'providers/notification_provider.dart';
 import 'providers/ai_provider.dart';
 import 'services/prefs_store.dart';
+import 'widgets/error_state_view.dart';
 import 'pages/home_page.dart';
 import 'pages/home/expired_items_page.dart';
 import 'pages/notification/notification_page.dart';
@@ -174,6 +175,46 @@ ThemeData _appTheme(Brightness brightness) => ThemeData(
       useMaterial3: true,
     );
 
+/// 启动连接失败页：不依赖任何 Provider，只负责说清原因并给出下一步。
+class _ConnectionFailedPage extends StatelessWidget {
+  final String message;
+  final String serverUrl;
+  final bool authError;
+  final VoidCallback onRetry;
+  final VoidCallback onOpenSettings;
+
+  const _ConnectionFailedPage({
+    required this.message,
+    required this.serverUrl,
+    required this.authError,
+    required this.onRetry,
+    required this.onOpenSettings,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = <String>[
+      message,
+      if (serverUrl.isNotEmpty) '当前服务器：$serverUrl',
+    ].join('\n\n');
+
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      body: SafeArea(
+        child: ErrorStateView(
+          icon: authError ? Icons.lock_clock_rounded : Icons.wifi_off_rounded,
+          message: authError ? '登录已过期' : '无法连接服务器',
+          detail: detail,
+          retryLabel: '重试',
+          onRetry: onRetry,
+          secondaryLabel: authError ? '去重新登录' : '去服务器设置',
+          onSecondary: onOpenSettings,
+        ),
+      ),
+    );
+  }
+}
+
 class _BootFlow extends StatefulWidget {
   const _BootFlow();
 
@@ -189,6 +230,12 @@ class _BootFlowState extends State<_BootFlow> {
   ApiClient? _api;
   Timer? _watchdog;
 
+  /// 启动失败原因（非空时显示「连接失败」页，而不是无限转圈）。
+  String? _bootError;
+
+  /// 失败是否由登录过期（401）引起：决定失败页的标题与按钮文案。
+  bool _bootAuthError = false;
+
   void _setStage(String s) {
     if (!mounted) return;
     setState(() => _stage = s);
@@ -201,15 +248,34 @@ class _BootFlowState extends State<_BootFlow> {
     // 之前直接在 initState 里同步启动，真机上（Redmi K80/HyperOS2）
     // 卡死在系统启动图——首帧永远出不来。先让加载页画出来，
     // 再逐步执行启动任务，同时把当前阶段显示在加载页上。
+    // 看门狗在 _bootstrap 里创建（重试时会重建，见 _failBoot）。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _bootstrap();
     });
-    // 看门狗：启动 20 秒仍未完成，把卡点显示到屏幕上（而不是永远转圈）
-    _watchdog = Timer(const Duration(seconds: 20), () {
-      if (mounted && _loading) {
-        StartupDiagnostics.report(
-            '启动看门狗：20 秒仍未完成，卡在阶段「$_stage」');
-      }
+  }
+
+  /// 启动失败收口：结束加载、清掉诊断错误、落到「连接失败」页。
+  ///
+  /// 顺序不能调换：必须在清空 [StartupDiagnostics.errors] **之前**取摘要，
+  /// 否则失败页只剩一句笼统提示，用户无法自查（M8）。
+  void _failBoot(String msg, {bool authError = false}) {
+    if (!_loading) return; // 幂等：看门狗与外层 catch 可能先后触发
+    _watchdog?.cancel();
+    final errs = StartupDiagnostics.errors.value;
+    final brief = errs.isEmpty
+        ? null
+        : (errs.first.length > 120
+            ? '${errs.first.substring(0, 120)}…'
+            : errs.first);
+    // 先关掉全屏诊断接管（否则错误页会被诊断页覆盖，P4），再清空列表
+    StartupDiagnostics.startupPhase = false;
+    StartupDiagnostics.errors.value = <String>[];
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _app = null;
+      _bootError = brief == null ? msg : '$msg\n\n$brief';
+      _bootAuthError = authError;
     });
   }
 
@@ -221,9 +287,21 @@ class _BootFlowState extends State<_BootFlow> {
 
   Future<void> _bootstrap() async {
     if (!mounted) return;
+    // 看门狗统一在这里创建/重建：失败页点「重试」会再次进入本方法，
+    // 若只在 initState 创建，重试后再卡住就永远没人收口（M7）。
+    // 预算：init 10s + 预检 6s + _buildApp 20s = 36s < 40s。
+    _watchdog?.cancel();
+    _watchdog = Timer(const Duration(seconds: 40), () {
+      if (mounted && _loading) {
+        _failBoot('启动超时（40 秒），卡在阶段「$_stage」');
+      }
+    });
+
     setState(() {
       _loading = true;
       _app = null;
+      _bootError = null;
+      _bootAuthError = false;
     });
 
     _setStage('初始化组件…');
@@ -237,29 +315,54 @@ class _BootFlowState extends State<_BootFlow> {
     try {
       await serverProvider.init().timeout(const Duration(seconds: 10));
     } catch (e) {
+      // 本地存储读取异常，不是网络问题：落到服务器配置页让用户重填。
+      // 这里必须显式取消看门狗，否则 40 秒后会对着配置页误报超时。
       StartupDiagnostics.report('读取配置失败: $e');
       if (!mounted) return;
+      _watchdog?.cancel();
       setState(() {
         _loading = false;
       });
       return;
     }
 
-    // 未配置服务器或无 token：显示服务器配置页
+    // 未配置服务器或无 token：显示服务器配置页（正常分支，不能走 _failBoot）
     if (!serverProvider.isConfigured) {
       if (!mounted) return;
+      _watchdog?.cancel();
       setState(() {
         _loading = false;
       });
       return;
     }
 
-    final app = await _buildApp(api, prefsStore, serverProvider);
+    // 连通性预检：免鉴权 /api/health，6 秒内出结论。
+    // 弱网/服务器停机时快速失败，而不是让后面的并发加载一起卡住。
+    _setStage('检查服务器连接…');
+    final health = await api.checkHealth();
     if (!mounted) return;
-    setState(() {
-      _app = app;
-      _loading = false;
-    });
+    if (!health.ok) {
+      _failBoot('无法连接服务器：${health.message ?? '未知原因'}');
+      return;
+    }
+
+    try {
+      final app = await _buildApp(api, prefsStore, serverProvider)
+          .timeout(const Duration(seconds: 20));
+      if (!mounted) return;
+      _watchdog?.cancel();
+      setState(() {
+        _app = app;
+        _loading = false;
+      });
+    } catch (e) {
+      // 401 与网络故障要区分：前者引导重新登录，后者引导检查服务器地址
+      final isAuth = e is ApiException && e.statusCode == 401;
+      _failBoot(
+        e is TimeoutException ? '启动超时（20 秒未完成）' : '$e',
+        authError: isAuth,
+      );
+    }
   }
 
   Future<NestBackApp> _buildApp(ApiClient api, PrefsStore prefsStore,
@@ -276,7 +379,7 @@ class _BootFlowState extends State<_BootFlow> {
     final aiProviderProvider = AiProviderProvider(prefsStore);
 
     await Future.wait([
-      houseProvider.init().timeout(const Duration(seconds: 30)),
+      houseProvider.init().timeout(const Duration(seconds: 15)),
       settingsProvider.init().timeout(const Duration(seconds: 5)),
       aiProviderProvider.init().timeout(const Duration(seconds: 5)),
       AppInfo.init().timeout(const Duration(seconds: 5)),
@@ -287,12 +390,12 @@ class _BootFlowState extends State<_BootFlow> {
     if (houseProvider.currentHouse != null) {
       final houseId = houseProvider.currentHouse!.id;
       await Future.wait([
-        attributeProvider.loadAttributes().timeout(const Duration(seconds: 30)),
-        spaceProvider.loadSpaces(houseId).timeout(const Duration(seconds: 30)),
-        itemProvider.loadItems(houseId).timeout(const Duration(seconds: 30)),
-        categoryProvider.loadCategories().timeout(const Duration(seconds: 30)),
-        tagProvider.loadTags().timeout(const Duration(seconds: 30)),
-        notificationProvider.loadNotifications().timeout(const Duration(seconds: 30)),
+        attributeProvider.loadAttributes().timeout(const Duration(seconds: 15)),
+        spaceProvider.loadSpaces(houseId).timeout(const Duration(seconds: 15)),
+        itemProvider.loadItems(houseId).timeout(const Duration(seconds: 15)),
+        categoryProvider.loadCategories().timeout(const Duration(seconds: 15)),
+        tagProvider.loadTags().timeout(const Duration(seconds: 15)),
+        notificationProvider.loadNotifications().timeout(const Duration(seconds: 15)),
       ]);
     }
 
@@ -306,10 +409,16 @@ class _BootFlowState extends State<_BootFlow> {
           itemId: itemId,
         );
       };
-      await NotificationService()
-          .checkAndSendImmediateReminders(api, settingsProvider);
-      await NotificationService()
-          .checkAndScheduleExpireReminders(api, settingsProvider);
+      // 通知检查是串行的 N+1 请求，弱网下可达数分钟：整体 8 秒封顶，
+      // 超时就放弃本次检查（下次启动会再查），绝不阻塞进入主界面。
+      // 必须顺序执行：schedule 内含 cancelAllNotifications()，
+      // 与 immediate 并行会互相取消、通知 id 冲突。
+      await Future(() async {
+        await NotificationService()
+            .checkAndSendImmediateReminders(api, settingsProvider);
+        await NotificationService()
+            .checkAndScheduleExpireReminders(api, settingsProvider);
+      }).timeout(const Duration(seconds: 8));
     } catch (e) {
       debugPrint('Notification initialization error: $e');
     }
@@ -381,6 +490,37 @@ class _BootFlowState extends State<_BootFlow> {
               ],
             ),
           ),
+        ),
+      );
+    }
+    if (_bootError != null) {
+      // 阶段二'：连接失败（网络不通 / 登录过期）。停在这里，给重试与设置入口，
+      // 不再无限转圈，也不进入一个各页都是空数据的主界面。
+      // MaterialApp 参数与加载页保持一致，避免中文日期控件与暗色模式错乱。
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [
+          Locale('zh', 'CN'),
+          Locale('en', 'US'),
+        ],
+        locale: const Locale('zh', 'CN'),
+        theme: _appTheme(Brightness.light),
+        darkTheme: _appTheme(Brightness.dark),
+        themeMode: ThemeMode.system,
+        home: _ConnectionFailedPage(
+          message: _bootError!,
+          serverUrl: _serverProvider?.serverUrl ?? '',
+          authError: _bootAuthError,
+          onRetry: _bootstrap,
+          onOpenSettings: () => setState(() {
+            _bootError = null;
+            _bootAuthError = false;
+          }),
         ),
       );
     }

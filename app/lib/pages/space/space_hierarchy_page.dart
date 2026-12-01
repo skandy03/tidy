@@ -4,6 +4,7 @@ import '../../models/models.dart';
 import '../../widgets/remote_image.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/house_provider.dart';
+import '../../widgets/error_state_view.dart';
 
 class SpaceHierarchyPage extends StatefulWidget {
   const SpaceHierarchyPage({super.key});
@@ -349,8 +350,13 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
         final currentHouse = houseProvider.currentHouse;
         
         if (currentHouse == null) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+          return Scaffold(
+            body: ErrorStateView(
+              message: '未能加载家庭信息',
+              detail: houseProvider.loadError ??
+                  '请检查服务器连接后重试，或到「我的 → 服务器设置」确认地址。',
+              onRetry: () => houseProvider.init(),
+            ),
           );
         }
 

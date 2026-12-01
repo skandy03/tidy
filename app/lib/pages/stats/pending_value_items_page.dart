@@ -10,6 +10,7 @@ import '../../models/models.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/remote_image.dart';
 import '../../widgets/category_icon.dart';
+import '../../widgets/error_state_view.dart';
 
 class PendingValueItemsPage extends StatefulWidget {
   const PendingValueItemsPage({super.key});
@@ -203,7 +204,12 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
         builder: (context, houseProvider, itemProvider, spaceProvider, _) {
           final currentHouse = houseProvider.currentHouse;
           if (currentHouse == null) {
-            return const Center(child: CircularProgressIndicator());
+            return ErrorStateView(
+              message: '未能加载家庭信息',
+              detail: houseProvider.loadError ??
+                  '请检查服务器连接后重试，或到「我的 → 服务器设置」确认地址。',
+              onRetry: () => houseProvider.init(),
+            );
           }
 
           final items = itemProvider.items

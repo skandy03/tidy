@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../api/api_client.dart';
 import '../../providers/server_settings_provider.dart';
 
 /// 服务器配置页：首次启动引导 + 401 跳转。
@@ -22,6 +23,10 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
   bool _isRegisterMode = false;
   bool _isLoading = false;
   String? _error;
+
+  /// 手动「测试连接」的独立状态：与登录互不影响（不锁登录按钮）。
+  bool _isTesting = false;
+  HealthCheckResult? _testResult;
 
   @override
   void initState() {
@@ -78,6 +83,34 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
     }
   }
 
+  /// 只测连通性：走免鉴权 `/api/health`，**不需要用户名密码、不需要登录**。
+  /// 纯只读——不保存地址、不改 ApiClient 实例地址、不动 token。
+  Future<void> _testConnection() async {
+    final urlError = _validateServerUrl(_serverUrlController.text);
+    if (urlError != null) {
+      setState(() {
+        _testResult = HealthCheckResult(ok: false, elapsedMs: 0, message: urlError);
+      });
+      return;
+    }
+    setState(() {
+      _isTesting = true;
+      _testResult = null;
+    });
+    HealthCheckResult result;
+    try {
+      result = await ApiClient.instance
+          .checkHealthAt(_serverUrlController.text.trim());
+    } catch (e) {
+      result = HealthCheckResult(ok: false, elapsedMs: 0, message: '$e');
+    }
+    if (!mounted) return;
+    setState(() {
+      _isTesting = false;
+      _testResult = result;
+    });
+  }
+
   String? _validateServerUrl(String? v) {
     if (v == null || v.trim().isEmpty) return '请输入服务器地址';
     final url = v.trim();
@@ -132,7 +165,57 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                     ),
                     validator: _validateServerUrl,
                     keyboardType: TextInputType.url,
+                    onChanged: (_) {
+                      // 地址改了，上一次的测试结论就失效了
+                      if (_testResult != null) setState(() => _testResult = null);
+                    },
                   ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: _isTesting ? null : _testConnection,
+                      icon: _isTesting
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.network_check, size: 18),
+                      label: Text(_isTesting ? '测试中…' : '测试连接'),
+                    ),
+                  ),
+                  if (_testResult != null) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          _testResult!.ok
+                              ? Icons.check_circle_outline
+                              : Icons.error_outline,
+                          size: 16,
+                          color: _testResult!.ok
+                              ? Colors.green.shade700
+                              : Theme.of(context).colorScheme.error,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            _testResult!.ok
+                                ? '连接成功，耗时 ${_testResult!.elapsedMs} ms'
+                                : (_testResult!.message ?? '连接失败'),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: _testResult!.ok
+                                  ? Colors.green.shade700
+                                  : Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _usernameController,

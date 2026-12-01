@@ -20,6 +20,7 @@ import 'restock_page.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/remote_image.dart';
 import '../../widgets/category_icon.dart';
+import '../../widgets/error_state_view.dart';
 
 class HomeTab extends StatefulWidget {
   const HomeTab({super.key});
@@ -108,7 +109,13 @@ class _HomeTabState extends State<HomeTab> {
         final currentHouse = houseProvider.currentHouse;
 
         if (currentHouse == null) {
-          return const Center(child: CircularProgressIndicator());
+          // 不再永久转圈：说清原因 + 重试（houseProvider.init 会重建列表）
+          return ErrorStateView(
+            message: '未能加载家庭信息',
+            detail: houseProvider.loadError ??
+                '请检查服务器连接后重试，或到「我的 → 服务器设置」确认地址。',
+            onRetry: () => houseProvider.init(),
+          );
         }
 
         // 当家庭变化或空间数据变化时，设置特殊空间ID
@@ -1762,16 +1769,26 @@ class _HomeTabState extends State<HomeTab> {
           final house =
               houseProvider.houses.firstWhere((h) => h.id == houseId);
           houseProvider.switchHouse(house);
-          await itemProvider.loadItems(houseId);
-          if (!mounted) return;
-          await categoryProvider.loadCategories();
-          if (!mounted) return;
-          await spaceProvider.loadSpaces(houseId);
-          if (!mounted) return;
-          await tagProvider.loadTags();
-          if (!mounted) return;
+          try {
+            await itemProvider.loadItems(houseId);
+            if (!mounted) return;
+            await categoryProvider.loadCategories();
+            if (!mounted) return;
+            await spaceProvider.loadSpaces(houseId);
+            if (!mounted) return;
+            await tagProvider.loadTags();
+            if (!mounted) return;
 
-          _setSpecialSpaceIds(spaceProvider, itemProvider, houseId);
+            _setSpecialSpaceIds(spaceProvider, itemProvider, houseId);
+          } catch (e) {
+            // 弱网下切换家庭失败不能静默：提示并给重试
+            if (!mounted) return;
+            RetrySnackBar.show(
+              context,
+              '切换家庭失败：$e',
+              onRetry: () => itemProvider.loadItems(houseId),
+            );
+          }
         },
       ),
     );

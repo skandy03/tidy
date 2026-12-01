@@ -21,26 +21,21 @@ class HomePage extends StatefulWidget {
     final houseProvider = context.read<HouseProvider>();
     final currentHouse = houseProvider.currentHouse;
 
-    if (currentHouse != null) {
-      final itemProvider = context.read<ItemProvider>();
-      final spaceProvider = context.read<SpaceProvider>();
-      final categoryProvider = context.read<CategoryProvider>();
-      final tagProvider = context.read<TagProvider>();
+    if (currentHouse == null) return;
 
-      // 检查数据是否已经加载
-      if (spaceProvider.spaces.isEmpty) {
-        await spaceProvider.loadSpaces(currentHouse.id);
-      }
-      if (itemProvider.items.isEmpty) {
-        await itemProvider.loadItems(currentHouse.id);
-      }
-      if (categoryProvider.categories.isEmpty) {
-        await categoryProvider.loadCategories();
-      }
-      if (tagProvider.tags.isEmpty) {
-        await tagProvider.loadTags();
-      }
-    }
+    final itemProvider = context.read<ItemProvider>();
+    final spaceProvider = context.read<SpaceProvider>();
+    final categoryProvider = context.read<CategoryProvider>();
+    final tagProvider = context.read<TagProvider>();
+
+    // 并行加载，避免串行叠加等待；任一失败都要把错误抛给调用方，
+    // 否则调用方的 loading 状态永远不复位（录入 Tab 永久转圈的根因）。
+    await Future.wait([
+      if (spaceProvider.spaces.isEmpty) spaceProvider.loadSpaces(currentHouse.id),
+      if (itemProvider.items.isEmpty) itemProvider.loadItems(currentHouse.id),
+      if (categoryProvider.categories.isEmpty) categoryProvider.loadCategories(),
+      if (tagProvider.tags.isEmpty) tagProvider.loadTags(),
+    ], eagerError: false);
   }
 }
 

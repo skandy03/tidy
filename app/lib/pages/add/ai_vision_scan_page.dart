@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import '../../providers/ai_provider.dart';
 import '../../providers/category_provider.dart';
 import 'item_form_page.dart';
+import 'entry_mode.dart';
 import '../profile/ai_settings_page.dart';
 
 class AiVisionScanPage extends StatefulWidget {
@@ -498,7 +499,10 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (context) => ItemFormPage(visionResult: result),
+            builder: (context) => ItemFormPage(
+              visionResult: result,
+              entryMode: EntryMode.vision,
+            ),
           ),
         );
       }

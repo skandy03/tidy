@@ -94,17 +94,45 @@ jobs:
           # 产物带项目名+版本号，如 tidy-v1.2.3-arm64.apk（版本取自 pubspec.yaml）
           VERSION=$(grep -E '^version:' app/pubspec.yaml | head -1 | awk '{print $2}' | cut -d '+' -f 1)
           NAME="tidy-v${VERSION}-arm64.apk"
+
+          # tag 必须与 pubspec 版本一致，否则产物名和 Release 对不上
+          if [ "v${VERSION}" != "$TAG" ]; then
+            echo "版本不一致：app/pubspec.yaml=$VERSION，release_tag=$TAG" >&2
+            exit 1
+          fi
+
           mkdir -p out
           shopt -s nullglob
           for f in app/build/app/outputs/flutter-apk/*.apk; do
             cp "$f" "out/$NAME"
           done
           ls -la out/
-          # 守卫：release 不存在则先创建（gh release upload 只能往已有 release 传）
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+
+          # 变更点：从 CHANGELOG.md 按 tag 提取段落（样式对齐历史 v1.2.7 更新内容）
+          NOTES="out/release-notes.md"
+          : > "$NOTES"
+          if [ -f CHANGELOG.md ]; then
+            awk -v t="## $TAG" '$0==t{f=1;next} f&&/^## v/{exit} f' \
+              CHANGELOG.md | tr -d '\r' | sed -e '/./,$!d' \
+              | awk 'NF{last=NR} {line[NR]=$0} END{for(i=1;i<=last;i++) print line[i]}' > "$NOTES"
+          fi
+          if [ ! -s "$NOTES" ]; then
+            echo "找不到 CHANGELOG.md 中 $TAG 的段落，使用兜底说明" >&2
+            echo "自动发布：build-apk workflow_dispatch" > "$NOTES"
+          fi
+          echo "----- release notes -----"
+          cat "$NOTES"
+          echo "-------------------------"
+
+          # 守卫：release 不存在则创建；已存在则**无条件覆盖**说明
+          # （否则改完 CHANGELOG 重发同一个 tag，页面还是旧文案）
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$NOTES"
+          else
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
-              --title "简物 $TAG" --notes "自动发布：build-apk workflow_dispatch" \
-              --latest=true
+              --title "简物 $TAG" --notes-file "$NOTES" --latest=true
+          fi
+
           for f in out/*.apk; do
             gh release upload "$TAG" "$f" --clobber --repo "$GITHUB_REPOSITORY"
           done

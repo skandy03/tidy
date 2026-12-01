@@ -11,6 +11,7 @@ import 'restock_page.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/remote_image.dart';
 import '../../widgets/category_icon.dart';
+import '../../widgets/error_state_view.dart';
 
 class ExpiredItemsPage extends StatefulWidget {
   final bool isExpiring;
@@ -479,7 +480,12 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
         if (currentHouse == null) {
           return Scaffold(
             appBar: AppBar(title: Text(title)),
-            body: const Center(child: Text('请先选择一个家庭')),
+            body: ErrorStateView(
+              message: '未能加载家庭信息',
+              detail: houseProvider.loadError ??
+                  '请检查服务器连接后重试，或到「我的 → 服务器设置」确认地址。',
+              onRetry: () => houseProvider.init(),
+            ),
           );
         }
 

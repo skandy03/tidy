@@ -18,6 +18,7 @@ import '../../providers/tag_provider.dart';
 import '../profile/category_edit_page.dart';
 import '../../widgets/remote_image.dart';
 import '../../widgets/space_target_selector.dart';
+import '../../widgets/error_state_view.dart';
 
 class ItemDetailPage extends StatefulWidget {
   final models.Item item;
@@ -48,6 +49,19 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   String? _selectedCategoryId;
   String? _selectedSubcategoryId;
   String? _selectedSpaceId;
+
+  // 扩展属性 Future 必须缓存：写在 build 里每次重建都重发请求，错误态也显示不出来
+  Future<List<models.Attribute>>? _extAttributesFuture;
+  String? _extAttributesCategoryId;
+
+  Future<List<models.Attribute>> _extAttributes(
+      AttributeProvider provider, String categoryId) {
+    if (_extAttributesFuture == null || _extAttributesCategoryId != categoryId) {
+      _extAttributesCategoryId = categoryId;
+      _extAttributesFuture = provider.getAttributesForCategory(categoryId);
+    }
+    return _extAttributesFuture!;
+  }
   List<String> _selectedTags = [];
   Map<String, String> _customAttributes = {};
   String? _imagePath;
@@ -1189,8 +1203,23 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         );
 
         return FutureBuilder<List<models.Attribute>>(
-          future: attributeProvider.getAttributesForCategory(category.id),
+          future: _extAttributes(attributeProvider, category.id),
           builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: ErrorStateView(
+                  compact: true,
+                  expand: false,
+                  message: '未能加载扩展属性',
+                  detail: snapshot.error.toString(),
+                  onRetry: () => setState(() {
+                    _extAttributesFuture = null;
+                    _extAttributesCategoryId = null;
+                  }),
+                ),
+              );
+            }
             if (!snapshot.hasData) {
               return const Card(
                 child: Padding(

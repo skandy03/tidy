@@ -16,6 +16,7 @@ import '../home/restock_page.dart';
 import '../../main.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/category_icon.dart';
+import '../../widgets/error_state_view.dart';
 
 class SpaceTab extends StatefulWidget {
   const SpaceTab({super.key});
@@ -337,8 +338,13 @@ class _SpaceTabState extends State<SpaceTab> {
         final currentHouse = houseProvider.currentHouse;
 
         if (currentHouse == null) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+          return Scaffold(
+            body: ErrorStateView(
+              message: '未能加载家庭信息',
+              detail: houseProvider.loadError ??
+                  '请检查服务器连接后重试，或到「我的 → 服务器设置」确认地址。',
+              onRetry: () => houseProvider.init(),
+            ),
           );
         }
 

@@ -9,6 +9,7 @@ import '../../models/models.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/remote_image.dart';
 import '../../widgets/category_icon.dart';
+import '../../widgets/error_state_view.dart';
 
 class LowStockItemsPage extends StatefulWidget {
   const LowStockItemsPage({super.key});
@@ -20,6 +21,10 @@ class LowStockItemsPage extends StatefulWidget {
 class _LowStockItemsPageState extends State<LowStockItemsPage> {
   bool _isSelectionMode = false;
   final Set<String> _selectedItemIds = {};
+
+  // Future 必须缓存：写在 build 里每次重建都会重新发请求（且错误态无法显示）
+  Future<List<Item>>? _lowStockFuture;
+  String? _lowStockHouseId;
 
   void _toggleSelectionMode() {
     setState(() {
@@ -199,13 +204,34 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
         builder: (context, houseProvider, itemProvider, spaceProvider, _) {
           final currentHouse = houseProvider.currentHouse;
           if (currentHouse == null) {
-            return const Center(child: CircularProgressIndicator());
+            return ErrorStateView(
+              message: '未能加载家庭信息',
+              detail: houseProvider.loadError ??
+                  '请检查服务器连接后重试，或到「我的 → 服务器设置」确认地址。',
+              onRetry: () => houseProvider.init(),
+            );
           }
 
+          if (_lowStockHouseId != currentHouse.id) {
+            _lowStockHouseId = currentHouse.id;
+            _lowStockFuture = null;
+          }
+          _lowStockFuture ??= _getLowStockItems(itemProvider, currentHouse.id);
+
           return FutureBuilder<List<Item>>(
-            future: _getLowStockItems(itemProvider, currentHouse.id),
-            initialData: [],
+            future: _lowStockFuture,
+            initialData: const [],
             builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return ErrorStateView(
+                  message: '未能加载库存数据',
+                  detail: snapshot.error.toString(),
+                  onRetry: () => setState(() {
+                    _lowStockFuture = null;
+                  }),
+                );
+              }
+
               final lowStockItems = snapshot.data ?? [];
 
               if (lowStockItems.isEmpty) {

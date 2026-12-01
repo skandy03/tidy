@@ -110,6 +110,8 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 - **日常使用**：手动触发 workflow（`workflow_dispatch`）构建 **release** 版（arm64 约 30~40MB，自动落 debug 签名，自用可直装）
 - **开发调试**：每次 push 自动构建 **debug** 版（体积大，仅调试用）
 
+版本变更见根目录 [`CHANGELOG.md`](CHANGELOG.md) 及 GitHub Releases（发版时按 tag 自动同步该版本段落）。
+
 ## 文档
 
 | 文档 | 内容 |

@@ -12,6 +12,7 @@ import '../home/expired_items_page.dart';
 import './pending_value_items_page.dart';
 import './low_stock_items_page.dart';
 import './total_value_items_page.dart';
+import '../../widgets/error_state_view.dart';
 
 class StatsTab extends StatefulWidget {
   const StatsTab({super.key});
@@ -24,6 +25,10 @@ class _StatsTabState extends State<StatsTab> {
   String _selectedDimension = 'category';
   String? _selectedPrimaryValue;
 
+  // 缓存 Future：写在 build 里会每次重建都重发请求，且错误永远显示不出来
+  Future<int>? _lowStockCountFuture;
+  String? _lowStockCountHouseId;
+
   @override
   Widget build(BuildContext context) {
     return Consumer5<HouseProvider, ItemProvider, CategoryProvider, SpaceProvider, SettingsProvider>(
@@ -31,8 +36,13 @@ class _StatsTabState extends State<StatsTab> {
         final currentHouse = houseProvider.currentHouse;
 
         if (currentHouse == null) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+          return Scaffold(
+            body: ErrorStateView(
+              message: '未能加载家庭信息',
+              detail: houseProvider.loadError ??
+                  '请检查服务器连接后重试，或到「我的 → 服务器设置」确认地址。',
+              onRetry: () => houseProvider.init(),
+            ),
           );
         }
 
@@ -61,10 +71,29 @@ class _StatsTabState extends State<StatsTab> {
         final pendingValueItems =
             items.where((item) => item.price == null).length;
 
+        if (_lowStockCountHouseId != currentHouse.id) {
+          _lowStockCountHouseId = currentHouse.id;
+          _lowStockCountFuture = null;
+        }
+        _lowStockCountFuture ??=
+            itemProvider.getLowStockItemsCount(currentHouse.id);
+
         return FutureBuilder<int>(
-          future: itemProvider.getLowStockItemsCount(currentHouse.id),
+          future: _lowStockCountFuture,
           initialData: 0,
           builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return Scaffold(
+                appBar: AppBar(title: const Text('统计')),
+                body: ErrorStateView(
+                  message: '未能加载统计数据',
+                  detail: snapshot.error.toString(),
+                  onRetry: () => setState(() {
+                    _lowStockCountFuture = null;
+                  }),
+                ),
+              );
+            }
             final lowStockItems = snapshot.data ?? 0;
 
             return Scaffold(

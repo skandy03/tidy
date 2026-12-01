@@ -4,6 +4,7 @@ import '../../providers/house_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/attribute_provider.dart';
 import '../../models/models.dart' as models;
+import '../../widgets/error_state_view.dart';
 
 class CategoryEditPage extends StatefulWidget {
   final models.Category category;
@@ -18,9 +19,12 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
   late TextEditingController _nameController;
   late TextEditingController _descriptionController;
   late Set<String> _selectedAttributeIds;
-  late Future<List<models.Attribute>> _attributesFuture;
-  late Future<List<models.Attribute>> _categoryAttributesFuture;
+
+  // 必须给默认值：currentHouse 为空时不会赋值，late 变量在 build 里被读会崩。
+  Future<List<models.Attribute>> _attributesFuture =
+      Future.value(<models.Attribute>[]);
   bool _isLoading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -30,26 +34,57 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
         TextEditingController(text: widget.category.description ?? '');
     _selectedAttributeIds = {};
 
+    // postFrame 之后再 setState，避免 initState 期间 markNeedsBuild
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadData();
+    });
+  }
+
+  Future<void> _loadData() async {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
     final attributeProvider = context.read<AttributeProvider>();
     final categoryProvider = context.read<CategoryProvider>();
     final houseProvider = context.read<HouseProvider>();
     final currentHouse = houseProvider.currentHouse;
 
-    if (currentHouse != null) {
-      _attributesFuture = Future.value(attributeProvider.attributes);
-      _categoryAttributesFuture = attributeProvider.getAttributesForCategory(widget.category.id);
-
-      Future.wait([_attributesFuture, _categoryAttributesFuture]).then((results) {
-        if (mounted) {
-          setState(() {
-            final categoryAttributes = results[1];
-            _selectedAttributeIds = categoryAttributes.map((a) => a.id).toSet();
-            _isLoading = false;
-          });
-        }
+    if (currentHouse == null) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _error = '未能加载家庭信息，请检查网络后重试';
       });
+      return;
+    }
 
-      categoryProvider.loadSubcategories(widget.category.id);
+    try {
+      final attributesFuture = Future.value(attributeProvider.attributes);
+      final categoryAttributesFuture =
+          attributeProvider.getAttributesForCategory(widget.category.id);
+      final results = await Future.wait(
+          [attributesFuture, categoryAttributesFuture]);
+      if (!mounted) return;
+      setState(() {
+        _attributesFuture = attributesFuture;
+        _selectedAttributeIds = results[1].map((a) => a.id).toSet();
+      });
+      await categoryProvider.loadSubcategories(widget.category.id);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -76,7 +111,13 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
+          : _error != null
+              ? ErrorStateView(
+                  message: '未能加载分类信息',
+                  detail: _error,
+                  onRetry: _loadData,
+                )
+              : SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,6 +283,15 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                           FutureBuilder<List<models.Attribute>>(
                             future: _attributesFuture,
                             builder: (context, snapshot) {
+                              if (snapshot.hasError) {
+                                return ErrorStateView(
+                                  message: '未能加载属性列表',
+                                  detail: snapshot.error.toString(),
+                                  compact: true,
+                                  expand: false,
+                                  onRetry: _loadData,
+                                );
+                              }
                               if (!snapshot.hasData) {
                                 return const Center(child: CircularProgressIndicator());
                               }

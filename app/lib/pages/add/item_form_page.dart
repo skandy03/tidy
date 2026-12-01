@@ -24,9 +24,12 @@ import '../../providers/attribute_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/ai_provider.dart';
 import '../../models/models.dart' as models;
+import '../../widgets/error_state_view.dart';
 import 'barcode_scanner_page.dart';
 import 'ai_vision_scan_page.dart';
 import 'ai_chat_page.dart';
+import 'entry_mode.dart';
+import 'entry_defaults_store.dart';
 import '../profile/category_edit_page.dart';
 import '../profile/ai_settings_page.dart';
 
@@ -35,7 +38,17 @@ class ItemFormPage extends StatefulWidget {
   final VisionScanResult? visionResult;
   final VisionScanResult? chatResult;
 
-  const ItemFormPage({super.key, this.barcodeResult, this.visionResult, this.chatResult});
+  /// 进入本页的录入方式：决定「保存继续 / 保存返回」回到哪里。
+  /// 表单内临时换数据来源只改填充，不影响本字段。
+  final EntryMode entryMode;
+
+  const ItemFormPage({
+    super.key,
+    this.barcodeResult,
+    this.visionResult,
+    this.chatResult,
+    this.entryMode = EntryMode.manual,
+  });
 
   @override
   State<ItemFormPage> createState() => _ItemFormPageState();
@@ -69,6 +82,23 @@ class _ItemFormPageState extends State<ItemFormPage> {
   bool _isSubmitting = false;
   final _lowStockThresholdController = TextEditingController();
 
+  /// 位置是否已确定（空间页上下文 / 沿用上一件 / AI 识别），
+  /// 已确定时不再让后续结果或默认逻辑覆盖。
+  bool _pinnedSpace = false;
+
+  // 扩展属性 Future 必须缓存：写在 build 里每次重建都重发请求，错误态也显示不出来
+  Future<List<models.Attribute>>? _extAttributesFuture;
+  String? _extAttributesCategoryId;
+
+  Future<List<models.Attribute>> _extAttributes(
+      AttributeProvider provider, String categoryId) {
+    if (_extAttributesFuture == null || _extAttributesCategoryId != categoryId) {
+      _extAttributesCategoryId = categoryId;
+      _extAttributesFuture = provider.getAttributesForCategory(categoryId);
+    }
+    return _extAttributesFuture!;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -80,7 +110,9 @@ class _ItemFormPageState extends State<ItemFormPage> {
   void _initializeDefaults() {
     final houseProvider = context.read<HouseProvider>();
     final categoryProvider = context.read<CategoryProvider>();
+    final spaceProvider = context.read<SpaceProvider>();
     final currentHouse = houseProvider.currentHouse;
+    final store = EntryDefaultsStore.instance;
 
     if (currentHouse != null) {
       final otherCategory = categoryProvider.categories.firstWhere(
@@ -91,6 +123,42 @@ class _ItemFormPageState extends State<ItemFormPage> {
         _selectedCategory = '其他';
         _selectedCategoryId = otherCategory.id;
       });
+
+      // 2) 连续录入沿用上一件的分类（仅同家庭，避免跨家庭串数据）
+      if (store.houseId == currentHouse.id && store.categoryId != null) {
+        final prevCategory = categoryProvider.categories
+            .where((c) => c.id == store.categoryId)
+            .firstOrNull;
+        if (prevCategory != null) {
+          setState(() {
+            _selectedCategory = prevCategory.name;
+            _selectedCategoryId = prevCategory.id;
+            _selectedSubcategoryId = store.subcategoryId;
+          });
+        }
+      }
+
+      // 3) 空间页上下文优先：下钻到某个空间后再录入，位置默认在该空间，
+      //    并整批固定（保存动作不会覆盖 store.contextSpaceId）。
+      final contextSpace = _resolveContextSpace(spaceProvider, currentHouse.id);
+      if (contextSpace != null) {
+        setState(() {
+          _selectedSpaceId = contextSpace.id;
+          _pinnedSpace = true;
+        });
+        store.contextSpaceId = contextSpace.id;
+        // 分类仍是「其他」时套用空间默认分类（与手动选空间一致）
+        _onSpaceChanged(contextSpace);
+      } else if (store.houseId == currentHouse.id && store.spaceId != null) {
+        // 4) 否则沿用上一件实际保存的位置
+        final prevSpace = _resolveUsableSpace(spaceProvider, store.spaceId, currentHouse.id);
+        if (prevSpace != null) {
+          setState(() {
+            _selectedSpaceId = prevSpace.id;
+            _pinnedSpace = true;
+          });
+        }
+      }
     }
 
     if (widget.barcodeResult != null) {
@@ -103,6 +171,47 @@ class _ItemFormPageState extends State<ItemFormPage> {
 
     if (widget.chatResult != null) {
       _applyChatResult(widget.chatResult!);
+    }
+  }
+
+  /// 空间页下钻选中的空间（[SpaceProvider.currentSpace]）。
+  /// 只点底部「空间」Tab 不下钻时它是 null，此时维持原有默认逻辑。
+  models.Space? _resolveContextSpace(SpaceProvider spaceProvider, String houseId) {
+    final current = spaceProvider.currentSpace;
+    if (current == null) return null;
+    final fresh = spaceProvider.getSpaceById(current.id);
+    if (fresh == null) return null;
+    if (fresh.houseId != houseId) return null;
+    // 回收站等特殊空间不能作为录入位置；「待整理」是合法位置，允许。
+    if (fresh.type == 'trash' || fresh.type == 'recycle') return null;
+    return fresh;
+  }
+
+  /// 校验沿用/带过来的空间 id 是否仍存在且属于当前家庭、不是回收站。
+  models.Space? _resolveUsableSpace(
+      SpaceProvider spaceProvider, String? spaceId, String houseId) {
+    if (spaceId == null) return null;
+    final space = spaceProvider.getSpaceById(spaceId);
+    if (space == null) return null;
+    if (space.houseId != houseId) return null;
+    if (space.type == 'trash' || space.type == 'recycle') return null;
+    return space;
+  }
+
+  /// 二级分类必须属于当前分类：沿用上一件的「小说」后把分类改成「工具」时，
+  /// 旧的二级分类 id 不能一起提交（否则数据脏）。
+  void _sanitizeSubcategory() {
+    final subId = _selectedSubcategoryId;
+    if (subId == null) return;
+    final categoryId = _selectedCategoryId;
+    if (categoryId == null || categoryId.isEmpty) {
+      if (mounted) setState(() => _selectedSubcategoryId = null);
+      return;
+    }
+    final subs =
+        context.read<CategoryProvider>().getSubcategoriesForCategory(categoryId);
+    if (!subs.any((s) => s.id == subId)) {
+      if (mounted) setState(() => _selectedSubcategoryId = null);
     }
   }
 
@@ -225,6 +334,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
       await _downloadAndSetImage(coverUrl);
     }
 
+    _sanitizeSubcategory();
     setState(() {});
   }
 
@@ -371,6 +481,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
       }
     }
 
+    _sanitizeSubcategory();
     setState(() {});
   }
 
@@ -403,7 +514,10 @@ class _ItemFormPageState extends State<ItemFormPage> {
     }
 
     // 匹配位置/空间
-    if (result.location != null && result.location!.isNotEmpty) {
+    // 空间页上下文或已确定的位置优先：AI 识别出的位置不得覆盖
+    if (!_pinnedSpace &&
+        result.location != null &&
+        result.location!.isNotEmpty) {
       final currentHouse = houseProvider.currentHouse;
       if (currentHouse != null) {
         final allSpaces = spaceProvider.getAllSpacesExceptSpecial(currentHouse.id);
@@ -574,6 +688,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
       }
     }
 
+    _sanitizeSubcategory();
     setState(() {});
   }
 
@@ -2207,8 +2322,23 @@ class _ItemFormPageState extends State<ItemFormPage> {
         );
 
         return FutureBuilder<List<models.Attribute>>(
-          future: attributeProvider.getAttributesForCategory(category.id),
+          future: _extAttributes(attributeProvider, category.id),
           builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: ErrorStateView(
+                  compact: true,
+                  expand: false,
+                  message: '未能加载扩展属性',
+                  detail: snapshot.error.toString(),
+                  onRetry: () => setState(() {
+                    _extAttributesFuture = null;
+                    _extAttributesCategoryId = null;
+                  }),
+                ),
+              );
+            }
             if (!snapshot.hasData) {
               return const Card(
                 child: Padding(
@@ -2902,53 +3032,94 @@ class _ItemFormPageState extends State<ItemFormPage> {
       expireDateSource: expireDateSource,
     );
 
-    if (mounted) {
+    if (!mounted) return;
+
+    // 记录本件的位置/分类，供连续录入的下一件沿用。
+    // contextSpaceId（空间页上下文）不在这里更新——它整批固定。
+    EntryDefaultsStore.instance.save(
+      houseId: currentHouse.id,
+      spaceId: _selectedSpaceId,
+      category: _selectedCategory,
+      categoryId: _selectedCategoryId,
+      subcategoryId: _selectedSubcategoryId,
+    );
+
+    // 扫码/识图「保存继续」会立刻返回上一页，此时弹提示会浮在相机取景上遮挡
+    final silent = stayOnPage &&
+        (widget.entryMode == EntryMode.barcode ||
+            widget.entryMode == EntryMode.vision);
+    if (!silent) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('物品添加成功')),
       );
+    }
 
-      if (stayOnPage) {
-        // 保存继续：保留位置、分类、二级分类，重置其他字段
-        final savedSpaceId = _selectedSpaceId;
-        final savedCategory = _selectedCategory;
-        final savedCategoryId = _selectedCategoryId;
-        final savedSubcategoryId = _selectedSubcategoryId;
-
-        _nameController.clear();
-        _quantityController.text = '1';
-        _unitController.text = '件';
-        _priceController.clear();
-        _totalPriceController.clear();
-        _noteController.clear();
-
-        setState(() {
-          _selectedSpaceId = savedSpaceId;
-          _selectedCategory = savedCategory;
-          _selectedCategoryId = savedCategoryId;
-          _selectedSubcategoryId = savedSubcategoryId;
-          _selectedTags = [];
-          _customAttributes = {};
-          _imagePath = null;
-          _localPickedFile = null;
-          _lowStockThresholdController.clear();
-        });
-      } else {
-        // 保存返回：AI识图录入返回识图页面，AI聊天录入返回聊天页面，其他返回上一页
-        if (widget.visionResult != null) {
+    if (stayOnPage) {
+      switch (widget.entryMode) {
+        case EntryMode.barcode:
+          // 由录入页的扫码循环重新打开相机扫下一件
+          Navigator.pop(context, ContinueSignal.next);
+          return;
+        case EntryMode.chat:
+          // 回原聊天页继续描述下一件（保留聊天历史）
+          Navigator.pop(context, ContinueSignal.next);
+          return;
+        case EntryMode.vision:
+          // 回识图页继续识别下一件。本路由本来就是识图页替换出来的，
+          // 直接替换即可，不要 pop（否则会回到录入入口页）。
+          // 不清 store：新表单还要沿用上一件的位置/分类。
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(builder: (context) => const AiVisionScanPage()),
           );
-        } else if (widget.chatResult != null) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (context) => const AiChatPage()),
-          );
-        } else {
-          Navigator.pop(context);
-        }
+          return;
+        case EntryMode.manual:
+          _resetFormForContinue();
+          return;
       }
     }
+
+    // 保存返回：结束本批，清掉沿用值
+    EntryDefaultsStore.instance.clear();
+    if (widget.entryMode == EntryMode.vision) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const AiVisionScanPage()),
+      );
+    } else {
+      Navigator.pop(context, ContinueSignal.done);
+    }
+  }
+
+  /// 手动录入的「保存继续」：原地清空表单，保留位置/分类/二级分类。
+  void _resetFormForContinue() {
+    final savedSpaceId = _selectedSpaceId;
+    final savedCategory = _selectedCategory;
+    final savedCategoryId = _selectedCategoryId;
+    final savedSubcategoryId = _selectedSubcategoryId;
+
+    _nameController.clear();
+    _quantityController.text = '1';
+    _unitController.text = '件';
+    _priceController.clear();
+    _totalPriceController.clear();
+    _noteController.clear();
+
+    setState(() {
+      _selectedSpaceId = savedSpaceId;
+      _selectedCategory = savedCategory;
+      _selectedCategoryId = savedCategoryId;
+      _selectedSubcategoryId = savedSubcategoryId;
+      _selectedTags = [];
+      _customAttributes = {};
+      _imagePath = null;
+      _localPickedFile = null;
+      _lowStockThresholdController.clear();
+      // 上一件是「查书未找到」时，提示卡片不能带到下一件
+      _showBookNotFoundHint = false;
+      _isRetryingBook = false;
+    });
+    _sanitizeSubcategory();
   }
 
   String _formatDate(DateTime date) {
