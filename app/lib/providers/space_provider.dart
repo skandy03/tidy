@@ -122,6 +122,7 @@ class SpaceProvider extends ChangeNotifier {
       houseId: houseId,
       name: name,
       icon: icon,
+      imageFile: imagePath,
       parentId: parentId,
       type: parentId == null ? 'room' : 'container',
       position: position,
@@ -142,6 +143,9 @@ class SpaceProvider extends ChangeNotifier {
       houseId: space.houseId,
       name: newName ?? space.name,
       icon: newIcon ?? space.icon,
+      // 由调用方传入最终值：保留旧封面传旧值，删除传 null。
+      // 这里不能用 ?? space.imagePath，否则删除封面不生效。
+      imageFile: newImagePath,
       parentId: space.parentId,
       type: space.type,
       position: space.position,
@@ -227,6 +231,7 @@ class SpaceProvider extends ChangeNotifier {
       houseId: space.houseId,
       name: space.name,
       icon: space.icon,
+      imageFile: space.imagePath, // 移动时保留封面，避免被全字段覆盖清空
       parentId: newParentId,
       type: space.type,
       position: '${maxPosition + 1}',
@@ -308,6 +313,7 @@ class SpaceProvider extends ChangeNotifier {
         houseId: space.houseId,
         name: space.name,
         icon: space.icon,
+        imageFile: space.imagePath, // 排序时保留封面，避免被全字段覆盖清空
         parentId: space.parentId,
         type: space.type,
         position: '$i',

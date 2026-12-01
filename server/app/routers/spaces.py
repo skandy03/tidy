@@ -54,6 +54,7 @@ def create_space(
         house_id=body.house_id,
         name=body.name.strip(),
         icon=body.icon,
+        image_file=body.image_file,
         parent_id=body.parent_id,
         type=body.type,
         position=body.position,

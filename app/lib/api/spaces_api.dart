@@ -18,6 +18,7 @@ class SpacesApi {
     required String houseId,
     required String name,
     String? icon,
+    String? imageFile,
     String? parentId,
     String type = 'container',
     String? position,
@@ -27,6 +28,7 @@ class SpacesApi {
       'house_id': houseId,
       'name': name,
       'icon': icon,
+      'image_file': imageFile,
       'parent_id': parentId,
       'type': type,
       'position': position,
@@ -40,6 +42,7 @@ class SpacesApi {
     required String houseId,
     required String name,
     String? icon,
+    String? imageFile,
     String? parentId,
     String type = 'container',
     String? position,
@@ -49,6 +52,9 @@ class SpacesApi {
       'house_id': houseId,
       'name': name,
       'icon': icon,
+      // 全字段覆盖：调用方必须传入最终值（保留旧封面传旧值，删除传 null），
+      // 这里不做 ?? 回退，否则无法清空封面。
+      'image_file': imageFile,
       'parent_id': parentId,
       'type': type,
       'position': position,
