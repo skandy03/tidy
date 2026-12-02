@@ -20,6 +20,7 @@ import 'restock_page.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/remote_image.dart';
 import '../../widgets/item_thumbnail.dart';
+import '../../widgets/slidable_action_button.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/list_layout_toggle.dart';
 import '../../widgets/error_state_view.dart';
@@ -721,7 +722,7 @@ class _HomeTabState extends State<HomeTab> {
           crossAxisCount: 2,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
-          childAspectRatio: 0.85,
+          childAspectRatio: 0.68,
         ),
         itemCount: items.length,
         itemBuilder: (context, index) =>
@@ -860,7 +861,7 @@ class _HomeTabState extends State<HomeTab> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SizedBox(
-                    height: 112,
+                    height: 100,
                     child: Center(
                       child: ItemThumbnail(
                         imagePath: item.imagePath,
@@ -904,6 +905,8 @@ class _HomeTabState extends State<HomeTab> {
                     const SizedBox(height: 4),
                     Text(
                       priceText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
@@ -1241,7 +1244,7 @@ class _HomeTabState extends State<HomeTab> {
       motion: const ScrollMotion(),
       extentRatio: 0.4,
       children: [
-        SlidableAction(
+        SlidableActionButton(
           onPressed: (ctx) async {
             if (item.quantity <= 1) {
               _showConfirmDialog(ctx, '移至回收站', 
@@ -1257,7 +1260,7 @@ class _HomeTabState extends State<HomeTab> {
           label: '-1',
           borderRadius: BorderRadius.circular(12),
         ),
-        SlidableAction(
+        SlidableActionButton(
           onPressed: (context) async {
             await _incrementQuantityWithoutPop(item, itemProvider);
           },
@@ -1277,7 +1280,7 @@ class _HomeTabState extends State<HomeTab> {
         motion: const ScrollMotion(),
         extentRatio: 0.55,
         children: [
-          SlidableAction(
+          SlidableActionButton(
             onPressed: (context) => _navigateToRestockPage(context, item),
             backgroundColor: Colors.green,
             foregroundColor: Colors.white,
@@ -1285,7 +1288,7 @@ class _HomeTabState extends State<HomeTab> {
             label: '补货',
             borderRadius: BorderRadius.circular(12),
           ),
-          SlidableAction(
+          SlidableActionButton(
             onPressed: (context) => _showConfirmDialog(context, '扔掉物品', 
                 '确定将物品移至垃圾桶吗？', () async {
               await _moveToTrashOrDelete(context, item, itemProvider, spaceProvider, true);
@@ -1305,7 +1308,7 @@ class _HomeTabState extends State<HomeTab> {
       return ActionPane(
         motion: const ScrollMotion(),
         children: [
-          SlidableAction(
+          SlidableActionButton(
             onPressed: (ctx) async {
               await _handleIncrementUsage(ctx, item);
             },
@@ -1322,7 +1325,7 @@ class _HomeTabState extends State<HomeTab> {
     return ActionPane(
       motion: const ScrollMotion(),
       children: [
-        SlidableAction(
+        SlidableActionButton(
           onPressed: (context) async {
             await Navigator.push(
               context,
@@ -1345,7 +1348,7 @@ class _HomeTabState extends State<HomeTab> {
           label: '复制',
           borderRadius: BorderRadius.circular(12),
         ),
-        SlidableAction(
+        SlidableActionButton(
           onPressed: (context) async {
             await Navigator.push(
               context,

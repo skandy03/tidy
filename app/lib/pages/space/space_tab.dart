@@ -17,6 +17,7 @@ import '../home/restock_page.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/item_thumbnail.dart';
 import '../../widgets/space_avatar.dart';
+import '../../widgets/slidable_action_button.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/list_layout_toggle.dart';
 import '../../widgets/error_state_view.dart';
@@ -706,7 +707,7 @@ class _SpaceTabState extends State<SpaceTab> {
           crossAxisCount: 2,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
-          childAspectRatio: 0.85,
+          childAspectRatio: 0.68,
         ),
         delegate: SliverChildBuilderDelegate(
           (context, index) =>
@@ -735,7 +736,7 @@ class _SpaceTabState extends State<SpaceTab> {
         motion: const ScrollMotion(),
         extentRatio: 0.5,
         children: [
-          SlidableAction(
+          SlidableActionButton(
             onPressed: (ctx) => _editSpace(ctx, spaceProvider, space),
             backgroundColor: Colors.blue,
             foregroundColor: Colors.white,
@@ -743,7 +744,7 @@ class _SpaceTabState extends State<SpaceTab> {
             label: '编辑',
             borderRadius: BorderRadius.circular(12),
           ),
-          SlidableAction(
+          SlidableActionButton(
             onPressed: (ctx) => _deleteSpace(ctx, spaceProvider, space),
             backgroundColor: Colors.red,
             foregroundColor: Colors.white,
@@ -992,7 +993,7 @@ class _SpaceTabState extends State<SpaceTab> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SizedBox(
-                    height: 112,
+                    height: 100,
                     child: Center(
                       child: ItemThumbnail(
                         imagePath: item.imagePath,
@@ -1034,6 +1035,8 @@ class _SpaceTabState extends State<SpaceTab> {
                     const SizedBox(height: 4),
                     Text(
                       priceText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
@@ -1095,7 +1098,7 @@ class _SpaceTabState extends State<SpaceTab> {
         motion: const ScrollMotion(),
         extentRatio: 0.5,
         children: [
-          SlidableAction(
+          SlidableActionButton(
             onPressed: (context) => _editSpace(context, spaceProvider, space),
             backgroundColor: Colors.blue,
             foregroundColor: Colors.white,
@@ -1109,7 +1112,7 @@ class _SpaceTabState extends State<SpaceTab> {
             ),
             flex: 1,
           ),
-          SlidableAction(
+          SlidableActionButton(
             onPressed: (context) => _deleteSpace(context, spaceProvider, space),
             backgroundColor: Colors.red,
             foregroundColor: Colors.white,
@@ -1580,7 +1583,7 @@ class _SpaceTabState extends State<SpaceTab> {
         motion: const ScrollMotion(),
         extentRatio: 0.25,
         children: [
-          SlidableAction(
+          SlidableActionButton(
             onPressed: (context) {
               _showConfirmDialog(context, '扔掉物品',
                   '确定将物品移至垃圾桶吗？', () async {
@@ -1600,7 +1603,7 @@ class _SpaceTabState extends State<SpaceTab> {
       motion: const ScrollMotion(),
       extentRatio: 0.5,
       children: [
-        SlidableAction(
+        SlidableActionButton(
           onPressed: (ctx) async {
             if (item.quantity <= 1) {
               _showConfirmDialog(ctx, '移至回收站',
@@ -1616,7 +1619,7 @@ class _SpaceTabState extends State<SpaceTab> {
           label: '-1',
           borderRadius: BorderRadius.circular(12),
         ),
-        SlidableAction(
+        SlidableActionButton(
           onPressed: (context) async {
             await _incrementQuantity(item);
           },
@@ -1634,7 +1637,7 @@ class _SpaceTabState extends State<SpaceTab> {
       motion: const ScrollMotion(),
       extentRatio: 0.5,
       children: [
-        SlidableAction(
+        SlidableActionButton(
           onPressed: (context) async {
             await Navigator.push(
               context,
@@ -1653,7 +1656,7 @@ class _SpaceTabState extends State<SpaceTab> {
           label: '复制',
           borderRadius: BorderRadius.circular(12),
         ),
-        SlidableAction(
+        SlidableActionButton(
           onPressed: (context) async {
             await Navigator.push(
               context,
@@ -1681,7 +1684,7 @@ class _SpaceTabState extends State<SpaceTab> {
       motion: const ScrollMotion(),
       extentRatio: 0.55,
       children: [
-        SlidableAction(
+        SlidableActionButton(
           onPressed: (context) async {
             await Navigator.push(
               context,
@@ -1700,7 +1703,7 @@ class _SpaceTabState extends State<SpaceTab> {
           label: '补货',
           borderRadius: BorderRadius.circular(12),
         ),
-        SlidableAction(
+        SlidableActionButton(
           onPressed: (context) async {
             final itemProvider = Provider.of<ItemProvider>(context, listen: false);
             await itemProvider.permanentDeleteItem(item);
