@@ -212,8 +212,9 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
             child: InteractiveViewer(
               child: RemoteImage(
                 imageFile: imagePath,
-                tier: ImageTier.original,
+                tier: ImageTier.medium,
                 fit: BoxFit.contain,
+                respectDataSaver: false,
               ),
             ),
           ),

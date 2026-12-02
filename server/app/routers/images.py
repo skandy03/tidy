@@ -1,12 +1,13 @@
 """图片路由：上传（服务端生成三档）/ 读取（带鉴权）。
 
 - 上传 ≤10MB（超限 413）；文件名服务端 uuid4 生成
-- 原图转 RGB JPEG 保存；衍生图先 exif_transpose 兜底方向，再出
-  medium 1080px webp q75 / thumbs 200px webp q70（重编码天然剥离 EXIF/GPS）
+- 三档统一 WebP：原图 WebP q88（兼容历史 JPEG 原图）；衍生图先
+  exif_transpose 兜底方向，再出 medium 1080px webp q75 / thumbs 200px webp q70
+  （重编码天然剥离 EXIF/GPS）
 - 读取接口带鉴权（Flutter CachedNetworkImage 用 httpHeaders 传 Bearer）
-- 客户端 DB 只存 original 文件名（uuid.jpg），medium/thumb 接口按 stem
-  归一化定位派生文件（uuid.jpg → <stem>_m.webp / <stem>_t.webp）；
-  派生文件缺失（如旧数据）时从原图懒生成，彻底避免缩略图 404
+- 客户端 DB 只存 original 文件名（新图 uuid.webp，历史 uuid.jpg）；
+  medium/thumb 接口按 stem 归一化定位派生文件（<stem>_m.webp / <stem>_t.webp）；
+  派生文件缺失（如旧数据）时从原图懒生成，新旧后缀均支持，彻底避免缩略图 404
 """
 import io
 import uuid
@@ -23,7 +24,9 @@ router = APIRouter(prefix="/api/images", tags=["images"])
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10MB
 
-ORIGINAL_EXT = ".jpg"
+# 新上传的原图统一 WebP；历史数据仍可能是 .jpg/.jpeg/.png，读取时按 stem 兼容。
+ORIGINAL_EXT = ".webp"
+LEGACY_ORIGINAL_EXTS = (".jpg", ".jpeg", ".png")
 
 
 def _safe_stem(filename: str) -> bool:
@@ -66,7 +69,8 @@ async def upload_image(
     thumb_path = THUMBS_DIR / f"{stem}_t.webp"
 
     img = _load_rgb(data)
-    img.save(original_path, format="JPEG", quality=88)
+    # 全档位统一 WebP；method=4 在质量/速度间取平衡。
+    img.save(original_path, format="WEBP", quality=88, method=4)
     _derive(img.copy(), 1080, str(medium_path), 75)
     _derive(img.copy(), 200, str(thumb_path), 70)
 
@@ -87,12 +91,21 @@ def _stem(filename: str) -> str:
     return stem
 
 
+def _find_original(stem: str):
+    """按 stem 定位原图：新图 .webp 优先，再回退历史 .jpg/.jpeg/.png。"""
+    for ext in (ORIGINAL_EXT,) + LEGACY_ORIGINAL_EXTS:
+        path = IMAGES_DIR / f"{stem}{ext}"
+        if path.is_file():
+            return path
+    return None
+
+
 def _ensure_derived(stem: str, long_edge: int, out_path, quality: int) -> bool:
     """派生文件缺失时从原图懒生成。原图不存在返回 False。"""
     if out_path.exists():
         return True
-    original = IMAGES_DIR / f"{stem}{ORIGINAL_EXT}"
-    if not original.exists():
+    original = _find_original(stem)
+    if original is None:
         return False
     with Image.open(original) as img:
         img = ImageOps.exif_transpose(img)
@@ -104,7 +117,13 @@ def _ensure_derived(stem: str, long_edge: int, out_path, quality: int) -> bool:
 def get_original(filename: str, user: models.User = Depends(get_current_user)):
     if not _safe_stem(filename):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="非法文件名")
-    media = "image/webp" if filename.endswith(".webp") else "image/jpeg"
+    lower = filename.lower()
+    if lower.endswith(".webp"):
+        media = "image/webp"
+    elif lower.endswith(".png"):
+        media = "image/png"
+    else:
+        media = "image/jpeg"
     return _serve(IMAGES_DIR / filename, media, user)
 
 

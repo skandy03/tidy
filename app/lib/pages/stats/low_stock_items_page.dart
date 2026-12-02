@@ -590,8 +590,9 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
             child: InteractiveViewer(
               child: RemoteImage(
                 imageFile: imagePath,
-                tier: ImageTier.original,
+                tier: ImageTier.medium,
                 fit: BoxFit.contain,
+                respectDataSaver: false,
               ),
             ),
           ),

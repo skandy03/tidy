@@ -34,7 +34,7 @@ tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 
             ▼
 ┌──────────────────────┐   ┌────────────────────────────────┐
 │  SQLite tidy.db      │   │  文件系统（同一 /data 卷）      │
-│  11 张表             │   │  images/<uuid>.jpg  原图       │
+│  11 张表             │   │  images/<uuid>.webp 原图      │
 └──────────────────────┘   │  medium/<uuid>_m.webp 1080px   │
                            │  thumbs/<uuid>_t.webp 200px    │
                            │  .secret_key  JWT 密钥         │
@@ -63,7 +63,7 @@ flowchart LR
   → 服务端 Pillow:
       1. ImageOps.exif_transpose(img)   # 方向兜底，防 90° 裂图
       2. img.convert("RGB")             # 透明通道丢弃
-      3. 原图落盘 images/<uuid>.jpg (JPEG q88)
+      3. 原图落盘 images/<uuid>.webp (WebP q88，兼容历史 .jpg)
       4. thumbnail LANCZOS 1080px → medium/<uuid>_m.webp (q75, method=4)
       5. thumbnail LANCZOS 200px  → thumbs/<uuid>_t.webp (q70, method=4)
   → 返回三档文件名，客户端把 original 文件名存入 item/space 的 image_file

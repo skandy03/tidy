@@ -17,6 +17,7 @@ class SettingsProvider extends ChangeNotifier {
   static const String _keyBarcodeApiKeyRollapi = 'barcode_api_key_rollapi';
   static const String _keyBookSvcUrl = 'book_svc_url';
   static const String _keyBookSourceConfig = 'book_source_config';
+  static const String _keyDataSaverMode = 'data_saver_mode';
 
   int _expiringThresholdDays = 30;
   List<int> _expireWarningOffsets = [0, 7];
@@ -29,6 +30,7 @@ class SettingsProvider extends ChangeNotifier {
   String _barcodeApiKeyRollapi = '';
   String _bookSvcUrl = '';
   BookSourceConfig _bookSourceConfig = BookSourceConfig.defaults();
+  bool _dataSaverMode = false;
 
   int get expiringThresholdDays => _expiringThresholdDays;
   List<int> get expireWarningOffsets => _expireWarningOffsets;
@@ -41,6 +43,7 @@ class SettingsProvider extends ChangeNotifier {
   String get barcodeApiKeyRollapi => _barcodeApiKeyRollapi;
   String get bookSvcUrl => _bookSvcUrl;
   BookSourceConfig get bookSourceConfig => _bookSourceConfig;
+  bool get dataSaverMode => _dataSaverMode;
 
   String getBarcodeApiKey(String provider) {
     switch (provider) {
@@ -97,6 +100,7 @@ class SettingsProvider extends ChangeNotifier {
     _bookSvcUrl = prefs.getString(_keyBookSvcUrl) ?? '';
     _bookSourceConfig =
         BookSourceConfig.fromPrefsString(prefs.getString(_keyBookSourceConfig) ?? '');
+    _dataSaverMode = prefs.getBool(_keyDataSaverMode) ?? false;
 
     notifyListeners();
   }
@@ -127,6 +131,13 @@ class SettingsProvider extends ChangeNotifier {
     _enableExpireNotification = enabled;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyEnableExpireNotification, enabled);
+    notifyListeners();
+  }
+
+  Future<void> toggleDataSaverMode(bool enabled) async {
+    _dataSaverMode = enabled;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyDataSaverMode, enabled);
     notifyListeners();
   }
 

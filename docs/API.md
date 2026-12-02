@@ -231,19 +231,19 @@ username=admin&password=secret123
 
 ## images（图片）
 
-三档存储：`images/<uuid>.jpg` 原图、`medium/<uuid>_m.webp` 1080px 详情、`thumbs/<uuid>_t.webp` 200px 缩略图。文件名由**服务端 uuid4 生成**，客户端只存返回的文件名。
+三档存储：`images/<uuid>.webp` 原图、`medium/<uuid>_m.webp` 1080px 详情、`thumbs/<uuid>_t.webp` 200px 缩略图（**全档位统一 WebP**；历史数据仍可能是 `.jpg` 原图，读取时按 stem 兼容）。文件名由**服务端 uuid4 生成**，客户端只存返回的文件名。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | POST | `/api/images/upload` | multipart 字段 `file`，`201` |
-| GET | `/api/images/original/{filename}` | 原图（jpeg/webp 按扩展名判断） |
+| GET | `/api/images/original/{filename}` | 原图（webp/jpeg/png 按扩展名判断） |
 | GET | `/api/images/medium/{filename}` | 1080px WebP |
 | GET | `/api/images/thumb/{filename}` | 200px WebP |
 
 **POST /api/images/upload** 特殊行为：
 
 - 大小上限 **10MB**，超限 `413 图片超过 10MB`；空文件 `400`。
-- 服务端 Pillow 处理：`exif_transpose` 方向兜底（防 90° 裂图）→ 转 RGB → 原图存 JPEG q88；再以 LANCZOS 缩放生成 medium 1080px WebP q75 与 thumbs 200px WebP q70。**重编码天然剥离 EXIF/GPS 隐私**。
+- 服务端 Pillow 处理：`exif_transpose` 方向兜底（防 90° 裂图）→ 转 RGB → 原图存 WebP q88；再以 LANCZOS 缩放生成 medium 1080px WebP q75 与 thumbs 200px WebP q70。**重编码天然剥离 EXIF/GPS 隐私**。历史 `.jpg` 原图保留兼容：派生图缺失时按 stem 查找新旧后缀并从原图懒生成。
 - 无法识别的图片 → `400 无法识别的图片文件`。
 - 响应：`{"original": "<uuid>.jpg", "medium": "<uuid>_m.webp", "thumb": "<uuid>_t.webp"}`
 

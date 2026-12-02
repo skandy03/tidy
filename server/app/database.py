@@ -11,7 +11,7 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 DATA_DIR = Path(os.environ.get("TIDY_DATA_DIR", str(Path(__file__).resolve().parent.parent / "data")))
 
-IMAGES_DIR = DATA_DIR / "images"    # 原图 <uuid>.jpg
+IMAGES_DIR = DATA_DIR / "images"    # 原图 <uuid>.webp（兼容历史 .jpg）
 MEDIUM_DIR = DATA_DIR / "medium"    # 1080px webp 详情
 THUMBS_DIR = DATA_DIR / "thumbs"    # 200px webp 列表
 DB_PATH = DATA_DIR / "tidy.db"

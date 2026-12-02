@@ -248,6 +248,18 @@ class ProfileTab extends StatelessWidget {
                   );
                 },
               ),
+              Consumer<SettingsProvider>(
+                builder: (context, settingsProvider, _) {
+                  return SwitchListTile(
+                    secondary: const Icon(Icons.data_saver_on),
+                    title: const Text('省流量模式'),
+                    subtitle: const Text('详情页只加载缩略图，节省流量'),
+                    value: settingsProvider.dataSaverMode,
+                    onChanged: (value) =>
+                        settingsProvider.toggleDataSaverMode(value),
+                  );
+                },
+              ),
               ListTile(
                 leading: const Icon(Icons.import_export),
                 title: const Text('导入导出'),

@@ -64,7 +64,29 @@ def test_full_flow():
     assert max(im.size) <= 1080
 
     orig_resp = client.get(f"/api/images/original/{names['original']}", headers=h)
-    assert orig_resp.status_code == 200 and orig_resp.headers["content-type"] == "image/jpeg"
+    # 新图统一 WebP；历史数据仍可能是 JPEG，两种都接受。
+    assert orig_resp.status_code == 200
+    assert names["original"].endswith(".webp"), names["original"]
+    assert orig_resp.headers["content-type"] == "image/webp"
+
+    # --- 历史 JPEG 原图兼容：删掉派生文件后仍能懒生成并读取 ---
+    from app.database import IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR  # noqa: E402
+    legacy_stem = "legacy-jpeg-original"
+    Image.new("RGB", (300, 200), (200, 60, 60)).save(
+        IMAGES_DIR / f"{legacy_stem}.jpg", format="JPEG"
+    )
+    for derived in (
+        MEDIUM_DIR / f"{legacy_stem}_m.webp",
+        THUMBS_DIR / f"{legacy_stem}_t.webp",
+    ):
+        if derived.exists():
+            derived.unlink()
+    r = client.get(f"/api/images/medium/{legacy_stem}.jpg", headers=h)
+    assert r.status_code == 200 and r.headers["content-type"] == "image/webp", r.text
+    r = client.get(f"/api/images/thumb/{legacy_stem}.jpg", headers=h)
+    assert r.status_code == 200 and r.headers["content-type"] == "image/webp", r.text
+    r = client.get(f"/api/images/original/{legacy_stem}.jpg", headers=h)
+    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg", r.text
 
     # 无 token 读图 401
     assert client.get(f"/api/images/thumb/{names['thumb']}").status_code == 401

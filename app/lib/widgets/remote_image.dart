@@ -1,12 +1,16 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
 import '../api/images_api.dart';
+import '../providers/settings_provider.dart';
+import '../services/image_cache_repository.dart';
 
-/// 网络图片公共组件：imagePath 为服务端文件名（如 uuid.jpg）。
-/// tier: thumb（列表）/ medium（详情）/ original（大图预览）。
+/// 网络图片公共组件：imageFile 为服务端文件名。
+/// tier: thumb（列表/省流量）/ medium（详情与全屏预览）。
+/// 客户端已不再请求 original（枚举保留仅因服务端端点/旧客户端仍需）。
 class RemoteImage extends StatelessWidget {
   final String? imageFile;
   final ImageTier tier;
@@ -15,6 +19,10 @@ class RemoteImage extends StatelessWidget {
   final double? height;
   final Widget? placeholder;
   final BorderRadius? borderRadius;
+
+  /// 全屏预览等用户主动点开的场景传 false：省流量模式下仍加载 medium，保清晰度。
+  /// 默认 true：省流量开启时把 medium 降级为 thumb（200px）。
+  final bool respectDataSaver;
 
   static final ImagesApi _imagesApi = ImagesApi(ApiClient.instance);
 
@@ -27,11 +35,16 @@ class RemoteImage extends StatelessWidget {
     this.height,
     this.placeholder,
     this.borderRadius,
+    this.respectDataSaver = true,
   });
 
-  String get _url {
+  String _urlFor(bool dataSaver) {
     final file = imageFile ?? '';
-    switch (tier) {
+    // 省流量模式：medium（详情自动加载）降级为 thumb；全屏预览 respectDataSaver=false 不受影响。
+    final effective = dataSaver && respectDataSaver && tier == ImageTier.medium
+        ? ImageTier.thumb
+        : tier;
+    switch (effective) {
       case ImageTier.thumb:
         return _imagesApi.thumbUrl(file);
       case ImageTier.medium:
@@ -53,8 +66,11 @@ class RemoteImage extends StatelessWidget {
           );
     }
 
+    // context.watch：开关切换后本组件重建，重新按当前档位取 URL。
+    final dataSaver = context.watch<SettingsProvider>().dataSaverMode;
+
     Widget image = CachedNetworkImage(
-      imageUrl: _url,
+      imageUrl: _urlFor(dataSaver),
       httpHeaders: _imagesApi.authHeaders,
       width: width,
       height: height,
@@ -89,10 +105,12 @@ class RemoteImage extends StatelessWidget {
   }
 }
 
+// 客户端已不请求原图；保留枚举仅为兼容服务端端点与旧客户端调用。
 enum ImageTier { thumb, medium, original }
 
-/// 全局图片缓存管理：LRU 上限 2000 个对象，90 天过期。
-/// 新版 flutter_cache_manager：Config 为抽象类，通过 super 构造参数配置。
+/// 全局图片缓存管理：字节容量上限 100MB（LRU）+ 30 天未访问过期，双触发。
+/// maxNrOfCacheObjects 设为极大值以禁用库原生的「对象数」淘汰，改由
+/// ByteCapacityCacheRepository 按 length（字节）淘汰；_key 保持不变以兼容旧缓存元数据。
 class AppImageCacheManager extends CacheManager {
   static const _key = 'tidyImageCache';
   static AppImageCacheManager? _instance;
@@ -107,8 +125,12 @@ class AppImageCacheManager extends CacheManager {
       : super(
           Config(
             _key,
-            stalePeriod: const Duration(days: 90),
-            maxNrOfCacheObjects: 2000,
+            stalePeriod: const Duration(days: 30),
+            maxNrOfCacheObjects: 1 << 30,
+            repo: ByteCapacityCacheRepository(
+              databaseName: _key,
+              maxBytes: 100 * 1024 * 1024,
+            ),
           ),
         );
 }

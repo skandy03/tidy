@@ -375,10 +375,11 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             child: InteractiveViewer(
               child: RemoteImage(
                 imageFile: _imagePath,
-                tier: ImageTier.original,
+                tier: ImageTier.medium,
                 fit: BoxFit.contain,
                 width: MediaQuery.of(context).size.width,
                 height: MediaQuery.of(context).size.height,
+                respectDataSaver: false,
               ),
             ),
           ),

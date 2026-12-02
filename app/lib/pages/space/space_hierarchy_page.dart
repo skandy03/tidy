@@ -333,8 +333,9 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
             child: InteractiveViewer(
               child: RemoteImage(
                 imageFile: imagePath,
-                tier: ImageTier.original,
+                tier: ImageTier.medium,
                 fit: BoxFit.contain,
+                respectDataSaver: false,
               ),
             ),
           ),

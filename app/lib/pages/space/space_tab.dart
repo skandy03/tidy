@@ -1481,8 +1481,9 @@ class _SpaceTabState extends State<SpaceTab> {
             child: InteractiveViewer(
               child: RemoteImage(
                 imageFile: imagePath,
-                tier: ImageTier.original,
+                tier: ImageTier.medium,
                 fit: BoxFit.contain,
+                respectDataSaver: false,
               ),
             ),
           ),
@@ -1582,8 +1583,9 @@ class _SpaceTabState extends State<SpaceTab> {
             child: InteractiveViewer(
               child: RemoteImage(
                 imageFile: imagePath,
-                tier: ImageTier.original,
+                tier: ImageTier.medium,
                 fit: BoxFit.contain,
+                respectDataSaver: false,
               ),
             ),
           ),

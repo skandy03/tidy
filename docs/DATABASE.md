@@ -22,7 +22,7 @@
 ├── tidy.db-wal / .db-shm   # WAL 伴生文件（运行时存在）
 ├── tidy.db.pre-vN-<时间戳>.bak   # 迁移前自动备份（保留最近 3 份）
 ├── .secret_key             # JWT 签名密钥（容器首启生成，chmod 600）
-├── images/                 # 原图 <uuid>.jpg（客户端压缩后上传，服务端再转存 JPEG q88）
+├── images/                 # 原图 <uuid>.webp（客户端压缩后上传，服务端转存 WebP q88；历史 .jpg 保留兼容）
 ├── medium/                 # 1080px WebP q75 详情图 <uuid>_m.webp
 └── thumbs/                 # 200px WebP q70 缩略图 <uuid>_t.webp
 ```
@@ -181,6 +181,6 @@
 ## 与 NestBack 客户端 schema 的差异
 
 - 主键保持 TEXT uuid（客户端生成，服务端沿用），`POST /api/items` 允许客户端自带 id。
-- `imagePath` → `image_file`（存服务端文件名，原图 `<uuid>.jpg`）。
+- `imagePath` → `image_file`（存服务端文件名，原图 `<uuid>.webp`；历史 `<uuid>.jpg` 仍可读取）。
 - 分类/标签/属性由 NestBack v17 的语义延续：全局共享、name 唯一，不再按 house 隔离。
 - 新增 `users` 表与各业务表 `owner_id` 预留列。

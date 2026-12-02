@@ -1290,6 +1290,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
                             width: 36,
                             height: 50,
                             fit: BoxFit.cover,
+                            cacheManager: AppImageCacheManager.instance,
                             placeholder: (_, __) => const Icon(Icons.book),
                             errorWidget: (_, __, ___) => const Icon(Icons.book),
                           )
