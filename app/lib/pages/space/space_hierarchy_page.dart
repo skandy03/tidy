@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/models.dart';
-import '../../widgets/remote_image.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/house_provider.dart';
+import '../../widgets/space_avatar.dart';
+import '../../widgets/photo_preview.dart';
 import '../../widgets/error_state_view.dart';
 
 class SpaceHierarchyPage extends StatefulWidget {
@@ -103,7 +104,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
           color: Theme.of(context).cardColor,
           child: Row(
             children: [
-              Icon(_getSpaceIcon(space.icon, space.type), size: 20),
+              Icon(spaceIcon(space.icon, space.type), size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -228,53 +229,6 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
     await spaceProvider.moveSpace(draggedSpace.id, targetSpace.id);
   }
 
-  IconData _getSpaceIcon(String? iconName, String type) {
-    if (iconName != null) {
-      switch (iconName) {
-        case '文件夹':
-          return Icons.folder;
-        case '房间':
-          return Icons.meeting_room;
-        case '容器':
-          return Icons.inventory_2;
-        case '箱子':
-          return Icons.luggage;
-        case '书架':
-          return Icons.book;
-        case '抽屉':
-          return Icons.view_agenda;
-        case '柜子':
-          return Icons.store;
-        case '盒子':
-          return Icons.inbox;
-        case '沙发':
-          return Icons.weekend;
-        case '床':
-          return Icons.bed;
-        case '餐具':
-          return Icons.restaurant;
-        case '马桶':
-          return Icons.wc;
-      }
-    }
-    switch (type) {
-      case 'room':
-        return Icons.meeting_room;
-      case 'container':
-        return Icons.inventory_2;
-      case 'sub_container':
-        return Icons.luggage;
-      case 'pending':
-        return Icons.pending;
-      case 'trash':
-        return Icons.delete;
-      case 'recycle':
-        return Icons.delete_outline;
-      default:
-        return Icons.folder;
-    }
-  }
-
   String _getSpaceTypeLabel(String type) {
     switch (type) {
       case 'room':
@@ -295,52 +249,13 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
   }
 
   Widget _buildSpaceAvatar(BuildContext context, Space space) {
-    if (space.imagePath != null && space.imagePath!.isNotEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: () => _showSpaceImagePreview(context, space.imagePath!),
-          child: RemoteImage(
-            imageFile: space.imagePath,
-            tier: ImageTier.thumb,
-            width: 32,
-            height: 32,
-            fit: BoxFit.cover,
-          ),
-        ),
-      );
-    }
-    return CircleAvatar(
-      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-      radius: 16,
-      child: Icon(
-        _getSpaceIcon(space.icon, space.type),
-        color: Theme.of(context).colorScheme.onPrimaryContainer,
-        size: 20,
-      ),
-    );
-  }
-
-  void _showSpaceImagePreview(BuildContext context, String imagePath) {
-    showDialog(
-      context: context,
-      builder: (context) => GestureDetector(
-        onTap: () => Navigator.pop(context),
-        child: Dialog(
-          backgroundColor: Colors.black,
-          insetPadding: EdgeInsets.zero,
-          child: Center(
-            child: InteractiveViewer(
-              child: RemoteImage(
-                imageFile: imagePath,
-                tier: ImageTier.medium,
-                fit: BoxFit.contain,
-                respectDataSaver: false,
-              ),
-            ),
-          ),
-        ),
-      ),
+    final hasImage = space.imagePath != null && space.imagePath!.isNotEmpty;
+    return SpaceAvatar(
+      imagePath: space.imagePath,
+      icon: space.icon,
+      type: space.type,
+      size: 32,
+      onTap: hasImage ? () => showPhotoPreview(context, space.imagePath!) : null,
     );
   }
 

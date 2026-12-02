@@ -18,6 +18,7 @@ class SettingsProvider extends ChangeNotifier {
   static const String _keyBookSvcUrl = 'book_svc_url';
   static const String _keyBookSourceConfig = 'book_source_config';
   static const String _keyDataSaverMode = 'data_saver_mode';
+  static const String _keyListViewMode = 'list_view_mode';
 
   int _expiringThresholdDays = 30;
   List<int> _expireWarningOffsets = [0, 7];
@@ -31,6 +32,7 @@ class SettingsProvider extends ChangeNotifier {
   String _bookSvcUrl = '';
   BookSourceConfig _bookSourceConfig = BookSourceConfig.defaults();
   bool _dataSaverMode = false;
+  String _listViewMode = 'list'; // 'list' | 'grid'
 
   int get expiringThresholdDays => _expiringThresholdDays;
   List<int> get expireWarningOffsets => _expireWarningOffsets;
@@ -44,6 +46,8 @@ class SettingsProvider extends ChangeNotifier {
   String get bookSvcUrl => _bookSvcUrl;
   BookSourceConfig get bookSourceConfig => _bookSourceConfig;
   bool get dataSaverMode => _dataSaverMode;
+  String get listViewMode => _listViewMode;
+  bool get isGridView => _listViewMode == 'grid';
 
   String getBarcodeApiKey(String provider) {
     switch (provider) {
@@ -101,6 +105,8 @@ class SettingsProvider extends ChangeNotifier {
     _bookSourceConfig =
         BookSourceConfig.fromPrefsString(prefs.getString(_keyBookSourceConfig) ?? '');
     _dataSaverMode = prefs.getBool(_keyDataSaverMode) ?? false;
+    final savedViewMode = prefs.getString(_keyListViewMode);
+    _listViewMode = savedViewMode == 'grid' ? 'grid' : 'list';
 
     notifyListeners();
   }
@@ -138,6 +144,13 @@ class SettingsProvider extends ChangeNotifier {
     _dataSaverMode = enabled;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyDataSaverMode, enabled);
+    notifyListeners();
+  }
+
+  Future<void> setListViewMode(String mode) async {
+    _listViewMode = mode == 'grid' ? 'grid' : 'list';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyListViewMode, _listViewMode);
     notifyListeners();
   }
 

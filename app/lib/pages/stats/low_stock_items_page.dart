@@ -7,8 +7,8 @@ import '../../providers/space_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../models/models.dart';
 import '../../widgets/space_target_selector.dart';
-import '../../widgets/remote_image.dart';
-import '../../widgets/category_icon.dart';
+import '../../widgets/item_thumbnail.dart';
+import '../../widgets/photo_preview.dart';
 import '../../widgets/error_state_view.dart';
 
 class LowStockItemsPage extends StatefulWidget {
@@ -558,83 +558,12 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
   }
 
   Widget _buildItemImage(BuildContext context, dynamic item) {
-    if (item.imagePath != null && item.imagePath!.isNotEmpty) {
-      return GestureDetector(
-        onTap: () => _showImagePreview(context, item.imagePath!),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: RemoteImage(
-            imageFile: item.imagePath,
-            tier: ImageTier.thumb,
-            width: 40,
-            height: 40,
-            fit: BoxFit.cover,
-          ),
-        ),
-      );
-    }
-    return _buildItemIcon(item.category);
-  }
-
-  void _showImagePreview(BuildContext context, String imagePath) {
-    showDialog(
-      context: context,
-      barrierColor: Colors.black,
-      builder: (context) => GestureDetector(
-        onTap: () => Navigator.pop(context),
-        child: Container(
-          width: double.infinity,
-          height: double.infinity,
-          color: Colors.black,
-          child: Center(
-            child: InteractiveViewer(
-              child: RemoteImage(
-                imageFile: imagePath,
-                tier: ImageTier.medium,
-                fit: BoxFit.contain,
-                respectDataSaver: false,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildItemIcon(String? category) {
-    final icons = {
-      '食品': Icons.local_dining,
-      '药品': Icons.medication,
-      '日用品': Icons.cleaning_services,
-      '数码': Icons.devices,
-      '美妆': Icons.spa,
-      '书籍': Icons.menu_book,
-      '衣物鞋包': Icons.checkroom,
-      '玩具文具': Icons.toys,
-      '家居工具': Icons.handyman,
-      '户外出行': Icons.hiking,
-      '证件票据': Icons.receipt_long,
-    };
-    final colors = {
-      '食品': Colors.amber,
-      '药品': Colors.green,
-      '日用品': Colors.blue,
-      '数码': Colors.purple,
-      '美妆': Colors.pink,
-      '书籍': Colors.teal,
-      '衣物鞋包': Colors.indigo,
-      '玩具文具': Colors.orange,
-      '家居工具': Colors.brown,
-      '户外出行': Colors.cyan,
-      '证件票据': Colors.deepOrange,
-    };
-
-    final iconData = icons[category] ?? Icons.category;
-    final iconColor = colors[category] ?? Colors.grey;
-
-    return CircleAvatar(
-      backgroundColor: iconColor.withOpacity(0.15),
-      child: CategoryIcon(category: category, fallback: iconData, color: iconColor),
+    final hasImage = item.imagePath != null && item.imagePath!.isNotEmpty;
+    return ItemThumbnail(
+      imagePath: item.imagePath,
+      category: item.category,
+      fallback: Icons.category,
+      onTap: hasImage ? () => showPhotoPreview(context, item.imagePath!) : null,
     );
   }
 }

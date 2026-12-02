@@ -19,7 +19,9 @@ import 'expired_items_page.dart';
 import 'restock_page.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/remote_image.dart';
-import '../../widgets/category_icon.dart';
+import '../../widgets/item_thumbnail.dart';
+import '../../widgets/photo_preview.dart';
+import '../../widgets/list_layout_toggle.dart';
 import '../../widgets/error_state_view.dart';
 
 class HomeTab extends StatefulWidget {
@@ -241,6 +243,7 @@ class _HomeTabState extends State<HomeTab> {
             children: [
               _buildModeButton(context, itemProvider),
               _buildSortButton(context, itemProvider),
+              const ListLayoutToggle(),
             ],
           ),
         ],
@@ -709,36 +712,238 @@ class _HomeTabState extends State<HomeTab> {
 
   Widget _buildItemList(BuildContext context, ItemProvider itemProvider, SpaceProvider spaceProvider) {
     final items = itemProvider.items;
+    if (items.isEmpty) return _buildEmptyState();
+
+    if (context.watch<SettingsProvider>().isGridView) {
+      return GridView.builder(
+        padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16, top: 4),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: 0.85,
+        ),
+        itemCount: items.length,
+        itemBuilder: (context, index) =>
+            _buildGridItemCard(context, items[index], itemProvider, spaceProvider),
+      );
+    }
 
     return ListView.builder(
       padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16, top: 4),
-      itemCount: items.isEmpty ? 1 : items.length,
-      itemBuilder: (context, index) {
-        if (items.isEmpty) {
-          return Container(
-            padding: const EdgeInsets.symmetric(vertical: 48),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.inventory_2_outlined,
-                    size: 64, color: Colors.grey[400]),
-                const SizedBox(height: 16),
-                Text(
-                  '暂无物品',
-                  style: TextStyle(color: Colors.grey[600], fontSize: 16),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '点击录入"+"添加物品\n支持滑动和长按操作',
-                  style: TextStyle(color: Colors.grey[400], fontSize: 14),
-                ),
-              ],
-            ),
+      itemCount: items.length,
+      itemBuilder: (context, index) =>
+          _buildItemCard(context, items[index], itemProvider, spaceProvider),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 48),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.inventory_2_outlined, size: 64, color: Colors.grey[400]),
+          const SizedBox(height: 16),
+          Text(
+            '暂无物品',
+            style: TextStyle(color: Colors.grey[600], fontSize: 16),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '点击录入"+"添加物品\n支持滑动和长按操作',
+            style: TextStyle(color: Colors.grey[400], fontSize: 14),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGridItemCard(BuildContext context, dynamic item,
+      ItemProvider itemProvider, SpaceProvider spaceProvider) {
+    final space = spaceProvider.spaces.firstWhere(
+      (s) => s.id == item.spaceId,
+      orElse: () => Space(
+        id: '', houseId: item.houseId, name: '未知位置', type: 'room',
+        createdAt: DateTime.now(), updatedAt: DateTime.now(),
+      ),
+    );
+    final spacePath = _getSpacePath(space, spaceProvider);
+    final isExpired = item.expireDate != null && item.expireDate!.isBefore(DateTime.now());
+    final isSelected = _selectedItemIds.contains(item.id);
+    final itemDisplayMode = _getItemDisplayMode(item);
+
+    if (itemDisplayMode == 'price') {
+      final totalPrice = (item.price ?? 0) * item.quantity;
+      return FutureBuilder<Map<String, dynamic>>(
+        future: _getPriceItemCardData(item, context.read<AttributeProvider>(), itemProvider),
+        builder: (context, snapshot) {
+          final data = snapshot.data ?? {};
+          final hasPurchaseDate = data['hasPurchaseDate'] == true;
+          final hasUsageCount = data['hasUsageCount'] == true;
+          final daysOwned = data['daysOwned'] as int? ?? 0;
+          final usageCount = data['usageCount'] as int? ?? 0;
+          final lines = <String>[];
+          if (hasPurchaseDate) {
+            final dailyCost = daysOwned > 0 ? totalPrice / daysOwned : totalPrice;
+            lines.add('¥${dailyCost.toStringAsFixed(2)} × $daysOwned天');
+          }
+          if (hasUsageCount) {
+            final costPerUse = usageCount > 0 ? totalPrice / usageCount : totalPrice;
+            lines.add('¥${costPerUse.toStringAsFixed(2)} × $usageCount次');
+          }
+          if (lines.isEmpty) {
+            lines.add('¥${item.price?.toStringAsFixed(2) ?? "0.00"} × ${item.quantity}件');
+          }
+          final priceText =
+              '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}';
+          return _buildGridItemCardBody(
+            context, item, spacePath, isSelected, lines, priceText, isExpired,
+            itemProvider, spaceProvider,
           );
-        }
-        final item = items[index];
-        return _buildItemCard(context, item, itemProvider, spaceProvider);
-      },
+        },
+      );
+    }
+
+    return _buildGridItemCardBody(
+      context, item, spacePath, isSelected, <String>[], null, isExpired,
+      itemProvider, spaceProvider,
+    );
+  }
+
+  Widget _buildGridItemCardBody(
+    BuildContext context,
+    dynamic item,
+    String spacePath,
+    bool isSelected,
+    List<String> subtitleLines,
+    String? priceText,
+    bool isExpired,
+    ItemProvider itemProvider,
+    SpaceProvider spaceProvider,
+  ) {
+    final hasImage = item.imagePath != null && item.imagePath!.isNotEmpty;
+    final theme = Theme.of(context);
+    final card = Card(
+      margin: EdgeInsets.zero,
+      color: isSelected ? theme.colorScheme.primaryContainer : null,
+      child: Stack(
+        children: [
+          InkWell(
+            onTap: () async {
+              if (_isSelectionMode) {
+                _toggleItemSelection(item.id);
+                return;
+              }
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => ItemDetailPage(item: item)),
+              );
+              if (mounted) {
+                final houseProvider = context.read<HouseProvider>();
+                final currentHouse = houseProvider.currentHouse;
+                if (currentHouse != null) {
+                  await context.read<ItemProvider>().loadItems(currentHouse.id);
+                }
+              }
+            },
+            onLongPress: _isSelectionMode
+                ? null
+                : () {
+                    _toggleSelectionMode();
+                    _toggleItemSelection(item.id);
+                  },
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    height: 112,
+                    child: Center(
+                      child: ItemThumbnail(
+                        imagePath: item.imagePath,
+                        category: item.category,
+                        size: 96,
+                        tier: ImageTier.medium,
+                        radius: 12,
+                        onTap: (_isSelectionMode || !hasImage)
+                            ? null
+                            : () => showPhotoPreview(context, item.imagePath!),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '$spacePath  ×${item.quantity}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                  if (priceText == null) ...[
+                    const SizedBox(height: 4),
+                    _buildPropertyValue(context, item),
+                  ],
+                  ...subtitleLines.map(
+                    (line) => Text(
+                      line,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                    ),
+                  ),
+                  if (priceText != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      priceText,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          if (_isSelectionMode)
+            Positioned(
+              right: 8,
+              top: 8,
+              child: IgnorePointer(
+                child: CircleAvatar(
+                  radius: 12,
+                  backgroundColor:
+                      isSelected ? theme.colorScheme.primary : Colors.transparent,
+                  child: Icon(
+                    isSelected ? Icons.check : Icons.circle_outlined,
+                    size: 16,
+                    color: isSelected ? Colors.white : Colors.grey,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    if (_isSelectionMode) return card;
+    return Slidable(
+      key: ValueKey(item.id),
+      startActionPane:
+          _buildLeftSlideActions(context, item, itemProvider, spaceProvider, isExpired),
+      endActionPane:
+          _buildRightSlideActions(context, item, itemProvider, spaceProvider, isExpired),
+      child: card,
     );
   }
 
@@ -1325,87 +1530,11 @@ class _HomeTabState extends State<HomeTab> {
   }
 
   Widget _buildItemImage(BuildContext context, dynamic item) {
-    if (item.imagePath != null && item.imagePath!.isNotEmpty) {
-      return GestureDetector(
-        onTap: () => _showImagePreview(context, item.imagePath!),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: RemoteImage(
-            imageFile: item.imagePath,
-            tier: ImageTier.thumb,
-            width: 40,
-            height: 40,
-            fit: BoxFit.cover,
-          ),
-        ),
-      );
-    }
-    return _buildItemIcon(context, item.category);
-  }
-
-  void _showImagePreview(BuildContext context, String imagePath) {
-    showDialog(
-      context: context,
-      barrierColor: Colors.black,
-      builder: (context) => GestureDetector(
-        onTap: () => Navigator.pop(context),
-        child: Container(
-          width: double.infinity,
-          height: double.infinity,
-          color: Colors.black,
-          child: Center(
-            child: InteractiveViewer(
-              child: RemoteImage(
-                imageFile: imagePath,
-                tier: ImageTier.medium,
-                fit: BoxFit.contain,
-                respectDataSaver: false,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildItemIcon(BuildContext context, String? category) {
-    final icons = {
-      '食品': Icons.local_dining,
-      '药品': Icons.medication,
-      '日用品': Icons.cleaning_services,
-      '数码': Icons.devices,
-      '美妆': Icons.spa,
-      '书籍': Icons.menu_book,
-      '衣物鞋包': Icons.checkroom,
-      '玩具文具': Icons.toys,
-      '家居工具': Icons.handyman,
-      '户外出行': Icons.hiking,
-      '证件票据': Icons.receipt_long,
-    };
-
-    final iconData = icons[category] ?? Icons.inventory_2;
-    final colors = {
-      '食品': Colors.amber,
-      '药品': Colors.green,
-      '日用品': Colors.blue,
-      '数码': Colors.purple,
-      '美妆': Colors.pink,
-      '书籍': Colors.teal,
-      '衣物鞋包': Colors.indigo,
-      '玩具文具': Colors.orange,
-      '家居工具': Colors.brown,
-      '户外出行': Colors.cyan,
-      '证件票据': Colors.deepOrange,
-    };
-    final iconColor = colors[category] ?? Colors.grey;
-
-    return CircleAvatar(
-      backgroundColor: iconColor.withOpacity(0.15),
-      child: CategoryIcon(
-        category: category,
-        fallback: iconData,
-        color: iconColor,
-      ),
+    final hasImage = item.imagePath != null && item.imagePath!.isNotEmpty;
+    return ItemThumbnail(
+      imagePath: item.imagePath,
+      category: item.category,
+      onTap: hasImage ? () => showPhotoPreview(context, item.imagePath!) : null,
     );
   }
 

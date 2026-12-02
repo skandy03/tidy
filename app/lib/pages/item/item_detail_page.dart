@@ -17,6 +17,7 @@ import '../../providers/house_provider.dart';
 import '../../providers/tag_provider.dart';
 import '../profile/category_edit_page.dart';
 import '../../widgets/remote_image.dart';
+import '../../widgets/photo_preview.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/error_state_view.dart';
 
@@ -362,30 +363,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   }
 
   void _showImagePreview() {
-    showDialog(
-      context: context,
-      barrierColor: Colors.black,
-      builder: (context) => GestureDetector(
-        onTap: () => Navigator.pop(context),
-        child: Container(
-          width: double.infinity,
-          height: double.infinity,
-          color: Colors.black,
-          child: Center(
-            child: InteractiveViewer(
-              child: RemoteImage(
-                imageFile: _imagePath,
-                tier: ImageTier.medium,
-                fit: BoxFit.contain,
-                width: MediaQuery.of(context).size.width,
-                height: MediaQuery.of(context).size.height,
-                respectDataSaver: false,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+    if (_imagePath == null || _imagePath!.isEmpty) return;
+    showPhotoPreview(context, _imagePath!);
   }
 
   Widget _buildNameField() {

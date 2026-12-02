@@ -202,7 +202,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                       borderRadius: BorderRadius.circular(8),
                       child: RemoteImage(
                         imageFile: _imagePath,
-                        tier: ImageTier.medium,
+                        tier: ImageTier.thumb,
                         width: 60,
                         height: 60,
                       ),

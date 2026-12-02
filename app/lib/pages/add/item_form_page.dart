@@ -1450,7 +1450,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
                       borderRadius: BorderRadius.circular(12),
                       child: RemoteImage(
                         imageFile: _imagePath,
-                        tier: ImageTier.medium,
+                        tier: ImageTier.thumb,
                         width: 100,
                         height: 100,
                       ),

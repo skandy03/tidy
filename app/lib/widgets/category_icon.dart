@@ -1,5 +1,41 @@
 import 'package:flutter/material.dart';
 
+/// 各列表页共用的分类图标/配色；fallback 默认 inventory_2，
+/// 低库存/待估价等页面可自行传入 Icons.category 覆盖。
+IconData categoryIconData(String? category) {
+  const icons = <String, IconData>{
+    '食品': Icons.local_dining,
+    '药品': Icons.medication,
+    '日用品': Icons.cleaning_services,
+    '数码': Icons.devices,
+    '美妆': Icons.spa,
+    '书籍': Icons.menu_book,
+    '衣物鞋包': Icons.checkroom,
+    '玩具文具': Icons.toys,
+    '家居工具': Icons.handyman,
+    '户外出行': Icons.hiking,
+    '证件票据': Icons.receipt_long,
+  };
+  return icons[category] ?? Icons.inventory_2;
+}
+
+Color categoryColor(String? category) {
+  const colors = <String, Color>{
+    '食品': Colors.amber,
+    '药品': Colors.green,
+    '日用品': Colors.blue,
+    '数码': Colors.purple,
+    '美妆': Colors.pink,
+    '书籍': Colors.teal,
+    '衣物鞋包': Colors.indigo,
+    '玩具文具': Colors.orange,
+    '家居工具': Colors.brown,
+    '户外出行': Colors.cyan,
+    '证件票据': Colors.deepOrange,
+  };
+  return colors[category] ?? Colors.grey;
+}
+
 /// 分类图标公共组件。
 ///
 /// 部分分类用「主体 + 右下角标」组合渲染（预览 A2 规格）：

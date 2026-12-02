@@ -24,6 +24,10 @@ class SpaceProvider extends ChangeNotifier {
   int _sortSpaces(Space a, Space b) {
     // 如果两个都有 position，按 position 排序
     if (a.position != null && b.position != null) {
+      final pa = int.tryParse(a.position!);
+      final pb = int.tryParse(b.position!);
+      if (pa != null && pb != null) return pa.compareTo(pb);
+      // 脏数据（非数值 position）退回字符串比较，保持 comparator 一致性
       return a.position!.compareTo(b.position!);
     }
     // 如果只有一个有 position，有 position 的排前面

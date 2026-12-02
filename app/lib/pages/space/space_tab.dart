@@ -9,14 +9,28 @@ import '../../providers/house_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/attribute_provider.dart';
+import '../../providers/settings_provider.dart';
 import 'space_hierarchy_page.dart';
 import 'space_edit_page.dart';
 import '../item/item_detail_page.dart';
 import '../home/restock_page.dart';
-import '../../main.dart';
 import '../../widgets/space_target_selector.dart';
-import '../../widgets/category_icon.dart';
+import '../../widgets/item_thumbnail.dart';
+import '../../widgets/space_avatar.dart';
+import '../../widgets/photo_preview.dart';
+import '../../widgets/list_layout_toggle.dart';
 import '../../widgets/error_state_view.dart';
+
+/// 网格拖拽载荷；spaceId 用于提交前重新校验 index，避免重建后错位。
+class _GridDragPayload {
+  final String spaceId;
+  final int oldIndex;
+  const _GridDragPayload(this.spaceId, this.oldIndex);
+}
+
+/// Flutter ReorderableList 给的是「删除前槽位」，reorderSpaces 要的是「删除后插入位置」。
+int _normalizedInsertIndex(int oldIndex, int slot) =>
+    slot > oldIndex ? slot - 1 : slot;
 
 class SpaceTab extends StatefulWidget {
   const SpaceTab({super.key});
@@ -29,6 +43,10 @@ class _SpaceTabState extends State<SpaceTab> {
   bool _isSelectionMode = false;
   final Set<String> _selectedItemIds = {};
   String _displayMode = 'default'; // default, expire, price
+
+  // 网格拖拽排序状态
+  int? _hoveredGridIndex;
+  bool _isGridDragging = false;
 
   void _toggleSelectionMode() {
     setState(() {
@@ -333,8 +351,8 @@ class _SpaceTabState extends State<SpaceTab> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer3<HouseProvider, SpaceProvider, ItemProvider>(
-      builder: (context, houseProvider, spaceProvider, itemProvider, _) {
+    return Consumer4<HouseProvider, SpaceProvider, ItemProvider, SettingsProvider>(
+      builder: (context, houseProvider, spaceProvider, itemProvider, settingsProvider, _) {
         final currentHouse = houseProvider.currentHouse;
 
         if (currentHouse == null) {
@@ -418,6 +436,7 @@ class _SpaceTabState extends State<SpaceTab> {
                         : null,
                     actions: [
                       _buildModeButton(context),
+                      const ListLayoutToggle(),
                       IconButton(
                         icon: const Icon(Icons.list),
                         onPressed: () => _showSpaceHierarchy(context, spaceProvider, currentHouse.id),
@@ -429,8 +448,8 @@ class _SpaceTabState extends State<SpaceTab> {
               children: [
                 _buildBreadcrumb(context, breadcrumb, currentHouse.name),
                 Expanded(
-                  child: _buildSpaceList(
-                      context, spaceProvider, currentHouse.id, allItems),
+                  child: _buildSpaceList(context, spaceProvider, currentHouse.id,
+                      allItems, settingsProvider.isGridView),
                 ),
               ],
             ),
@@ -512,103 +531,103 @@ class _SpaceTabState extends State<SpaceTab> {
   }
 
   Widget _buildSpaceList(BuildContext context, SpaceProvider spaceProvider,
-      String houseId, List<Item> allItems) {
+      String houseId, List<Item> allItems, bool isGrid) {
     final currentSpaces = spaceProvider.currentSpaces;
     final pendingSpace = spaceProvider.getPendingSpace(houseId);
     final recycleBinSpace = spaceProvider.getRecycleBinSpace(houseId);
     final currentSpace = spaceProvider.currentSpace;
+    final currentSpaceItems = currentSpace != null
+        ? spaceProvider.getItemsInSpace(allItems, currentSpace.id)
+        : <Item>[];
+    final hasItems = currentSpaceItems.isNotEmpty;
 
     final List<Widget> topItems = [];
 
-    // 先添加特殊空间卡片（顶层，固定位置）
-    if (spaceProvider.currentSpace == null && pendingSpace != null) {
+    // 特殊空间卡片（顶层，固定位置，不参与排序）
+    if (currentSpace == null && pendingSpace != null) {
       final pendingDirectCount = spaceProvider.getItemsInSpace(allItems, pendingSpace.id).length;
       final pendingChildCount = spaceProvider.getChildSpaces(pendingSpace.id).length;
       final pendingTotalCount = pendingDirectCount + _getChildItemsCount(spaceProvider, allItems, pendingSpace.id);
       topItems.add(_buildSpecialSpaceCard(
-        context,
-        pendingSpace,
-        Icons.pending_actions,
-        '待整理',
-        Colors.orange,
-        pendingDirectCount,
-        pendingChildCount,
-        pendingTotalCount,
+        context, pendingSpace, Icons.pending_actions, '待整理', Colors.orange,
+        pendingDirectCount, pendingChildCount, pendingTotalCount,
       ));
     }
-
-    if (spaceProvider.currentSpace == null && recycleBinSpace != null) {
+    if (currentSpace == null && recycleBinSpace != null) {
       final recycleDirectCount = spaceProvider.getItemsInSpace(allItems, recycleBinSpace.id).length;
       final recycleChildCount = spaceProvider.getChildSpaces(recycleBinSpace.id).length;
       final recycleTotalCount = recycleDirectCount + _getChildItemsCount(spaceProvider, allItems, recycleBinSpace.id);
       topItems.add(_buildSpecialSpaceCard(
-        context,
-        recycleBinSpace,
-        Icons.delete_outline,
-        '回收站',
-        Colors.red,
-        recycleDirectCount,
-        recycleChildCount,
-        recycleTotalCount,
+        context, recycleBinSpace, Icons.delete_outline, '回收站', Colors.red,
+        recycleDirectCount, recycleChildCount, recycleTotalCount,
       ));
     }
 
-    // 添加物品卡片（当前空间中的物品）
-    final List<Widget> itemCards = [];
-    if (currentSpace != null) {
-      final currentSpaceItems = spaceProvider.getItemsInSpace(allItems, currentSpace.id);
-      if (currentSpaceItems.isNotEmpty) {
-        itemCards.add(
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(
-              '物品 (${currentSpaceItems.length})',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-        );
-        itemCards.addAll(currentSpaceItems.map((item) => _buildItemCard(context, item, currentSpace.type)));
-      }
-    }
-
-    // 如果没有子空间，显示简单列表
     if (currentSpaces.isEmpty) {
-      final allItems = topItems + itemCards;
-      if (allItems.isEmpty) {
-        return Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.folder_open, size: 64, color: Colors.grey[400]),
-              const SizedBox(height: 16),
-              Text(
-                '暂无空间',
-                style: TextStyle(color: Colors.grey[600], fontSize: 16),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '点击右下角"+"添加空间',
-                style: TextStyle(color: Colors.grey[400], fontSize: 14),
-              ),
-            ],
-          ),
+      if (topItems.isEmpty && !hasItems) return _buildSpaceEmptyState(context);
+      if (isGrid) {
+        return CustomScrollView(
+          slivers: [
+            if (topItems.isNotEmpty)
+              SliverList(delegate: SliverChildListDelegate(topItems)),
+            if (hasItems) _buildItemsTitleSliver(context, currentSpaceItems.length),
+            if (hasItems) _buildItemGridSliver(context, currentSpaceItems, currentSpace!.type),
+          ],
         );
       }
       return ListView(
         padding: const EdgeInsets.all(16),
-        children: allItems,
+        children: [
+          ...topItems,
+          if (hasItems) _buildItemsTitle(context, currentSpaceItems.length),
+          if (hasItems)
+            ...currentSpaceItems.map((item) => _buildItemCard(context, item, currentSpace!.type)),
+        ],
       );
     }
 
-    // 有子空间时，使用 ReorderableListView 支持拖拽排序
+    if (isGrid) {
+      return CustomScrollView(
+        slivers: [
+          if (topItems.isNotEmpty)
+            SliverList(delegate: SliverChildListDelegate(topItems)),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: SliverGrid(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 1.0,
+              ),
+              delegate: SliverChildBuilderDelegate(
+                (context, index) => _buildGridSpaceCard(
+                    context, currentSpaces[index], spaceProvider, houseId, index),
+                childCount: currentSpaces.length,
+              ),
+            ),
+          ),
+          if (hasItems) _buildItemsTitleSliver(context, currentSpaceItems.length),
+          if (hasItems) _buildItemGridSliver(context, currentSpaceItems, currentSpace!.type),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 16, bottom: 80),
+              child: Text(
+                '拖住卡片右上角手柄调整空间顺序\n滑动空间卡片可编辑删除',
+                style: TextStyle(color: Colors.grey[400], fontSize: 12),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    // 列表模式：保留原 ReorderableList，并修正 onReorder 的槽位换算
     return CustomScrollView(
       slivers: [
-        // 特殊空间卡片（固定位置，不可拖拽）
         if (topItems.isNotEmpty)
-          SliverList(
-            delegate: SliverChildListDelegate(topItems),
-          ),
-        // 可拖拽排序的子空间卡片
+          SliverList(delegate: SliverChildListDelegate(topItems)),
         SliverReorderableList(
           itemBuilder: (context, index) {
             final space = currentSpaces[index];
@@ -616,11 +635,7 @@ class _SpaceTabState extends State<SpaceTab> {
               key: ValueKey(space.id),
               index: index,
               child: _buildReorderableSpaceCard(
-                context,
-                space,
-                spaceProvider,
-                houseId,
-              ),
+                  context, space, spaceProvider, houseId),
             );
           },
           itemCount: currentSpaces.length,
@@ -629,16 +644,18 @@ class _SpaceTabState extends State<SpaceTab> {
               houseId,
               currentSpace?.id,
               oldIndex,
-              newIndex,
+              _normalizedInsertIndex(oldIndex, newIndex),
             );
           },
         ),
-        // 物品卡片（固定位置，不可拖拽）
-        if (itemCards.isNotEmpty)
+        if (hasItems)
           SliverList(
-            delegate: SliverChildListDelegate(itemCards),
+            delegate: SliverChildListDelegate([
+              _buildItemsTitle(context, currentSpaceItems.length),
+              ...currentSpaceItems.map((item) =>
+                  _buildItemCard(context, item, currentSpace!.type)),
+            ]),
           ),
-        // 底部提示
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.only(top: 16, bottom: 80),
@@ -650,6 +667,415 @@ class _SpaceTabState extends State<SpaceTab> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildSpaceEmptyState(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.folder_open, size: 64, color: Colors.grey[400]),
+          const SizedBox(height: 16),
+          Text('暂无空间', style: TextStyle(color: Colors.grey[600], fontSize: 16)),
+          const SizedBox(height: 8),
+          Text('点击右下角"+"添加空间',
+              style: TextStyle(color: Colors.grey[400], fontSize: 14)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildItemsTitle(BuildContext context, int count) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Text('物品 ($count)', style: Theme.of(context).textTheme.titleMedium),
+    );
+  }
+
+  Widget _buildItemsTitleSliver(BuildContext context, int count) {
+    return SliverToBoxAdapter(child: _buildItemsTitle(context, count));
+  }
+
+  SliverPadding _buildItemGridSliver(
+      BuildContext context, List<Item> items, String? spaceType) {
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      sliver: SliverGrid(
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: 0.85,
+        ),
+        delegate: SliverChildBuilderDelegate(
+          (context, index) =>
+              _buildGridItemCard(context, items[index], spaceType),
+          childCount: items.length,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGridSpaceCard(BuildContext context, dynamic space,
+      SpaceProvider spaceProvider, String houseId, int index) {
+    final allItems = context.read<ItemProvider>().allItems;
+    final childCount = spaceProvider.getChildSpaces(space.id).length;
+    final directCount = spaceProvider.getItemsInSpace(allItems, space.id).length;
+    final totalCount = directCount + _getChildItemsCount(spaceProvider, allItems, space.id);
+    final itemCountText = childCount > 0 && totalCount != directCount
+        ? '$directCount ($totalCount) 个物品'
+        : '$directCount 个物品';
+    final hasImage = space.imagePath != null && space.imagePath!.isNotEmpty;
+
+    final cell = Slidable(
+      key: ValueKey(space.id),
+      enabled: !_isGridDragging,
+      endActionPane: ActionPane(
+        motion: const ScrollMotion(),
+        extentRatio: 0.5,
+        children: [
+          SlidableAction(
+            onPressed: (ctx) => _editSpace(ctx, spaceProvider, space),
+            backgroundColor: Colors.blue,
+            foregroundColor: Colors.white,
+            icon: Icons.edit,
+            label: '编辑',
+            borderRadius: BorderRadius.circular(12),
+          ),
+          SlidableAction(
+            onPressed: (ctx) => _deleteSpace(ctx, spaceProvider, space),
+            backgroundColor: Colors.red,
+            foregroundColor: Colors.white,
+            icon: Icons.delete,
+            label: '删除',
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ],
+      ),
+      child: Card(
+        margin: EdgeInsets.zero,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: Stack(
+          children: [
+            InkWell(
+              onTap: () => _navigateToSpace(context, space),
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: SpaceAvatar(
+                        imagePath: space.imagePath,
+                        icon: space.icon,
+                        type: space.type,
+                        size: 96,
+                        tier: ImageTier.medium,
+                        onTap: hasImage
+                            ? () => showPhotoPreview(context, space.imagePath!)
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      space.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      childCount > 0
+                          ? '$childCount 个子空间 · $itemCountText'
+                          : itemCountText,
+                      maxLines: 2,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              right: 4,
+              top: 4,
+              child: _buildGridDragHandle(context, space, spaceProvider, houseId, index),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return DragTarget<_GridDragPayload>(
+      onWillAccept: (data) {
+        if (data == null || data.spaceId == space.id) return false;
+        if (_hoveredGridIndex != index) {
+          setState(() => _hoveredGridIndex = index);
+        }
+        return true;
+      },
+      onLeave: (_) {
+        if (_hoveredGridIndex == index) {
+          setState(() => _hoveredGridIndex = null);
+        }
+      },
+      onAccept: (data) => _commitGridReorder(data, index, spaceProvider, houseId),
+      builder: (context, candidate, rejected) {
+        final hovered = _hoveredGridIndex == index;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: hovered
+                ? Border.all(
+                    color: Theme.of(context).colorScheme.primary, width: 2)
+                : null,
+          ),
+          child: cell,
+        );
+      },
+    );
+  }
+
+  Widget _buildGridDragHandle(BuildContext context, dynamic space,
+      SpaceProvider spaceProvider, String houseId, int index) {
+    return LongPressDraggable<_GridDragPayload>(
+      data: _GridDragPayload(space.id, index),
+      feedback: IgnorePointer(
+        child: Transform.scale(
+          scale: 0.9,
+          child: Material(
+            elevation: 4,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              constraints: const BoxConstraints(maxWidth: 180),
+              color: Theme.of(context).cardColor,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(spaceIcon(space.icon, space.type), size: 20),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      space.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      childWhenDragging: const SizedBox(width: 32, height: 32),
+      onDragStarted: () => setState(() => _isGridDragging = true),
+      onDragEnd: (_) => setState(() {
+        _isGridDragging = false;
+        _hoveredGridIndex = null;
+      }),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {}, // 吞掉轻点，避免误触发整卡进入子空间
+        child: const Padding(
+          padding: EdgeInsets.all(4),
+          child: Icon(Icons.drag_handle, size: 24),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _commitGridReorder(_GridDragPayload payload, int cellIndex,
+      SpaceProvider spaceProvider, String houseId) async {
+    setState(() => _hoveredGridIndex = null);
+    final currentSpaces = spaceProvider.currentSpaces;
+    final oldIndex = currentSpaces.indexWhere((s) => s.id == payload.spaceId);
+    if (oldIndex < 0 || oldIndex >= currentSpaces.length) return;
+    if (cellIndex < 0 || cellIndex >= currentSpaces.length) return;
+    if (cellIndex == oldIndex) return;
+    // 网格目标格 index 即最终位置，reorderSpaces 内部是 removeAt + insert
+    await spaceProvider.reorderSpaces(
+      houseId,
+      spaceProvider.currentSpace?.id,
+      oldIndex,
+      cellIndex,
+    );
+  }
+
+  Widget _buildGridItemCard(BuildContext context, Item item, String? spaceType) {
+    final isSelected = _selectedItemIds.contains(item.id);
+    final isExpired = item.expireDate != null &&
+        item.expireDate!.isBefore(DateTime.now());
+    final isSpecialSpace = spaceType == 'recycle' || spaceType == 'trash';
+    final itemDisplayMode = _getItemDisplayMode(item);
+
+    if (itemDisplayMode == 'price') {
+      final totalPrice = (item.price ?? 0) * item.quantity;
+      final itemProvider = context.read<ItemProvider>();
+      return FutureBuilder<Map<String, dynamic>>(
+        future: _getPriceItemCardData(
+            item, context.read<AttributeProvider>(), itemProvider),
+        builder: (context, snapshot) {
+          final data = snapshot.data ?? {};
+          final hasPurchaseDate = data['hasPurchaseDate'] == true;
+          final hasUsageCount = data['hasUsageCount'] == true;
+          final daysOwned = data['daysOwned'] as int? ?? 0;
+          final usageCount = data['usageCount'] as int? ?? 0;
+          final lines = <String>[];
+          if (hasPurchaseDate) {
+            final dailyCost = daysOwned > 0 ? totalPrice / daysOwned : totalPrice;
+            lines.add('¥${dailyCost.toStringAsFixed(2)} × $daysOwned天');
+          }
+          if (hasUsageCount) {
+            final costPerUse = usageCount > 0 ? totalPrice / usageCount : totalPrice;
+            lines.add('¥${costPerUse.toStringAsFixed(2)} × $usageCount次');
+          }
+          if (lines.isEmpty) {
+            lines.add('¥${item.price?.toStringAsFixed(2) ?? "0.00"} × ${item.quantity}件');
+          }
+          final priceText =
+              '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}';
+          return _buildGridItemCardBody(context, item, isSelected, lines,
+              priceText, isExpired, isSpecialSpace, spaceType);
+        },
+      );
+    }
+
+    final categoryText = item.category ?? '未分类';
+    return _buildGridItemCardBody(context, item, isSelected, [categoryText],
+        null, isExpired, isSpecialSpace, spaceType);
+  }
+
+  Widget _buildGridItemCardBody(
+    BuildContext context,
+    Item item,
+    bool isSelected,
+    List<String> subtitleLines,
+    String? priceText,
+    bool isExpired,
+    bool isSpecialSpace,
+    String? spaceType,
+  ) {
+    final hasImage = item.imagePath != null && item.imagePath!.isNotEmpty;
+    final theme = Theme.of(context);
+    final card = Card(
+      margin: EdgeInsets.zero,
+      color: isSelected ? theme.colorScheme.primaryContainer : null,
+      child: Stack(
+        children: [
+          InkWell(
+            onTap: () async {
+              if (_isSelectionMode) {
+                _toggleItemSelection(item.id);
+                return;
+              }
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => ItemDetailPage(item: item)),
+              );
+              if (mounted) await _refreshData();
+            },
+            onLongPress: _isSelectionMode
+                ? null
+                : () {
+                    _toggleSelectionMode();
+                    _toggleItemSelection(item.id);
+                  },
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    height: 112,
+                    child: Center(
+                      child: ItemThumbnail(
+                        imagePath: item.imagePath,
+                        category: item.category,
+                        size: 96,
+                        tier: ImageTier.medium,
+                        radius: 12,
+                        onTap: (_isSelectionMode || !hasImage)
+                            ? null
+                            : () => showPhotoPreview(context, item.imagePath!),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '×${item.quantity}',
+                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                  ),
+                  if (priceText == null) ...[
+                    const SizedBox(height: 4),
+                    _buildPropertyValue(context, item),
+                  ],
+                  ...subtitleLines.map(
+                    (line) => Text(
+                      line,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                    ),
+                  ),
+                  if (priceText != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      priceText,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          if (_isSelectionMode)
+            Positioned(
+              right: 8,
+              top: 8,
+              child: IgnorePointer(
+                child: CircleAvatar(
+                  radius: 12,
+                  backgroundColor:
+                      isSelected ? theme.colorScheme.primary : Colors.transparent,
+                  child: Icon(
+                    isSelected ? Icons.check : Icons.circle_outlined,
+                    size: 16,
+                    color: isSelected ? Colors.white : Colors.grey,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    if (_isSelectionMode) return card;
+    return Slidable(
+      key: ValueKey(item.id),
+      startActionPane: isSpecialSpace
+          ? null
+          : _buildLeftSlideActions(context, item, isExpired),
+      endActionPane: isSpecialSpace
+          ? _buildSpecialSpaceItemSlideActions(context, item)
+          : _buildRightSlideActions(context, item),
+      child: card,
     );
   }
 
@@ -796,77 +1222,14 @@ class _SpaceTabState extends State<SpaceTab> {
     );
   }
 
-  IconData _getSpaceIcon(String? iconName, String type) {
-    if (iconName != null) {
-      switch (iconName) {
-        case '文件夹':
-          return Icons.folder;
-        case '房间':
-          return Icons.meeting_room;
-        case '容器':
-          return Icons.inventory_2;
-        case '箱子':
-          return Icons.luggage;
-        case '书架':
-          return Icons.book;
-        case '抽屉':
-          return Icons.view_agenda;
-        case '柜子':
-          return Icons.store;
-        case '盒子':
-          return Icons.inbox;
-        case '沙发':
-          return Icons.weekend;
-        case '床':
-          return Icons.bed;
-        case '餐具':
-          return Icons.restaurant;
-        case '马桶':
-          return Icons.wc;
-      }
-    }
-    switch (type) {
-      case 'room':
-        return Icons.meeting_room;
-      case 'container':
-        return Icons.inventory_2;
-      case 'sub_container':
-        return Icons.luggage;
-      case 'pending':
-        return Icons.pending_actions;
-      case 'trash':
-        return Icons.delete;
-      case 'recycle':
-        return Icons.delete_outline;
-      default:
-        return Icons.folder;
-    }
-  }
-
   Widget _buildSpaceAvatar(BuildContext context, dynamic space) {
-    if (space.imagePath != null && space.imagePath!.isNotEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          onTap: () => _showSpaceImagePreview(space.imagePath!),
-          child: RemoteImage(
-            imageFile: space.imagePath,
-            tier: ImageTier.thumb,
-            width: 40,
-            height: 40,
-            fit: BoxFit.cover,
-          ),
-        ),
-      );
-    }
-    return CircleAvatar(
-      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-      radius: 20,
-      child: Icon(
-        _getSpaceIcon(space.icon, space.type),
-        color: Theme.of(context).colorScheme.onPrimaryContainer,
-        size: 24,
-      ),
+    final hasImage = space.imagePath != null && space.imagePath!.isNotEmpty;
+    return SpaceAvatar(
+      imagePath: space.imagePath,
+      icon: space.icon,
+      type: space.type,
+      size: 40,
+      onTap: hasImage ? () => showPhotoPreview(context, space.imagePath!) : null,
     );
   }
 
@@ -1408,87 +1771,11 @@ class _SpaceTabState extends State<SpaceTab> {
   }
 
   Widget _buildItemImage(BuildContext context, Item item) {
-    if (item.imagePath != null && item.imagePath!.isNotEmpty) {
-      return GestureDetector(
-        onTap: () => _showImagePreview(context, item.imagePath!),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: RemoteImage(
-            imageFile: item.imagePath,
-            tier: ImageTier.thumb,
-            width: 40,
-            height: 40,
-            fit: BoxFit.cover,
-          ),
-        ),
-      );
-    }
-    return _buildItemIcon(context, item.category);
-  }
-
-  Widget _buildItemIcon(BuildContext context, String? category) {
-    final icons = {
-      '食品': Icons.local_dining,
-      '药品': Icons.medication,
-      '日用品': Icons.cleaning_services,
-      '数码': Icons.devices,
-      '美妆': Icons.spa,
-      '书籍': Icons.menu_book,
-      '衣物鞋包': Icons.checkroom,
-      '玩具文具': Icons.toys,
-      '家居工具': Icons.handyman,
-      '户外出行': Icons.hiking,
-      '证件票据': Icons.receipt_long,
-    };
-
-    final iconData = icons[category] ?? Icons.inventory_2;
-    final colors = {
-      '食品': Colors.amber,
-      '药品': Colors.green,
-      '日用品': Colors.blue,
-      '数码': Colors.purple,
-      '美妆': Colors.pink,
-      '书籍': Colors.teal,
-      '衣物鞋包': Colors.indigo,
-      '玩具文具': Colors.orange,
-      '家居工具': Colors.brown,
-      '户外出行': Colors.cyan,
-      '证件票据': Colors.deepOrange,
-    };
-    final iconColor = colors[category] ?? Colors.grey;
-
-    return CircleAvatar(
-      backgroundColor: iconColor.withValues(alpha: 0.15),
-      child: CategoryIcon(
-        category: category,
-        fallback: iconData,
-        color: iconColor,
-      ),
-    );
-  }
-
-  void _showImagePreview(BuildContext context, String imagePath) {
-    showDialog(
-      context: context,
-      barrierColor: Colors.black,
-      builder: (context) => GestureDetector(
-        onTap: () => Navigator.pop(context),
-        child: Container(
-          width: double.infinity,
-          height: double.infinity,
-          color: Colors.black,
-          child: Center(
-            child: InteractiveViewer(
-              child: RemoteImage(
-                imageFile: imagePath,
-                tier: ImageTier.medium,
-                fit: BoxFit.contain,
-                respectDataSaver: false,
-              ),
-            ),
-          ),
-        ),
-      ),
+    final hasImage = item.imagePath != null && item.imagePath!.isNotEmpty;
+    return ItemThumbnail(
+      imagePath: item.imagePath,
+      category: item.category,
+      onTap: hasImage ? () => showPhotoPreview(context, item.imagePath!) : null,
     );
   }
 
@@ -1568,29 +1855,6 @@ class _SpaceTabState extends State<SpaceTab> {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => const SpaceHierarchyPage()),
-    );
-  }
-
-  void _showSpaceImagePreview(String imagePath) {
-    showDialog(
-      context: navigatorKey.currentContext!,
-      builder: (context) => GestureDetector(
-        onTap: () => Navigator.pop(context),
-        child: Dialog(
-          backgroundColor: Colors.black,
-          insetPadding: EdgeInsets.zero,
-          child: Center(
-            child: InteractiveViewer(
-              child: RemoteImage(
-                imageFile: imagePath,
-                tier: ImageTier.medium,
-                fit: BoxFit.contain,
-                respectDataSaver: false,
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 
