@@ -56,10 +56,10 @@ services:
 
 ### GHCR 镜像拉取说明
 
-tidy 是私有仓库，其 GHCR 包默认**私有**。NAS 拉取两种方式任选：
+tidy 仓库已设为 Public。GHCR 包可见性**独立于仓库**单独设置，两种方式任选：
 
-1. **登录拉取**：GitHub → Settings → Developer settings → Personal access tokens（勾 `read:packages`）→ NAS 上 `docker login ghcr.io -u <GitHub用户名>` 后正常 pull
-2. **包改公开**：GitHub → 你的头像 → Packages → `tidy` → Package settings → Change visibility → Public（仓库本身仍可保持私有）
+1. **包改公开（推荐，NAS 免登录）**：GitHub → 你的头像 → Packages → `tidy` → Package settings → Change visibility → Public，之后可匿名 `docker pull`
+2. **登录拉取**：若包仍为 Private，GitHub → Settings → Developer settings → Personal access tokens（勾 `read:packages`）→ NAS 上 `docker login ghcr.io -u <GitHub用户名>` 后正常 pull
 
 国内网络拉不动 ghcr 的备选：本地能拉的机器 `docker pull` 后 `docker save -o tidy.tar ghcr.io/skandy03/tidy:latest`，拷到 NAS `docker load -i tidy.tar`。
 

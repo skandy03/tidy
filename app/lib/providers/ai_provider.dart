@@ -515,7 +515,7 @@ class AiProviderProvider extends ChangeNotifier {
       'name': '硅基流动 / SiliconFlow',
       'apiBaseUrl': 'https://api.siliconflow.cn/v1',
       'rateLimit': '1000 RPM (each model)',
-      'registerUrl': 'https://cloud.siliconflow.cn/i/QKaurfVC',
+      'registerUrl': 'https://cloud.siliconflow.cn',
       'freeQuota': '部分 9B 以下模型永久免费',
     },
     {
@@ -523,7 +523,7 @@ class AiProviderProvider extends ChangeNotifier {
       'name': '智谱AI / Bigmodel',
       'apiBaseUrl': 'https://open.bigmodel.cn/api/paas/v4',
       'rateLimit': '只有并发数限制（1~20）',
-      'registerUrl': 'https://www.bigmodel.cn/invite?icode=RROS7WdhUeyLGNlc98yHd33uFJ1nZ0jLLgipQkYjpcA%3D',
+      'registerUrl': 'https://www.bigmodel.cn',
       'freeQuota': '部分 Flash 模型永久免费',
     },
     {
@@ -531,7 +531,7 @@ class AiProviderProvider extends ChangeNotifier {
       'name': '魔搭社区 / ModelScope',
       'apiBaseUrl': 'https://api-inference.modelscope.cn/v1',
       'rateLimit': '2000次/天，每个模型≤500次/天',
-      'registerUrl': 'https://www.modelscope.cn/register?inviteCode=dawnan&invitorName=dawnan',
+      'registerUrl': 'https://www.modelscope.cn/register',
       'freeQuota': null,
     },
     {
@@ -539,9 +539,8 @@ class AiProviderProvider extends ChangeNotifier {
       'name': 'AIHubMix',
       'apiBaseUrl': 'https://aihubmix.com/v1',
       'rateLimit': '5 RPM / 500 RPD',
-      'registerUrl': 'https://aihubmix.com/?aff=702v',
-      'freeQuota': '带有 free 标签的模型可以免费调用，使用 APP-Code 可优惠10%',
-      'customHeaders': '{"APP-Code":"KHYF5028"}',
+      'registerUrl': 'https://aihubmix.com',
+      'freeQuota': '带有 free 标签的模型可以免费调用',
     },
     {
       'key': 'nvidia',

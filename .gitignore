@@ -16,3 +16,12 @@ app/pubspec.lock
 Thumbs.db
 *.log
 .secret_key
+
+# --- 敏感信息防误提交 ---
+.env
+.env.*
+*.pem
+*.key
+id_rsa
+*.db
+*.apk

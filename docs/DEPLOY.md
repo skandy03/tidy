@@ -128,10 +128,10 @@ docker compose up -d   # compose 用户
 
 ### GHCR 镜像拉取说明
 
-tidy 的 GitHub 仓库是私有的，其 GHCR 包默认**继承私有**，匿名拉取会 403。两种解法任选：
+tidy 仓库已设为 Public；GHCR 包可见性**独立于仓库**单独设置，包仍为 Private 时匿名拉取会 403。两种解法任选：
 
-1. **包改公开（推荐，NAS 免登录）**：GitHub → 个人头像 → Packages → `tidy` → Package settings → Change visibility → Public。仓库本身可保持私有。
-2. **登录拉取**：GitHub → Settings → Developer settings → Personal access tokens（勾选 `read:packages`）→ NAS 上：
+1. **包改公开（推荐，NAS 免登录）**：GitHub → 个人头像 → Packages → `tidy` → Package settings → Change visibility → Public，之后可匿名 `docker pull`。
+2. **登录拉取**：若包仍为 Private，GitHub → Settings → Developer settings → Personal access tokens（勾选 `read:packages`）→ NAS 上：
 
    ```bash
    docker login ghcr.io -u <GitHub用户名>

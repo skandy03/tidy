@@ -13,7 +13,7 @@
 
 
 # 硅基流动 / SiliconFlow
-- 注册地址: https://cloud.siliconflow.cn/i/QKaurfVC
+- 注册地址: https://cloud.siliconflow.cn
 - API地址: https://api.siliconflow.cn/v1
 - 调用地址: https://api.siliconflow.cn/v1/chat/completions
 - 免费额度：部分 9B 以下模型永久免费
@@ -26,7 +26,7 @@
     - THUDM/GLM-Z1-9B-0414  
 
 # 智谱AI / Bigmodel
-- 注册地址: https://www.bigmodel.cn/invite?icode=RROS7WdhUeyLGNlc98yHd33uFJ1nZ0jLLgipQkYjpcA%3D
+- 注册地址: https://www.bigmodel.cn
 - API地址: https://open.bigmodel.cn/api/paas/v4
 - 调用地址: https://open.bigmodel.cn/api/paas/v4/chat/completions
 - 免费额度：部分 Flash 模型永久免费
@@ -40,7 +40,7 @@
     - GLM-4.7-Flash （并发数限制：1）   
 
 # 魔搭社区 / ModelScope
-- 注册地址: https://www.modelscope.cn/register?inviteCode=dawnan&invitorName=dawnan
+- 注册地址: https://www.modelscope.cn/register
 - API地址: https://api-inference.modelscope.cn/v1
 - 调用地址: https://api-inference.modelscope.cn/v1/chat/completions
 - 速率限制: 2000次/天，每个模型≤500次/天
@@ -57,10 +57,9 @@
     - Qwen/Qwen3.5-35B-A3B （支持识图）
 
 # AIHubMix
-- 注册地址: https://aihubmix.com/?aff=702v
+- 注册地址: https://aihubmix.com
 - API地址: https://aihubmix.com/v1
 - 调用地址: https://aihubmix.com/v1/chat/completions
-- APP-Code: KHYF5028
 - 速率限制: 5 RPM / 500 RPD
 - 模型列表:
     - gpt-5.5-free （支持识图）

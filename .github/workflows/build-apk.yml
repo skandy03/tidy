@@ -27,17 +27,27 @@ on:
   push:
     branches: [main]
     paths:
-      - 'app/**'
+      - 'app/lib/**'
+      - 'app/assets/**'
+      - 'app/pubspec.yaml'
+      - 'app/android/**'
+      - 'app/analysis_options.yaml'
+      - 'app/native_assets.yaml'
       - '.github/workflows/build-apk.yml'
 
 permissions:
   contents: read
 
+# push 与手动触发共用同一 ref 分组，新运行取消排队/进行中的旧运行，避免重复构建叠加
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    # release 构建（混淆）在 runner 较慢时可能超过 30 分钟，给足余量
-    timeout-minutes: 60
+    # 单架构 arm64 release 构建（已禁用混淆）通常远低于 30 分钟
+    timeout-minutes: 30
     permissions:
       contents: write
 
@@ -145,4 +155,4 @@ jobs:
             app/build/app/outputs/flutter-apk/*.apk
             app/build/app/outputs/apk/**/*.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
