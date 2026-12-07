@@ -306,7 +306,7 @@ class ProfileTab extends StatelessWidget {
             decoration: BoxDecoration(
               color: configured
                   ? Theme.of(context).colorScheme.primaryContainer
-                  : Colors.grey[300],
+                  : Theme.of(context).colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(4),
             ),
             child: Text(
@@ -315,7 +315,7 @@ class ProfileTab extends StatelessWidget {
                 fontSize: 12,
                 color: configured
                     ? Theme.of(context).colorScheme.onPrimaryContainer
-                    : null,
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ),

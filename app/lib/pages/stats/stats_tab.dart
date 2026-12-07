@@ -139,15 +139,9 @@ class _StatsTabState extends State<StatsTab> {
       // 与首页一致：圆距屏幕右缘 16px（AppBar actions 默认右缘 4px）
       margin: const EdgeInsets.only(right: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        // 语义色容器底，替代硬编码白色（深色模式白色圆斑）
+        color: Theme.of(context).colorScheme.surfaceContainer,
         shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: PopupMenuButton<String>(
         icon: const Icon(Icons.home, size: 24),

@@ -575,32 +575,29 @@ class _HomeTabState extends State<HomeTab> {
   }
 
   Widget _buildSearchBar(BuildContext context, ItemProvider itemProvider) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Container(
+        // 语义色容器底，替代硬编码白色（深色模式此前是一块刺眼白条）
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.grey.withOpacity(0.1),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
         ),
         child: TextField(
           controller: _searchController,
           decoration: InputDecoration(
             hintText: '搜索名称、分类、位置、标签、备注、品牌等...',
-            hintStyle: TextStyle(color: Colors.grey[400]),
+            hintStyle: TextStyle(
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6)),
             prefixIcon: Padding(
               padding: const EdgeInsets.only(left: 16, right: 8),
-              child: Icon(Icons.search, color: Colors.grey[500]),
+              child: Icon(Icons.search, color: colorScheme.onSurfaceVariant),
             ),
             suffixIcon: _searchController.text.isNotEmpty
                 ? IconButton(
-                    icon: Icon(Icons.clear, color: Colors.grey[400]),
+                    icon: Icon(Icons.clear,
+                        color: colorScheme.onSurfaceVariant),
                     onPressed: () {
                       _searchDebounce?.cancel();
                       _searchController.clear();
@@ -654,26 +651,21 @@ class _HomeTabState extends State<HomeTab> {
 
   Widget _buildCategoryChip(
       String label, bool selected, VoidCallback onTap, BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? Theme.of(context).colorScheme.primary : Colors.white,
+          // 未选中走 surfaceContainer，不再硬编码白底（深色模式白块）
+          color: selected ? colorScheme.primary : colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.grey.withOpacity(0.1),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? Colors.white : Colors.grey[700],
+            color: selected ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
             fontWeight: selected ? FontWeight.bold : FontWeight.normal,
             fontSize: 14,
           ),
@@ -1656,19 +1648,34 @@ class _HomeTabState extends State<HomeTab> {
   void _showBatchDeleteDialog(BuildContext context, ItemProvider itemProvider, SpaceProvider spaceProvider) {
     final allItems = itemProvider.allItems;
     final selectedItems = allItems.where((item) => _selectedItemIds.contains(item.id)).toList();
-    
+
     if (selectedItems.isEmpty) return;
 
     final recycleSpace = spaceProvider.getRecycleBinSpace(selectedItems.first.houseId);
-    final hasItemsInRecycleBin = selectedItems.any((item) => item.spaceId == recycleSpace?.id);
+    // ⚠️ 数据安全：此前这里用 any() 判断「批里有 1 件回收站物品」就把整批
+    // 升级为永久删除，其余正常物品会被连累且确认文案不列明。
+    // 现在分组处理：已在回收站的 → 彻底删除；其余 → 只移入回收站。
+    final inBinIds = recycleSpace == null
+        ? <String>{}
+        : selectedItems.where((item) => item.spaceId == recycleSpace.id).map((item) => item.id).toSet();
+    final inBinItems = selectedItems.where((item) => inBinIds.contains(item.id)).toList();
+    final normalItems = selectedItems.where((item) => !inBinIds.contains(item.id)).toList();
 
-    String title = '删除物品';
+    final mixed = inBinItems.isNotEmpty && normalItems.isNotEmpty;
+
+    String title;
     String message;
-    
-    if (hasItemsInRecycleBin) {
+
+    if (mixed) {
+      title = '删除物品';
+      message = '选中的 ${selectedItems.length} 个物品中：\n\n'
+          '· ${inBinItems.length} 个已在回收站，将彻底删除（无法撤销）\n'
+          '· ${normalItems.length} 个将移入回收站';
+    } else if (inBinItems.isNotEmpty) {
       title = '彻底删除';
       message = '确定要彻底删除选中的 ${selectedItems.length} 个物品吗？此操作无法撤销。';
     } else {
+      title = '删除物品';
       message = '确定将选中的 ${selectedItems.length} 个物品移至回收站吗？';
     }
 
@@ -1685,16 +1692,87 @@ class _HomeTabState extends State<HomeTab> {
           FilledButton(
             onPressed: () async {
               Navigator.pop(context);
-              await _batchDeleteItems(itemProvider, spaceProvider, hasItemsInRecycleBin);
+              if (mixed) {
+                await _batchDeleteMixed(itemProvider, spaceProvider, inBinItems, normalItems);
+              } else {
+                await _batchDeleteItems(itemProvider, spaceProvider, inBinItems.isNotEmpty);
+              }
             },
             style: FilledButton.styleFrom(
-              backgroundColor: hasItemsInRecycleBin ? Colors.red : null,
+              backgroundColor:
+                  (inBinItems.isNotEmpty) ? Theme.of(context).colorScheme.error : null,
             ),
-            child: Text(hasItemsInRecycleBin ? '彻底删除' : '移至回收站'),
+            child: Text(mixed
+                ? '删除'
+                : (inBinItems.isNotEmpty ? '彻底删除' : '移至回收站')),
           ),
         ],
       ),
     );
+  }
+
+  /// 混合批次删除：回收站物品彻底删除，其余移入回收站。
+  /// 确认弹窗 pop 之后其 context 失效，句柄必须在 await 前取好。
+  Future<void> _batchDeleteMixed(
+    ItemProvider itemProvider,
+    SpaceProvider spaceProvider,
+    List<Item> inBinItems,
+    List<Item> normalItems,
+  ) async {
+    final total = inBinItems.length + normalItems.length;
+    if (total == 0) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+
+    var movedOk = 0;
+    var movedFail = 0;
+    var deletedOk = 0;
+    var deletedFail = 0;
+    var done = 0;
+
+    if (normalItems.isNotEmpty) {
+      final recycleSpace = spaceProvider.getRecycleBinSpace(normalItems.first.houseId);
+      if (recycleSpace == null) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('未找到回收站，已取消本次删除')),
+        );
+        return;
+      }
+      final progress = showBatchProgress(messenger, label: '删除中', total: total);
+      final (ok, failed) = await itemProvider.moveItems(
+        normalItems,
+        recycleSpace.id,
+        onProgress: (d, _) {
+          done = d;
+          progress.value = done;
+        },
+      );
+      movedOk = ok;
+      movedFail = failed;
+      hideBatchProgress(messenger, progress);
+    }
+
+    if (inBinItems.isNotEmpty) {
+      final progress = showBatchProgress(messenger, label: '删除中', total: total);
+      final (ok, failed) = await itemProvider.deleteItems(
+        inBinItems,
+        permanent: true,
+        onProgress: (d, _) {
+          progress.value = normalItems.length + d;
+        },
+      );
+      deletedOk = ok;
+      deletedFail = failed;
+      hideBatchProgress(messenger, progress);
+    }
+
+    _clearSelection();
+    _toggleSelectionMode();
+
+    final msg = StringBuffer('已移入回收站 $movedOk 个，彻底删除 $deletedOk 个');
+    final failCount = movedFail + deletedFail;
+    if (failCount > 0) msg.write('，$failCount 个失败');
+    messenger.showSnackBar(SnackBar(content: Text(msg.toString())));
   }
 
   /// 批量删除。注意：确认弹窗 pop 之后其 context 会失效，

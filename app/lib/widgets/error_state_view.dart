@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// 统一的错误态展示：居中的橙色卡片 + 说明 + 可选「重试 / 次级操作」。
+/// 统一的错误态展示：居中的错误色卡片 + 说明 + 可选「重试 / 次级操作」。
 ///
 /// 用法：
 /// - 整页失败：`ErrorStateView(message: '未能加载家庭信息', onRetry: ...)`
@@ -33,13 +33,15 @@ class ErrorStateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final card = Card(
-      color: Colors.orange.withValues(alpha: 0.10),
+      // 错误态走语义色 errorContainer，不再用橙色硬编码（深色模式不适配）
+      color: colorScheme.errorContainer,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.orange.withValues(alpha: 0.35)),
+        side: BorderSide(color: colorScheme.error.withValues(alpha: 0.35)),
       ),
       child: Padding(
         padding: EdgeInsets.all(compact ? 16 : 24),
@@ -48,7 +50,7 @@ class ErrorStateView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Icon(icon,
-                size: compact ? 28 : 40, color: Colors.orange.shade700),
+                size: compact ? 28 : 40, color: colorScheme.error),
             SizedBox(height: compact ? 8 : 12),
             Text(
               message,
@@ -56,6 +58,7 @@ class ErrorStateView extends StatelessWidget {
               style: TextStyle(
                 fontSize: compact ? 13 : 15,
                 fontWeight: FontWeight.w600,
+                color: colorScheme.onErrorContainer,
               ),
             ),
             if (detail != null && detail!.isNotEmpty) ...[
@@ -65,7 +68,7 @@ class ErrorStateView extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.grey[700],
+                  color: colorScheme.onErrorContainer.withValues(alpha: 0.8),
                   height: 1.4,
                 ),
               ),

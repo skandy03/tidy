@@ -53,13 +53,27 @@ class _BootstrapApp extends StatelessWidget {
 }
 
 /// 全局共用 MaterialApp 参数（加载页 / 配置页 / 主应用三阶段主题一致）
-ThemeData _appTheme(Brightness brightness) => ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: Colors.blue,
-        brightness: brightness,
-      ),
-      useMaterial3: true,
-    );
+///
+/// 主色鼠尾草绿 #3B6E5A：温润克制，与错误红对立清晰，贴合「家 / 收纳」气质。
+/// 浅色 surface 用暖白 #FAFAF7（fromSeed 派生的 surface 偏冷白），
+/// 深色保持 seed 派生值。
+/// ⚠️ 全库唯一主题工厂：加载页 / 连接失败页 / 配置页 / 主应用四处
+/// MaterialApp 全部走这里，禁止再内联 ThemeData（否则 ThemeExtension
+/// 或后续全局样式只会在部分页面生效）。
+ThemeData _appTheme(Brightness brightness) {
+  final scheme = ColorScheme.fromSeed(
+    seedColor: const Color(0xFF3B6E5A),
+    brightness: brightness,
+  );
+  return ThemeData(
+    colorScheme: brightness == Brightness.light
+        ? scheme.copyWith(surface: const Color(0xFFFAFAF7))
+        : scheme,
+    scaffoldBackgroundColor:
+        brightness == Brightness.light ? const Color(0xFFFAFAF7) : null,
+    useMaterial3: true,
+  );
+}
 
 /// 启动连接失败页：不依赖任何 Provider，只负责说清原因并给出下一步。
 class _ConnectionFailedPage extends StatelessWidget {
@@ -332,7 +346,6 @@ class _BootFlowState extends State<_BootFlow> {
         darkTheme: _appTheme(Brightness.dark),
         themeMode: ThemeMode.system,
         home: Scaffold(
-          backgroundColor: Colors.white,
           body: Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -352,9 +365,13 @@ class _BootFlowState extends State<_BootFlow> {
                 ),
                 if (_stage.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  Text(_stage,
-                      style: const TextStyle(
-                          fontSize: 13, color: Colors.black54)),
+                  Text(
+                    _stage,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 60),
               ],
@@ -409,9 +426,12 @@ class _BootFlowState extends State<_BootFlow> {
     // 登录成功后 onConfigured → _bootstrap 切到阶段三。
     final sp = _serverProvider;
     if (sp == null) {
-      return const Material(
-        color: Colors.white,
-        child: Center(child: CircularProgressIndicator()),
+      // 过渡帧没有 MaterialApp/Theme，按系统深浅色给底色，避免深色手机白闪
+      final dark =
+          MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+      return Material(
+        color: dark ? const Color(0xFF121512) : const Color(0xFFFAFAF7),
+        child: const Center(child: CircularProgressIndicator()),
       );
     }
     return MultiProvider(
@@ -499,20 +519,10 @@ class NestBackApp extends StatelessWidget {
             Locale('en', 'US'),
           ],
           locale: const Locale('zh', 'CN'),
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: Colors.blue,
-              brightness: Brightness.light,
-            ),
-            useMaterial3: true,
-          ),
-          darkTheme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: Colors.blue,
-              brightness: Brightness.dark,
-            ),
-            useMaterial3: true,
-          ),
+          // 主应用与加载/配置页共用同一主题工厂（此前这里内联重写过一份，
+          // 导致全局主题改动只在启动阶段生效）
+          theme: _appTheme(Brightness.light),
+          darkTheme: _appTheme(Brightness.dark),
           themeMode: ThemeMode.system,
           initialRoute: '/',
           onGenerateRoute: (settings) {

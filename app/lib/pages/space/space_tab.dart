@@ -179,19 +179,31 @@ class _SpaceTabState extends State<SpaceTab> {
     final selectedItems = allItems.where((item) => _selectedItemIds.contains(item.id)).toList();
     if (selectedItems.isEmpty) return;
 
-    // 检查选中的物品是否在回收站或垃圾桶中
-    final hasItemsInSpecialSpace = selectedItems.any((item) {
+    // ⚠️ 数据安全：此前这里用 any() 判断「批里有 1 件回收站/垃圾桶物品」
+    // 就把整批升级为永久删除，正常物品会被连累且确认文案不列明。
+    // 现在分组处理：已在回收站/垃圾桶的 → 彻底删除；其余 → 只移入回收站。
+    bool inSpecialSpace(Item item) {
       final space = spaceProvider.spaces.firstWhereOrNull((s) => s.id == item.spaceId);
       return space != null && (space.type == 'recycle' || space.type == 'trash');
-    });
+    }
 
-    String title = '删除物品';
+    final specialItems = selectedItems.where(inSpecialSpace).toList();
+    final normalItems = selectedItems.where((item) => !inSpecialSpace(item)).toList();
+    final mixed = specialItems.isNotEmpty && normalItems.isNotEmpty;
+
+    String title;
     String message;
-    
-    if (hasItemsInSpecialSpace) {
+
+    if (mixed) {
+      title = '删除物品';
+      message = '选中的 ${selectedItems.length} 个物品中：\n\n'
+          '· ${specialItems.length} 个已在回收站/垃圾桶，将彻底删除（无法撤销）\n'
+          '· ${normalItems.length} 个将移入回收站';
+    } else if (specialItems.isNotEmpty) {
       title = '彻底删除';
       message = '确定要彻底删除选中的 ${selectedItems.length} 个物品吗？此操作无法撤销。';
     } else {
+      title = '删除物品';
       message = '确定将选中的 ${selectedItems.length} 个物品移至回收站吗？';
     }
 
@@ -208,16 +220,83 @@ class _SpaceTabState extends State<SpaceTab> {
           FilledButton(
             onPressed: () async {
               Navigator.pop(context);
-              await _batchDeleteItems(itemProvider, spaceProvider, hasItemsInSpecialSpace);
+              if (mixed) {
+                await _batchDeleteMixed(itemProvider, spaceProvider, specialItems, normalItems);
+              } else {
+                await _batchDeleteItems(itemProvider, spaceProvider, specialItems.isNotEmpty);
+              }
             },
             style: FilledButton.styleFrom(
-              backgroundColor: hasItemsInSpecialSpace ? Colors.red : null,
+              backgroundColor:
+                  specialItems.isNotEmpty ? Theme.of(context).colorScheme.error : null,
             ),
-            child: Text(hasItemsInSpecialSpace ? '彻底删除' : '移至回收站'),
+            child: Text(mixed
+                ? '删除'
+                : (specialItems.isNotEmpty ? '彻底删除' : '移至回收站')),
           ),
         ],
       ),
     );
+  }
+
+  /// 混合批次删除：回收站/垃圾桶物品彻底删除，其余移入回收站。
+  /// 确认弹窗 pop 之后其 context 失效，句柄必须在 await 前取好。
+  Future<void> _batchDeleteMixed(
+    ItemProvider itemProvider,
+    SpaceProvider spaceProvider,
+    List<Item> specialItems,
+    List<Item> normalItems,
+  ) async {
+    final total = specialItems.length + normalItems.length;
+    if (total == 0) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+
+    var movedOk = 0;
+    var movedFail = 0;
+    var deletedOk = 0;
+    var deletedFail = 0;
+
+    if (normalItems.isNotEmpty) {
+      final recycleSpace = spaceProvider.getRecycleBinSpace(normalItems.first.houseId);
+      if (recycleSpace == null) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('未找到回收站，已取消本次删除')),
+        );
+        return;
+      }
+      final progress = showBatchProgress(messenger, label: '删除中', total: total);
+      final (ok, failed) = await itemProvider.moveItems(
+        normalItems,
+        recycleSpace.id,
+        onProgress: (done, _) => progress.value = done,
+      );
+      movedOk = ok;
+      movedFail = failed;
+      hideBatchProgress(messenger, progress);
+    }
+
+    if (specialItems.isNotEmpty) {
+      final progress = showBatchProgress(messenger, label: '删除中', total: total);
+      final (ok, failed) = await itemProvider.deleteItems(
+        specialItems,
+        permanent: true,
+        onProgress: (done, _) => progress.value = normalItems.length + done,
+      );
+      deletedOk = ok;
+      deletedFail = failed;
+      hideBatchProgress(messenger, progress);
+    }
+
+    _clearSelection();
+    _toggleSelectionMode();
+    // 刷新数据以即时更新空间物品数量
+    await _refreshData();
+
+    final msg = StringBuffer('已移入回收站 $movedOk 个，彻底删除 $deletedOk 个');
+    final failCount = movedFail + deletedFail;
+    if (failCount > 0) msg.write('，$failCount 个失败');
+    messenger.showSnackBar(SnackBar(content: Text(msg.toString())));
   }
 
   /// 批量删除。注意：确认弹窗 pop 之后其 context 会失效，
@@ -1718,12 +1797,22 @@ class _SpaceTabState extends State<SpaceTab> {
         ),
         SlidableActionButton(
           onPressed: (context) async {
-            final itemProvider = Provider.of<ItemProvider>(context, listen: false);
-            await itemProvider.permanentDeleteItem(item);
-            // 删除后刷新数据
-            if (mounted) {
-              await _refreshData();
-            }
+            // ⚠️ 数据安全：彻底删除不可恢复，此前滑动直接删、无任何确认。
+            // provider 与 messenger 在弹窗前取好，onConfirm 里不再碰弹窗 context。
+            final itemProvider =
+                Provider.of<ItemProvider>(this.context, listen: false);
+            _showConfirmDialog(
+              context,
+              '彻底删除',
+              '确定要彻底删除「${item.name}」吗？此操作无法撤销。',
+              () async {
+                await itemProvider.permanentDeleteItem(item);
+                // 删除后刷新数据
+                if (mounted) {
+                  await _refreshData();
+                }
+              },
+            );
           },
           backgroundColor: Colors.red,
           foregroundColor: Colors.white,
