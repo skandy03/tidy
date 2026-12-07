@@ -640,7 +640,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               child: FilledButton.icon(
                 onPressed: _isTesting ? null : () => _testApi(settingsProvider),
                 icon: _isTesting
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(

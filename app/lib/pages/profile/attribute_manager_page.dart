@@ -150,6 +150,7 @@ class AttributeManagerPage extends StatelessWidget {
   }
 
   Widget _buildOptionsEditor({
+    required BuildContext context,
     required List<String> options,
     required String label,
     required void Function(List<String>) onChanged,
@@ -279,6 +280,7 @@ class AttributeManagerPage extends StatelessWidget {
                 if (selectedType == 'select' || selectedType == 'multi_select') ...[
                   const SizedBox(height: 16),
                   _buildOptionsEditor(
+                    context: context,
                     options: options,
                     label: '选项（至少1个）',
                     onChanged: (newOptions) {
@@ -297,6 +299,7 @@ class AttributeManagerPage extends StatelessWidget {
                 if (selectedType == 'duration') ...[
                   const SizedBox(height: 16),
                   _buildOptionsEditor(
+                    context: context,
                     options: options,
                     label: '单位（至少1个）',
                     onChanged: (newOptions) {
@@ -435,6 +438,7 @@ class AttributeManagerPage extends StatelessWidget {
                   if (selectedType == 'select' || selectedType == 'multi_select') ...[
                     const SizedBox(height: 16),
                     _buildOptionsEditor(
+                      context: context,
                       options: options,
                       label: '选项（至少1个）',
                       onChanged: (newOptions) {
@@ -453,6 +457,7 @@ class AttributeManagerPage extends StatelessWidget {
                   if (selectedType == 'duration') ...[
                     const SizedBox(height: 16),
                     _buildOptionsEditor(
+                      context: context,
                       options: options,
                       label: '单位（至少1个）',
                       onChanged: (newOptions) {
