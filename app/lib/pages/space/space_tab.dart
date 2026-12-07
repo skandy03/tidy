@@ -22,6 +22,10 @@ import '../../widgets/photo_preview.dart';
 import '../../widgets/list_layout_toggle.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/batch_progress.dart';
+import '../../domain/expiry_semantics.dart';
+import '../../theme/app_text.dart';
+import '../../widgets/danger_confirm_dialog.dart';
+import '../../utils/app_navigation.dart';
 
 /// 网格拖拽载荷；spaceId 用于提交前重新校验 index，避免重建后错位。
 class _GridDragPayload {
@@ -174,14 +178,30 @@ class _SpaceTabState extends State<SpaceTab> {
     return spaceProvider.getSpaceById(original);
   }
 
-  void _showBatchDeleteDialog(BuildContext context, ItemProvider itemProvider, SpaceProvider spaceProvider) {
+  /// 列出受影响对象与数量（每行「物品名 · 位置」，最多 5 行）。
+  String _formatDeleteTargets(List<Item> items, SpaceProvider spaceProvider) {
+    final lines = <String>[];
+    for (final item in items.take(5)) {
+      final space = spaceProvider.spaces.firstWhereOrNull((s) => s.id == item.spaceId);
+      lines.add('· ${item.name} · ${space?.name ?? '未知位置'}');
+    }
+    if (items.length > 5) lines.add('· 等共 ${items.length} 件');
+    return lines.join('\n');
+  }
+
+  /// 批量删除：按实际目标空间分组。混合批次拆成 2 个独立确认框（危险 → 可逆）。
+  /// dialog 的 ctx pop 后失效，第二框与后续 await 一律用 await 前取好的
+  /// 页面 State.context，避免 use_build_context_synchronously fatal。
+  Future<void> _showBatchDeleteDialog(
+    BuildContext context,
+    ItemProvider itemProvider,
+    SpaceProvider spaceProvider,
+  ) async {
+    final pageContext = context;
     final allItems = itemProvider.allItems;
     final selectedItems = allItems.where((item) => _selectedItemIds.contains(item.id)).toList();
     if (selectedItems.isEmpty) return;
 
-    // ⚠️ 数据安全：此前这里用 any() 判断「批里有 1 件回收站/垃圾桶物品」
-    // 就把整批升级为永久删除，正常物品会被连累且确认文案不列明。
-    // 现在分组处理：已在回收站/垃圾桶的 → 彻底删除；其余 → 只移入回收站。
     bool inSpecialSpace(Item item) {
       final space = spaceProvider.spaces.firstWhereOrNull((s) => s.id == item.spaceId);
       return space != null && (space.type == 'recycle' || space.type == 'trash');
@@ -191,52 +211,58 @@ class _SpaceTabState extends State<SpaceTab> {
     final normalItems = selectedItems.where((item) => !inSpecialSpace(item)).toList();
     final mixed = specialItems.isNotEmpty && normalItems.isNotEmpty;
 
-    String title;
-    String message;
-
     if (mixed) {
-      title = '删除物品';
-      message = '选中的 ${selectedItems.length} 个物品中：\n\n'
-          '· ${specialItems.length} 个已在回收站/垃圾桶，将彻底删除（无法撤销）\n'
-          '· ${normalItems.length} 个将移入回收站';
-    } else if (specialItems.isNotEmpty) {
-      title = '彻底删除';
-      message = '确定要彻底删除选中的 ${selectedItems.length} 个物品吗？此操作无法撤销。';
-    } else {
-      title = '删除物品';
-      message = '确定将选中的 ${selectedItems.length} 个物品移至回收站吗？';
+      final dangerOk = await showActionConfirmDialog(
+        context: pageContext,
+        title: '彻底删除',
+        message: '以下 ${specialItems.length} 件已在回收站/垃圾桶，将彻底删除：\n'
+            '${_formatDeleteTargets(specialItems, spaceProvider)}\n\n此操作无法撤销。',
+        confirmLabel: '彻底删除',
+        danger: true,
+      );
+      if (!mounted) return;
+
+      final normalOk = await showActionConfirmDialog(
+        context: pageContext,
+        title: '移至回收站',
+        message: '以下 ${normalItems.length} 件将移入回收站：\n'
+            '${_formatDeleteTargets(normalItems, spaceProvider)}',
+        confirmLabel: '移至回收站',
+      );
+      if (!mounted) return;
+
+      await _batchDeleteMixed(
+        itemProvider,
+        spaceProvider,
+        dangerOk == true ? specialItems : const <Item>[],
+        normalOk == true ? normalItems : const <Item>[],
+      );
+      return;
     }
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              if (mixed) {
-                await _batchDeleteMixed(itemProvider, spaceProvider, specialItems, normalItems);
-              } else {
-                await _batchDeleteItems(itemProvider, spaceProvider, specialItems.isNotEmpty);
-              }
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor:
-                  specialItems.isNotEmpty ? Theme.of(context).colorScheme.error : null,
-            ),
-            child: Text(mixed
-                ? '删除'
-                : (specialItems.isNotEmpty ? '彻底删除' : '移至回收站')),
-          ),
-        ],
-      ),
+    if (specialItems.isNotEmpty) {
+      final ok = await showActionConfirmDialog(
+        context: pageContext,
+        title: '彻底删除',
+        message: '以下 ${specialItems.length} 件将彻底删除：\n'
+            '${_formatDeleteTargets(specialItems, spaceProvider)}\n\n此操作无法撤销。',
+        confirmLabel: '彻底删除',
+        danger: true,
+      );
+      if (!mounted || ok != true) return;
+      await _batchDeleteItems(itemProvider, spaceProvider, true);
+      return;
+    }
+
+    final ok = await showActionConfirmDialog(
+      context: pageContext,
+      title: '移至回收站',
+      message: '以下 ${normalItems.length} 件将移入回收站：\n'
+          '${_formatDeleteTargets(normalItems, spaceProvider)}',
+      confirmLabel: '移至回收站',
     );
+    if (!mounted || ok != true) return;
+    await _batchDeleteItems(itemProvider, spaceProvider, false);
   }
 
   /// 混合批次删除：回收站/垃圾桶物品彻底删除，其余移入回收站。
@@ -361,6 +387,33 @@ class _SpaceTabState extends State<SpaceTab> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadData();
     });
+    // 扫码 deep link：聚焦指定空间（AppNavigation.goToSpace 触发）
+    AppNavigation.spaceFocusRequest.addListener(_onSpaceFocusRequest);
+  }
+
+  @override
+  void dispose() {
+    AppNavigation.spaceFocusRequest.removeListener(_onSpaceFocusRequest);
+    super.dispose();
+  }
+
+  void _onSpaceFocusRequest() {
+    final spaceId = AppNavigation.spaceFocusRequest.value;
+    if (spaceId == null || !mounted) return;
+    AppNavigation.spaceFocusRequest.value = null;
+    _focusSpace(spaceId);
+  }
+
+  Future<void> _focusSpace(String spaceId) async {
+    final spaceProvider = context.read<SpaceProvider>();
+    final ok = await spaceProvider.focusSpace(spaceId);
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(const SnackBar(
+            content: Text('未找到该空间，可能属于其他家庭或已删除')));
+    }
   }
 
   Future<void> _loadDisplayMode() async {
@@ -830,16 +883,18 @@ class _SpaceTabState extends State<SpaceTab> {
         children: [
           SlidableActionButton(
             onPressed: (ctx) => _editSpace(ctx, spaceProvider, space),
-            backgroundColor: Colors.blue,
-            foregroundColor: Colors.white,
+            backgroundColor: Theme.of(context).colorScheme.primary,
+
+            foregroundColor: Theme.of(context).colorScheme.onPrimary,
             icon: Icons.edit,
             label: '编辑',
             borderRadius: BorderRadius.circular(12),
           ),
           SlidableActionButton(
             onPressed: (ctx) => _deleteSpace(ctx, spaceProvider, space),
-            backgroundColor: Colors.red,
-            foregroundColor: Colors.white,
+            backgroundColor: Theme.of(context).colorScheme.error,
+
+            foregroundColor: Theme.of(context).colorScheme.onError,
             icon: Icons.delete,
             label: '删除',
             borderRadius: BorderRadius.circular(12),
@@ -1192,8 +1247,9 @@ class _SpaceTabState extends State<SpaceTab> {
         children: [
           SlidableActionButton(
             onPressed: (context) => _editSpace(context, spaceProvider, space),
-            backgroundColor: Colors.blue,
-            foregroundColor: Colors.white,
+            backgroundColor: Theme.of(context).colorScheme.primary,
+
+            foregroundColor: Theme.of(context).colorScheme.onPrimary,
             icon: Icons.edit,
             label: '编辑',
             borderRadius: const BorderRadius.only(
@@ -1206,8 +1262,9 @@ class _SpaceTabState extends State<SpaceTab> {
           ),
           SlidableActionButton(
             onPressed: (context) => _deleteSpace(context, spaceProvider, space),
-            backgroundColor: Colors.red,
-            foregroundColor: Colors.white,
+            backgroundColor: Theme.of(context).colorScheme.error,
+
+            foregroundColor: Theme.of(context).colorScheme.onError,
             icon: Icons.delete,
             label: '删除',
             borderRadius: const BorderRadius.only(
@@ -1617,56 +1674,17 @@ class _SpaceTabState extends State<SpaceTab> {
     return result;
   }
 
+  /// 过期文案单一出口：与首页共用 ExpiryInfo + AppText.expiry，
+  /// 阈值从 settingsProvider 读，保证同物品跨页文案与色 token 逐字一致。
   Widget _buildPropertyValue(BuildContext context, Item item) {
-    if (item.expireDate == null) {
-      return const SizedBox();
-    }
-    final isWarrantyDate = _isWarrantyExpireDate(item);
-    final text = _getExpireText(item.expireDate, isWarrantyDate);
-    final color = _getExpireColor(item.expireDate);
-    return Text(
-      text,
-      style: TextStyle(
-        color: color,
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
-      ),
+    final threshold = context.read<SettingsProvider>().expiringThresholdDays;
+    final info = ExpiryInfo.ofItem(item, threshold: threshold);
+    return AppText.expiry(
+      context,
+      info.label,
+      level: info.level,
+      semanticsLabel: info.semanticsLabel,
     );
-  }
-
-  bool _isWarrantyExpireDate(Item item) {
-    return item.customAttributes == 'warranty';
-  }
-
-  String _getExpireText(DateTime? expireDate, bool isWarrantyDate) {
-    if (expireDate == null) return '';
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final expireDay = DateTime(expireDate.year, expireDate.month, expireDate.day);
-    final diff = expireDay.difference(today).inDays;
-
-    final suffix = isWarrantyDate ? '过保' : '过期';
-    if (diff < 0) {
-      return '已$suffix${-diff}天';
-    } else if (diff == 0) {
-      return '今日$suffix';
-    } else if (diff <= 7) {
-      return '$diff天后$suffix';
-    } else {
-      return '$diff天后$suffix';
-    }
-  }
-
-  Color _getExpireColor(DateTime? expireDate) {
-    if (expireDate == null) return Colors.grey;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final expireDay = DateTime(expireDate.year, expireDate.month, expireDate.day);
-    final diff = expireDay.difference(today).inDays;
-
-    if (diff < 0) return Colors.red;
-    if (diff <= 7) return Colors.orange;
-    return Colors.grey;
   }
 
   ActionPane _buildLeftSlideActions(BuildContext context, Item item, bool isExpired) {
@@ -1682,8 +1700,9 @@ class _SpaceTabState extends State<SpaceTab> {
                 await _moveItemToTrash(context, item);
               });
             },
-            backgroundColor: Colors.red,
-            foregroundColor: Colors.white,
+            backgroundColor: Theme.of(context).colorScheme.error,
+
+            foregroundColor: Theme.of(context).colorScheme.onError,
             icon: Icons.delete,
             label: '扔掉',
             borderRadius: BorderRadius.circular(12),
@@ -1706,8 +1725,9 @@ class _SpaceTabState extends State<SpaceTab> {
               await _decrementQuantity(item);
             }
           },
-          backgroundColor: Colors.orange,
-          foregroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+
+          foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
           label: '-1',
           borderRadius: BorderRadius.circular(12),
         ),
@@ -1715,8 +1735,9 @@ class _SpaceTabState extends State<SpaceTab> {
           onPressed: (context) async {
             await _incrementQuantity(item);
           },
-          backgroundColor: Colors.green,
-          foregroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+
+          foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
           label: '+1',
           borderRadius: BorderRadius.circular(12),
         ),
@@ -1742,8 +1763,9 @@ class _SpaceTabState extends State<SpaceTab> {
               await _refreshData();
             }
           },
-          backgroundColor: Colors.purple,
-          foregroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+
+          foregroundColor: Theme.of(context).colorScheme.tertiary,
           icon: Icons.copy,
           label: '复制',
           borderRadius: BorderRadius.circular(12),
@@ -1761,8 +1783,9 @@ class _SpaceTabState extends State<SpaceTab> {
               await _refreshData();
             }
           },
-          backgroundColor: Colors.blue,
-          foregroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.primary,
+
+          foregroundColor: Theme.of(context).colorScheme.onPrimary,
           icon: Icons.cut,
           label: '拆分',
           borderRadius: BorderRadius.circular(12),
@@ -1789,8 +1812,9 @@ class _SpaceTabState extends State<SpaceTab> {
               await _refreshData();
             }
           },
-          backgroundColor: Colors.green,
-          foregroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+
+          foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
           icon: Icons.refresh,
           label: '补货',
           borderRadius: BorderRadius.circular(12),
@@ -1814,8 +1838,9 @@ class _SpaceTabState extends State<SpaceTab> {
               },
             );
           },
-          backgroundColor: Colors.red,
-          foregroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.error,
+
+          foregroundColor: Theme.of(context).colorScheme.onError,
           icon: Icons.delete_forever,
           label: '删除',
           borderRadius: BorderRadius.circular(12),
@@ -1948,7 +1973,7 @@ class _SpaceTabState extends State<SpaceTab> {
                 Navigator.pop(context);
               }
             },
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
             child: const Text('删除'),
           ),
         ],

@@ -55,6 +55,7 @@ dependencies:
   shared_preferences: ^2.2.2
   android_intent_plus: ^5.0.2
   mobile_scanner: ^7.1.0
+  qr_flutter: ^4.1.0
   csv: ^6.0.0
   archive: ^4.0.4
   file_selector: ^1.1.0

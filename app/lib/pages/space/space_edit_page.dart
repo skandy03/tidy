@@ -12,6 +12,7 @@ import '../../providers/category_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../widgets/remote_image.dart';
 import '../../widgets/category_icon.dart';
+import '../qr/qr_label_page.dart';
 
 class SpaceEditPage extends StatefulWidget {
   final bool isAdd;
@@ -96,6 +97,29 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
       appBar: AppBar(
         title: Text(widget.isAdd ? '添加空间' : '编辑空间'),
         actions: [
+          if (!widget.isAdd && widget.space != null)
+            IconButton(
+              icon: const Icon(Icons.qr_code_2),
+              tooltip: '二维码标签',
+              onPressed: () {
+                final space = widget.space!;
+                final houseName =
+                    context.read<HouseProvider>().currentHouse?.name;
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => QrLabelPage(
+                      title: '空间标签',
+                      payload: 'tidy://space/${space.id}',
+                      name: space.name,
+                      subtitle:
+                          houseName == null ? null : '家庭：$houseName',
+                      footer: '扫码直达该空间',
+                    ),
+                  ),
+                );
+              },
+            ),
           TextButton(
             onPressed: _save,
             child: Text(widget.isAdd ? '添加' : '保存'),

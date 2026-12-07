@@ -10,6 +10,9 @@ class ServerSettingsProvider extends ChangeNotifier {
 
   ServerSettingsProvider(this._api, this._prefs);
 
+  /// 供页面直接构造业务 API（如扫码 deep link 拉取物品详情）。
+  ApiClient get api => _api;
+
   String _serverUrl = '';
   String _token = '';
   String _username = '';

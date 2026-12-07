@@ -56,8 +56,7 @@ class SpaceProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> loadCurrentLevel(String houseId, {String? parentId}) async {
-    if (parentId == null) {
+  Future<void> loadCurrentLevel(String houseId, {String? parentId}) async {    if (parentId == null) {
       _currentSpace = null;
       _breadcrumb = [];
       _currentSpaces = _spaces
@@ -76,6 +75,16 @@ class SpaceProvider extends ChangeNotifier {
       _currentSpaces.sort(_sortSpaces);
     }
     notifyListeners();
+  }
+
+  /// 扫码 deep link：聚焦指定空间（须已加载其所属家庭的 spaces）。
+  /// 返回 false 表示当前未加载该空间（他家庭/已删除）。
+  Future<bool> focusSpace(String spaceId) async {
+    final idx = _spaces.indexWhere((s) => s.id == spaceId);
+    if (idx == -1) return false;
+    final space = _spaces[idx];
+    await loadCurrentLevel(space.houseId, parentId: spaceId);
+    return true;
   }
 
   void _updateBreadcrumb(String houseId) {

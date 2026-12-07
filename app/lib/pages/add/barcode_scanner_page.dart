@@ -2,13 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/space_provider.dart';
+import '../../providers/server_settings_provider.dart';
+import '../../api/items_api.dart';
 import '../../services/barcode_service.dart';
+import '../../utils/app_navigation.dart';
+import '../item/item_detail_page.dart';
 import '../../api/books_api.dart';
 import '../../api/book_transport.dart';
 import '../../config/book_config.dart';
 
 class BarcodeScannerPage extends StatefulWidget {
-  const BarcodeScannerPage({super.key});
+  /// 是否允许扫描 App 内二维码标签（tidy:// deep link）直达详情。
+  /// 物品表单里的扫码框（填条码字段）应传 false，避免误触丢失表单状态。
+  final bool allowDeepLink;
+
+  const BarcodeScannerPage({super.key, this.allowDeepLink = true});
 
   @override
   State<BarcodeScannerPage> createState() => _BarcodeScannerPageState();
@@ -17,7 +26,13 @@ class BarcodeScannerPage extends StatefulWidget {
 class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBindingObserver {
   final MobileScannerController _controller = MobileScannerController(
     detectionSpeed: DetectionSpeed.normal,
-    formats: [BarcodeFormat.ean13, BarcodeFormat.ean8, BarcodeFormat.upcA, BarcodeFormat.upcE],
+    formats: [
+      BarcodeFormat.ean13,
+      BarcodeFormat.ean8,
+      BarcodeFormat.upcA,
+      BarcodeFormat.upcE,
+      BarcodeFormat.qrCode,
+    ],
   );
   bool _isProcessing = false;
   bool _hasScanned = false;
@@ -67,7 +82,54 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
   Future<void> _handleBarcode(String rawBarcode) async {
     setState(() => _isProcessing = true);
 
-    final settingsProvider = context.read<SettingsProvider>();
+    // 简物二维码标签（tidy:// deep link）优先处理
+    final deepLink = _parseTidyLink(rawBarcode);
+    if (deepLink != null) {
+      if (!widget.allowDeepLink) {
+        _resumeScan('这是简物标签，请在「录入」页的扫码入口使用');
+        return;
+      }
+      await _handleDeepLink(deepLink);
+      return;
+    }
+
+    /// 解析 tidy://item/{id} / tidy://space/{id}；非本 App 标签返回 null。
+  static _TidyLink? _parseTidyLink(String raw) {
+    final match = RegExp(r'^tidy://(item|space)/([0-9a-fA-F-]{8,36})$').firstMatch(raw.trim());
+    if (match == null) return null;
+    return _TidyLink(kind: match.group(1)!, id: match.group(2)!);
+  }
+
+  Future<void> _handleDeepLink(_TidyLink link) async {
+    try {
+      if (link.kind == 'item') {
+        final api = context.read<ServerSettingsProvider>().api;
+        final item = await ItemsApi(api).get(link.id);
+        if (!mounted) return;
+        setState(() => _isProcessing = false);
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => ItemDetailPage(item: item)),
+        );
+        return;
+      }
+      // space：切到空间 Tab 并下钻到该空间
+      final spaceProvider = context.read<SpaceProvider>();
+      final ok = await spaceProvider.focusSpace(link.id);
+      if (!mounted) return;
+      if (!ok) {
+        _resumeScan('未找到该空间，可能属于其他家庭或已删除');
+        return;
+      }
+      setState(() => _isProcessing = false);
+      Navigator.pop(context);
+      AppNavigation.goToTab(1);
+    } catch (_) {
+      _resumeScan('标签对应的物品不存在或已删除');
+    }
+  }
+
+  final settingsProvider = context.read<SettingsProvider>();
     final isbn = normalizeIsbn(rawBarcode);
     final looksIsbn13 = RegExp(r'^97[89][0-9]{10}$').hasMatch(isbn);
 
@@ -355,6 +417,12 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
       ),
     );
   }
+}
+
+class _TidyLink {
+  final String kind; // 'item' | 'space'
+  final String id;
+  const _TidyLink({required this.kind, required this.id});
 }
 
 class BarcodeScanResult {

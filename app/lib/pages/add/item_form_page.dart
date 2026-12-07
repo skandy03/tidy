@@ -1092,7 +1092,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
     final result = await Navigator.push<BarcodeScanResult>(
       context,
       MaterialPageRoute(
-        builder: (context) => const BarcodeScannerPage(),
+        builder: (context) => const BarcodeScannerPage(allowDeepLink: false),
       ),
     );
 

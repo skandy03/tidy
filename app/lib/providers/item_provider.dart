@@ -385,6 +385,16 @@ class ItemProvider extends ChangeNotifier {
     }
   }
 
+  /// 数量变更流水（新→旧，最多 [limit] 条）；失败返回空列表，不阻塞详情页。
+  Future<List<QuantityLog>> getQuantityLogs(String itemId,
+      {int limit = 20}) async {
+    try {
+      return await _itemsApi.quantityLogs(itemId, limit: limit);
+    } catch (_) {
+      return [];
+    }
+  }
+
   Future<void> setItemAttributeValue(String itemId, String attributeId, String value) async {
     final existing = await _itemsApi.listAttributes(itemId);
     final newAttrs = existing

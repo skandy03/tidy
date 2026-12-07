@@ -69,4 +69,17 @@ class ItemsApi {
     });
     return (data as List).map((e) => ItemAttribute.fromJson(e)).toList();
   }
+
+  /// 数量变更流水（新→旧）。
+  Future<List<QuantityLog>> quantityLogs(
+    String itemId, {
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    final data = await client.get('/api/items/$itemId/quantity-logs', {
+      'limit': '$limit',
+      'offset': '$offset',
+    });
+    return (data as List).map((e) => QuantityLog.fromJson(e)).toList();
+  }
 }

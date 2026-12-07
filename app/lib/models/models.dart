@@ -925,3 +925,34 @@ class AppNotification {
         createdAt: createdAt ?? this.createdAt,
       );
 }
+
+/// 数量变更流水（服务端 quantity_logs，只追加）。
+class QuantityLog {
+  final String id;
+  final String itemId;
+  final int delta;
+  final int before;
+  final int after;
+  final String source;
+  final DateTime createdAt;
+
+  const QuantityLog({
+    required this.id,
+    required this.itemId,
+    required this.delta,
+    required this.before,
+    required this.after,
+    required this.source,
+    required this.createdAt,
+  });
+
+  factory QuantityLog.fromJson(Map<String, dynamic> json) => QuantityLog(
+        id: _parseString(json['id']),
+        itemId: _parseString(json['item_id']),
+        delta: _parseIntOrNull(json['delta']) ?? 0,
+        before: _parseIntOrNull(json['before']) ?? 0,
+        after: _parseIntOrNull(json['after']) ?? 0,
+        source: _parseString(json['source'], 'manual'),
+        createdAt: _parseDate(json['created_at']),
+      );
+}
