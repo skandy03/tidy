@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/category_provider.dart';
@@ -20,6 +24,9 @@ import 'import_export_page.dart';
 import 'image_gc_page.dart';
 import 'backup_settings_page.dart';
 import 'ai_settings_page.dart';
+
+/// 头像操作来源（null = 用户关闭弹层，不视为移除）
+enum _AvatarAction { camera, gallery, remove }
 
 class ProfileTab extends StatelessWidget {
   const ProfileTab({super.key});
@@ -53,14 +60,57 @@ class ProfileTab extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            CircleAvatar(
-              radius: 32,
-              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-              child: Icon(
-                Icons.person,
-                size: 32,
-                color: Theme.of(context).colorScheme.onPrimaryContainer,
-              ),
+            Consumer<SettingsProvider>(
+              builder: (context, settings, _) {
+                final avatarPath = settings.avatarPath;
+                final hasAvatar =
+                    avatarPath != null && avatarPath.isNotEmpty && File(avatarPath).existsSync();
+                // 点击头像更换 / 移除自定义图片
+                return GestureDetector(
+                  onTap: () => _changeAvatar(context),
+                  child: Stack(
+                    children: [
+                      CircleAvatar(
+                        radius: 32,
+                        backgroundColor:
+                            Theme.of(context).colorScheme.primaryContainer,
+                        backgroundImage:
+                            hasAvatar ? FileImage(File(avatarPath)) : null,
+                        child: hasAvatar
+                            ? null
+                            : Icon(
+                                Icons.person,
+                                size: 32,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onPrimaryContainer,
+                              ),
+                      ),
+                      // 右下角小相机角标，提示可点击更换
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.primary,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Theme.of(context).colorScheme.surface,
+                              width: 2,
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.photo_camera,
+                            size: 12,
+                            color: Theme.of(context).colorScheme.onPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -88,6 +138,68 @@ class ProfileTab extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// 更换 / 移除头像：底部弹层选择来源，选图后压缩并复制到应用文档目录。
+  Future<void> _changeAvatar(BuildContext context) async {
+    final settings = context.read<SettingsProvider>();
+    final hasAvatar = settings.avatarPath != null;
+
+    final action = await showModalBottomSheet<_AvatarAction>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('拍照'),
+              onTap: () => Navigator.pop(sheetContext, _AvatarAction.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_outlined),
+              title: const Text('从相册选择'),
+              onTap: () => Navigator.pop(sheetContext, _AvatarAction.gallery),
+            ),
+            if (hasAvatar)
+              ListTile(
+                leading: Icon(Icons.delete_outline,
+                    color: Theme.of(sheetContext).colorScheme.error),
+                title: Text('移除头像',
+                    style: TextStyle(
+                        color: Theme.of(sheetContext).colorScheme.error)),
+                onTap: () => Navigator.pop(sheetContext, _AvatarAction.remove),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (action == null) return;
+
+    if (action == _AvatarAction.remove) {
+      final oldPath = settings.avatarPath;
+      if (oldPath != null && File(oldPath).existsSync()) {
+        try {
+          await File(oldPath).delete();
+        } catch (_) {}
+      }
+      await settings.setAvatarPath(null);
+      return;
+    }
+
+    final source =
+        action == _AvatarAction.camera ? ImageSource.camera : ImageSource.gallery;
+    final picked = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 1024,
+      maxHeight: 1024,
+      imageQuality: 85,
+    );
+    if (picked == null) return;
+    final dir = await getApplicationDocumentsDirectory();
+    final saved = await File(picked.path)
+        .copy('${dir.path}${Platform.pathSeparator}avatar.jpg');
+    await settings.setAvatarPath(saved.path);
   }
 
   Widget _buildHouseManagement(BuildContext context) {

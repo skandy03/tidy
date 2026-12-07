@@ -7,6 +7,7 @@ import '../../models/models.dart';
 import '../../providers/ai_provider.dart';
 import 'ai_model_edit_page.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/slidable_action_button.dart';
 
 class AiProviderDetailPage extends StatefulWidget {
   final String providerId;
@@ -684,33 +685,42 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
   }
 
   Widget _buildModelTile(BuildContext context, AiProviderProvider aiProvider, AiModel model, int index) {
-    return Slidable(
-      key: ValueKey(model.id),
-      endActionPane: ActionPane(
-        motion: const ScrollMotion(),
-        // 恒定映射（§4.9）：2 个动作固定 0.4
-        extentRatio: 0.4,
-        children: [
-          SlidableAction(
-            onPressed: (_) => _editModel(context, model),
-            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-            foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
-            icon: Icons.edit_outlined,
-            label: '编辑',
-            borderRadius: const BorderRadius.horizontal(left: Radius.circular(8)),
-          ),
-          SlidableAction(
-            onPressed: (_) => _confirmDeleteModel(context, aiProvider, model),
-            backgroundColor: Theme.of(context).colorScheme.errorContainer,
-            foregroundColor: Theme.of(context).colorScheme.onErrorContainer,
-            icon: Icons.delete_outline,
-            label: '删除',
-            borderRadius: const BorderRadius.horizontal(right: Radius.circular(8)),
-          ),
-        ],
-      ),
-      child: ListTile(
-        dense: true,
+    final colorScheme = Theme.of(context).colorScheme;
+    // §4.9 规范化：动作按钮与首页物品卡同一套（SlidableActionButton，圆角 12，
+    // 编辑 = primaryContainer / 删除 = error + onError），ClipRRect 裁掉色块
+    // 溢出卡片圆角的部分。
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Slidable(
+        key: ValueKey(model.id),
+        endActionPane: ActionPane(
+          motion: const ScrollMotion(),
+          // 恒定映射（§4.9）：2 个动作固定 0.4
+          extentRatio: 0.4,
+          children: [
+            SlidableActionButton(
+              onPressed: (ctx) => _editModel(ctx, model),
+              backgroundColor: colorScheme.primaryContainer,
+              foregroundColor: colorScheme.onPrimaryContainer,
+              semanticsLabel: '编辑模型',
+              icon: Icons.edit_outlined,
+              label: '编辑',
+              borderRadius: BorderRadius.circular(12),
+            ),
+            SlidableActionButton(
+              onPressed: (ctx) =>
+                  _confirmDeleteModel(ctx, aiProvider, model),
+              backgroundColor: colorScheme.error,
+              foregroundColor: colorScheme.onError,
+              semanticsLabel: '删除模型，需要二次确认',
+              icon: Icons.delete_outline,
+              label: '删除',
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ],
+        ),
+        child: ListTile(
+          dense: true,
         title: Text(
           model.name,
           style: AppText.bodySmall(context).copyWith(color: model.isEnabled ? null : Theme.of(context).colorScheme.outline),
@@ -742,6 +752,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
               child: Icon(Icons.drag_handle, size: 18, color: Theme.of(context).colorScheme.outline),
             ),
           ],
+        ),
         ),
       ),
     );

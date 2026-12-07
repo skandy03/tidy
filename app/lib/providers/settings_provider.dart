@@ -19,6 +19,7 @@ class SettingsProvider extends ChangeNotifier {
   static const String _keyBookSourceConfig = 'book_source_config';
   static const String _keyDataSaverMode = 'data_saver_mode';
   static const String _keyListViewMode = 'list_view_mode';
+  static const String _keyAvatarPath = 'avatar_path';
 
   int _expiringThresholdDays = 7;
   List<int> _expireWarningOffsets = [0, 7];
@@ -33,6 +34,7 @@ class SettingsProvider extends ChangeNotifier {
   BookSourceConfig _bookSourceConfig = BookSourceConfig.defaults();
   bool _dataSaverMode = false;
   String _listViewMode = 'list'; // 'list' | 'grid'
+  String? _avatarPath;
 
   int get expiringThresholdDays => _expiringThresholdDays;
   List<int> get expireWarningOffsets => _expireWarningOffsets;
@@ -48,6 +50,9 @@ class SettingsProvider extends ChangeNotifier {
   bool get dataSaverMode => _dataSaverMode;
   String get listViewMode => _listViewMode;
   bool get isGridView => _listViewMode == 'grid';
+
+  /// 本地头像文件路径；null = 未设置（显示默认人形图标）。
+  String? get avatarPath => _avatarPath;
 
   String getBarcodeApiKey(String provider) {
     switch (provider) {
@@ -108,6 +113,7 @@ class SettingsProvider extends ChangeNotifier {
     _dataSaverMode = prefs.getBool(_keyDataSaverMode) ?? false;
     final savedViewMode = prefs.getString(_keyListViewMode);
     _listViewMode = savedViewMode == 'grid' ? 'grid' : 'list';
+    _avatarPath = prefs.getString(_keyAvatarPath);
 
     notifyListeners();
   }
@@ -152,6 +158,18 @@ class SettingsProvider extends ChangeNotifier {
     _listViewMode = mode == 'grid' ? 'grid' : 'list';
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyListViewMode, _listViewMode);
+    notifyListeners();
+  }
+
+  /// 设置 / 移除本地头像（null 或空串 = 移除）。
+  Future<void> setAvatarPath(String? path) async {
+    _avatarPath = (path != null && path.isNotEmpty) ? path : null;
+    final prefs = await SharedPreferences.getInstance();
+    if (_avatarPath == null) {
+      await prefs.remove(_keyAvatarPath);
+    } else {
+      await prefs.setString(_keyAvatarPath, _avatarPath!);
+    }
     notifyListeners();
   }
 
