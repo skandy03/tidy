@@ -151,9 +151,23 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                     ListTile(
                       title: const Text('即将过期阈值'),
                       subtitle: Text('${settingsProvider.expiringThresholdDays} 天内过期视为即将过期'),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                      child: Row(
                         children: [
+                          for (final preset in const [7, 14, 30])
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text('$preset 天'),
+                                selected:
+                                    settingsProvider.expiringThresholdDays == preset,
+                                onSelected: (_) => settingsProvider
+                                    .setExpiringThresholdDays(preset),
+                              ),
+                            ),
+                          const Spacer(),
                           IconButton(
                             icon: const Icon(Icons.remove),
                             onPressed: () {

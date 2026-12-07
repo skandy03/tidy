@@ -172,8 +172,14 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             _buildExtendedInfoSection(),
             const SizedBox(height: 16),
             if (!widget.isCopy && !widget.isSplit) ...[
-              _buildQuantityLogSection(),
-              const SizedBox(height: 16),
+              ...[
+                if (_buildWarrantyCard() != null) ...[
+                  _buildWarrantyCard()!,
+                  const SizedBox(height: 16),
+                ],
+                _buildQuantityLogSection(),
+                const SizedBox(height: 16),
+              ],
             ],
             if (!widget.isCopy && !widget.isSplit) ...[
               if (_isInRecycleWithOriginal) ...[
@@ -229,6 +235,66 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     'ai': 'AI',
     'import': '导入',
   };
+
+  /// 保修状态卡：仅当物品是保修类型（customAttributes == 'warranty'）且有到期日时显示。
+  Widget? _buildWarrantyCard() {
+    final item = widget.item;
+    if (item.customAttributes != 'warranty' || item.expireDate == null) {
+      return null;
+    }
+    final today = DateTime.now();
+    final expire = item.expireDate!;
+    final days = DateTime(expire.year, expire.month, expire.day)
+        .difference(DateTime(today.year, today.month, today.day))
+        .inDays;
+    final bool expired = days < 0;
+    final label = expired ? '已过保 ${-days} 天' : '保修剩余 $days 天';
+    final color = expired
+        ? Theme.of(context).colorScheme.error
+        : Theme.of(context).colorScheme.primary;
+
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
+      ),
+      elevation: 0,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Icon(Icons.verified_user_outlined, color: color),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('保修状态', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${expire.year}/${expire.month}/${expire.day} 到期',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildQuantityLogSection() {
     return Card(

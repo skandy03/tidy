@@ -468,7 +468,8 @@ class _SpaceTabState extends State<SpaceTab> {
       'price': '价格模式',
     };
     return PopupMenuButton<String>(
-      icon: const Icon(Icons.view_module_outlined),
+      // 与首页显示模式菜单同图标（tune = 信息维度切换，与 grid/list 排布区分）
+      icon: const Icon(Icons.tune_outlined),
       tooltip: '模式: ${modeOptions[_displayMode] ?? _displayMode}',
       onSelected: (value) {
         setState(() {
@@ -582,12 +583,12 @@ class _SpaceTabState extends State<SpaceTab> {
                         : null,
                     actions: [
                       _buildModeButton(context),
-                      const ListLayoutToggle(),
                       IconButton(
-                        icon: const Icon(Icons.list),
+                        icon: const Icon(Icons.account_tree_outlined),
                         onPressed: () => _showSpaceHierarchy(context, spaceProvider, currentHouse.id),
                         tooltip: '空间层级管理',
                       ),
+                      const ListLayoutToggle(),
                     ],
                   ),
             body: Column(
@@ -834,7 +835,7 @@ class _SpaceTabState extends State<SpaceTab> {
 
   Widget _buildItemsTitle(BuildContext context, int count) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Text('物品 ($count)', style: Theme.of(context).textTheme.titleMedium),
     );
   }
@@ -852,7 +853,8 @@ class _SpaceTabState extends State<SpaceTab> {
           crossAxisCount: 2,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
-          childAspectRatio: 0.68,
+          // 与首页物品网格一致：0.78 消除价格下方空白
+          childAspectRatio: 0.78,
         ),
         delegate: SliverChildBuilderDelegate(
           (context, index) =>

@@ -20,7 +20,7 @@ class SettingsProvider extends ChangeNotifier {
   static const String _keyDataSaverMode = 'data_saver_mode';
   static const String _keyListViewMode = 'list_view_mode';
 
-  int _expiringThresholdDays = 30;
+  int _expiringThresholdDays = 7;
   List<int> _expireWarningOffsets = [0, 7];
   TimeOfDay _expireNotificationTime = const TimeOfDay(hour: 9, minute: 0);
   bool _enableExpireNotification = false;
@@ -81,7 +81,8 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
 
-    _expiringThresholdDays = prefs.getInt(_keyExpiringThresholdDays) ?? 30;
+    // v1.4.1 默认从 30 改为 7；已存过偏好的老用户不受影响
+    _expiringThresholdDays = prefs.getInt(_keyExpiringThresholdDays) ?? 7;
 
     final offsetsString = prefs.getString(_keyExpireWarningOffsets);
     if (offsetsString != null) {

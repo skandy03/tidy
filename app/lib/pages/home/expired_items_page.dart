@@ -13,6 +13,8 @@ import '../../widgets/item_thumbnail.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/batch_progress.dart';
+import '../../domain/expiry_semantics.dart';
+import '../../theme/app_text.dart';
 
 class ExpiredItemsPage extends StatefulWidget {
   final bool isExpiring;
@@ -84,15 +86,22 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
     );
 
     if (result != null) {
-      for (final item in selectedItems) {
-        await itemProvider.moveItem(item, result);
-      }
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      final progress = showBatchProgress(messenger,
+          label: '移动中', total: selectedItems.length);
+      final (ok, failed) = await itemProvider.moveItems(
+        selectedItems,
+        result,
+        onProgress: (done, _) => progress.value = done,
+      );
+      hideBatchProgress(messenger, progress);
       _toggleSelectionMode();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已移动 ${selectedItems.length} 个物品')),
-        );
-      }
+      messenger.showSnackBar(
+        SnackBar(content: Text(failed == 0
+            ? '已移动 ${selectedItems.length} 个物品'
+            : '已移动 $ok 个，$failed 个失败')),
+      );
     }
   }
 
@@ -191,36 +200,16 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
     );
   }
 
+  /// 过期文案单一出口：本页原为 12sp + 手写「已过期 N 天」（带空格），
+  /// 现统一走 AppText.expiry（14sp）+ ExpiryInfo 文案，跨页逐字一致。
   Widget _buildPropertyValue(BuildContext context, dynamic item) {
-    if (item.expireDate == null) {
-      return const SizedBox();
-    }
-    final isWarrantyDate = item.customAttributes == 'warranty';
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final expireDay = DateTime(item.expireDate!.year, item.expireDate!.month, item.expireDate!.day);
-    final diff = expireDay.difference(today).inDays;
-    String text;
-    Color color;
-
-    final suffix = isWarrantyDate ? '过保' : '过期';
-    if (diff < 0) {
-      text = '已$suffix ${-diff} 天';
-      color = Colors.red;
-    } else if (diff == 0) {
-      text = '今天$suffix';
-      color = Colors.orange;
-    } else if (diff <= 7) {
-      text = '$diff 天后$suffix';
-      color = Colors.orange;
-    } else {
-      text = '$diff 天后$suffix';
-      color = Colors.grey;
-    }
-
-    return Text(
-      text,
-      style: TextStyle(color: color, fontSize: 12),
+    final threshold = context.read<SettingsProvider>().expiringThresholdDays;
+    final info = ExpiryInfo.ofItem(item as Item, threshold: threshold);
+    return AppText.expiry(
+      context,
+      info.label,
+      level: info.level,
+      semanticsLabel: info.semanticsLabel,
     );
   }
 
@@ -231,16 +220,18 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
       children: [
         SlidableAction(
           onPressed: (context) => _navigateToRestockPage(context, item),
-          backgroundColor: Colors.green,
-          foregroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+
+          foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
           icon: Icons.refresh,
           label: '补货',
           borderRadius: BorderRadius.circular(12),
         ),
         SlidableAction(
           onPressed: (context) => _moveToTrash(context, item, itemProvider, spaceProvider),
-          backgroundColor: Colors.red,
-          foregroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.error,
+
+          foregroundColor: Theme.of(context).colorScheme.onError,
           icon: Icons.delete,
           label: '扔掉',
           borderRadius: BorderRadius.circular(12),
@@ -274,7 +265,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
             child: const Text('确定'),
           ),
         ],

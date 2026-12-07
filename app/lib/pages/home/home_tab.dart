@@ -26,6 +26,11 @@ import '../../widgets/slidable_action_button.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/list_layout_toggle.dart';
 import '../../widgets/error_state_view.dart';
+import '../../domain/expiry_semantics.dart';
+import '../../theme/app_text.dart';
+import '../../theme/app_spacing.dart';
+import '../../utils/app_navigation.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 
 class HomeTab extends StatefulWidget {
   const HomeTab({super.key});
@@ -269,9 +274,14 @@ class _HomeTabState extends State<HomeTab> {
       'expire': '过期模式',
       'price': '价格模式',
     };
-    return PopupMenuButton<String>(
-      icon: const Icon(Icons.view_module_outlined),
-      tooltip: '模式: ${modeOptions[_displayMode] ?? _displayMode}',
+    final modeLabel = modeOptions[_displayMode] ?? _displayMode;
+    return Semantics(
+      button: true,
+      label: '显示模式：$modeLabel，点击切换',
+      child: PopupMenuButton<String>(
+      // 与相邻布局按钮区分：tune = 改变信息维度，grid/list = 改变排布
+      icon: const Icon(Icons.tune_outlined),
+      tooltip: '显示模式：$modeLabel，点击切换',
       onSelected: (value) {
         setState(() {
           _displayMode = value;
@@ -293,6 +303,7 @@ class _HomeTabState extends State<HomeTab> {
           ),
         );
       }).toList(),
+      ),
     );
   }
 
@@ -330,66 +341,59 @@ class _HomeTabState extends State<HomeTab> {
     );
   }
 
+  /// 过期统计卡常驻可见：任何显示模式都显示「已过期 / 即将过期」两张卡；
+  /// price 模式在下方追加「物品总价 / 日均成本」，功能不丢失。
+  /// 去掉全部 LinearGradient / Colors.white / 阴影，改用 primaryContainer 表面分层。
   Widget _buildStatisticsBanner(
       BuildContext context, int expiredCount, int expiringCount, List<dynamic> items) {
-    if (_displayMode == 'default') {
-      return const SizedBox(height: 16);
-    }
-
-    if (_displayMode == 'expire') {
-      return Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Expanded(
-              child: _buildStatCard(
-                context,
-                '已经过期',
-                '$expiredCount件',
-                const LinearGradient(
-                  colors: [Color(0xFFFF6B6B), Color(0xFFFF8E53)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                Colors.white,
-                () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const ExpiredItemsPage(isExpiring: false),
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildStatCard(
-                context,
-                '即将过期',
-                '$expiringCount件',
-                const LinearGradient(
-                  colors: [Color(0xFFFFB347), Color(0xFFFF8C00)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                Colors.white,
-                () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const ExpiredItemsPage(isExpiring: true),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
+    final threshold = context.read<SettingsProvider>().expiringThresholdDays;
+    final expiredCard = _buildStatCard(
+      context,
+      label: '已过期',
+      value: '$expiredCount 件',
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const ExpiredItemsPage(isExpiring: false),
         ),
-      );
-    }
+      ),
+      semanticsLabel: '已过期 $expiredCount 件，点击查看列表',
+      valueIsError: true,
+    );
+    final expiringCard = _buildStatCard(
+      context,
+      label: '$threshold 天内过期',
+      value: '$expiringCount 件',
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const ExpiredItemsPage(isExpiring: true),
+        ),
+      ),
+      semanticsLabel: '$threshold 天内过期 $expiringCount 件，点击查看列表',
+    );
 
-    // price mode
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Expanded(child: expiredCard),
+              const SizedBox(width: 12),
+              Expanded(child: expiringCard),
+            ],
+          ),
+        ),
+        if (_displayMode == 'price')
+          _buildPriceStatCards(context, items),
+      ],
+    );
+  }
+
+  /// price 模式的遗留两张卡：语义色底 + 自适应数值，避免长价格溢出。
+  Widget _buildPriceStatCards(BuildContext context, List<dynamic> items) {
     final totalPrice = items.fold(0.0, (sum, item) => sum + (item.price ?? 0) * item.quantity);
     return FutureBuilder<double>(
       future: _calculateTotalDailyCost(items),
@@ -398,31 +402,29 @@ class _HomeTabState extends State<HomeTab> {
         final value1 = '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}';
         final value2 = dailyCost > 0 ? '¥${dailyCost.toStringAsFixed(2)}' : '¥--';
         final screenWidth = MediaQuery.of(context).size.width;
-        final cardWidth = (screenWidth - 32 - 12) / 2 - 32; // padding 16*2 + gap 12 + card padding 16*2
-        final fontSize = _calculateUniformFontSize([value1, value2], cardWidth);
+        final cardWidth = (screenWidth - 32 - 12) / 2 - 32;
+        // 基准与 headlineMedium 一致（28sp），只向下收缩防溢出，不放大
+        final fontSize = _calculateUniformFontSize(
+          [value1, value2],
+          cardWidth,
+          baseFontSize: 28,
+        );
         return Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Row(
             children: [
               Expanded(
                 child: _buildStatCard(
                   context,
-                  '物品总价',
-                  value1,
-                  const LinearGradient(
-                    colors: [Color(0xFF2196F3), Color(0xFF64B5F6)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                  label: '物品总价',
+                  value: value1,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const TotalValueItemsPage(),
+                    ),
                   ),
-                  Colors.white,
-                  () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const TotalValueItemsPage(),
-                      ),
-                    );
-                  },
+                  semanticsLabel: '物品总价 $value1，点击查看列表',
                   fontSize: fontSize,
                 ),
               ),
@@ -430,22 +432,15 @@ class _HomeTabState extends State<HomeTab> {
               Expanded(
                 child: _buildStatCard(
                   context,
-                  '日均成本',
-                  value2,
-                  const LinearGradient(
-                    colors: [Color(0xFF4CAF50), Color(0xFF81C784)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                  label: '日均成本',
+                  value: value2,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const TotalValueItemsPage(),
+                    ),
                   ),
-                  Colors.white,
-                  () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const TotalValueItemsPage(),
-                      ),
-                    );
-                  },
+                  semanticsLabel: '日均成本 $value2，点击查看明细',
                   fontSize: fontSize,
                 ),
               ),
@@ -526,49 +521,59 @@ class _HomeTabState extends State<HomeTab> {
     return baseFontSize * (maxWidth / maxTextWidth);
   }
 
-  Widget _buildStatCard(BuildContext context, String title, String value,
-      LinearGradient gradient, Color textColor, VoidCallback onTap, {double? fontSize}) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: gradient,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black12,
-              blurRadius: 4,
-              offset: const Offset(0, 2),
+  /// 统计卡统一视觉：primaryContainer 底 / radius16 / 高≥96dp / 无渐变 / 无白块。
+  /// 数值 headlineMedium（已过期卡用 error），标签 bodySmall，onPrimaryContainer。
+  Widget _buildStatCard(
+    BuildContext context, {
+    required String label,
+    required String value,
+    required VoidCallback onTap,
+    required String semanticsLabel,
+    bool valueIsError = false,
+    double? fontSize,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final valueColor = valueIsError ? colorScheme.error : colorScheme.onPrimaryContainer;
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 96),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          child: Container(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            decoration: BoxDecoration(
+              color: colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
-          ],
-        ),
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: TextStyle(
-                color: textColor,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                value,
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: fontSize ?? 32,
-                  fontWeight: FontWeight.bold,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  label,
+                  style: AppText.bodySmall(context).copyWith(
+                        color: colorScheme.onPrimaryContainer,
+                      ),
                 ),
-                maxLines: 1,
-              ),
+                const SizedBox(height: AppSpacing.xs),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    style: AppText.headlineMedium(context).copyWith(
+                          color: valueColor,
+                          fontSize: fontSize,
+                        ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -579,17 +584,20 @@ class _HomeTabState extends State<HomeTab> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Container(
-        // 语义色容器底，替代硬编码白色（深色模式此前是一块刺眼白条）
+        // §4.4：L1 底 + 1dp outline 边框，深色下不再是白条也不手写透明度
         decoration: BoxDecoration(
-          color: colorScheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(28),
+          color: colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          border: Border.all(color: colorScheme.outline, width: 1),
         ),
         child: TextField(
           controller: _searchController,
+          style: AppText.bodyMedium(context).copyWith(color: colorScheme.onSurface),
           decoration: InputDecoration(
             hintText: '搜索名称、分类、位置、标签、备注、品牌等...',
-            hintStyle: TextStyle(
-                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6)),
+            hintStyle: AppText.bodyMedium(context).copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
             prefixIcon: Padding(
               padding: const EdgeInsets.only(left: 16, right: 8),
               child: Icon(Icons.search, color: colorScheme.onSurfaceVariant),
@@ -649,25 +657,38 @@ class _HomeTabState extends State<HomeTab> {
     );
   }
 
+  /// §4.3 筛选 Chip：未选 L2 + onSurfaceVariant + 1dp outlineVariant，
+  /// 选中 primaryContainer + onPrimaryContainer + 1dp primary；12sp（bodySmall），
+  /// 命中区 ≥48dp，深色下无白块、无深灰字。
   Widget _buildCategoryChip(
       String label, bool selected, VoidCallback onTap, BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-        decoration: BoxDecoration(
-          // 未选中走 surfaceContainer，不再硬编码白底（深色模式白块）
-          color: selected ? colorScheme.primary : colorScheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: selected ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
-            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-            fontSize: 14,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          alignment: Alignment.center,
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          decoration: BoxDecoration(
+            color: selected ? colorScheme.primaryContainer : colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(
+              color: selected ? colorScheme.primary : colorScheme.outlineVariant,
+              width: 1,
+            ),
+          ),
+          child: Text(
+            label,
+            style: AppText.bodySmall(context).copyWith(
+                  color: selected
+                      ? colorScheme.onPrimaryContainer
+                      : colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
           ),
         ),
       ),
@@ -715,7 +736,7 @@ class _HomeTabState extends State<HomeTab> {
 
   Widget _buildItemList(BuildContext context, ItemProvider itemProvider, SpaceProvider spaceProvider) {
     final items = itemProvider.items;
-    if (items.isEmpty) return _buildEmptyState();
+    if (items.isEmpty) return _buildEmptyState(context, itemProvider);
 
     if (context.watch<SettingsProvider>().isGridView) {
       return GridView.builder(
@@ -724,7 +745,8 @@ class _HomeTabState extends State<HomeTab> {
           crossAxisCount: 2,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
-          childAspectRatio: 0.68,
+          // 0.78：卡片高度贴近内容，价格下方不再留大片空白（原 0.68 偏矮导致底部空洞）
+          childAspectRatio: 0.78,
         ),
         itemCount: items.length,
         itemBuilder: (context, index) =>
@@ -740,31 +762,126 @@ class _HomeTabState extends State<HomeTab> {
     );
   }
 
-  Widget _buildEmptyState() {
-    // 用 Center 包裹：外层 Column 是 crossAxisAlignment.start，Container 无宽度
-    // 会收缩到内容宽并贴左；Center 让空状态在剩余区域内水平、垂直都居中
+  /// 先判状态再渲染（§3.1）：范围内有物品但筛选结果为 0 → 空态 B；
+  /// 真无数据 → 空态 A。判定基于已防抖的结果，保持 250ms 防抖与 Center 居中。
+  Widget _buildEmptyState(BuildContext context, ItemProvider itemProvider) {
+    final hasFilters = _searchController.text.isNotEmpty ||
+        itemProvider.selectedCategory != null ||
+        itemProvider.selectedTag != null;
+    final scopeHasItems = itemProvider.allItems.isNotEmpty;
+    if (scopeHasItems && hasFilters) {
+      return _buildFilterEmptyState(context, itemProvider);
+    }
+    return _buildDataEmptyState(context);
+  }
+
+  /// 空态 A：真无数据
+  Widget _buildDataEmptyState(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 48),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.inventory_2_outlined, size: 64, color: Colors.grey[400]),
-            const SizedBox(height: 16),
-            Text(
-              '暂无物品',
-              style: TextStyle(color: Colors.grey[600], fontSize: 16),
+            Semantics(
+              excludeSemantics: true,
+              child: Container(
+                width: 96,
+                height: 96,
+                decoration: BoxDecoration(
+                  color: colorScheme.primaryContainer,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.inventory_2_outlined,
+                    size: 64, color: colorScheme.onPrimaryContainer),
+              ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.xl),
+            Text('这里还没有物品',
+                style: AppText.titleLarge(context).copyWith(color: colorScheme.onSurface)),
+            const SizedBox(height: AppSpacing.sm),
             Text(
-              '点击录入"+"添加物品\n支持滑动和长按操作',
-              style: TextStyle(color: Colors.grey[400], fontSize: 14),
+              '点右上角 + 录入第一件物品',
               textAlign: TextAlign.center,
+              style: AppText.bodyMedium(context).copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            FilledButton(
+              onPressed: () => AppNavigation.goToTab(2),
+              child: const Text('去录入'),
             ),
           ],
         ),
       ),
     );
+  }
+
+  /// 空态 B：筛选无结果——「清除筛选」是恢复首选，置于主操作之前。
+  Widget _buildFilterEmptyState(BuildContext context, ItemProvider itemProvider) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Semantics(
+              excludeSemantics: true,
+              child: Container(
+                width: 96,
+                height: 96,
+                decoration: BoxDecoration(
+                  color: colorScheme.primaryContainer,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.search_off_outlined,
+                    size: 64, color: colorScheme.onPrimaryContainer),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            Text('没有找到匹配的物品',
+                style: AppText.titleLarge(context).copyWith(color: colorScheme.onSurface)),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              '换个关键词，或清除筛选条件再试试',
+              textAlign: TextAlign.center,
+              style: AppText.bodyMedium(context).copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                OutlinedButton(
+                  onPressed: () => _clearFilters(itemProvider),
+                  child: const Text('清除筛选'),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                FilledButton(
+                  onPressed: () => AppNavigation.goToTab(2),
+                  child: const Text('去录入'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 清空关键词与全部筛选 Chip，保留空间层级不跳转；沿用现有 250ms 防抖。
+  void _clearFilters(ItemProvider itemProvider) {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    itemProvider.setSearchQuery('');
+    itemProvider.setSelectedCategory(null);
+    itemProvider.setSelectedTag(null);
   }
 
   Widget _buildGridItemCard(BuildContext context, dynamic item,
@@ -894,7 +1011,7 @@ class _HomeTabState extends State<HomeTab> {
                     '$spacePath  ×${item.quantity}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    style: AppText.bodySmall(context).copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
                   if (priceText == null) ...[
                     const SizedBox(height: 4),
@@ -905,7 +1022,7 @@ class _HomeTabState extends State<HomeTab> {
                       line,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                      style: AppText.bodySmall(context).copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
                   ),
                   if (priceText != null) ...[
@@ -937,7 +1054,9 @@ class _HomeTabState extends State<HomeTab> {
                   child: Icon(
                     isSelected ? Icons.check : Icons.circle_outlined,
                     size: 16,
-                    color: isSelected ? Colors.white : Colors.grey,
+                    color: isSelected
+                        ? theme.colorScheme.onPrimary
+                        : theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -1141,7 +1260,9 @@ class _HomeTabState extends State<HomeTab> {
                           const SizedBox(height: 4),
                           ...subtitleLines.map((line) => Text(
                             line,
-                            style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                            style: AppText.bodySmall(context).copyWith(
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
                           )),
                         ],
                       ),
@@ -1247,6 +1368,7 @@ class _HomeTabState extends State<HomeTab> {
     if (isExpired) {
       return null;
     }
+    final colorScheme = Theme.of(context).colorScheme;
     return ActionPane(
       motion: const ScrollMotion(),
       extentRatio: 0.4,
@@ -1262,8 +1384,9 @@ class _HomeTabState extends State<HomeTab> {
               await _decrementQuantityWithoutPop(item, itemProvider);
             }
           },
-          backgroundColor: Colors.orange,
-          foregroundColor: Colors.white,
+          backgroundColor: colorScheme.surfaceContainerLow,
+          foregroundColor: colorScheme.onSurfaceVariant,
+          semanticsLabel: '减少数量',
           label: '-1',
           borderRadius: BorderRadius.circular(12),
         ),
@@ -1271,8 +1394,9 @@ class _HomeTabState extends State<HomeTab> {
           onPressed: (context) async {
             await _incrementQuantityWithoutPop(item, itemProvider);
           },
-          backgroundColor: Colors.green,
-          foregroundColor: Colors.white,
+          backgroundColor: colorScheme.primaryContainer,
+          foregroundColor: colorScheme.onPrimaryContainer,
+          semanticsLabel: '增加数量',
           label: '+1',
           borderRadius: BorderRadius.circular(12),
         ),
@@ -1282,6 +1406,7 @@ class _HomeTabState extends State<HomeTab> {
 
   ActionPane _buildRightSlideActions(BuildContext context, dynamic item, ItemProvider itemProvider, 
       SpaceProvider spaceProvider, bool isExpired) {
+    final colorScheme = Theme.of(context).colorScheme;
     if (isExpired) {
       return ActionPane(
         motion: const ScrollMotion(),
@@ -1289,8 +1414,9 @@ class _HomeTabState extends State<HomeTab> {
         children: [
           SlidableActionButton(
             onPressed: (context) => _navigateToRestockPage(context, item),
-            backgroundColor: Colors.green,
-            foregroundColor: Colors.white,
+            backgroundColor: colorScheme.primaryContainer,
+            foregroundColor: colorScheme.onPrimaryContainer,
+            semanticsLabel: '补货',
             icon: Icons.refresh,
             label: '补货',
             borderRadius: BorderRadius.circular(12),
@@ -1300,8 +1426,10 @@ class _HomeTabState extends State<HomeTab> {
                 '确定将物品移至垃圾桶吗？', () async {
               await _moveToTrashOrDelete(context, item, itemProvider, spaceProvider, true);
             }),
-            backgroundColor: Colors.red,
-            foregroundColor: Colors.white,
+            // 危险操作保留固定位置 + 二次确认（§4.9 允许「若保留」路径）
+            backgroundColor: colorScheme.error,
+            foregroundColor: colorScheme.onError,
+            semanticsLabel: '扔掉，移至垃圾桶，无法撤销',
             icon: Icons.delete,
             label: '扔掉',
             borderRadius: BorderRadius.circular(12),
@@ -1319,8 +1447,9 @@ class _HomeTabState extends State<HomeTab> {
             onPressed: (ctx) async {
               await _handleIncrementUsage(ctx, item);
             },
-            backgroundColor: Colors.blue,
-            foregroundColor: Colors.white,
+            backgroundColor: colorScheme.primaryContainer,
+            foregroundColor: colorScheme.onPrimaryContainer,
+            semanticsLabel: '使用一次，数量加一',
             // icon: Icons.add,
             label: '使用+1',
             borderRadius: BorderRadius.circular(12),
@@ -1349,8 +1478,9 @@ class _HomeTabState extends State<HomeTab> {
               }
             }
           },
-          backgroundColor: Colors.purple,
-          foregroundColor: Colors.white,
+          backgroundColor: colorScheme.surfaceContainerLow,
+          foregroundColor: colorScheme.tertiary,
+          semanticsLabel: '复制物品',
           icon: Icons.copy,
           label: '复制',
           borderRadius: BorderRadius.circular(12),
@@ -1372,8 +1502,9 @@ class _HomeTabState extends State<HomeTab> {
               }
             }
           },
-          backgroundColor: Colors.blue,
-          foregroundColor: Colors.white,
+          backgroundColor: colorScheme.surfaceContainerLow,
+          foregroundColor: colorScheme.tertiary,
+          semanticsLabel: '拆分物品',
           icon: Icons.cut,
           label: '拆分',
           borderRadius: BorderRadius.circular(12),
@@ -1557,64 +1688,17 @@ class _HomeTabState extends State<HomeTab> {
     return path.join(' - ');
   }
 
+  /// 过期文案单一出口：阈值从 settingsProvider 读，5 档判定/文案/色 token
+  /// 全部来自 ExpiryInfo，页内不再有 isExpired 分支与 7/30 硬编码。
   Widget _buildPropertyValue(BuildContext context, dynamic item) {
-    if (item.expireDate == null) {
-      return const SizedBox();
-    }
-    final isWarrantyDate = _isWarrantyExpireDate(item);
-    final text = _getExpireText(item.expireDate, isWarrantyDate);
-    final color = _getExpireColor(item.expireDate);
-    return Text(
-      text,
-      style: TextStyle(
-        color: color,
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
-      ),
+    final threshold = context.read<SettingsProvider>().expiringThresholdDays;
+    final info = ExpiryInfo.ofItem(item as Item, threshold: threshold);
+    return AppText.expiry(
+      context,
+      info.label,
+      level: info.level,
+      semanticsLabel: info.semanticsLabel,
     );
-  }
-
-  bool _isWarrantyExpireDate(dynamic item) {
-    return item.customAttributes == 'warranty';
-  }
-
-  String _getExpireText(DateTime? expireDate, bool isWarrantyDate) {
-    if (expireDate == null) return '';
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final expireDay = DateTime(expireDate.year, expireDate.month, expireDate.day);
-    final diff = expireDay.difference(today).inDays;
-
-    final suffix = isWarrantyDate ? '过保' : '过期';
-    if (diff < 0) {
-      return '已$suffix${-diff}天';
-    } else if (diff == 0) {
-      return '今日$suffix';
-    } else if (diff <= 7) {
-      return '${diff}天后$suffix';
-    } else {
-      return '${diff}天后$suffix';
-    }
-  }
-
-  Color _getExpireColor(DateTime? expireDate) {
-    if (expireDate == null) return Colors.grey;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final expireDay = DateTime(expireDate.year, expireDate.month, expireDate.day);
-    final diff = expireDay.difference(today).inDays;
-
-    if (diff < 0) {
-      return Colors.red;
-    } else if (diff == 0) {
-      return Colors.red;
-    } else if (diff <= 7) {
-      return Colors.orange;
-    } else if (diff <= 30) {
-      return Colors.amber;
-    } else {
-      return Colors.green;
-    }
   }
 
   Future<void> _batchMoveItems(BuildContext context, ItemProvider itemProvider, SpaceProvider spaceProvider) async {
@@ -1645,70 +1729,106 @@ class _HomeTabState extends State<HomeTab> {
     }
   }
 
-  void _showBatchDeleteDialog(BuildContext context, ItemProvider itemProvider, SpaceProvider spaceProvider) {
+  /// 列出受影响对象与数量（每行「物品名 · 位置」，最多 5 行）。
+  String _formatDeleteTargets(List<Item> items, SpaceProvider spaceProvider) {
+    final lines = <String>[];
+    for (final item in items.take(5)) {
+      final space = spaceProvider.spaces.firstWhere(
+        (s) => s.id == item.spaceId,
+        orElse: () => Space(
+          id: '', houseId: item.houseId, name: '未知位置', type: 'room',
+          createdAt: DateTime.now(), updatedAt: DateTime.now(),
+        ),
+      );
+      lines.add('· ${item.name} · ${_getSpacePath(space, spaceProvider)}');
+    }
+    if (items.length > 5) lines.add('· 等共 ${items.length} 件');
+    return lines.join('\n');
+  }
+
+  /// 批量删除：按实际目标空间分组。混合批次拆成 2 个独立确认框（危险 → 可逆）。
+  /// 两框可各自独立取消；dialog 的 ctx pop 后失效，第二框与后续 await 一律用
+  /// await 前取好的页面 State.context，避免 use_build_context_synchronously fatal。
+  Future<void> _showBatchDeleteDialog(
+    BuildContext context,
+    ItemProvider itemProvider,
+    SpaceProvider spaceProvider,
+  ) async {
+    final pageContext = context;
     final allItems = itemProvider.allItems;
     final selectedItems = allItems.where((item) => _selectedItemIds.contains(item.id)).toList();
 
     if (selectedItems.isEmpty) return;
 
     final recycleSpace = spaceProvider.getRecycleBinSpace(selectedItems.first.houseId);
-    // ⚠️ 数据安全：此前这里用 any() 判断「批里有 1 件回收站物品」就把整批
-    // 升级为永久删除，其余正常物品会被连累且确认文案不列明。
-    // 现在分组处理：已在回收站的 → 彻底删除；其余 → 只移入回收站。
-    final inBinIds = recycleSpace == null
-        ? <String>{}
-        : selectedItems.where((item) => item.spaceId == recycleSpace.id).map((item) => item.id).toSet();
-    final inBinItems = selectedItems.where((item) => inBinIds.contains(item.id)).toList();
-    final normalItems = selectedItems.where((item) => !inBinIds.contains(item.id)).toList();
-
-    final mixed = inBinItems.isNotEmpty && normalItems.isNotEmpty;
-
-    String title;
-    String message;
-
-    if (mixed) {
-      title = '删除物品';
-      message = '选中的 ${selectedItems.length} 个物品中：\n\n'
-          '· ${inBinItems.length} 个已在回收站，将彻底删除（无法撤销）\n'
-          '· ${normalItems.length} 个将移入回收站';
-    } else if (inBinItems.isNotEmpty) {
-      title = '彻底删除';
-      message = '确定要彻底删除选中的 ${selectedItems.length} 个物品吗？此操作无法撤销。';
-    } else {
-      title = '删除物品';
-      message = '确定将选中的 ${selectedItems.length} 个物品移至回收站吗？';
+    // 回收站不存在时中止删除并提示，绝不降级为永久删除。
+    if (recycleSpace == null) {
+      ScaffoldMessenger.of(pageContext).showSnackBar(
+        const SnackBar(content: Text('未找到回收站，已取消本次删除')),
+      );
+      return;
     }
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              if (mixed) {
-                await _batchDeleteMixed(itemProvider, spaceProvider, inBinItems, normalItems);
-              } else {
-                await _batchDeleteItems(itemProvider, spaceProvider, inBinItems.isNotEmpty);
-              }
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor:
-                  (inBinItems.isNotEmpty) ? Theme.of(context).colorScheme.error : null,
-            ),
-            child: Text(mixed
-                ? '删除'
-                : (inBinItems.isNotEmpty ? '彻底删除' : '移至回收站')),
-          ),
-        ],
-      ),
+    final inBinIds = selectedItems
+        .where((item) => item.spaceId == recycleSpace.id)
+        .map((item) => item.id)
+        .toSet();
+    final inBinItems = selectedItems.where((item) => inBinIds.contains(item.id)).toList();
+    final normalItems = selectedItems.where((item) => !inBinIds.contains(item.id)).toList();
+    final mixed = inBinItems.isNotEmpty && normalItems.isNotEmpty;
+
+    if (mixed) {
+      final dangerOk = await showActionConfirmDialog(
+        context: pageContext,
+        title: '彻底删除',
+        message: '以下 ${inBinItems.length} 件已在回收站，将彻底删除：\n'
+            '${_formatDeleteTargets(inBinItems, spaceProvider)}\n\n此操作无法撤销。',
+        confirmLabel: '彻底删除',
+        danger: true,
+      );
+      if (!mounted) return;
+
+      final normalOk = await showActionConfirmDialog(
+        context: pageContext,
+        title: '移至回收站',
+        message: '以下 ${normalItems.length} 件将移入回收站：\n'
+            '${_formatDeleteTargets(normalItems, spaceProvider)}',
+        confirmLabel: '移至回收站',
+      );
+      if (!mounted) return;
+
+      await _batchDeleteMixed(
+        itemProvider,
+        spaceProvider,
+        dangerOk == true ? inBinItems : const <Item>[],
+        normalOk == true ? normalItems : const <Item>[],
+      );
+      return;
+    }
+
+    if (inBinItems.isNotEmpty) {
+      final ok = await showActionConfirmDialog(
+        context: pageContext,
+        title: '彻底删除',
+        message: '以下 ${inBinItems.length} 件将彻底删除：\n'
+            '${_formatDeleteTargets(inBinItems, spaceProvider)}\n\n此操作无法撤销。',
+        confirmLabel: '彻底删除',
+        danger: true,
+      );
+      if (!mounted || ok != true) return;
+      await _batchDeleteItems(itemProvider, spaceProvider, true);
+      return;
+    }
+
+    final ok = await showActionConfirmDialog(
+      context: pageContext,
+      title: '移至回收站',
+      message: '以下 ${normalItems.length} 件将移入回收站：\n'
+          '${_formatDeleteTargets(normalItems, spaceProvider)}',
+      confirmLabel: '移至回收站',
     );
+    if (!mounted || ok != true) return;
+    await _batchDeleteItems(itemProvider, spaceProvider, false);
   }
 
   /// 混合批次删除：回收站物品彻底删除，其余移入回收站。
@@ -1875,15 +1995,9 @@ class _HomeTabState extends State<HomeTab> {
       },
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          // §1.3：L2 底替代白块，去掉手写阴影（层级靠色阶，不靠阴影）
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
           shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.grey.withOpacity(0.1),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
         ),
         child: Stack(
           clipBehavior: Clip.none,
@@ -1904,7 +2018,7 @@ class _HomeTabState extends State<HomeTab> {
                 child: Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: Colors.red,
+                    color: Theme.of(context).colorScheme.error,
                     shape: BoxShape.circle,
                   ),
                   constraints: const BoxConstraints(
@@ -1913,9 +2027,8 @@ class _HomeTabState extends State<HomeTab> {
                   ),
                   child: Text(
                     unreadCount > 99 ? '99+' : '$unreadCount',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
+                    style: AppText.labelSmall(context).copyWith(
+                      color: Theme.of(context).colorScheme.onError,
                       fontWeight: FontWeight.bold,
                     ),
                     textAlign: TextAlign.center,
@@ -1933,15 +2046,9 @@ class _HomeTabState extends State<HomeTab> {
       SpaceProvider spaceProvider, TagProvider tagProvider) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        // §1.3：L2 底替代白块，去掉手写阴影
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: PopupMenuButton<String>(
         icon: const Icon(Icons.home, size: 24),
@@ -1960,7 +2067,7 @@ class _HomeTabState extends State<HomeTab> {
               // 已选中家庭加深底色
               decoration: BoxDecoration(
                 color: selected
-                    ? Theme.of(context).colorScheme.primary.withOpacity(0.10)
+                    ? Theme.of(context).colorScheme.surfaceContainerLow
                     : null,
                 borderRadius: BorderRadius.circular(8),
               ),
