@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/attribute_provider.dart';
 import '../../models/models.dart';
+import '../../theme/data_palette.dart';
+import '../../theme/app_text.dart';
 
 class AttributeManagerPage extends StatelessWidget {
   const AttributeManagerPage({super.key});
@@ -29,11 +31,11 @@ class AttributeManagerPage extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.settings_applications_outlined, size: 64, color: Colors.grey[400]),
+                  Icon(Icons.settings_applications_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
                   const SizedBox(height: 16),
                   Text(
                     '暂无属性',
-                    style: TextStyle(color: Colors.grey[600]),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 8),
                   FilledButton.icon(
@@ -79,11 +81,11 @@ class AttributeManagerPage extends StatelessWidget {
         leading: _buildAttributeIcon(attribute.type),
         title: Text(
           attribute.name,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+          style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w500),
         ),
         subtitle: Text(
           subtitle,
-          style: TextStyle(color: Colors.grey[600]),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -94,7 +96,7 @@ class AttributeManagerPage extends StatelessWidget {
               tooltip: '编辑',
             ),
             IconButton(
-              icon: const Icon(Icons.delete, color: Colors.red),
+              icon: Icon(Icons.delete, color: Theme.of(context).colorScheme.error),
               onPressed: () => _confirmDeleteAttribute(context, provider, attribute),
               tooltip: '删除',
             ),
@@ -113,16 +115,9 @@ class AttributeManagerPage extends StatelessWidget {
       'multi_select': Icons.check_box,
       'duration': Icons.timer,
     };
-    final colors = {
-      'text': Colors.blue,
-      'number': Colors.green,
-      'date': Colors.orange,
-      'select': Colors.purple,
-      'multi_select': Colors.teal,
-      'duration': Colors.amber,
-    };
     final iconData = icons[type] ?? Icons.settings;
-    final iconColor = colors[type] ?? Colors.grey;
+    final iconColor =
+        AppDataPalette.attributeType[type] ?? AppDataPalette.attributeTypeFallback;
 
     return CircleAvatar(
       backgroundColor: iconColor.withOpacity(0.15),
@@ -164,7 +159,7 @@ class AttributeManagerPage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+        Text(label, style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w500)),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -296,7 +291,7 @@ class AttributeManagerPage extends StatelessWidget {
                   if (optionsError != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text(optionsError!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
+                      child: Text(optionsError!, style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.error)),
                     ),
                 ],
                 if (selectedType == 'duration') ...[
@@ -314,7 +309,7 @@ class AttributeManagerPage extends StatelessWidget {
                   if (optionsError != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text(optionsError!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
+                      child: Text(optionsError!, style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.error)),
                     ),
                 ],
               ],
@@ -452,7 +447,7 @@ class AttributeManagerPage extends StatelessWidget {
                     if (optionsError != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
-                        child: Text(optionsError!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
+                        child: Text(optionsError!, style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.error)),
                       ),
                   ],
                   if (selectedType == 'duration') ...[
@@ -470,7 +465,7 @@ class AttributeManagerPage extends StatelessWidget {
                     if (optionsError != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
-                        child: Text(optionsError!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
+                        child: Text(optionsError!, style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.error)),
                       ),
                   ],
                 ],
@@ -543,7 +538,7 @@ class AttributeManagerPage extends StatelessWidget {
               provider.deleteAttribute(attribute);
               Navigator.pop(context);
             },
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
             child: const Text('删除'),
           ),
         ],

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../providers/server_settings_provider.dart';
+import '../../theme/app_text.dart';
 
 /// 服务器配置页：首次启动引导 + 401 跳转。
 /// 未注册过用户时显示注册（仅首用户可注册），否则显示登录。
@@ -196,7 +197,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                               : Icons.error_outline,
                           size: 16,
                           color: _testResult!.ok
-                              ? Colors.green.shade700
+                              ? Theme.of(context).colorScheme.primary
                               : Theme.of(context).colorScheme.error,
                         ),
                         const SizedBox(width: 6),
@@ -205,12 +206,9 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                             _testResult!.ok
                                 ? '连接成功，耗时 ${_testResult!.elapsedMs} ms'
                                 : (_testResult!.message ?? '连接失败'),
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: _testResult!.ok
-                                  ? Colors.green.shade700
-                                  : Theme.of(context).colorScheme.error,
-                            ),
+                            style: AppText.bodySmall(context).copyWith(color: _testResult!.ok
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context).colorScheme.error),
                           ),
                         ),
                       ],
@@ -248,9 +246,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                     const SizedBox(height: 12),
                     Text(
                       _error!,
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                          fontSize: 13),
+                      style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.error),
                     ),
                   ],
                   const SizedBox(height: 24),

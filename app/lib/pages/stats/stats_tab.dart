@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
+import '../../theme/data_palette.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:collection/collection.dart';
@@ -17,6 +18,7 @@ import './pending_value_items_page.dart';
 import './low_stock_items_page.dart';
 import './total_value_items_page.dart';
 import '../../widgets/error_state_view.dart';
+import '../../theme/app_text.dart';
 
 class StatsTab extends StatefulWidget {
   const StatsTab({super.key});
@@ -231,7 +233,7 @@ class _StatsTabState extends State<StatsTab> {
                 '物品总数',
                 '${totalItems}件',
                 Icons.inventory_2,
-                Colors.blue,
+                Theme.of(context).colorScheme.primary,
               ),
             ),
             const SizedBox(width: 12),
@@ -632,11 +634,7 @@ class _StatsTabState extends State<StatsTab> {
                       value: count.toDouble(),
                       title: '$percentage%',
                       radius: isSelected ? 95 : 80,
-                      titleStyle: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
+                      titleStyle: AppText.bodySmall(context).copyWith(fontWeight: FontWeight.bold, color: Colors.white),
                     );
                   }).toList(),
                   sectionsSpace: 2,
@@ -810,11 +808,7 @@ class _StatsTabState extends State<StatsTab> {
                       value: count.toDouble(),
                       title: '$percentage%',
                       radius: 70,
-                      titleStyle: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
+                      titleStyle: AppText.labelSmall(context).copyWith(fontWeight: FontWeight.bold, color: Colors.white),
                     );
                   }).toList(),
                   sectionsSpace: 2,
@@ -845,7 +839,7 @@ class _StatsTabState extends State<StatsTab> {
                     Flexible(
                       child: Text(
                         '$label ($count)',
-                        style: const TextStyle(fontSize: 12),
+                        style: AppText.bodySmall(context),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -928,19 +922,7 @@ class _StatsTabState extends State<StatsTab> {
   }
 
   List<Color> _getColors(int count) {
-    final colors = [
-      Colors.blue,
-      Colors.green,
-      Colors.orange,
-      Colors.purple,
-      Colors.red,
-      Colors.teal,
-      Colors.pink,
-      Colors.indigo,
-      Colors.amber,
-      Colors.cyan,
-    ];
-
+    const colors = AppDataPalette.chartSeries;
     return List.generate(count, (index) => colors[index % colors.length]);
   }
 }

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -8,6 +10,7 @@ import '../../services/barcode_service.dart';
 import '../../api/api_client.dart';
 import '../../api/book_transport.dart';
 import '../../api/books_api.dart';
+import '../../theme/app_text.dart';
 
 class BarcodeSettingsPage extends StatefulWidget {
   const BarcodeSettingsPage({super.key});
@@ -309,11 +312,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             Expanded(
               child: Text(
                 '前往申请 API Key',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Theme.of(context).colorScheme.primary,
-                  fontWeight: FontWeight.w500,
-                ),
+                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w500),
               ),
             ),
             Icon(
@@ -405,16 +404,13 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
           width: 72,
           child: Text(
             label,
-            style: TextStyle(
-              color: Colors.grey[600],
-              fontSize: 13,
-            ),
+            style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.outline),
           ),
         ),
         Expanded(
           child: Text(
             value,
-            style: const TextStyle(fontSize: 13),
+            style: AppText.bodySmall(context),
           ),
         ),
       ],
@@ -457,10 +453,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                     ),
                     child: Text(
                       '必填',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Theme.of(context).colorScheme.onErrorContainer,
-                      ),
+                      style: AppText.labelSmall(context).copyWith(color: Theme.of(context).colorScheme.onErrorContainer),
                     ),
                   ),
                 ],
@@ -503,7 +496,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 provider == 'apizero'
                     ? '未填写 Key 时每日可查询 20 次；\n填写 Key 后每日可查询 200 次'
                     : '未填写 Key 时每日可查询 20 次',
-                style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ],
           ],
@@ -540,10 +533,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                   ),
                   child: Text(
                     '必填',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Theme.of(context).colorScheme.onErrorContainer,
-                    ),
+                    style: AppText.labelSmall(context).copyWith(color: Theme.of(context).colorScheme.onErrorContainer),
                   ),
                 ),
               ],
@@ -606,7 +596,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             const SizedBox(height: 8),
             Text(
               '注册后可在控制台获取 App ID 和 App Secret',
-              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+              style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -655,7 +645,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                         height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(Icons.play_arrow),
@@ -669,10 +659,10 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: _testResult!.startsWith('查询成功')
-                      ? Colors.green.withValues(alpha: 0.1)
+                      ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1)
                       : _testResult!.startsWith('查询完成')
-                          ? Colors.orange.withValues(alpha: 0.1)
-                          : Colors.red.withValues(alpha: 0.1),
+                          ? AppColors.of(context).warning.withValues(alpha: 0.1)
+                          : Theme.of(context).colorScheme.error.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
@@ -685,16 +675,16 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                               : Icons.error,
                       size: 20,
                       color: _testResult!.startsWith('查询成功')
-                          ? Colors.green
+                          ? Theme.of(context).colorScheme.primary
                           : _testResult!.startsWith('查询完成')
-                              ? Colors.orange
-                              : Colors.red,
+                              ? AppColors.of(context).warning
+                              : Theme.of(context).colorScheme.error,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _testResult!,
-                        style: const TextStyle(fontSize: 13),
+                        style: AppText.bodySmall(context),
                       ),
                     ),
                   ],
@@ -724,9 +714,9 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               ],
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               '图书查询已并入主服务：扫到 ISBN 时自动通过主服务器查询（需已登录）。',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
+              style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
             SizedBox(
@@ -749,23 +739,23 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               const SizedBox(height: 12),
               Text(
                 _bookSvcTestResult!,
-                style: const TextStyle(fontSize: 13),
+                style: AppText.bodySmall(context),
               ),
             ],
             const Divider(height: 24),
             const Text('启用数据源',
                 style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               '勾选后按此顺序查找；豆瓣与 OpenLibrary 无 Key。留空的 Key 沿用服务端设置。',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
+              style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 8),
             ...kBookSources.map((source) => SwitchListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   title: Text(kBookSourceLabels[source] ?? source,
-                      style: const TextStyle(fontSize: 14)),
+                      style: AppText.bodyMedium(context)),
                   value: _sourceConfig.enabled[source] ?? false,
                   onChanged: (value) => setState(() {
                     _sourceConfig = _sourceConfig.copyWith(

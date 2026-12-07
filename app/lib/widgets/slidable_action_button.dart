@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_text.dart';
 
 /// 紧凑滑动按钮。
 ///
@@ -12,7 +13,7 @@ class SlidableActionButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     required this.backgroundColor,
-    this.foregroundColor = Colors.white,
+    this.foregroundColor,
     this.icon,
     this.label,
     this.semanticsLabel,
@@ -23,7 +24,9 @@ class SlidableActionButton extends StatelessWidget {
   /// 与 flutter_slidable 的 SlidableActionCallback 签名一致。
   final void Function(BuildContext context) onPressed;
   final Color backgroundColor;
-  final Color foregroundColor;
+
+  /// 前景色；不传时按容器取 `onError`（滑动危险动作以 error 底为主）。
+  final Color? foregroundColor;
   final IconData? icon;
   final String? label;
 
@@ -34,6 +37,9 @@ class SlidableActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 兜底前景：色底为 error 时 onError 恒可读；显式传入时以传入为准。
+    final effectiveForeground =
+        foregroundColor ?? Theme.of(context).colorScheme.onError;
     return Expanded(
       flex: flex,
       child: DecoratedBox(
@@ -56,7 +62,7 @@ class SlidableActionButton extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (icon != null) ...[
-                      Icon(icon, color: foregroundColor, size: 20),
+                      Icon(icon, color: effectiveForeground, size: 20),
                       const SizedBox(height: 2),
                     ],
                     if (label != null)
@@ -66,7 +72,7 @@ class SlidableActionButton extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         // 11px → 12sp，满足最小可读字号
-                        style: TextStyle(color: foregroundColor, fontSize: 12),
+                        style: AppText.bodySmall(context).copyWith(color: effectiveForeground),
                       ),
                   ],
                 ),

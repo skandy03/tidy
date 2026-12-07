@@ -323,17 +323,13 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
                 child: Text(
                   spacePath,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12),
+                  style: AppText.bodySmall(context),
                 ),
               ),
               const SizedBox(width: 8),
               Text(
                 '×${item.quantity}',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.secondary,
-                  fontWeight: FontWeight.w500,
-                  fontSize: 12,
-                ),
+                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w500),
               ),
             ],
           ),
@@ -357,17 +353,13 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
                 child: Text(
                   spacePath,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12),
+                  style: AppText.bodySmall(context),
                 ),
               ),
               const SizedBox(width: 8),
               Text(
                 '×${item.quantity}',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.secondary,
-                  fontWeight: FontWeight.w500,
-                  fontSize: 12,
-                ),
+                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w500),
               ),
             ],
           ),
@@ -501,12 +493,12 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
                         Icon(
                           widget.isExpiring ? Icons.check_circle : Icons.check_circle,
                           size: 64,
-                          color: Colors.grey[300],
+                          color: Theme.of(context).colorScheme.outlineVariant,
                         ),
                         const SizedBox(height: 16),
                         Text(
                           widget.isExpiring ? '暂无即将过期的物品' : '暂无已过期的物品',
-                          style: TextStyle(color: Colors.grey[500]),
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/models.dart';
 import '../../providers/ai_provider.dart';
+import '../../theme/app_text.dart';
 
 class AiModelEditPage extends StatefulWidget {
   final String providerId;
@@ -97,9 +98,9 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
                       },
                     ),
                     const SizedBox(height: 16),
-                    const Text(
+                    Text(
                       '模型类型',
-                      style: TextStyle(fontSize: 13, color: Colors.grey),
+                      style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
@@ -141,7 +142,7 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
                       _type == 'chat'
                           ? '聊天模型：仅支持文本对话'
                           : '识图模型：支持图片识别和文本对话',
-                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                      style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -173,7 +174,7 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
             const SizedBox(height: 8),
             Text(
               '通过 /models 接口获取该提供商可用的模型列表，选择后自动填充模型 ID 和名称',
-              style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+              style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
             SizedBox(
@@ -297,12 +298,12 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
                         children: [
                           Text(
                             '已选择 ${selectedModelIds.length} 个模型',
-                            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary),
+                            style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.primary),
                           ),
                           const Spacer(),
                           TextButton(
                             onPressed: () => setDialogState(() => selectedModelIds.clear()),
-                            child: const Text('清空', style: TextStyle(fontSize: 12)),
+                            child: Text('清空', style: AppText.bodySmall(context)),
                           ),
                         ],
                       ),
@@ -330,16 +331,13 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
                                 },
                           title: Text(
                             modelId,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: isExisting ? Colors.grey : null,
-                            ),
+                            style: AppText.bodySmall(context).copyWith(color: isExisting ? Theme.of(context).colorScheme.outline : null),
                             overflow: TextOverflow.ellipsis,
                             maxLines: 1,
                             softWrap: false,
                           ),
                           subtitle: isExisting
-                              ? Text('已添加', style: TextStyle(fontSize: 11, color: Colors.grey[400]))
+                              ? Text('已添加', style: AppText.labelSmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant))
                               : null,
                           controlAffinity: ListTileControlAffinity.leading,
                           dense: true,

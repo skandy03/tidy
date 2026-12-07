@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/data_palette.dart';
+
 /// 各列表页共用的分类图标/配色；fallback 默认 inventory_2，
 /// 低库存/待估价等页面可自行传入 Icons.category 覆盖。
 IconData categoryIconData(String? category) {
@@ -19,21 +21,9 @@ IconData categoryIconData(String? category) {
   return icons[category] ?? Icons.inventory_2;
 }
 
+/// 分类身份色（数据色板，非主题 role）。
 Color categoryColor(String? category) {
-  const colors = <String, Color>{
-    '食品': Colors.amber,
-    '药品': Colors.green,
-    '日用品': Colors.blue,
-    '数码': Colors.purple,
-    '美妆': Colors.pink,
-    '书籍': Colors.teal,
-    '衣物鞋包': Colors.indigo,
-    '玩具文具': Colors.orange,
-    '家居工具': Colors.brown,
-    '户外出行': Colors.cyan,
-    '证件票据': Colors.deepOrange,
-  };
-  return colors[category] ?? Colors.grey;
+  return AppDataPalette.category[category] ?? AppDataPalette.categoryFallback;
 }
 
 /// 分类图标公共组件。
@@ -76,7 +66,10 @@ class CategoryIcon extends StatelessWidget {
     final main = composite.$1;
     final badge = composite.$2;
     final badgeDiameter = size * 0.66;
-    final borderColor = color ?? Colors.grey;
+    // 未传色时用主题 outline（未选中/边界 role），角标底用 surface，
+    // 深色主题下不再出现白块。
+    final scheme = Theme.of(context).colorScheme;
+    final borderColor = color ?? scheme.outline;
     return SizedBox(
       width: size,
       height: size,
@@ -93,7 +86,7 @@ class CategoryIcon extends StatelessWidget {
               width: badgeDiameter,
               height: badgeDiameter,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: scheme.surface,
                 shape: BoxShape.circle,
                 border: Border.all(color: borderColor, width: size * 0.04),
               ),

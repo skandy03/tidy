@@ -24,6 +24,7 @@ import 'pages/profile/server_settings_page.dart';
 import 'utils/app_info.dart';
 import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
+import 'theme/app_text.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -352,10 +353,7 @@ class _BootFlowState extends State<_BootFlow> {
                   const SizedBox(height: 16),
                   Text(
                     _stage,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                    style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ],
                 const SizedBox(height: 60),

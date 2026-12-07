@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+
+import '../../theme/app_colors.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
@@ -11,6 +13,7 @@ import '../../providers/category_provider.dart';
 import 'item_form_page.dart';
 import 'entry_mode.dart';
 import '../profile/ai_settings_page.dart';
+import '../../theme/app_text.dart';
 
 class AiVisionScanPage extends StatefulWidget {
   const AiVisionScanPage({super.key});
@@ -48,7 +51,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
             const SizedBox(height: 16),
             Text(
               _statusText,
-              style: TextStyle(color: Colors.grey[600], fontSize: 13),
+              style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
           ],
@@ -85,7 +88,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
             if (visionModels.isEmpty)
               Text(
                 '暂无可用识图模型，请先在"我的 → AI设置"中配置',
-                style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               )
             else
               DropdownButtonFormField<String>(
@@ -103,7 +106,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
                           child: Chip(
                             label: Text(
                               aiProvider.getProvider(currentModel.providerId)?.name.split('/').first ?? '',
-                              style: const TextStyle(fontSize: 10),
+                              style: AppText.labelSmall(context),
                             ),
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
@@ -178,11 +181,11 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            Icon(Icons.add_a_photo, size: 64, color: Colors.grey[400]),
+            Icon(Icons.add_a_photo, size: 64, color: Theme.of(context).colorScheme.outline),
             const SizedBox(height: 16),
             Text(
               '拍照或从相册选择物品图片',
-              style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+              style: AppText.titleMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 24),
             Row(
@@ -254,7 +257,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
             const SizedBox(height: 12),
             Text(
               _statusText.isEmpty ? '正在识别...' : _statusText,
-              style: TextStyle(color: Colors.grey[600]),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -271,7 +274,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
           children: [
             Row(
               children: [
-                Icon(Icons.lightbulb_outline, size: 18, color: Colors.amber[700]),
+                Icon(Icons.lightbulb_outline, size: 18, color: AppColors.of(context).warning),
                 const SizedBox(width: 8),
                 const Text(
                   '使用提示',
@@ -286,7 +289,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
               '3. 单个物品识别效果最佳\n'
               '4. 识别结果可手动修改\n'
               '5. 不推荐使用具有推理能力的识图模型',
-              style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+              style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -570,12 +573,12 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.grey[100],
+                      color: Theme.of(context).colorScheme.surfaceContainerLow,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: SelectableText(
                       content,
-                      style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+                      style: AppText.bodySmall(context).copyWith(fontFamily: 'monospace'),
                     ),
                   ),
                 ],

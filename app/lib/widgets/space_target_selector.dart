@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../providers/space_provider.dart';
+import '../theme/app_text.dart';
 
 /// 可复用的空间目标选择器。
 ///
@@ -202,29 +203,29 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
             leading: Icon(
               isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
               color: isExcluded
-                  ? Colors.grey[400]
+                  ? Theme.of(context).colorScheme.outline
                   : isSelected
                       ? Theme.of(context).colorScheme.primary
-                      : Colors.grey,
+                      : Theme.of(context).colorScheme.outline,
             ),
             title: Text(
               space.name,
               style: TextStyle(
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color: isExcluded ? Colors.grey[400] : null,
+                color: isExcluded ? Theme.of(context).colorScheme.outline : null,
               ),
             ),
             subtitle: Text(
               SpaceTargetSelector._getSpaceTypeName(space.type),
               style: TextStyle(
-                color: isExcluded ? Colors.grey[400] : null,
+                color: isExcluded ? Theme.of(context).colorScheme.outline : null,
               ),
             ),
             trailing: subChildren.isNotEmpty
                 ? Icon(
                     SpaceTargetSelector._getSpaceIcon(null, space.type),
                     size: 18,
-                    color: isExcluded ? Colors.grey[400] : Colors.grey,
+                    color: isExcluded ? Theme.of(context).colorScheme.outline : Theme.of(context).colorScheme.outline,
                   )
                 : null,
             onTap: isExcluded ? null : () => _selectSpace(space),
@@ -253,8 +254,7 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
               children: [
                 Text(
                   widget.title,
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.bold),
+                  style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold),
                 ),
                 const Spacer(),
                 IconButton(
@@ -280,7 +280,7 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
                           : Icons.radio_button_unchecked,
                       color: isPendingSelected
                           ? Theme.of(context).colorScheme.primary
-                          : Colors.grey,
+                          : Theme.of(context).colorScheme.outline,
                     ),
                     title: Text(
                       '待整理',
@@ -290,7 +290,7 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
                             : FontWeight.normal,
                       ),
                     ),
-                    trailing: const Icon(Icons.inbox, size: 18, color: Colors.grey),
+                    trailing: Icon(Icons.inbox, size: 18, color: Theme.of(context).colorScheme.outline),
                     onTap: _selectPendingSpace,
                   ),
                 ..._buildSpaceTreeItems(null, 0),

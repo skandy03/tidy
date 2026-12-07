@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
@@ -645,11 +647,7 @@ class _SpaceTabState extends State<SpaceTab> {
                     const SizedBox(width: 6),
                     Text(
                       houseName,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: AppText.titleMedium(context).copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -659,7 +657,7 @@ class _SpaceTabState extends State<SpaceTab> {
               final space = entry.value;
               return Row(
                 children: [
-                  const Icon(Icons.chevron_right, size: 16, color: Colors.grey),
+                  Icon(Icons.chevron_right, size: 16, color: Theme.of(context).colorScheme.outline),
                   InkWell(
                     onTap: () async {
                       final spaceProvider = context.read<SpaceProvider>();
@@ -705,7 +703,7 @@ class _SpaceTabState extends State<SpaceTab> {
       final pendingChildCount = spaceProvider.getChildSpaces(pendingSpace.id).length;
       final pendingTotalCount = pendingDirectCount + _getChildItemsCount(spaceProvider, allItems, pendingSpace.id);
       topItems.add(_buildSpecialSpaceCard(
-        context, pendingSpace, Icons.pending_actions, '待整理', Colors.orange,
+        context, pendingSpace, Icons.pending_actions, '待整理', AppColors.of(context).warning,
         pendingDirectCount, pendingChildCount, pendingTotalCount,
       ));
     }
@@ -714,7 +712,7 @@ class _SpaceTabState extends State<SpaceTab> {
       final recycleChildCount = spaceProvider.getChildSpaces(recycleBinSpace.id).length;
       final recycleTotalCount = recycleDirectCount + _getChildItemsCount(spaceProvider, allItems, recycleBinSpace.id);
       topItems.add(_buildSpecialSpaceCard(
-        context, recycleBinSpace, Icons.delete_outline, '回收站', Colors.red,
+        context, recycleBinSpace, Icons.delete_outline, '回收站', Theme.of(context).colorScheme.error,
         recycleDirectCount, recycleChildCount, recycleTotalCount,
       ));
     }
@@ -770,7 +768,7 @@ class _SpaceTabState extends State<SpaceTab> {
               padding: const EdgeInsets.only(top: 16, bottom: 80),
               child: Text(
                 '拖住卡片右上角手柄调整空间顺序\n滑动空间卡片可编辑删除',
-                style: TextStyle(color: Colors.grey[400], fontSize: 12),
+                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -817,7 +815,7 @@ class _SpaceTabState extends State<SpaceTab> {
             padding: const EdgeInsets.only(top: 16, bottom: 80),
             child: Text(
               '长按空间卡片可拖拽排序\n滑动空间卡片可编辑删除',
-              style: TextStyle(color: Colors.grey[400], fontSize: 12),
+              style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
           ),
@@ -831,12 +829,12 @@ class _SpaceTabState extends State<SpaceTab> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.folder_open, size: 64, color: Colors.grey[400]),
+          Icon(Icons.folder_open, size: 64, color: Theme.of(context).colorScheme.outline),
           const SizedBox(height: 16),
-          Text('暂无空间', style: TextStyle(color: Colors.grey[600], fontSize: 16)),
+          Text('暂无空间', style: AppText.titleMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 8),
           Text('点击右下角"+"添加空间',
-              style: TextStyle(color: Colors.grey[400], fontSize: 14)),
+              style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ],
       ),
     );
@@ -1170,12 +1168,12 @@ class _SpaceTabState extends State<SpaceTab> {
                     item.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                    style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w500),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     '×${item.quantity}',
-                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                    style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                   if (priceText == null) ...[
                     const SizedBox(height: 4),
@@ -1186,7 +1184,7 @@ class _SpaceTabState extends State<SpaceTab> {
                       line,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                      style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ),
                   if (priceText != null) ...[
@@ -1195,11 +1193,7 @@ class _SpaceTabState extends State<SpaceTab> {
                       priceText,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.primary,
-                      ),
+                      style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
                     ),
                   ],
                 ],
@@ -1218,7 +1212,7 @@ class _SpaceTabState extends State<SpaceTab> {
                   child: Icon(
                     isSelected ? Icons.check : Icons.circle_outlined,
                     size: 16,
-                    color: isSelected ? Colors.white : Colors.grey,
+                    color: isSelected ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.outline,
                   ),
                 ),
               ),
@@ -1325,7 +1319,7 @@ class _SpaceTabState extends State<SpaceTab> {
                   index: spaceProvider.currentSpaces.indexOf(space),
                   child: Icon(
                     Icons.drag_handle,
-                    color: Colors.grey[400],
+                    color: Theme.of(context).colorScheme.outline,
                   ),
                 ),
               ],
@@ -1429,17 +1423,13 @@ class _SpaceTabState extends State<SpaceTab> {
                 child: Text(
                   categoryText,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12),
+                  style: AppText.bodySmall(context),
                 ),
               ),
               const SizedBox(width: 8),
               Text(
                 '×${item.quantity}',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.secondary,
-                  fontWeight: FontWeight.w500,
-                  fontSize: 12,
-                ),
+                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w500),
               ),
             ],
           ),
@@ -1471,17 +1461,13 @@ class _SpaceTabState extends State<SpaceTab> {
                 child: Text(
                   categoryText,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12),
+                  style: AppText.bodySmall(context),
                 ),
               ),
               const SizedBox(width: 8),
               Text(
                 '×${item.quantity}',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.secondary,
-                  fontWeight: FontWeight.w500,
-                  fontSize: 12,
-                ),
+                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w500),
               ),
             ],
           ),
@@ -1574,16 +1560,14 @@ class _SpaceTabState extends State<SpaceTab> {
                         children: [
                           Text(
                             item.name,
-                            style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w500),
+                            style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w500),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 4),
                           ...subtitleLines.map((line) => Text(
                                 line,
-                                style: TextStyle(
-                                    color: Colors.grey[600], fontSize: 13),
+                                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.outline),
                               )),
                         ],
                       ),
@@ -1594,11 +1578,7 @@ class _SpaceTabState extends State<SpaceTab> {
                         fit: BoxFit.scaleDown,
                         child: Text(
                           '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
+                          style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                           maxLines: 1,
                         ),
                       ),

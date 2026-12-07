@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/attribute_provider.dart';
+import '../../theme/data_palette.dart';
 import '../../models/models.dart' as models;
 import '../../widgets/error_state_view.dart';
+import '../../theme/app_text.dart';
 
 class CategoryEditPage extends StatefulWidget {
   final models.Category category;
@@ -162,7 +164,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                           const SizedBox(height: 8),
                           Text(
                             '说明该分类下通常收纳哪些物品',
-                            style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                            style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                           const SizedBox(height: 16),
                           TextField(
@@ -205,7 +207,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                           const SizedBox(height: 8),
                           Text(
                             '添加该分类下的二级分类',
-                            style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                            style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                           const SizedBox(height: 16),
                           Consumer<CategoryProvider>(
@@ -216,10 +218,10 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                                   child: Column(
                                     children: [
                                       Icon(Icons.category_outlined,
-                                          size: 48, color: Colors.grey[400]),
+                                          size: 48, color: Theme.of(context).colorScheme.outline),
                                       const SizedBox(height: 8),
                                       Text('暂无二级分类，点击上方添加按钮创建',
-                                          style: TextStyle(color: Colors.grey[600])),
+                                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                                     ],
                                   ),
                                 );
@@ -277,7 +279,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                           const SizedBox(height: 8),
                           Text(
                             '选择该分类物品的扩展属性',
-                            style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                            style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                           const SizedBox(height: 16),
                           FutureBuilder<List<models.Attribute>>(
@@ -302,10 +304,10 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                                   child: Column(
                                     children: [
                                       Icon(Icons.settings_applications_outlined,
-                                          size: 48, color: Colors.grey[400]),
+                                          size: 48, color: Theme.of(context).colorScheme.outline),
                                       const SizedBox(height: 8),
                                       Text('暂无属性，请先添加属性',
-                                          style: TextStyle(color: Colors.grey[600])),
+                                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                                     ],
                                   ),
                                 );
@@ -367,16 +369,9 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
       'multi_select': Icons.check_box,
       'duration': Icons.timer,
     };
-    final colors = {
-      'text': Colors.blue,
-      'number': Colors.green,
-      'date': Colors.orange,
-      'select': Colors.purple,
-      'multi_select': Colors.teal,
-      'duration': Colors.amber,
-    };
     final iconData = icons[type] ?? Icons.settings;
-    final iconColor = colors[type] ?? Colors.grey;
+    final iconColor =
+        AppDataPalette.attributeType[type] ?? AppDataPalette.attributeTypeFallback;
 
     return CircleAvatar(
       backgroundColor: iconColor.withOpacity(0.15),
@@ -448,7 +443,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                 messenger.showSnackBar(
                   SnackBar(
                     content: Text('添加失败：$e'),
-                    backgroundColor: const Color(0xFFB3402A),
+                    backgroundColor: Theme.of(context).colorScheme.error,
                   ),
                 );
               }
@@ -519,7 +514,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
               await categoryProvider.deleteSubcategory(subcategory);
             },
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.red,
+              backgroundColor: Theme.of(context).colorScheme.error,
             ),
             child: const Text('删除'),
           ),

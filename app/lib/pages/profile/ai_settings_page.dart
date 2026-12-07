@@ -4,6 +4,7 @@ import '../../models/models.dart';
 import '../../providers/ai_provider.dart';
 import 'ai_provider_detail_page.dart';
 import 'ai_provider_edit_page.dart';
+import '../../theme/app_text.dart';
 
 class AiSettingsPage extends StatelessWidget {
   const AiSettingsPage({super.key});
@@ -96,10 +97,7 @@ class AiSettingsPage extends StatelessWidget {
       children: [
         Text(
           label,
-          style: TextStyle(
-            fontSize: 13,
-            color: Colors.grey[600],
-          ),
+          style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.outline),
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
@@ -129,7 +127,7 @@ class AiSettingsPage extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             '暂无可用模型，请先启用提供商和模型',
-            style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+            style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
         ],
       ],
@@ -196,7 +194,7 @@ class AiSettingsPage extends StatelessWidget {
                   key: ValueKey(provider.id),
                   leading: Icon(
                     provider.isEnabled ? Icons.cloud : Icons.cloud_off,
-                    color: provider.isEnabled ? null : Colors.grey,
+                    color: provider.isEnabled ? null : Theme.of(context).colorScheme.outline,
                   ),
                   title: Text(provider.name),
                   subtitle: Text(
@@ -204,7 +202,7 @@ class AiSettingsPage extends StatelessWidget {
                         ? '$enabledModelCount/$modelCount 个模型可用'
                         : '已禁用',
                     style: TextStyle(
-                      color: provider.isEnabled ? null : Colors.grey,
+                      color: provider.isEnabled ? null : Theme.of(context).colorScheme.outline,
                     ),
                   ),
                   trailing: Row(
@@ -215,23 +213,20 @@ class AiSettingsPage extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: provider.isEnabled && provider.apiKey.isNotEmpty
                               ? Theme.of(context).colorScheme.primaryContainer
-                              : Colors.grey[300],
+                              : Theme.of(context).colorScheme.outlineVariant,
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           provider.isEnabled && provider.apiKey.isNotEmpty ? '已配置' : '未配置',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: provider.isEnabled && provider.apiKey.isNotEmpty
+                          style: AppText.bodySmall(context).copyWith(color: provider.isEnabled && provider.apiKey.isNotEmpty
                                 ? Theme.of(context).colorScheme.onPrimaryContainer
-                                : null,
-                          ),
+                                : null),
                         ),
                       ),
                       const SizedBox(width: 8),
                       ReorderableDragStartListener(
                         index: index,
-                        child: const Icon(Icons.drag_handle, color: Colors.grey),
+                        child: Icon(Icons.drag_handle, color: Theme.of(context).colorScheme.outline),
                       ),
                     ],
                   ),

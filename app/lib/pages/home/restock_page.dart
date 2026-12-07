@@ -509,7 +509,7 @@ class _RestockPageState extends State<RestockPage> {
                               style: TextStyle(
                                 color: _productionDateController.text.isNotEmpty
                                     ? null
-                                    : Colors.grey,
+                                    : Theme.of(context).colorScheme.outline,
                               ),
                             ),
                             const Icon(Icons.calendar_today),
@@ -587,7 +587,7 @@ class _RestockPageState extends State<RestockPage> {
                               style: TextStyle(
                                 color: _expireDateController.text.isNotEmpty
                                     ? null
-                                    : Colors.grey,
+                                    : Theme.of(context).colorScheme.outline,
                               ),
                             ),
                             const Icon(Icons.calendar_today),

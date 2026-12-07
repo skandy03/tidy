@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../models/models.dart';
 import '../../providers/ai_provider.dart';
 import 'ai_model_edit_page.dart';
+import '../../theme/app_text.dart';
 
 class AiProviderDetailPage extends StatefulWidget {
   final String providerId;
@@ -175,7 +176,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
             children: [
               Icon(
                 success ? Icons.check_circle : Icons.error,
-                color: success ? Colors.green : Colors.red,
+                color: success ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.error,
               ),
               const SizedBox(width: 8),
               Text(success ? '连接成功' : '连接失败'),
@@ -288,18 +289,18 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
             if (aiProvider.hasBuiltInApiKey(provider))
               Row(
                 children: [
-                  Icon(Icons.verified, size: 14, color: Colors.green[700]),
+                  Icon(Icons.verified, size: 14, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 4),
                   Text(
                     '已内置 API Key',
-                    style: TextStyle(fontSize: 12, color: Colors.green[700]),
+                    style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.primary),
                   ),
                 ],
               )
             else
               Text(
                 'API Key 仅存储在本地，不会上传至任何服务器',
-                style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             const SizedBox(height: 16),
             _buildCustomHeadersSection(context, aiProvider, provider),
@@ -323,20 +324,20 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
           children: [
             Text(
               '自定义 Headers',
-              style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+              style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const Spacer(),
             TextButton.icon(
               onPressed: () => _addHeader(context, aiProvider, provider, headers),
               icon: const Icon(Icons.add, size: 16),
-              label: const Text('添加', style: TextStyle(fontSize: 12)),
+              label: Text('添加', style: AppText.bodySmall(context)),
             ),
           ],
         ),
         if (headers.isEmpty)
           Text(
             '无自定义 Headers',
-            style: TextStyle(fontSize: 12, color: Colors.grey[400]),
+            style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
           )
         else
           ...headers.entries.map((entry) => Padding(
@@ -351,17 +352,14 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                   ),
                   child: Text(
                     entry.key,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Theme.of(context).colorScheme.onTertiaryContainer,
-                    ),
+                    style: AppText.labelSmall(context).copyWith(color: Theme.of(context).colorScheme.onTertiaryContainer),
                   ),
                 ),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
                     entry.value,
-                    style: const TextStyle(fontSize: 12),
+                    style: AppText.bodySmall(context),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -536,16 +534,13 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
           width: 72,
           child: Text(
             label,
-            style: TextStyle(
-              color: Colors.grey[600],
-              fontSize: 13,
-            ),
+            style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.outline),
           ),
         ),
         Expanded(
           child: Text(
             value,
-            style: const TextStyle(fontSize: 13),
+            style: AppText.bodySmall(context),
           ),
         ),
       ],
@@ -582,11 +577,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
             Expanded(
               child: Text(
                 '前往注册获取 API Key',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Theme.of(context).colorScheme.primary,
-                  fontWeight: FontWeight.w500,
-                ),
+                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w500),
               ),
             ),
             Icon(
@@ -622,7 +613,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                 const Spacer(),
                 Text(
                   '${models.where((m) => m.isEnabled).length}/${models.length}',
-                  style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                  style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -722,10 +713,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
         dense: true,
         title: Text(
           model.name,
-          style: TextStyle(
-            fontSize: 13,
-            color: model.isEnabled ? null : Colors.grey,
-          ),
+          style: AppText.bodySmall(context).copyWith(color: model.isEnabled ? null : Theme.of(context).colorScheme.outline),
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -734,16 +722,13 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: model.type == 'vision'
-                    ? Colors.purple.withValues(alpha: 0.1)
-                    : Colors.blue.withValues(alpha: 0.1),
+                    ? Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.1)
+                    : Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
                 model.type == 'vision' ? '识图' : '聊天',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: model.type == 'vision' ? Colors.purple : Colors.blue,
-                ),
+                style: AppText.labelSmall(context).copyWith(color: model.type == 'vision' ? Theme.of(context).colorScheme.tertiary : Theme.of(context).colorScheme.primary),
               ),
             ),
             Switch(
@@ -754,7 +739,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
             ),
             ReorderableDragStartListener(
               index: index,
-              child: const Icon(Icons.drag_handle, size: 18, color: Colors.grey),
+              child: Icon(Icons.drag_handle, size: 18, color: Theme.of(context).colorScheme.outline),
             ),
           ],
         ),
@@ -767,10 +752,10 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
       width: double.infinity,
       child: OutlinedButton.icon(
         onPressed: () => _confirmDeleteProvider(context, aiProvider, provider),
-        icon: const Icon(Icons.delete_outline, color: Colors.red),
-        label: const Text('删除此提供商', style: TextStyle(color: Colors.red)),
+        icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
+        label: Text('删除此提供商', style: TextStyle(color: Theme.of(context).colorScheme.error)),
         style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: Colors.red),
+          side: BorderSide(color: Theme.of(context).colorScheme.error),
         ),
       ),
     );
@@ -810,7 +795,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
               aiProvider.deleteModel(model.id);
               Navigator.pop(context);
             },
-            child: const Text('删除', style: TextStyle(color: Colors.red)),
+            child: Text('删除', style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
         ],
       ),
@@ -834,7 +819,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
               Navigator.pop(context); // 关闭对话框
               Navigator.pop(this.context); // 返回上一页
             },
-            child: const Text('删除', style: TextStyle(color: Colors.red)),
+            child: Text('删除', style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
         ],
       ),

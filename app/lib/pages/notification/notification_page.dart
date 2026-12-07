@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+
+import '../../theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import '../../models/models.dart';
 import '../../providers/notification_provider.dart';
+import '../../theme/app_text.dart';
 
 class NotificationPage extends StatelessWidget {
   const NotificationPage({super.key});
@@ -36,11 +39,11 @@ class NotificationPage extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.notifications_none_outlined, size: 64, color: Colors.grey[400]),
+                  Icon(Icons.notifications_none_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
                   const SizedBox(height: 16),
                   Text(
                     '暂无消息通知',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 16),
+                    style: AppText.titleMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -73,8 +76,8 @@ class NotificationPage extends StatelessWidget {
         children: [
           SlidableAction(
             onPressed: (_) => provider.deleteNotification(notification.id),
-            backgroundColor: Colors.red,
-            foregroundColor: Colors.white,
+            backgroundColor: Theme.of(context).colorScheme.error,
+            foregroundColor: Theme.of(context).colorScheme.onError,
             icon: Icons.delete_outline,
             label: '删除',
           ),
@@ -86,8 +89,8 @@ class NotificationPage extends StatelessWidget {
         children: [
           SlidableAction(
             onPressed: (_) => provider.deleteNotification(notification.id),
-            backgroundColor: Colors.red,
-            foregroundColor: Colors.white,
+            backgroundColor: Theme.of(context).colorScheme.error,
+            foregroundColor: Theme.of(context).colorScheme.onError,
             icon: Icons.delete_outline,
             label: '删除',
           ),
@@ -114,12 +117,12 @@ class NotificationPage extends StatelessWidget {
                 height: 40,
                 margin: const EdgeInsets.only(right: 12),
                 decoration: BoxDecoration(
-                  color: _getTypeColor(notification.type).withOpacity(0.12),
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
                   _getTypeIcon(notification.type),
-                  color: _getTypeColor(notification.type),
+                  color: _typeColor(context, notification.type),
                   size: 22,
                 ),
               ),
@@ -132,10 +135,7 @@ class NotificationPage extends StatelessWidget {
                         Expanded(
                           child: Text(
                             notification.title,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: isUnread ? FontWeight.bold : FontWeight.w500,
-                            ),
+                            style: AppText.bodyMedium(context).copyWith(fontWeight: isUnread ? FontWeight.bold : FontWeight.w500),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -156,20 +156,14 @@ class NotificationPage extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       notification.body,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey[600],
-                      ),
+                      style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.outline),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
                     Text(
                       timeAgo,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey[400],
-                      ),
+                      style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.outline),
                     ),
                   ],
                 ),
@@ -194,16 +188,18 @@ class NotificationPage extends StatelessWidget {
     }
   }
 
-  Color _getTypeColor(String type) {
+  /// 通知类型语义色：expire=临期(warning)、low_stock=缺货(error)、
+  /// update=更新(primary)，走主题 token，不再硬编码 Material 色。
+  Color _typeColor(BuildContext context, String type) {
+    final scheme = Theme.of(context).colorScheme;
     switch (type) {
       case 'expire':
-        return Colors.orange;
+        return AppColors.of(context).warning;
       case 'low_stock':
-        return Colors.red;
+        return scheme.error;
       case 'update':
-        return Colors.green;
       default:
-        return Colors.blue;
+        return scheme.primary;
     }
   }
 
@@ -234,7 +230,7 @@ class NotificationPage extends StatelessWidget {
               provider.deleteAllNotifications();
               Navigator.pop(context);
             },
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
             child: const Text('清除'),
           ),
         ],

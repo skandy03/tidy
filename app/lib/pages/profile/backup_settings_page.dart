@@ -134,7 +134,7 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: success ? null : Colors.red),
+        SnackBar(content: Text(message), backgroundColor: success ? null : Theme.of(context).colorScheme.error),
       );
     } catch (e) {
       if (mounted) {
@@ -341,7 +341,7 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
   Widget _infoRow(IconData icon, String label, String value) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: Colors.grey),
+        Icon(icon, size: 18, color: Theme.of(context).colorScheme.outline),
         const SizedBox(width: 8),
         Text('$label：', style: Theme.of(context).textTheme.bodyMedium),
         Expanded(

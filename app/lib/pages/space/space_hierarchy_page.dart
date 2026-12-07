@@ -6,6 +6,7 @@ import '../../providers/house_provider.dart';
 import '../../widgets/space_avatar.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/error_state_view.dart';
+import '../../theme/app_text.dart';
 
 class SpaceHierarchyPage extends StatefulWidget {
   const SpaceHierarchyPage({super.key});
@@ -297,9 +298,9 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
           bottomSheet: Container(
             padding: const EdgeInsets.all(16),
             color: Theme.of(context).scaffoldBackgroundColor,
-            child: const Text(
+            child: Text(
               '长按空间卡片可拖拽移动，子空间和物品将跟随移动',
-              style: TextStyle(color: Colors.grey, fontSize: 12),
+              style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
           ),

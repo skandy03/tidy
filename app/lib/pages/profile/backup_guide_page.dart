@@ -145,17 +145,13 @@ class BackupGuidePage extends StatelessWidget {
           Icon(
             required ? Icons.check_circle : Icons.info_outline,
             size: 18,
-            color: required ? Colors.green : Colors.grey,
+            color: required ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline,
           ),
           const SizedBox(width: 8),
           Expanded(
             child: RichText(
               text: TextSpan(
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.4,
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
+                style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurface),
                 children: [
                   TextSpan(
                     text: name,
@@ -235,10 +231,7 @@ class BackupGuidePage extends StatelessWidget {
             backgroundColor: Theme.of(context).colorScheme.primaryContainer,
             child: Text(
               '$number',
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onPrimaryContainer,
-              ),
+              style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onPrimaryContainer),
             ),
           ),
           const SizedBox(width: 10),
@@ -347,7 +340,7 @@ class _CodeBlock extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.black87,
+        color: Theme.of(context).colorScheme.onSurface,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Stack(
@@ -356,19 +349,14 @@ class _CodeBlock extends StatelessWidget {
             padding: const EdgeInsets.only(right: 48),
             child: SelectableText(
               command,
-              style: const TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 12,
-                color: Colors.white,
-                height: 1.6,
-              ),
+              style: AppText.bodySmall(context).copyWith(fontFamily: 'monospace', color: Theme.of(context).colorScheme.surface),
             ),
           ),
           Positioned(
             top: 0,
             right: 0,
             child: IconButton(
-              icon: const Icon(Icons.copy, size: 18, color: Colors.white70),
+              icon: Icon(Icons.copy, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
               tooltip: '复制命令',
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: command));

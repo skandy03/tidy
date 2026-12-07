@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:collection/collection.dart';
 import 'package:image_picker/image_picker.dart';
@@ -32,6 +34,7 @@ import 'entry_mode.dart';
 import 'entry_defaults_store.dart';
 import '../profile/category_edit_page.dart';
 import '../profile/ai_settings_page.dart';
+import '../../theme/app_text.dart';
 
 class ItemFormPage extends StatefulWidget {
   final BarcodeScanResult? barcodeResult;
@@ -1279,11 +1282,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
               Expanded(
                 child: Text(
                   '有 ${_fieldErrors.length} 项需要修改',
-                  style: TextStyle(
-                    color: scheme.onErrorContainer,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style: AppText.bodyMedium(context).copyWith(color: scheme.onErrorContainer, fontWeight: FontWeight.w500),
                 ),
               ),
               Icon(Icons.arrow_upward, size: 18, color: scheme.onErrorContainer),
@@ -1306,15 +1305,15 @@ class _ItemFormPageState extends State<ItemFormPage> {
 
   Widget _buildBookNotFoundHint() {
     return Card(
-      color: Colors.orange.withValues(alpha: 0.12),
+      color: AppColors.of(context).warning.withValues(alpha: 0.12),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               '未查到这本书的信息，已填好 ISBN。可改书名重查，或手动补书名后保存。',
-              style: TextStyle(fontSize: 13),
+              style: AppText.bodySmall(context),
             ),
             const SizedBox(height: 12),
             Row(
@@ -1594,7 +1593,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
           width: 100,
           height: 100,
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey[300]!),
+            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
             borderRadius: BorderRadius.circular(12),
           ),
           child: _localPickedFile != null
@@ -1613,7 +1612,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
                       ),
                     )
                   : IconButton(
-                  icon: Icon(Icons.add_a_photo, size: 40, color: Colors.grey[400]),
+                  icon: Icon(Icons.add_a_photo, size: 40, color: Theme.of(context).colorScheme.outline),
                   onPressed: () => _showImagePicker(),
                 ),
         ),
@@ -1754,7 +1753,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
         prefixIcon: const Icon(Icons.inventory_2),
         errorText: _fieldErrors['name'],
         // 契约 §6.1：错误文本 error 色 ≥14sp
-        errorStyle: const TextStyle(fontSize: 14),
+        errorStyle: AppText.bodyMedium(context),
       ),
       onChanged: (_) => _clearFieldError('name'),
       validator: (value) {
@@ -1776,7 +1775,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
           key: _categoryFieldKey,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('分类 *', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+            Text('分类 *', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -1807,10 +1806,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
               const SizedBox(height: 8),
               Text(
                 _fieldErrors['category']!,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
-                  fontSize: 14,
-                ),
+                style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.error),
               ),
             ],
           ],
@@ -1826,9 +1822,9 @@ class _ItemFormPageState extends State<ItemFormPage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('二级分类（选填）', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+              Text('二级分类（选填）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               const SizedBox(height: 8),
-              Text('请先选择分类', style: TextStyle(color: Colors.grey[400], fontSize: 13)),
+              Text('请先选择分类', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ],
           );
         }
@@ -1840,7 +1836,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
           children: [
             Row(
               children: [
-                Text('二级分类（选填）', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                Text('二级分类（选填）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const Spacer(),
                 TextButton.icon(
                   onPressed: () async {
@@ -1864,7 +1860,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
             ),
             const SizedBox(height: 8),
             if (subcategories.isEmpty)
-              Text('暂无二级分类', style: TextStyle(color: Colors.grey[400], fontSize: 13))
+              Text('暂无二级分类', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant))
             else
               Wrap(
                 spacing: 8,
@@ -1933,7 +1929,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text('添加失败：$e'),
-                      backgroundColor: const Color(0xFFB3402A),
+                      backgroundColor: Theme.of(context).colorScheme.error,
                     ),
                   );
                   return;
@@ -1964,9 +1960,9 @@ class _ItemFormPageState extends State<ItemFormPage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('位置 *', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+              Text('位置 *', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               const SizedBox(height: 8),
-              Text('暂无可选空间，请先创建空间', style: TextStyle(color: Colors.grey[400])),
+              Text('暂无可选空间，请先创建空间', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ],
           );
         }
@@ -1994,7 +1990,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
           key: _spaceFieldKey,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('位置 *', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+            Text('位置 *', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             const SizedBox(height: 8),
             InkWell(
               onTap: () => _showSpacePickerBottomSheet(spaceProvider, currentHouse.id),
@@ -2004,7 +2000,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
                   border: Border.all(
                     color: _fieldErrors.containsKey('space')
                         ? Theme.of(context).colorScheme.error
-                        : Colors.grey[300]!,
+                        : Theme.of(context).colorScheme.outlineVariant,
                   ),
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -2016,7 +2012,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
                       child: Text(
                         spacePath,
                         style: TextStyle(
-                          color: selectedSpace != null ? null : Colors.grey,
+                          color: selectedSpace != null ? null : Theme.of(context).colorScheme.outline,
                         ),
                       ),
                     ),
@@ -2029,10 +2025,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
               const SizedBox(height: 8),
               Text(
                 _fieldErrors['space']!,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
-                  fontSize: 14,
-                ),
+                style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.error),
               ),
             ],
           ],
@@ -2062,7 +2055,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: Row(
                 children: [
-                  const Text('选择位置', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  Text('选择位置', style: AppText.titleLarge(context)),
                   const Spacer(),
                   IconButton(
                     icon: const Icon(Icons.close),
@@ -2083,7 +2076,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
                       contentPadding: const EdgeInsets.only(left: 16, right: 16),
                       leading: Icon(
                         _selectedSpaceId == pendingSpace.id ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                        color: _selectedSpaceId == pendingSpace.id ? Theme.of(context).colorScheme.primary : Colors.grey,
+                        color: _selectedSpaceId == pendingSpace.id ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline,
                       ),
                       title: Text(
                         '待整理',
@@ -2091,7 +2084,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
                           fontWeight: _selectedSpaceId == pendingSpace.id ? FontWeight.bold : FontWeight.normal,
                         ),
                       ),
-                      trailing: const Icon(Icons.inbox, size: 18, color: Colors.grey),
+                      trailing: Icon(Icons.inbox, size: 18, color: Theme.of(context).colorScheme.outline),
                       onTap: () {
                         setState(() {
                           _selectedSpaceId = pendingSpace.id;
@@ -2124,7 +2117,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
             contentPadding: EdgeInsets.only(left: 16.0 * level + 16, right: 16),
             leading: Icon(
               isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-              color: isSelected ? Theme.of(context).colorScheme.primary : Colors.grey,
+              color: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline,
             ),
             title: Text(
               space.name,
@@ -2133,7 +2126,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
               ),
             ),
             trailing: subChildren.isNotEmpty
-                ? const Icon(Icons.folder, size: 18, color: Colors.grey)
+                ? Icon(Icons.folder, size: 18, color: Theme.of(context).colorScheme.outline)
                 : null,
             onTap: () {
               setState(() {
@@ -2187,7 +2180,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
               ),
               prefixIcon: const Icon(Icons.numbers),
               errorText: _fieldErrors['quantity'],
-              errorStyle: const TextStyle(fontSize: 14),
+              errorStyle: AppText.bodyMedium(context),
             ),
             keyboardType: TextInputType.number,
             validator: (value) {
@@ -2404,7 +2397,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
           children: [
             Row(
               children: [
-                Text('标签（选填）', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                Text('标签（选填）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const Spacer(),
                 TextButton.icon(
                   onPressed: () => _showAddTagDialog(tagProvider, currentHouse),
@@ -2610,7 +2603,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
         children: [
           Text(attribute.name),
           if (attribute.hint != null)
-            Text(attribute.hint!, style: TextStyle(color: Colors.grey[500], fontSize: 12)),
+            Text(attribute.hint!, style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 8),
           _buildAttributeInput(attribute, currentValue, options),
         ],
@@ -2667,7 +2660,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
               children: [
                 Text(
                   currentValue.isNotEmpty ? currentValue : '请选择',
-                  style: TextStyle(color: currentValue.isNotEmpty ? null : Colors.grey),
+                  style: TextStyle(color: currentValue.isNotEmpty ? null : Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
                 const Icon(Icons.calendar_today),
               ],

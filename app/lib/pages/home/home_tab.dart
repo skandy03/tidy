@@ -1004,7 +1004,7 @@ class _HomeTabState extends State<HomeTab> {
                     item.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                    style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w500),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -1031,11 +1031,7 @@ class _HomeTabState extends State<HomeTab> {
                       priceText,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.primary,
-                      ),
+                      style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
                     ),
                   ],
                 ],
@@ -1110,17 +1106,13 @@ class _HomeTabState extends State<HomeTab> {
                 child: Text(
                   spacePath,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12),
+                  style: AppText.bodySmall(context),
                 ),
               ),
               const SizedBox(width: 8),
               Text(
                 '×${item.quantity}',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.secondary,
-                  fontWeight: FontWeight.w500,
-                  fontSize: 12,
-                ),
+                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w500),
               ),
             ],
           ),
@@ -1148,17 +1140,13 @@ class _HomeTabState extends State<HomeTab> {
                 child: Text(
                   spacePath,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12),
+                  style: AppText.bodySmall(context),
                 ),
               ),
               const SizedBox(width: 8),
               Text(
                 '×${item.quantity}',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.secondary,
-                  fontWeight: FontWeight.w500,
-                  fontSize: 12,
-                ),
+                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w500),
               ),
             ],
           ),
@@ -1253,7 +1241,7 @@ class _HomeTabState extends State<HomeTab> {
                         children: [
                           Text(
                             item.name,
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                            style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w500),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1273,11 +1261,7 @@ class _HomeTabState extends State<HomeTab> {
                         fit: BoxFit.scaleDown,
                         child: Text(
                           '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
+                          style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                           maxLines: 1,
                         ),
                       ),

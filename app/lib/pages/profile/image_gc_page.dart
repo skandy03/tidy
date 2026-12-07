@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../api/maintenance_api.dart';
+import '../../theme/app_text.dart';
 
 /// 孤儿图片清理：先预览（不删），确认后才执行；24h 宽限期由服务端强制。
 class ImageGcPage extends StatefulWidget {
@@ -117,17 +118,17 @@ class _ImageGcPageState extends State<ImageGcPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('孤儿图片',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        Text('孤儿图片',
+                            style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold)),
                         const SizedBox(height: 8),
                         Text(_error != null
                             ? '预检失败：$_error'
                             : '检测到 $count 个无引用文件，共 ${_formatBytes(bytes)}（24 小时宽限期）'),
                         const SizedBox(height: 8),
-                        const Text(
+                        Text(
                           '仅删除超过 24 小时、且未被任何物品或空间引用的图片。'
                           '定时扫描默认关闭，本页可随时手动清理。',
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                          style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                         const SizedBox(height: 12),
                         FilledButton.icon(

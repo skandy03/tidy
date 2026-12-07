@@ -6,6 +6,7 @@ import '../../api/api_client.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/notification_service.dart';
 import '../../utils/alarm_settings.dart';
+import '../../theme/app_text.dart';
 
 class ReminderSettingsPage extends StatefulWidget {
   const ReminderSettingsPage({super.key});
@@ -255,7 +256,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                           children: [
                             Text(
                               '${settingsProvider.expireNotificationTime.hour.toString().padLeft(2, '0')}:${settingsProvider.expireNotificationTime.minute.toString().padLeft(2, '0')}',
-                              style: const TextStyle(fontSize: 16),
+                              style: AppText.titleMedium(context),
                             ),
                             const Icon(Icons.access_time),
                           ],

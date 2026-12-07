@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/tag_provider.dart';
 import '../../models/models.dart';
+import '../../theme/app_text.dart';
 
 class TagManagerPage extends StatefulWidget {
   const TagManagerPage({super.key});
@@ -51,11 +52,11 @@ class _TagManagerPageState extends State<TagManagerPage> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.label_outline, size: 64, color: Colors.grey[400]),
+                      Icon(Icons.label_outline, size: 64, color: Theme.of(context).colorScheme.outline),
                       const SizedBox(height: 16),
                       Text(
                         '暂无标签',
-                        style: TextStyle(color: Colors.grey[600]),
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                       const SizedBox(height: 8),
                       FilledButton.icon(
@@ -99,7 +100,7 @@ class _TagManagerPageState extends State<TagManagerPage> {
         leading: _buildTagIcon(),
         title: Text(
           tag.name,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+          style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w500),
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -110,7 +111,7 @@ class _TagManagerPageState extends State<TagManagerPage> {
               tooltip: '编辑',
             ),
             IconButton(
-              icon: const Icon(Icons.delete, color: Colors.red),
+              icon: Icon(Icons.delete, color: Theme.of(context).colorScheme.error),
               onPressed: () => _confirmDeleteTag(context, provider, tag),
               tooltip: '删除',
             ),
@@ -122,10 +123,10 @@ class _TagManagerPageState extends State<TagManagerPage> {
 
   Widget _buildTagIcon() {
     return CircleAvatar(
-      backgroundColor: Colors.blue.withOpacity(0.15),
-      child: const Icon(
+      backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.15),
+      child: Icon(
         Icons.label,
-        color: Colors.blue,
+        color: Theme.of(context).colorScheme.primary,
       ),
     );
   }
@@ -268,7 +269,7 @@ class _TagManagerPageState extends State<TagManagerPage> {
               provider.deleteTag(tag);
               Navigator.pop(context);
             },
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
             child: const Text('删除'),
           ),
         ],

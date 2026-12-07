@@ -61,8 +61,8 @@ class RemoteImage extends StatelessWidget {
           Container(
             width: width,
             height: height,
-            color: Colors.grey[200],
-            child: const Icon(Icons.inventory_2, color: Colors.grey),
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            child: Icon(Icons.inventory_2, color: Theme.of(context).colorScheme.outline),
           );
     }
 
@@ -81,7 +81,7 @@ class RemoteImage extends StatelessWidget {
           Container(
             width: width,
             height: height,
-            color: Colors.grey[200],
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
             child: const Center(
               child: SizedBox(
                 width: 16,
@@ -93,8 +93,8 @@ class RemoteImage extends StatelessWidget {
       errorWidget: (context, url, error) => Container(
         width: width,
         height: height,
-        color: Colors.grey[200],
-        child: const Icon(Icons.image_not_supported_outlined, color: Colors.grey),
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        child: Icon(Icons.image_not_supported_outlined, color: Theme.of(context).colorScheme.outline),
       ),
     );
 

@@ -17,6 +17,7 @@ import '../../models/models.dart' as models;
 import 'ai_vision_scan_page.dart';
 import 'item_form_page.dart';
 import 'entry_mode.dart';
+import '../../theme/app_text.dart';
 
 class AiChatPage extends StatefulWidget {
   const AiChatPage({super.key});
@@ -776,7 +777,7 @@ class _AiChatPageState extends State<AiChatPage> {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: Text(
                 '选择图片',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey[800]),
+                style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
               ),
             ),
             const Divider(height: 1),
@@ -1085,7 +1086,7 @@ class _AiChatPageState extends State<AiChatPage> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: Row(
                 children: [
-                  const Text('选择聊天模型', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  Text('选择聊天模型', style: AppText.titleLarge(context)),
                   const Spacer(),
                   IconButton(
                     icon: const Icon(Icons.close),
@@ -1114,10 +1115,10 @@ class _AiChatPageState extends State<AiChatPage> {
                     return ListTile(
                       leading: Icon(
                         isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                        color: isSelected ? Theme.of(context).colorScheme.primary : Colors.grey,
+                        color: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline,
                       ),
                       title: Text(model.name),
-                      subtitle: Text(providerName, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                      subtitle: Text(providerName, style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       selected: isSelected,
                       onTap: () {
                         aiProvider.setDefaultChatModelId(model.id);
@@ -1159,10 +1160,7 @@ class _AiChatPageState extends State<AiChatPage> {
             icon: Icon(Icons.auto_awesome, size: 18, color: Theme.of(context).colorScheme.primary),
             label: Text(
               currentModel != null ? '$providerName / ${currentModel.name}' : '选择模型',
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.primary,
-              ),
+              style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.primary),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -1211,7 +1209,7 @@ class _AiChatPageState extends State<AiChatPage> {
             Expanded(
               child: Text(
                 message.text,
-                style: TextStyle(fontSize: 13, color: Colors.grey[700]),
+                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ),
           ],
@@ -1241,12 +1239,9 @@ class _AiChatPageState extends State<AiChatPage> {
         ),
         child: Text(
           message.text,
-          style: TextStyle(
-            fontSize: 14,
-            color: isUser
+          style: AppText.bodyMedium(context).copyWith(color: isUser
                 ? Theme.of(context).colorScheme.onPrimary
-                : Theme.of(context).colorScheme.onSecondaryContainer,
-          ),
+                : Theme.of(context).colorScheme.onSecondaryContainer),
         ),
       ),
     );
@@ -1277,7 +1272,7 @@ class _AiChatPageState extends State<AiChatPage> {
             const SizedBox(width: 8),
             Text(
               '正在分析...',
-              style: TextStyle(color: Theme.of(context).colorScheme.onSecondaryContainer, fontSize: 14),
+              style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSecondaryContainer),
             ),
           ],
         ),
@@ -1290,7 +1285,7 @@ class _AiChatPageState extends State<AiChatPage> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        border: Border(top: BorderSide(color: Colors.grey[200]!)),
+        border: Border(top: BorderSide(color: Theme.of(context).colorScheme.surfaceContainerLow)),
       ),
       child: SafeArea(
         child: Column(
@@ -1303,7 +1298,7 @@ class _AiChatPageState extends State<AiChatPage> {
                 const SizedBox(width: 8),
                 Text(
                   '已识别物品信息，请选择操作',
-                  style: TextStyle(fontSize: 13, color: Colors.grey[700]),
+                  style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -1342,7 +1337,7 @@ class _AiChatPageState extends State<AiChatPage> {
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(vertical: 10),
-                      foregroundColor: Colors.grey[600],
+                      foregroundColor: Theme.of(context).colorScheme.outline,
                     ),
                   ),
                 ),
@@ -1362,7 +1357,7 @@ class _AiChatPageState extends State<AiChatPage> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
-          border: Border(top: BorderSide(color: Colors.grey[200]!)),
+          border: Border(top: BorderSide(color: Theme.of(context).colorScheme.surfaceContainerLow)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

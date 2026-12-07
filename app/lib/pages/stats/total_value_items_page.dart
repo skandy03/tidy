@@ -12,6 +12,7 @@ import '../../widgets/item_thumbnail.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/slidable_action_button.dart';
 import '../../widgets/batch_progress.dart';
+import '../../theme/app_text.dart';
 
 class TotalValueItemsPage extends StatefulWidget {
   const TotalValueItemsPage({super.key});
@@ -229,11 +230,11 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.attach_money_outlined, size: 64, color: Colors.grey[400]),
+                        Icon(Icons.attach_money_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
                         const SizedBox(height: 16),
                         Text(
                           '暂无已估值的物品',
-                          style: TextStyle(color: Colors.grey[600]),
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -304,19 +305,12 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                     children: [
                       Text(
                         '物品总价',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Theme.of(context).colorScheme.onPrimaryContainer,
-                        ),
+                        style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onPrimaryContainer),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.onPrimaryContainer,
-                        ),
+                        style: AppText.headlineMedium(context).copyWith(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onPrimaryContainer),
                       ),
                     ],
                   ),
@@ -327,21 +321,14 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                     children: [
                       Text(
                         '日均成本',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Theme.of(context).colorScheme.onPrimaryContainer,
-                        ),
+                        style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onPrimaryContainer),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         totalDailyCost > 0
                             ? '¥${totalDailyCost.toStringAsFixed(2)}'
                             : '--',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.onPrimaryContainer,
-                        ),
+                        style: AppText.headlineMedium(context).copyWith(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onPrimaryContainer),
                       ),
                     ],
                   ),
@@ -427,7 +414,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                     children: [
                       Text(
                         item.name,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                        style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w500),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -440,11 +427,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                 Flexible(
                   child: Text(
                     '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
+                    style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -525,7 +508,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
         if (!snapshot.hasData) {
           return Text(
             '单价 ¥${item.price?.toStringAsFixed(2) ?? "0.00"} × ${item.quantity}',
-            style: TextStyle(color: Colors.grey[600], fontSize: 13),
+            style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
           );
         }
 
@@ -538,7 +521,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
           children.add(
             Text(
               '¥${item.price?.toStringAsFixed(2) ?? "0.00"} × ${item.quantity}件',
-              style: TextStyle(color: Colors.grey[600], fontSize: 13),
+              style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           );
         }
@@ -554,7 +537,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
             children.add(
               Text(
                 '¥${dailyCost.toStringAsFixed(2)} × $daysOwned天',
-                style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 overflow: TextOverflow.ellipsis,
               ),
             );
@@ -566,7 +549,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
           children.add(
             Text(
               '¥${costPerUse.toStringAsFixed(2)} × $usageCount次',
-              style: TextStyle(color: Colors.grey[600], fontSize: 13),
+              style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               overflow: TextOverflow.ellipsis,
             ),
           );

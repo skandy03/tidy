@@ -237,11 +237,11 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.attach_money_outlined, size: 64, color: Colors.grey[400]),
+                  Icon(Icons.attach_money_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
                   const SizedBox(height: 16),
                   Text(
                     '暂无等待估值的物品',
-                    style: TextStyle(color: Colors.grey[600]),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -281,7 +281,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
           title: Text(item.name),
           subtitle: Text(
             '${space.name} ×${item.quantity}',
-            style: const TextStyle(fontSize: 12),
+            style: AppText.bodySmall(context),
           ),
           trailing: _buildExpireText(context, item),
           onTap: () => _toggleItemSelection(item.id),
@@ -299,7 +299,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
           title: Text(item.name),
           subtitle: Text(
             '${space.name} ×${item.quantity}',
-            style: const TextStyle(fontSize: 12),
+            style: AppText.bodySmall(context),
           ),
           trailing: _buildExpireText(context, item),
           onTap: () {

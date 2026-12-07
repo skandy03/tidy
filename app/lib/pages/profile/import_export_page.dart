@@ -278,7 +278,7 @@ class _ImportExportPageState extends State<ImportExportPage> {
           children: [
             Icon(
               isSuccess ? Icons.check_circle : Icons.error,
-              color: isSuccess ? Colors.green : Colors.red,
+              color: isSuccess ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.error,
             ),
             const SizedBox(width: 12),
             Expanded(

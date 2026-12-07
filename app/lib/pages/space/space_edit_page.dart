@@ -13,6 +13,7 @@ import '../../providers/house_provider.dart';
 import '../../widgets/remote_image.dart';
 import '../../widgets/category_icon.dart';
 import '../qr/qr_label_page.dart';
+import '../../theme/app_text.dart';
 
 class SpaceEditPage extends StatefulWidget {
   final bool isAdd;
@@ -162,12 +163,12 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                     Text('外观', style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 16),
                     if (_isContainer) ...[
-                      const Text('封面图片', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                      Text('封面图片', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       const SizedBox(height: 8),
                       _buildImagePicker(),
                       const SizedBox(height: 16),
                     ],
-                    const Text('选择图标', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    Text('选择图标', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     const SizedBox(height: 8),
                     Container(
                       width: double.infinity,
@@ -186,13 +187,13 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                   children: [
                     Text('位置与分类', style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 16),
-                    const Text('选择位置（父空间）', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    Text('选择位置（父空间）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     const SizedBox(height: 8),
                     _buildParentSpaceSelector(),
                     const SizedBox(height: 16),
-                    const Text('默认分类（选填）', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    Text('默认分类（选填）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     const SizedBox(height: 4),
-                    Text('选择空间后物品分类自动填充', style: TextStyle(fontSize: 10, color: Colors.grey[400])),
+                    Text('选择空间后物品分类自动填充', style: AppText.labelSmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     const SizedBox(height: 8),
                     _buildDefaultCategorySelector(),
                   ],
@@ -213,7 +214,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
           width: 60,
           height: 60,
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey[300]!),
+            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
             borderRadius: BorderRadius.circular(8),
           ),
           child: _localPickedFile != null
@@ -232,7 +233,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                       ),
                     )
                   : IconButton(
-                  icon: const Icon(Icons.add_a_photo, color: Colors.grey),
+                  icon: Icon(Icons.add_a_photo, color: Theme.of(context).colorScheme.outline),
                   onPressed: _pickImage,
                 ),
         ),
@@ -336,13 +337,13 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
           child: Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: isSelected ? Theme.of(context).colorScheme.primaryContainer : Colors.grey[200],
+              color: isSelected ? Theme.of(context).colorScheme.primaryContainer : Theme.of(context).colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(8),
               border: isSelected ? Border.all(color: Theme.of(context).colorScheme.primary, width: 2) : null,
             ),
             child: Icon(
               option['icon'],
-              color: isSelected ? Theme.of(context).colorScheme.onPrimaryContainer : Colors.grey[700],
+              color: isSelected ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.outline,
               size: 28,
             ),
           ),
@@ -362,7 +363,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
 
     return Container(
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey[300]!),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         borderRadius: BorderRadius.circular(8),
       ),
       child: InkWell(
@@ -395,7 +396,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              const Icon(Icons.location_on, color: Colors.grey),
+              Icon(Icons.location_on, color: Theme.of(context).colorScheme.outline),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -404,7 +405,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                       : '顶层空间（${currentHouse.name}）',
                 ),
               ),
-              const Icon(Icons.arrow_drop_down, color: Colors.grey),
+              Icon(Icons.arrow_drop_down, color: Theme.of(context).colorScheme.outline),
             ],
           ),
         ),
@@ -446,7 +447,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
 
         return Container(
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey[300]!),
+            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
             borderRadius: BorderRadius.circular(8),
           ),
           child: InkWell(
@@ -487,12 +488,12 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
               padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
-                  const Icon(Icons.category, color: Colors.grey),
+                  Icon(Icons.category, color: Theme.of(context).colorScheme.outline),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(selectedCategory?.name ?? '不选择'),
                   ),
-                  const Icon(Icons.arrow_drop_down, color: Colors.grey),
+                  Icon(Icons.arrow_drop_down, color: Theme.of(context).colorScheme.outline),
                 ],
               ),
             ),

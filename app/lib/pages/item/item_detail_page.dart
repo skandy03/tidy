@@ -21,6 +21,7 @@ import '../../widgets/remote_image.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/error_state_view.dart';
+import '../../theme/app_text.dart';
 
 class ItemDetailPage extends StatefulWidget {
   final models.Item item;
@@ -284,11 +285,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             ),
             Text(
               label,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
+              style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600, color: color),
             ),
           ],
         ),
@@ -349,13 +346,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                           children: [
                             Text(
                               '${log.delta > 0 ? '+' : ''}${log.delta}',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: log.delta > 0
+                              style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600, color: log.delta > 0
                                     ? Theme.of(context).colorScheme.primary
-                                    : Theme.of(context).colorScheme.error,
-                              ),
+                                    : Theme.of(context).colorScheme.error),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -447,7 +440,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                 width: 100,
                 height: 100,
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey[300]!),
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: _localPickedFile != null
@@ -466,7 +459,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                             ),
                           )
                         : IconButton(
-                        icon: Icon(Icons.add_a_photo, size: 40, color: Colors.grey[400]),
+                        icon: Icon(Icons.add_a_photo, size: 40, color: Theme.of(context).colorScheme.outline),
                         onPressed: () => _showImagePicker(),
                       ),
               ),
@@ -649,7 +642,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('分类 *', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+            Text('分类 *', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -693,7 +686,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('二级分类', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                    Text('二级分类', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -720,9 +713,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('二级分类（选填）', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+              Text('二级分类（选填）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               const SizedBox(height: 8),
-              Text('请先选择分类', style: TextStyle(color: Colors.grey[400], fontSize: 13)),
+              Text('请先选择分类', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ],
           );
         }
@@ -734,7 +727,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
           children: [
             Row(
               children: [
-                Text('二级分类（选填）', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                Text('二级分类（选填）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const Spacer(),
                 TextButton.icon(
                   onPressed: () async {
@@ -758,7 +751,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             ),
             const SizedBox(height: 8),
             if (subcategories.isEmpty)
-              Text('暂无二级分类', style: TextStyle(color: Colors.grey[400], fontSize: 13))
+              Text('暂无二级分类', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant))
             else
               Wrap(
                 spacing: 8,
@@ -828,7 +821,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text('添加失败：$e'),
-                      backgroundColor: const Color(0xFFB3402A),
+                      backgroundColor: Theme.of(context).colorScheme.error,
                     ),
                   );
                   return;
@@ -874,14 +867,14 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('位置 *', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+            Text('位置 *', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             const SizedBox(height: 8),
             InkWell(
               onTap: () => _showSpacePickerBottomSheet(spaceProvider, currentHouse.id),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey[300]!),
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -892,7 +885,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                       child: Text(
                         spacePath,
                         style: TextStyle(
-                          color: selectedSpace != null ? null : Colors.grey,
+                          color: selectedSpace != null ? null : Theme.of(context).colorScheme.outline,
                         ),
                       ),
                     ),
@@ -928,7 +921,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: Row(
                 children: [
-                  const Text('选择位置', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  Text('选择位置', style: AppText.titleLarge(context)),
                   const Spacer(),
                   IconButton(
                     icon: const Icon(Icons.close),
@@ -949,7 +942,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                       contentPadding: const EdgeInsets.only(left: 16, right: 16),
                       leading: Icon(
                         _selectedSpaceId == pendingSpace.id ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                        color: _selectedSpaceId == pendingSpace.id ? Theme.of(context).colorScheme.primary : Colors.grey,
+                        color: _selectedSpaceId == pendingSpace.id ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline,
                       ),
                       title: Text(
                         '待整理',
@@ -957,7 +950,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                           fontWeight: _selectedSpaceId == pendingSpace.id ? FontWeight.bold : FontWeight.normal,
                         ),
                       ),
-                      trailing: const Icon(Icons.inbox, size: 18, color: Colors.grey),
+                      trailing: Icon(Icons.inbox, size: 18, color: Theme.of(context).colorScheme.outline),
                       onTap: () async {
                         final confirmed = await _showMoveConfirmDialog('待整理');
                         if (confirmed) {
@@ -994,7 +987,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             contentPadding: EdgeInsets.only(left: 16.0 * level + 16, right: 16),
             leading: Icon(
               isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-              color: isSelected ? Theme.of(context).colorScheme.primary : Colors.grey,
+              color: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline,
             ),
             title: Text(
               space.name,
@@ -1003,7 +996,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
               ),
             ),
             trailing: subChildren.isNotEmpty
-                ? const Icon(Icons.folder, size: 18, color: Colors.grey)
+                ? Icon(Icons.folder, size: 18, color: Theme.of(context).colorScheme.outline)
                 : null,
             onTap: () async {
               final targetSpace = space;
@@ -1292,7 +1285,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
           children: [
             Row(
               children: [
-                Text('标签（选填）', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                Text('标签（选填）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const Spacer(),
                 TextButton.icon(
                   onPressed: () => _showAddTagDialog(tagProvider, currentHouse),
@@ -1497,7 +1490,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         children: [
           Text(attribute.name),
           if (attribute.hint != null)
-            Text(attribute.hint!, style: TextStyle(color: Colors.grey[500], fontSize: 12)),
+            Text(attribute.hint!, style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 8),
           _buildAttributeInput(attribute, currentValue, options),
         ],
@@ -1554,7 +1547,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
               children: [
                 Text(
                   currentValue.isNotEmpty ? currentValue : '请选择',
-                  style: TextStyle(color: currentValue.isNotEmpty ? null : Colors.grey),
+                  style: TextStyle(color: currentValue.isNotEmpty ? null : Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
                 const Icon(Icons.calendar_today),
               ],
@@ -2087,7 +2080,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: Row(
                 children: [
-                  const Text('选择目标家庭', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  Text('选择目标家庭', style: AppText.titleLarge(context)),
                   const Spacer(),
                   IconButton(
                     icon: const Icon(Icons.close),
@@ -2384,7 +2377,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
               }
             },
             style: FilledButton.styleFrom(
-              backgroundColor: isInSpecialSpace ? Colors.red : null,
+              backgroundColor: isInSpecialSpace ? Theme.of(context).colorScheme.error : null,
             ),
             child: Text(buttonText),
           ),

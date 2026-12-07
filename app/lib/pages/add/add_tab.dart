@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../theme/data_palette.dart';
 import 'package:provider/provider.dart';
 import 'item_form_page.dart';
 import 'barcode_scanner_page.dart';
@@ -10,6 +12,7 @@ import '../home_page.dart';
 import '../../providers/ai_provider.dart';
 import '../../widgets/error_state_view.dart';
 import '../profile/ai_settings_page.dart';
+import '../../theme/app_text.dart';
 
 class AddTab extends StatefulWidget {
   const AddTab({super.key});
@@ -84,12 +87,9 @@ class _AddTabState extends State<AddTab> {
           child: Column(
             children: [
               const SizedBox(height: 40),
-              const Text(
+              Text(
                 '选择录入方式',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: AppText.titleLarge(context),
               ),
               const SizedBox(height: 40),
               Expanded(
@@ -99,7 +99,7 @@ class _AddTabState extends State<AddTab> {
                       Icons.camera_alt,
                       'AI识图录入',
                       '拍照或从相册选图，AI自动识别物品信息',
-                      const Color(0xFF9356DC),
+                      AppDataPalette.entryMode['vision']!,
                       () => _navigateToAiVision(context),
                     ),
                     const SizedBox(height: 16),
@@ -107,7 +107,7 @@ class _AddTabState extends State<AddTab> {
                       Icons.message,
                       'AI聊天录入',
                       '用自然语言描述，AI帮你整理录入',
-                      const Color(0xFF00B5D6),
+                      AppDataPalette.entryMode['chat']!,
                       () => _navigateToAiChat(context),
                     ),
                     const SizedBox(height: 16),
@@ -115,7 +115,7 @@ class _AddTabState extends State<AddTab> {
                       Icons.qr_code_scanner,
                       '扫码录入',
                       '扫描商品条码，自动填充品名信息',
-                      const Color(0xFFFF9F43),
+                      AppDataPalette.entryMode['scan']!,
                       () => _navigateToScanner(context),
                     ),
                     const SizedBox(height: 16),
@@ -123,7 +123,7 @@ class _AddTabState extends State<AddTab> {
                       Icons.edit_note,
                       '手动录入',
                       '手动填写名称、分类、位置等信息',
-                      const Color(0xFF00D68F),
+                      AppDataPalette.entryMode['manual']!,
                       () => _navigateToItemForm(context),
                     ),
                   ],
@@ -136,11 +136,13 @@ class _AddTabState extends State<AddTab> {
     );
   }
 
+  /// AI 卡与普通卡同一表面规格（surfaceContainerLow 底 + 身份色图标块），
+  /// 不再用渐变白字（redesign-vision.md §1.5 / §3：禁手写渐变与 Colors.white）。
   Widget _buildAIInputCard(
     IconData icon,
     String title,
     String description,
-    Color gradientColor,
+    Color accentColor,
     VoidCallback onTap,
   ) {
     return InkWell(
@@ -149,11 +151,7 @@ class _AddTabState extends State<AddTab> {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          gradient: LinearGradient(
-            colors: [gradientColor, gradientColor.withOpacity(0.8)],
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-          ),
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
         ),
         padding: const EdgeInsets.all(20),
         child: Row(
@@ -161,11 +159,11 @@ class _AddTabState extends State<AddTab> {
             Container(
               width: 64,
               height: 64,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.all(Radius.circular(16)),
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: 0.12),
+                borderRadius: const BorderRadius.all(Radius.circular(16)),
               ),
-              child: Icon(icon, size: 32, color: gradientColor),
+              child: Icon(icon, size: 32, color: accentColor),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -174,24 +172,18 @@ class _AddTabState extends State<AddTab> {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
+                    style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     description,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: Colors.white70,
-                    ),
+                    style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_ios, color: Colors.white),
+            Icon(Icons.arrow_forward_ios,
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
           ],
         ),
       ),
@@ -211,8 +203,7 @@ class _AddTabState extends State<AddTab> {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.grey[200]!),
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
         ),
         padding: const EdgeInsets.all(20),
         child: Row(
@@ -221,7 +212,7 @@ class _AddTabState extends State<AddTab> {
               width: 64,
               height: 64,
               decoration: BoxDecoration(
-                color: iconColor.withOpacity(0.1),
+                color: iconColor.withValues(alpha: 0.12),
                 borderRadius: const BorderRadius.all(Radius.circular(16)),
               ),
               child: Icon(icon, size: 32, color: iconColor),
@@ -233,23 +224,17 @@ class _AddTabState extends State<AddTab> {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     description,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey[600],
-                    ),
+                    style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_ios, color: Colors.grey),
+            Icon(Icons.arrow_forward_ios, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ],
         ),
       ),

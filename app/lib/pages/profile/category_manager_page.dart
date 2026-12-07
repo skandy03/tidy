@@ -4,7 +4,9 @@ import '../../providers/house_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../models/models.dart' as models;
 import 'category_edit_page.dart';
+import '../../theme/data_palette.dart';
 import '../../widgets/category_icon.dart';
+import '../../theme/app_text.dart';
 
 class CategoryManagerPage extends StatefulWidget {
   const CategoryManagerPage({super.key});
@@ -70,11 +72,11 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.category_outlined, size: 64, color: Colors.grey[400]),
+                      Icon(Icons.category_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
                       const SizedBox(height: 16),
                       Text(
                         '暂无分类',
-                        style: TextStyle(color: Colors.grey[600]),
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                       const SizedBox(height: 8),
                       FilledButton.icon(
@@ -120,7 +122,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
         leading: _buildCategoryIcon(category.name, category.icon),
         title: Text(
           category.name,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+          style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w500),
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -141,7 +143,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
               IconButton(
                 icon: Icon(
                   Icons.delete,
-                  color: (_categoryUsageCache[category.id] ?? false) ? Colors.grey : Colors.red,
+                  color: (_categoryUsageCache[category.id] ?? false) ? Theme.of(context).colorScheme.outline : Theme.of(context).colorScheme.error,
                 ),
                 onPressed: (_categoryUsageCache[category.id] ?? false)
                     ? () {
@@ -177,21 +179,8 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
       '其他': Icons.inventory_2,
     };
     final iconData = icons[categoryName] ?? Icons.category;
-    final colors = {
-      '食品': Colors.amber,
-      '药品': Colors.green,
-      '日用品': Colors.blue,
-      '数码': Colors.purple,
-      '美妆': Colors.pink,
-      '书籍': Colors.teal,
-      '衣物鞋包': Colors.indigo,
-      '玩具文具': Colors.orange,
-      '家居工具': Colors.brown,
-      '户外出行': Colors.cyan,
-      '证件票据': Colors.deepOrange,
-      '其他': Colors.grey,
-    };
-    final iconColor = colors[categoryName] ?? Colors.grey;
+    final iconColor = AppDataPalette.category[categoryName] ??
+        AppDataPalette.categoryFallback;
 
     return CircleAvatar(
       backgroundColor: iconColor.withOpacity(0.15),
@@ -284,7 +273,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
               await _refreshUsageCache(provider);
               Navigator.pop(context);
             },
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
             child: const Text('删除'),
           ),
         ],

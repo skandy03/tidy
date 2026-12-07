@@ -256,11 +256,11 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.check_circle_outline, size: 64, color: Colors.grey[400]),
+                      Icon(Icons.check_circle_outline, size: 64, color: Theme.of(context).colorScheme.outline),
                       const SizedBox(height: 16),
                       Text(
                         '暂无库存不足的物品',
-                        style: TextStyle(color: Colors.grey[600]),
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -325,7 +325,7 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
           title: Text(item.name),
           subtitle: Text(
             '${space.name} ×${item.quantity}',
-            style: const TextStyle(fontSize: 12),
+            style: AppText.bodySmall(context),
           ),
           trailing: _buildExpireText(context, item),
           onTap: () => _toggleItemSelection(item.id),
@@ -343,7 +343,7 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
           title: Text(item.name),
           subtitle: Text(
             '${space.name} ×${item.quantity}',
-            style: const TextStyle(fontSize: 12),
+            style: AppText.bodySmall(context),
           ),
           trailing: _buildExpireText(context, item),
           onTap: () {

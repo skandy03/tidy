@@ -6,6 +6,7 @@ import '../../providers/item_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/tag_provider.dart';
+import '../../theme/app_text.dart';
 
 class HouseManagerPage extends StatelessWidget {
   const HouseManagerPage({super.key});
@@ -61,11 +62,11 @@ class HouseManagerPage extends StatelessWidget {
                   child: Center(
                     child: Column(
                       children: [
-                        Icon(Icons.home_outlined, size: 48, color: Colors.grey[400]),
+                        Icon(Icons.home_outlined, size: 48, color: Theme.of(context).colorScheme.outline),
                         const SizedBox(height: 12),
                         Text(
                           '请选择或创建一个家庭',
-                          style: TextStyle(color: Colors.grey[600]),
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -106,7 +107,7 @@ class HouseManagerPage extends StatelessWidget {
                               Text(
                                 '点击切换家庭',
                                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      color: Colors.grey[600],
+                                      color: Theme.of(context).colorScheme.outline,
                                     ),
                               ),
                             ],
@@ -149,11 +150,11 @@ class HouseManagerPage extends StatelessWidget {
               child: Center(
                 child: Column(
                   children: [
-                    Icon(Icons.inbox, size: 48, color: Colors.grey[400]),
+                    Icon(Icons.inbox, size: 48, color: Theme.of(context).colorScheme.outline),
                     const SizedBox(height: 12),
                     Text(
                       '暂无家庭，点击下方按钮创建',
-                      style: TextStyle(color: Colors.grey[600]),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -191,7 +192,7 @@ class HouseManagerPage extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: isCurrent
                       ? Theme.of(context).colorScheme.primaryContainer
-                      : Colors.grey[100],
+                      : Theme.of(context).colorScheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Icon(
@@ -199,7 +200,7 @@ class HouseManagerPage extends StatelessWidget {
                   size: 32,
                   color: isCurrent
                       ? Theme.of(context).colorScheme.primary
-                      : Colors.grey[600],
+                      : Theme.of(context).colorScheme.outline,
                 ),
               ),
               const SizedBox(width: 16),
@@ -209,19 +210,13 @@ class HouseManagerPage extends StatelessWidget {
                   children: [
                     Text(
                       house.name,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
-                      ),
+                      style: AppText.titleMedium(context).copyWith(fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500),
                     ),
                     if (isCurrent) ...[
                       const SizedBox(height: 2),
                       Text(
                         '当前家庭',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
+                        style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.primary),
                       ),
                     ],
                   ],
@@ -229,7 +224,7 @@ class HouseManagerPage extends StatelessWidget {
               ),
               IconButton(
                 onPressed: () => _showEditHouseDialog(context, houseProvider, house),
-                icon: Icon(Icons.edit_outlined, size: 20, color: Colors.grey[600]),
+                icon: Icon(Icons.edit_outlined, size: 20, color: Theme.of(context).colorScheme.outline),
                 tooltip: '编辑',
               ),
               IconButton(
@@ -239,7 +234,7 @@ class HouseManagerPage extends StatelessWidget {
                 icon: Icon(
                   Icons.delete_outline,
                   size: 20,
-                  color: isCurrent ? Colors.grey[300] : Colors.red[400],
+                  color: isCurrent ? Theme.of(context).colorScheme.outlineVariant : Theme.of(context).colorScheme.error,
                 ),
                 tooltip: isCurrent ? '无法删除当前家庭' : '删除',
               ),
@@ -303,7 +298,7 @@ class HouseManagerPage extends StatelessWidget {
                 children: [
                   Icon(
                     isCurrent ? Icons.check_circle : Icons.circle_outlined,
-                    color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.grey,
+                    color: isCurrent ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline,
                     size: 20,
                   ),
                   const SizedBox(width: 12),
@@ -317,10 +312,7 @@ class HouseManagerPage extends StatelessWidget {
                     const SizedBox(width: 8),
                     Text(
                       '(当前)',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
+                      style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.primary),
                     ),
                   ],
                 ],
@@ -392,7 +384,7 @@ class HouseManagerPage extends StatelessWidget {
                 SnackBar(content: Text('已删除"${house.name}"')),
               );
             },
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
             child: const Text('删除'),
           ),
         ],
@@ -435,7 +427,7 @@ class HouseManagerPage extends StatelessWidget {
                 messenger.showSnackBar(
                   SnackBar(
                     content: Text('创建失败：$e'),
-                    backgroundColor: const Color(0xFFB3402A),
+                    backgroundColor: Theme.of(context).colorScheme.error,
                   ),
                 );
               }
