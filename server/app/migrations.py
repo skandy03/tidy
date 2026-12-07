@@ -12,7 +12,7 @@ from datetime import datetime
 from .database import DB_PATH, Base, engine
 from . import models  # noqa: F401  确保模型已注册到 Base.metadata
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 _BACKUP_KEEP = 3
 
 
@@ -40,6 +40,7 @@ def _migrations():
     return {
         2: [_v2_category_description],
         3: [_v3_item_original_location],
+        4: [_v4_quantity_logs],
     }
 
 
@@ -57,6 +58,30 @@ def _v3_item_original_location(conn) -> None:
         conn.execute("ALTER TABLE items ADD COLUMN original_space_id TEXT")
     if "original_house_id" not in cols:
         conn.execute("ALTER TABLE items ADD COLUMN original_house_id TEXT")
+
+
+def _v4_quantity_logs(conn) -> None:
+    """v4: 新增 quantity_logs 数量变更流水表（create_all 通常已建，此处兜底）。"""
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS quantity_logs (
+            id VARCHAR(36) PRIMARY KEY,
+            item_id VARCHAR(36) NOT NULL,
+            house_id VARCHAR(36) NOT NULL,
+            delta INTEGER NOT NULL,
+            "before" INTEGER NOT NULL,
+            "after" INTEGER NOT NULL,
+            source VARCHAR(20) NOT NULL DEFAULT 'manual',
+            created_at DATETIME NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_qty_logs_item ON quantity_logs (item_id)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_qty_logs_created ON quantity_logs (created_at)"
+    )
 
 
 def run_migrations() -> list[str]:

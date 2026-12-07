@@ -217,3 +217,22 @@ class AppNotification(Base):
     is_read: Mapped[bool] = mapped_column(Boolean, default=False)
     owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class QuantityLog(Base):
+    """数量变更流水（v4）：只追加不修改；物品物理删除时一并清理。"""
+
+    __tablename__ = "quantity_logs"
+    __table_args__ = (
+        Index("idx_qty_logs_item", "item_id"),
+        Index("idx_qty_logs_created", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    item_id: Mapped[str] = mapped_column(String(36))  # 无 FK（对齐 AppNotification 做法）
+    house_id: Mapped[str] = mapped_column(String(36))
+    delta: Mapped[int] = mapped_column(Integer)
+    before: Mapped[int] = mapped_column(Integer)
+    after: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(20), default="manual")  # manual/barcode/ai/import
+    created_at: Mapped[datetime] = mapped_column(default=_now)

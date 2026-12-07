@@ -143,6 +143,23 @@ class ItemOut(ORMModel):
 
 class QuantityIn(BaseModel):
     delta: int
+    source: Optional[str] = "manual"  # manual/barcode/ai/import
+
+
+class QuantityLogOut(ORMModel):
+    id: str
+    item_id: str
+    delta: int
+    before: int
+    after: int
+    source: str
+    created_at: datetime
+
+
+class ConsumptionDayOut(ORMModel):
+    date: str  # YYYY-MM-DD（本地时区）
+    consumed: int  # 当日消耗数量（-delta 之和）
+    changes: int  # 当日消耗次数
 
 
 class MoveIn(BaseModel):

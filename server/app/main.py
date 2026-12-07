@@ -46,6 +46,7 @@ from .routers import (
     maintenance,
     notifications,
     spaces,
+    stats,
     tags,
 )
 
@@ -90,6 +91,7 @@ app.include_router(auth.router)
 app.include_router(houses.router)
 app.include_router(spaces.router)
 app.include_router(items.router)
+app.include_router(stats.router)
 app.include_router(categories.router)
 app.include_router(categories.sub_router)
 app.include_router(tags.router)

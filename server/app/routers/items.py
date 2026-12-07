@@ -141,6 +141,9 @@ def update_item(
     return item
 
 
+_ALLOWED_SOURCES = {"manual", "barcode", "ai", "import"}
+
+
 @router.post("/{item_id}/quantity", response_model=schemas.ItemOut)
 def change_quantity(
     item_id: str,
@@ -148,10 +151,17 @@ def change_quantity(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """服务端原子增减：单条 UPDATE 带 quantity+delta，杜绝多端丢失更新。"""
+    """服务端原子增减：单条 UPDATE 带 quantity+delta，杜绝多端丢失更新。
+
+    同时写入 quantity_logs 流水（PUT 全量编辑不计流水，只有该端点记）。
+    """
     if body.delta == 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="delta 不能为 0")
+    source = (body.source or "manual").strip().lower()
+    if source not in _ALLOWED_SOURCES:
+        source = "manual"
     item = _get_item_or_404(db, item_id)
+    before = item.quantity
     new_qty = item.quantity + body.delta
     if body.delta < 0 and new_qty <= 0:
         # 减至 0：移入垃圾桶并重置为 1（对齐 NestBack 语义）
@@ -162,9 +172,39 @@ def change_quantity(
     else:
         item.quantity = new_qty
     item.modifier_id = user.id
+    db.add(
+        models.QuantityLog(
+            item_id=item.id,
+            house_id=item.house_id,
+            delta=body.delta,
+            before=before,
+            after=item.quantity,
+            source=source,
+        )
+    )
     db.commit()
     db.refresh(item)
     return item
+
+
+@router.get("/{item_id}/quantity-logs", response_model=list[schemas.QuantityLogOut])
+def list_quantity_logs(
+    item_id: str,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """数量变更流水（新→旧）。"""
+    _get_item_or_404(db, item_id)
+    return (
+        db.query(models.QuantityLog)
+        .filter(models.QuantityLog.item_id == item_id)
+        .order_by(models.QuantityLog.created_at.desc(), models.QuantityLog.id.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
 
 
 @router.post("/{item_id}/move", response_model=schemas.ItemOut)
@@ -259,6 +299,8 @@ def delete_item(
         else 0
     )
     db.delete(item)  # item_attributes 级联
+    # 数量流水无 FK，手动清理避免孤儿
+    db.query(models.QuantityLog).filter(models.QuantityLog.item_id == item_id).delete()
     db.commit()
     if image_file and ref_count == 0:
         delete_image_files(image_file)
