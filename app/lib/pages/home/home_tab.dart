@@ -18,6 +18,7 @@ import '../stats/total_value_items_page.dart';
 import 'expired_items_page.dart';
 import 'restock_page.dart';
 import '../../widgets/space_target_selector.dart';
+import '../../widgets/batch_progress.dart';
 import '../../widgets/remote_image.dart';
 import '../../widgets/item_thumbnail.dart';
 import '../../widgets/slidable_action_button.dart';
@@ -124,7 +125,6 @@ class _HomeTabState extends State<HomeTab> {
         // 当家庭变化或空间数据变化时，设置特殊空间ID
         // 必须在 post-frame 回调中执行，避免在 build 期间调用 notifyListeners
         if (_lastHouseId != currentHouse.id || _lastSpaceCount != spaceProvider.spaces.length) {
-          print('家庭或空间数据变化，延迟设置特殊空间ID');
           _lastHouseId = currentHouse.id;
           _lastSpaceCount = spaceProvider.spaces.length;
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1479,17 +1479,13 @@ class _HomeTabState extends State<HomeTab> {
 
   Future<void> _moveToRecycleBin(BuildContext context, dynamic item, ItemProvider itemProvider, 
       SpaceProvider spaceProvider) async {
-    print('开始移动物品到回收站，物品ID: ${item.id}，名称: ${item.name}，houseId: ${item.houseId}');
     
     if (spaceProvider.spaces.isEmpty) {
-      print('空间数据为空，尝试重新加载...');
       await spaceProvider.loadSpaces(item.houseId);
     }
     
-    print('spaceProvider中的所有空间: ${spaceProvider.spaces.map((s) => '${s.name}(${s.type}, ${s.houseId})').join(', ')}');
     
     final recycleSpace = spaceProvider.getRecycleBinSpace(item.houseId);
-    print('找到的回收站空间: ${recycleSpace?.name}，ID: ${recycleSpace?.id}');
     
     if (recycleSpace == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1498,18 +1494,14 @@ class _HomeTabState extends State<HomeTab> {
       return;
     }
 
-    print('准备更新物品，原spaceId: ${item.spaceId}，新spaceId: ${recycleSpace.id}');
     
     // 服务端 DELETE 默认软删（移入回收站）
     await itemProvider.deleteItem(item);
     
-    print('物品已更新，重新加载物品...');
     await itemProvider.loadItems(item.houseId);
     
     _setSpecialSpaceIds(spaceProvider, itemProvider, item.houseId);
     
-    print('操作完成，当前itemProvider中的特殊空间ID: ${itemProvider.specialSpaceIds}');
-    print('显示的物品数量: ${itemProvider.items.length}');
   }
 
 
@@ -1707,7 +1699,13 @@ class _HomeTabState extends State<HomeTab> {
     final messenger = ScaffoldMessenger.of(context);
 
     if (permanentDelete) {
-      final (ok, failed) = await itemProvider.deleteItems(selectedItems, permanent: true);
+      final progress = showBatchProgress(messenger, label: '删除中', total: selectedItems.length);
+      final (ok, failed) = await itemProvider.deleteItems(
+        selectedItems,
+        permanent: true,
+        onProgress: (done, _) => progress.value = done,
+      );
+      hideBatchProgress(messenger, progress);
       _clearSelection();
       _toggleSelectionMode();
       messenger.showSnackBar(
@@ -1724,7 +1722,13 @@ class _HomeTabState extends State<HomeTab> {
         return;
       }
 
-      final (ok, failed) = await itemProvider.moveItems(selectedItems, recycleSpace.id);
+      final progress = showBatchProgress(messenger, label: '移至回收站', total: selectedItems.length);
+      final (ok, failed) = await itemProvider.moveItems(
+        selectedItems,
+        recycleSpace.id,
+        onProgress: (done, _) => progress.value = done,
+      );
+      hideBatchProgress(messenger, progress);
       _clearSelection();
       _toggleSelectionMode();
       messenger.showSnackBar(
@@ -1736,18 +1740,14 @@ class _HomeTabState extends State<HomeTab> {
   }
 
   void _setSpecialSpaceIds(SpaceProvider spaceProvider, ItemProvider itemProvider, String houseId) {
-    print('开始设置特殊空间ID，houseId: $houseId');
     final specialSpaceIds = <String>[];
     
     // 获取回收站空间
     final recycleSpace = spaceProvider.getRecycleBinSpace(houseId);
     if (recycleSpace != null) {
-      print('找到回收站: ${recycleSpace.name}，ID: ${recycleSpace.id}');
       specialSpaceIds.add(recycleSpace.id);
-    } else {
-      print('未找到回收站空间');
     }
-    
+
     // 获取垃圾桶空间
     Space? trashSpace;
     for (final space in spaceProvider.spaces) {
@@ -1757,15 +1757,11 @@ class _HomeTabState extends State<HomeTab> {
       }
     }
     if (trashSpace != null) {
-      print('找到垃圾桶: ${trashSpace.name}，ID: ${trashSpace.id}');
       specialSpaceIds.add(trashSpace.id);
-    } else {
-      print('未找到垃圾桶空间');
     }
     
     // 待整理空间不应该被排除，用户应该能在首页看到待整理的物品
     
-    print('设置特殊空间ID列表: $specialSpaceIds');
     // 设置到 itemProvider
     itemProvider.setSpecialSpaceIds(specialSpaceIds);
   }

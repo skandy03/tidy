@@ -52,6 +52,15 @@ class ItemsApi {
     return (data as List).map((e) => ItemAttribute.fromJson(e)).toList();
   }
 
+  /// 批量拉取扩展属性：一次请求带回整个家庭（或全部家庭）的属性。
+  Future<List<ItemAttribute>> listAllAttributes({String? houseId}) async {
+    final query = <String, String>{
+      if (houseId != null && houseId.isNotEmpty) 'house_id': houseId,
+    };
+    final data = await client.get('/api/items/attributes', query);
+    return (data as List).map((e) => ItemAttribute.fromJson(e)).toList();
+  }
+
   /// 整体替换物品属性。
   Future<List<ItemAttribute>> replaceAttributes(
       String itemId, List<ItemAttribute> attributes) async {

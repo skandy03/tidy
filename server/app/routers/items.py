@@ -43,6 +43,25 @@ def list_items(
     return q.order_by(models.Item.created_at.desc()).all()
 
 
+@router.get("/attributes", response_model=list[schemas.ItemAttributeOut])
+def list_all_attributes(
+    house_id: str | None = None,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """批量拉取扩展属性：一次请求带回整个家庭的属性（消除客户端 N+1）。
+
+    注意：必须注册在 GET /{item_id} 之前，否则 "attributes" 会被当成 item_id。
+    """
+    q = (
+        db.query(models.ItemAttribute)
+        .join(models.Item, models.Item.id == models.ItemAttribute.item_id)
+    )
+    if house_id:
+        q = q.filter(models.Item.house_id == house_id)
+    return q.all()
+
+
 @router.get("/{item_id}", response_model=schemas.ItemOut)
 def get_item(
     item_id: str,

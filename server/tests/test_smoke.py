@@ -147,11 +147,30 @@ def test_full_flow():
     assert client.delete(f"/api/categories/{cat_id}", headers=h).status_code == 204
 
     # --- 导出 JSON → 清空场景模拟：dry_run 预检不落库 ---
-    client.post(
+    r = client.post(
         "/api/items",
         json={"house_id": house_id, "space_id": room["id"], "name": "洗发水", "quantity": 1},
         headers=h,
     )
+    assert r.status_code == 201, r.text
+    shampoo_id = r.json()["id"]
+
+    # --- 批量属性端点：一次请求带回家庭内全部物品属性（消除 N+1）---
+    r = client.put(
+        f"/api/items/{shampoo_id}/attributes",
+        json={"attributes": [{"attribute_id": "attr-color", "value": "红色"}]},
+        headers=h,
+    )
+    assert r.status_code == 200, r.text
+    r = client.get(f"/api/items/attributes?house_id={house_id}", headers=h)
+    assert r.status_code == 200, r.text
+    assert any(
+        row["item_id"] == shampoo_id
+        and row["attribute_id"] == "attr-color"
+        and row["value"] == "红色"
+        for row in r.json()
+    ), r.text
+    assert client.get("/api/items/attributes", headers=h).status_code == 200
     r = client.get("/api/export", headers=h)
     assert r.status_code == 200
     manifest = json.loads(r.content)

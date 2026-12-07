@@ -10,7 +10,7 @@ class AlarmSettingsHelper {
     try {
       await intent.launch();
     } on PlatformException catch (e) {
-      print('Failed to open alarm settings: ${e.message}');
+    // 失败不阻塞主流程
     }
   }
 }

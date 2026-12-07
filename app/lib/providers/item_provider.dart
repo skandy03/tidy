@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:intl/intl.dart';
 import '../api/api_client.dart';
@@ -49,15 +50,25 @@ class ItemProvider extends ChangeNotifier {
     _applyFilters();
   }
 
-  /// 修复旧数据中 categoryId 为 null 的情况
+  /// 修复旧数据中 categoryId 为 null 的情况。
+  /// 历史迁移逻辑：成功跑过一次（无论是否需要修复）后按家庭持久化标记，
+  /// 之后 loadItems 直接跳过，避免每次刷新都全库扫描。
   Future<void> _fixMissingCategoryIds(String houseId) async {
+    final prefs = await SharedPreferences.getInstance();
+    const flagPrefix = 'category_fix_done_';
+    if (prefs.getBool('$flagPrefix$houseId') ?? false) return;
+
     final itemsNeedFix = _items.where((item) =>
         (item.categoryId == null || item.categoryId!.isEmpty) &&
         item.category != null &&
         item.category!.isNotEmpty,
     ).toList();
 
-    if (itemsNeedFix.isEmpty) return;
+    if (itemsNeedFix.isEmpty) {
+      // 没有需要修复的数据也算验证通过，同样落标记
+      await prefs.setBool('$flagPrefix$houseId', true);
+      return;
+    }
 
     // 获取当前家庭的所有分类（服务端全局共享）
     final categories = await _metaApi.listCategories();
@@ -67,42 +78,46 @@ class ItemProvider extends ChangeNotifier {
       categoryNameToId[cat.name] = cat.id;
     }
 
+    var allOk = true;
     for (final item in itemsNeedFix) {
       final categoryName = item.category!;
       final matchedId = categoryNameToId[categoryName];
       if (matchedId != null) {
-        await _itemsApi.update(item.id, item.copyWith(categoryId: matchedId));
-        // 更新内存中的数据
-        final index = _items.indexWhere((i) => i.id == item.id);
-        if (index >= 0) {
-          _items[index] = _items[index].copyWith(categoryId: matchedId);
+        try {
+          await _itemsApi.update(item.id, item.copyWith(categoryId: matchedId));
+          // 更新内存中的数据
+          final index = _items.indexWhere((i) => i.id == item.id);
+          if (index >= 0) {
+            _items[index] = _items[index].copyWith(categoryId: matchedId);
+          }
+        } catch (_) {
+          // 单个失败不落标记，下次刷新继续重试
+          allOk = false;
         }
       }
+    }
+
+    if (allOk) {
+      await prefs.setBool('$flagPrefix$houseId', true);
     }
   }
 
-  // 加载物品扩展属性（每个物品单独请求，数据量小可接受）
+  // 加载物品扩展属性：一次批量请求带回整个家庭的属性（替代旧的逐物品 N+1 请求）
   Future<void> _loadItemAttributes(String houseId) async {
-    final itemIds = _items.map((i) => i.id).toList();
-    if (itemIds.isEmpty) {
-      _itemAttributes = {};
-      return;
-    }
-
-    _itemAttributes = {};
-    for (final itemId in itemIds) {
-      try {
-        final attrs = await _itemsApi.listAttributes(itemId);
-        final map = <String, String>{};
-        for (final attr in attrs) {
-          map[attr.attributeId] = attr.value ?? '';
-        }
-        if (map.isNotEmpty) {
-          _itemAttributes[itemId] = map;
-        }
-      } catch (_) {
-        // 单个物品属性加载失败不阻塞整体
+    try {
+      final attrs = await _itemsApi.listAllAttributes(houseId: houseId);
+      final map = <String, Map<String, String>>{};
+      for (final attr in attrs) {
+        if (attr.itemId.isEmpty) continue;
+        final value = attr.value ?? '';
+        // 与旧行为一致：只记录有值且整体非空的物品
+        (map[attr.itemId] ??= {})[attr.attributeId] = value;
       }
+      map.removeWhere((_, v) => v.isEmpty);
+      _itemAttributes = map;
+    } catch (_) {
+      // 批量加载失败不阻塞列表展示；详情页仍会按需拉取
+      _itemAttributes = {};
     }
   }
 
@@ -449,8 +464,13 @@ class ItemProvider extends ChangeNotifier {
   /// 单个 deleteItem 每次都会 loadItems，而一次 loadItems = 全量列表 +
   /// 逐个拉取家庭内每个物品的扩展属性（约 M+2 个请求）；批量删 N 个物品
   /// 若逐个刷新就是 N×(M+2) 个串行请求，N 大时明显卡顿。
+  /// [onProgress] 每完成一个调用一次 (已完成数, 总数)，用于 UI 进度反馈。
   /// 返回 (成功数, 失败数)。
-  Future<(int, int)> deleteItems(List<Item> items, {bool permanent = false}) async {
+  Future<(int, int)> deleteItems(
+    List<Item> items, {
+    bool permanent = false,
+    void Function(int done, int total)? onProgress,
+  }) async {
     var ok = 0;
     var failed = 0;
     for (final item in items) {
@@ -460,6 +480,7 @@ class ItemProvider extends ChangeNotifier {
       } catch (_) {
         failed++;
       }
+      onProgress?.call(ok + failed, items.length);
     }
     if (items.isNotEmpty) {
       await loadItems(items.first.houseId);
@@ -468,8 +489,13 @@ class ItemProvider extends ChangeNotifier {
   }
 
   /// 批量移动到指定空间（如移至回收站）。同 [deleteItems]：最后只刷新一次。
+  /// [onProgress] 每完成一个调用一次 (已完成数, 总数)。
   /// 返回 (成功数, 失败数)。
-  Future<(int, int)> moveItems(List<Item> items, String targetSpaceId) async {
+  Future<(int, int)> moveItems(
+    List<Item> items,
+    String targetSpaceId, {
+    void Function(int done, int total)? onProgress,
+  }) async {
     var ok = 0;
     var failed = 0;
     for (final item in items) {
@@ -479,6 +505,7 @@ class ItemProvider extends ChangeNotifier {
       } catch (_) {
         failed++;
       }
+      onProgress?.call(ok + failed, items.length);
     }
     if (items.isNotEmpty) {
       await loadItems(items.first.houseId);

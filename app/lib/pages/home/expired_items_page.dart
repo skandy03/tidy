@@ -12,6 +12,7 @@ import '../../widgets/space_target_selector.dart';
 import '../../widgets/item_thumbnail.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/error_state_view.dart';
+import '../../widgets/batch_progress.dart';
 
 class ExpiredItemsPage extends StatefulWidget {
   final bool isExpiring;
@@ -139,18 +140,21 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
     );
 
     if (confirmed ?? false) {
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      final progress = showBatchProgress(messenger, label: '处理中', total: selectedItems.length);
       final (ok, failed) = await itemProvider.deleteItems(
         selectedItems,
         permanent: isFromRecycleOrTrash,
+        onProgress: (done, _) => progress.value = done,
       );
+      hideBatchProgress(messenger, progress);
       _toggleSelectionMode();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failed == 0
-              ? '已处理 ${selectedItems.length} 个物品'
-              : '已处理 $ok 个，$failed 个失败')),
-        );
-      }
+      messenger.showSnackBar(
+        SnackBar(content: Text(failed == 0
+            ? '已处理 ${selectedItems.length} 个物品'
+            : '已处理 $ok 个，$failed 个失败')),
+      );
     }
   }
 

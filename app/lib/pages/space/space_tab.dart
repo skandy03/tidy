@@ -21,6 +21,7 @@ import '../../widgets/slidable_action_button.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/list_layout_toggle.dart';
 import '../../widgets/error_state_view.dart';
+import '../../widgets/batch_progress.dart';
 
 /// 网格拖拽载荷；spaceId 用于提交前重新校验 index，避免重建后错位。
 class _GridDragPayload {
@@ -230,7 +231,13 @@ class _SpaceTabState extends State<SpaceTab> {
     final messenger = ScaffoldMessenger.of(context);
 
     if (permanentDelete) {
-      final (ok, failed) = await itemProvider.deleteItems(selectedItems, permanent: true);
+      final progress = showBatchProgress(messenger, label: '删除中', total: selectedItems.length);
+      final (ok, failed) = await itemProvider.deleteItems(
+        selectedItems,
+        permanent: true,
+        onProgress: (done, _) => progress.value = done,
+      );
+      hideBatchProgress(messenger, progress);
       _clearSelection();
       _toggleSelectionMode();
       // 刷新数据以即时更新空间物品数量
@@ -249,7 +256,13 @@ class _SpaceTabState extends State<SpaceTab> {
         return;
       }
 
-      final (ok, failed) = await itemProvider.moveItems(selectedItems, recycleSpace.id);
+      final progress = showBatchProgress(messenger, label: '移至回收站', total: selectedItems.length);
+      final (ok, failed) = await itemProvider.moveItems(
+        selectedItems,
+        recycleSpace.id,
+        onProgress: (done, _) => progress.value = done,
+      );
+      hideBatchProgress(messenger, progress);
       _clearSelection();
       _toggleSelectionMode();
       // 刷新数据以即时更新空间物品数量

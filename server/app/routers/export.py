@@ -83,11 +83,19 @@ def _apply_import(db: Session, manifest: dict, image_files: dict[str, bytes] | N
 
     for name, model in TABLES:
         rows = manifest.get("tables", {}).get(name) or []
+        # 主键列名（支持复合主键，如 item_attributes / category_attributes，没有 id 列）
+        pk_names = [c.name for c in model.__table__.primary_key.columns]
         for row in rows:
-            pk = row.get("id")
-            if pk and db.get(model, pk) is not None:
-                reused[name] += 1
-                continue
+            # 按主键查重：已存在则 reuse，不重复插入
+            if pk_names and all(row.get(n) is not None for n in pk_names):
+                existing = (
+                    db.query(model)
+                    .filter(*[getattr(model, n) == row[n] for n in pk_names])
+                    .first()
+                )
+                if existing is not None:
+                    reused[name] += 1
+                    continue
             # 清掉不属于表结构的键
             cols = {c.name for c in model.__table__.columns}
             payload = {k: v for k, v in row.items() if k in cols}

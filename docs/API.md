@@ -121,6 +121,7 @@ username=admin&password=secret123
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/api/items?house_id=&space_id=` | 列表（按 created_at 倒序），过滤参数可省略 |
+| GET | `/api/items/attributes?house_id=` | **批量读取属性**：一次带回全部物品的扩展属性（`house_id` 可省略） |
 | GET | `/api/items/{item_id}` | 单个物品 |
 | POST | `/api/items` | 创建物品，`201` |
 | PUT | `/api/items/{item_id}` | 全字段覆盖更新 |

@@ -53,7 +53,7 @@ class NotificationService {
       );
       await intent.launch();
     } catch (e) {
-      print('[NotificationService] Failed to open alarm settings: $e');
+    // 失败不阻塞主流程
     }
   }
 
@@ -62,7 +62,6 @@ class NotificationService {
 
     try {
       tz.initializeTimeZones();
-      print('[NotificationService] Timezone data initialized');
 
       const AndroidInitializationSettings initializationSettingsAndroid =
           AndroidInitializationSettings('@mipmap/launcher_icon');
@@ -77,15 +76,13 @@ class NotificationService {
         onDidReceiveNotificationResponse: _handleNotificationTap,
       );
 
-      print('[NotificationService] Notification service initialized: $result');
       _initialized = true;
     } catch (e) {
-      print('[NotificationService] Failed to initialize: $e');
+    // 失败不阻塞主流程
     }
   }
 
   void _handleNotificationTap(NotificationResponse response) async {
-    print('[NotificationService] Notification tapped');
     navigatorKey.currentState?.pushNamed('/notifications');
   }
 
@@ -97,37 +94,20 @@ class NotificationService {
   ) async {
     try {
       if (!_initialized) {
-        print('[NotificationService] Not initialized, calling init...');
         await init();
       }
 
       if (!_initialized) {
-        print('[NotificationService] Still not initialized');
         return;
       }
-
-      final localNow = DateTime.now();
-      final timezoneOffset = localNow.timeZoneOffset.inHours;
-      
-      print('[NotificationService] Local time: $localNow');
-      print('[NotificationService] Timezone offset: UTC+$timezoneOffset');
-      print('[NotificationService] Target local time: $notificationTime');
 
       final scheduledUtcTime = notificationTime.toUtc();
 
       final scheduledTime = tz.TZDateTime.from(scheduledUtcTime, tz.UTC);
       final now = tz.TZDateTime.now(tz.UTC);
       
-      print('[NotificationService] Scheduling notification:');
-      print('[NotificationService]   ID: $notificationId');
-      print('[NotificationService]   Item: $itemName');
-      print('[NotificationService]   Body: $body');
-      print('[NotificationService]   Scheduled (UTC): $scheduledTime');
-      print('[NotificationService]   Now (UTC): $now');
-      print('[NotificationService]   Diff: ${scheduledTime.difference(now).inSeconds}s');
 
       if (scheduledTime.isBefore(now)) {
-        print('[NotificationService] Time is in the past, skipping');
         return;
       }
 
@@ -156,7 +136,6 @@ class NotificationService {
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle;
 
-      print('[NotificationService] Using schedule mode: $scheduleMode');
 
       await _notificationsPlugin.zonedSchedule(
         notificationId,
@@ -169,22 +148,18 @@ class NotificationService {
             UILocalNotificationDateInterpretation.absoluteTime,
       );
 
-      print('[NotificationService] Notification scheduled successfully');
     } catch (e, stackTrace) {
-      print('[NotificationService] Failed to schedule: $e');
-      print('[NotificationService] Stack trace: $stackTrace');
+    // 失败不阻塞主流程
     }
   }
 
   Future<void> showNotification(int notificationId, String title, String body) async {
     try {
       if (!_initialized) {
-        print('[NotificationService] Not initialized, calling init...');
         await init();
       }
 
       if (!_initialized) {
-        print('[NotificationService] Still not initialized');
         return;
       }
 
@@ -208,7 +183,6 @@ class NotificationService {
 
       // Android 13+ 发送通知前检查权限，未授权时静默跳过避免异常
       if (!await _canPostNotifications()) {
-        print('[NotificationService] Notification permission not granted, skipping show');
         return;
       }
 
@@ -221,20 +195,16 @@ class NotificationService {
 
       onNotificationSent?.call(title, body, 'expire', null);
 
-      print('[NotificationService] Notification shown: $title');
     } catch (e, stackTrace) {
-      print('[NotificationService] Failed to show: $e');
-      print('[NotificationService] Stack trace: $stackTrace');
+    // 失败不阻塞主流程
     }
   }
 
   Future<void> testNotification() async {
-    print('[NotificationService] Testing immediate notification...');
     await showNotification(9999, '测试通知', '这是一条即时测试通知');
   }
 
   Future<void> testScheduledNotification() async {
-    print('[NotificationService] Testing scheduled notification in 10 seconds...');
     final scheduledTime = DateTime.now().add(const Duration(seconds: 10));
     await scheduleExpireNotification(8888, '测试定时通知', scheduledTime, '10秒后触发');
   }
@@ -242,18 +212,16 @@ class NotificationService {
   Future<void> cancelNotification(int notificationId) async {
     try {
       await _notificationsPlugin.cancel(notificationId);
-      print('[NotificationService] Canceled notification: $notificationId');
     } catch (e) {
-      print('[NotificationService] Failed to cancel: $e');
+    // 失败不阻塞主流程
     }
   }
 
   Future<void> cancelAllNotifications() async {
     try {
       await _notificationsPlugin.cancelAll();
-      print('[NotificationService] Canceled all notifications');
     } catch (e) {
-      print('[NotificationService] Failed to cancel all: $e');
+    // 失败不阻塞主流程
     }
   }
 
@@ -266,7 +234,6 @@ class NotificationService {
       final matched = attrs.where((a) => a.name == '过期提醒').toList();
       return matched.isEmpty ? null : matched.first.id;
     } catch (e) {
-      print('[NotificationService] Failed to load attributes: $e');
       return null;
     }
   }
@@ -293,15 +260,10 @@ class NotificationService {
   ) async {
     try {
       if (!settingsProvider.enableExpireNotification) {
-        print('[NotificationService] Notifications disabled');
         await cancelAllNotifications();
         return;
       }
 
-      print('[NotificationService] === Starting schedule reminders ===');
-      print('[NotificationService] Enabled: true');
-      print('[NotificationService] Time: ${settingsProvider.expireNotificationTime.hour}:${settingsProvider.expireNotificationTime.minute}');
-      print('[NotificationService] Offsets: ${settingsProvider.expireWarningOffsets}');
 
       await init();
 
@@ -315,7 +277,6 @@ class NotificationService {
       final itemsApi = ItemsApi(api);
       final metaApi = MetaApi(api);
       final houses = await housesApi.list();
-      print('[NotificationService] Found ${houses.length} houses');
 
       final expireReminderAttributeId = await _findExpireReminderAttributeId(metaApi);
 
@@ -325,12 +286,10 @@ class NotificationService {
         final allItems = await itemsApi.list(houseId: house.id);
         final items = allItems.where((item) => item.expireDate != null).toList();
 
-        print('[NotificationService] House ${house.id}: ${items.length} items');
 
         for (final item in items) {
           if (item.expireDate == null) continue;
 
-          print('[NotificationService] Processing: ${item.name}, expire: ${item.expireDate}');
 
           final itemOffset =
               await _getItemExpireReminderOffset(itemsApi, expireReminderAttributeId, item.id);
@@ -351,10 +310,8 @@ class NotificationService {
               notificationTime.minute,
             );
 
-            print('[NotificationService]   Offset: $offset days -> $notificationDateTime');
 
             if (notificationDateTime.isBefore(now)) {
-              print('[NotificationService]   Skipping (past)');
               continue;
             }
 
@@ -376,10 +333,8 @@ class NotificationService {
         }
       }
 
-      print('[NotificationService] === Scheduled $scheduledCount notifications ===');
     } catch (e, stackTrace) {
-      print('[NotificationService] Error scheduling: $e');
-      print('[NotificationService] Stack trace: $stackTrace');
+    // 失败不阻塞主流程
     }
   }
 
@@ -391,7 +346,6 @@ class NotificationService {
   ) async {
     try {
       if (!settingsProvider.enableExpireNotification) {
-        print('[NotificationService] Notifications disabled');
         return;
       }
 
@@ -401,17 +355,14 @@ class NotificationService {
       final prefs = await SharedPreferences.getInstance();
       final lastSentDate = prefs.getString(_keyLastImmediateNotificationDate);
       if (lastSentDate == todayStr) {
-        print('[NotificationService] Already sent immediate notifications today');
         return;
       }
 
-      print('[NotificationService] Checking immediate reminders...');
 
       final housesApi = HousesApi(api);
       final itemsApi = ItemsApi(api);
       final metaApi = MetaApi(api);
       final houses = await housesApi.list();
-      print('[NotificationService] Found ${houses.length} houses');
 
       final expireReminderAttributeId = await _findExpireReminderAttributeId(metaApi);
 
@@ -421,7 +372,6 @@ class NotificationService {
         final allItems = await itemsApi.list(houseId: house.id);
         final items = allItems.where((item) => item.expireDate != null).toList();
 
-        print('[NotificationService] House ${house.id}: ${items.length} items');
 
         for (final item in items) {
           if (item.expireDate == null) continue;
@@ -456,10 +406,8 @@ class NotificationService {
         await prefs.setString(_keyLastImmediateNotificationDate, todayStr);
       }
 
-      print('[NotificationService] Sent $notificationCount immediate notifications');
     } catch (e, stackTrace) {
-      print('[NotificationService] Error sending immediate: $e');
-      print('[NotificationService] Stack trace: $stackTrace');
+    // 失败不阻塞主流程
     }
   }
 
