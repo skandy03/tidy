@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:collection/collection.dart';
@@ -8,6 +10,8 @@ import '../../providers/category_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/tag_provider.dart';
+import '../../providers/server_settings_provider.dart';
+import '../../api/stats_api.dart';
 import '../home/expired_items_page.dart';
 import './pending_value_items_page.dart';
 import './low_stock_items_page.dart';
@@ -28,6 +32,9 @@ class _StatsTabState extends State<StatsTab> {
   // 缓存 Future：写在 build 里会每次重建都重发请求，且错误永远显示不出来
   Future<int>? _lowStockCountFuture;
   String? _lowStockCountHouseId;
+
+  Future<List<ConsumptionDay>>? _consumptionFuture;
+  String? _consumptionHouseId;
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +85,14 @@ class _StatsTabState extends State<StatsTab> {
         _lowStockCountFuture ??=
             itemProvider.getLowStockItemsCount(currentHouse.id);
 
+        if (_consumptionHouseId != currentHouse.id) {
+          _consumptionHouseId = currentHouse.id;
+          _consumptionFuture = null;
+        }
+        _consumptionFuture ??= StatsApi(
+                context.read<ServerSettingsProvider>().api)
+            .consumption(currentHouse.id, days: 30);
+
         return FutureBuilder<int>(
           future: _lowStockCountFuture,
           initialData: 0,
@@ -114,6 +129,8 @@ class _StatsTabState extends State<StatsTab> {
                     const SizedBox(height: 16),
                     _buildSecondaryIndicators(
                         context, pendingValueItems, lowStockItems),
+                    const SizedBox(height: 16),
+                    _buildConsumptionCard(context),
                     const SizedBox(height: 24),
                     _buildDimensionSelector(context),
                     const SizedBox(height: 16),
@@ -139,8 +156,8 @@ class _StatsTabState extends State<StatsTab> {
       // 与首页一致：圆距屏幕右缘 16px（AppBar actions 默认右缘 4px）
       margin: const EdgeInsets.only(right: 12),
       decoration: BoxDecoration(
-        // 语义色容器底，替代硬编码白色（深色模式白色圆斑）
-        color: Theme.of(context).colorScheme.surfaceContainer,
+        // §5 反例3：L2 底替代白圆斑，深色为 #1E221E
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         shape: BoxShape.circle,
       ),
       child: PopupMenuButton<String>(
@@ -160,7 +177,7 @@ class _StatsTabState extends State<StatsTab> {
                 // 已选中家庭加深底色
                 decoration: BoxDecoration(
                   color: selected
-                      ? Theme.of(context).colorScheme.primary.withOpacity(0.10)
+                      ? Theme.of(context).colorScheme.surfaceContainerLow
                       : null,
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -234,7 +251,7 @@ class _StatsTabState extends State<StatsTab> {
                   '物品总价',
                   '¥${totalValue >= 10000 ? totalValue.toInt() : totalValue.toStringAsFixed(2)}',
                   Icons.attach_money,
-                  Colors.green,
+                  Theme.of(context).colorScheme.primary,
                 ),
               ),
             ),
@@ -259,7 +276,7 @@ class _StatsTabState extends State<StatsTab> {
                   '已经过期',
                   '${expiredCount}件',
                   Icons.warning,
-                  Colors.red,
+                  Theme.of(context).colorScheme.error,
                 ),
               ),
             ),
@@ -280,7 +297,7 @@ class _StatsTabState extends State<StatsTab> {
                   '即将过期',
                   '${expiringCount}件',
                   Icons.schedule,
-                  Colors.orange,
+                  AppColors.of(context).warning,
                 ),
               ),
             ),
@@ -290,9 +307,113 @@ class _StatsTabState extends State<StatsTab> {
     );
   }
 
+  /// 近 30 天消耗卡：总数 + 日均 + 逐日趋势迷你图（数据来自 quantity_logs 流水）。
+  Widget _buildConsumptionCard(BuildContext context) {
+    return FutureBuilder<List<ConsumptionDay>>(
+      future: _consumptionFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Card(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            ),
+          );
+        }
+        if (snapshot.hasError) {
+          // 统计卡片失败不阻塞整页，静默收起
+          return const SizedBox.shrink();
+        }
+        final data = snapshot.data ?? const <ConsumptionDay>[];
+        final total = data.fold<int>(0, (sum, d) => sum + d.consumed);
+        final activeDays = data.where((d) => d.consumed > 0).length;
+        final avg = activeDays > 0 ? total / activeDays : 0.0;
+        final color = Theme.of(context).colorScheme.primary;
+        final onSurfaceVariant =
+            Theme.of(context).colorScheme.onSurfaceVariant;
+        final maxDay =
+            data.fold<int>(0, (m, d) => d.consumed > m ? d.consumed : m);
+
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '近30天消耗',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: onSurfaceVariant,
+                      ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '$total 件',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: color,
+                          ),
+                    ),
+                    const SizedBox(width: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Text(
+                        activeDays > 0
+                            ? '有消耗的 $activeDays 天，日均 ${avg.toStringAsFixed(1)} 件'
+                            : '暂无消耗记录，加减数量后这里会生成趋势',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: onSurfaceVariant,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (total > 0 && maxDay > 0) ...[
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 56,
+                    child: LineChart(
+                      LineChartData(
+                        minY: 0,
+                        maxY: maxDay.toDouble() + 1,
+                        gridData: const FlGridData(show: false),
+                        titlesData: const FlTitlesData(show: false),
+                        borderData: FlBorderData(show: false),
+                        lineTouchData: const LineTouchData(enabled: false),
+                        lineBarsData: [
+                          LineChartBarData(
+                            spots: [
+                              for (var i = 0; i < data.length; i++)
+                                FlSpot(i.toDouble(),
+                                    data[i].consumed.toDouble()),
+                            ],
+                            isCurved: true,
+                            barWidth: 2,
+                            dotData: const FlDotData(show: false),
+                            color: color,
+                            belowBarData: BarAreaData(
+                              show: true,
+                              color: color.withValues(alpha: 0.12),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildStatCard(BuildContext context, String title, String value,
-      IconData icon, Color color) {
-    return Card(
+      IconData icon, Color color) {    return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(
@@ -301,7 +422,7 @@ class _StatsTabState extends State<StatsTab> {
             Text(
               title,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Colors.grey[600],
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
             ),
             const SizedBox(height: 4),
@@ -342,7 +463,7 @@ class _StatsTabState extends State<StatsTab> {
                     Text(
                       '等待估值',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Colors.grey[600],
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                     ),
                     const SizedBox(height: 4),
@@ -350,7 +471,7 @@ class _StatsTabState extends State<StatsTab> {
                       '${pendingValueItems}件',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: Colors.grey,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                     ),
                   ],
@@ -380,7 +501,7 @@ class _StatsTabState extends State<StatsTab> {
                     Text(
                       '库存不足',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Colors.grey[600],
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                     ),
                     const SizedBox(height: 4),
@@ -388,7 +509,9 @@ class _StatsTabState extends State<StatsTab> {
                       '${lowStockItems}件',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: lowStockItems > 0 ? Colors.orange : Colors.grey,
+                            color: lowStockItems > 0
+                              ? AppColors.of(context).warning
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                     ),
                   ],
@@ -442,11 +565,11 @@ class _StatsTabState extends State<StatsTab> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.pie_chart_outline, size: 64, color: Colors.grey[400]),
+                Icon(Icons.pie_chart_outline, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 const SizedBox(height: 16),
                 Text(
                   '暂无数据',
-                  style: TextStyle(color: Colors.grey[600]),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -465,7 +588,7 @@ class _StatsTabState extends State<StatsTab> {
           child: Center(
             child: Text(
               '该维度暂无分类数据',
-              style: TextStyle(color: Colors.grey[600]),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ),
         ),
@@ -639,7 +762,7 @@ class _StatsTabState extends State<StatsTab> {
           child: Center(
             child: Text(
               '暂无二级数据',
-              style: TextStyle(color: Colors.grey[600]),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ),
         ),
