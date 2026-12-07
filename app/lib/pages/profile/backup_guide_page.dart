@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 /// 服务器备份指引：告诉用户完整备份应该备份什么、怎么备份、怎么恢复。
 /// 内容来自 docs/DEPLOY.md「备份与恢复」章节，纯静态展示，无网络请求。
+/// 图形界面步骤按品牌分块（群晖 / 飞牛），命令行收进「高级」折叠区。
 class BackupGuidePage extends StatelessWidget {
   const BackupGuidePage({super.key});
 
@@ -19,11 +20,39 @@ class BackupGuidePage extends StatelessWidget {
             const SizedBox(height: 16),
             _buildChecklist(context),
             const SizedBox(height: 16),
-            _buildBackupSteps(context),
+            _buildGuiCard(
+              context,
+              brand: '群晖 DSM',
+              icon: Icons.storage,
+              precheck: 'Container Manager → 容器 → 点开 tidy → 查看「卷」里挂载的宿主机路径，记下来。',
+              steps: const [
+                '停容器：Container Manager → 容器 → 选中 tidy → 操作 → 停止',
+                '打包：File Station → 进入该目录的上级 → 选中 tidy 文件夹 → 右键「压缩」→ 格式选 .tar.gz（或 .zip）→ 确定',
+                '异地保存：右键压缩包 →「下载」到电脑，或复制到外接硬盘 / 另一台 NAS',
+                '重启：Container Manager → 选中 tidy → 启动',
+              ],
+              tip: '定时备份：Hyper Backup 新建任务，数据源选整个 tidy 目录，目标选外接存储 / 远程 NAS，设为每周执行。注意这是运行中备份，不如停容器后干净。',
+            ),
+            const SizedBox(height: 16),
+            _buildGuiCard(
+              context,
+              brand: '飞牛 OS',
+              icon: Icons.cloud_outlined,
+              precheck: 'Docker → 容器 → 点开 tidy → 查看「存储设置 / 卷挂载」的宿主机路径，记下来。',
+              steps: const [
+                '停容器：Docker → 容器 → 找到 tidy → 点「停止」',
+                '打包：文件管理 → 进入该目录的上级 → 选中 tidy → 右键「压缩」→ 格式选 ZIP → 高级设置选「只打包不压缩」（照片已是 WebP/JPG，再压收益很小）→ 确定',
+                '异地保存：右键压缩包 →「下载」到电脑，或复制到「外接存储」/「远程挂载」',
+                '重启：Docker → 容器 → tidy → 点「启动」',
+              ],
+              tip: '定时备份：飞牛的 Btrfs 快照（存储管理 → 卷 → 快照）能防误删，但只在本地，不能替代异地备份。要严格一致地自动备份需配合 SSH 定时任务，见下方「高级」。',
+            ),
             const SizedBox(height: 16),
             _buildRestoreSteps(context),
             const SizedBox(height: 16),
             _buildWarnings(context),
+            const SizedBox(height: 16),
+            _buildAdvancedCli(context),
           ],
         ),
       ),
@@ -33,13 +62,16 @@ class BackupGuidePage extends StatelessWidget {
   Widget _buildIntro(BuildContext context) {
     return Card(
       color: Theme.of(context).colorScheme.primaryContainer,
-      child: const Padding(
-        padding: EdgeInsets.all(16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
         child: Text(
           '你的所有数据（包括照片）都存放在自托管服务器的「数据目录」里，'
           '而不是手机上。完整备份 = 打包整个数据目录；App 里的 JSON/ZIP '
-          '导出只含数据库内容，不是完整备份。照片较多时，请用本页的方法。',
-          style: const TextStyle(height: 1.6),
+          '导出只含数据库内容，不是完整备份。照片较多时，请按下面的图形界面步骤备份。',
+          style: TextStyle(
+            height: 1.6,
+            color: Theme.of(context).colorScheme.onPrimaryContainer,
+          ),
         ),
       ),
     );
@@ -61,10 +93,9 @@ class BackupGuidePage extends StatelessWidget {
             _row(context, 'tidy.db.pre-vN-*.bak', '迁移前自动备份，仅兜底，不能替代定期备份'),
             const SizedBox(height: 12),
             Text(
-              '数据目录在服务器容器里是 /app/data，对应 NAS 上的挂载目录'
-              '（例如 /volume1/docker/tidy）。请按自己的实际路径替换。',
-              style: Theme.of(context).textTheme.bodySmall!
-                  .copyWith(height: 1.5),
+              '容器内路径是 /app/data，对应 NAS 上的挂载目录：群晖常见 /volume1/docker/tidy，'
+              '飞牛常见 /vol1/1000/docker/tidy。请在 Docker 容器详情里核对实际路径，按自己的替换。',
+              style: Theme.of(context).textTheme.bodySmall!.copyWith(height: 1.5),
             ),
           ],
         ),
@@ -109,33 +140,83 @@ class BackupGuidePage extends StatelessWidget {
     );
   }
 
-  Widget _buildBackupSteps(BuildContext context) {
-    const cmd = 'docker stop tidy\n'
-        'tar czf tidy-backup-\$(date +%F).tar.gz /volume1/docker/tidy\n'
-        'docker start tidy';
+  /// 图形界面备份卡片：按品牌给出「开始前 + 4 步 + 定时提示」。
+  Widget _buildGuiCard(
+    BuildContext context, {
+    required String brand,
+    required IconData icon,
+    required String precheck,
+    required List<String> steps,
+    required String tip,
+  }) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('备份步骤（推荐）', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
-            const Text(
-              '1. 在 NAS 的终端（SSH 或 Docker 管理界面）执行下面三条命令；'
-              '先停容器再打包，避免 SQLite 处于写入状态。',
-              style: const TextStyle(height: 1.5),
+            Row(
+              children: [
+                Icon(icon, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
+                Text(
+                  '图形界面备份：$brand',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            _CodeBlock(command: cmd),
-            const SizedBox(height: 12),
-            const Text(
-              '2. 把生成的 tar.gz 复制到另一块硬盘或云端（别只留在 NAS 上）。\n'
-              '3. 建议在 NAS 的定时任务里设置每周自动执行，并保留最近 4 份。',
-              style: const TextStyle(height: 1.5),
+            const SizedBox(height: 10),
+            Text(
+              precheck,
+              style: Theme.of(context).textTheme.bodySmall!.copyWith(height: 1.5),
+            ),
+            const SizedBox(height: 10),
+            for (var i = 0; i < steps.length; i++) ...[
+              _step(context, i + 1, steps[i]),
+            ],
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                tip,
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(height: 1.5),
+              ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _step(BuildContext context, int number, String text) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CircleAvatar(
+            radius: 11,
+            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+            child: Text(
+              '$number',
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onPrimaryContainer,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodyMedium!.copyWith(height: 1.5),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -149,12 +230,12 @@ class BackupGuidePage extends StatelessWidget {
           children: [
             Text('恢复 / 迁移到新 NAS', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 12),
-            const Text(
-              '1. 停掉 tidy 容器。\n'
-              '2. 把备份包解压回原来的数据目录（覆盖同名文件）。\n'
-              '3. 重新运行容器：docker start tidy（或按原来的 docker run 命令重建）。\n\n'
+            Text(
+              '1. 在 Docker 界面停掉 tidy 容器。\n'
+              '2. 把备份包解压回原来的数据目录，覆盖同名文件。\n'
+              '3. 在 Docker 界面点「启动」（或按原来的 compose 配置重建容器）。\n\n'
               '数据在卷里，删掉容器本身不会丢数据；迁移到新机器只需拷贝整个目录。',
-              style: const TextStyle(height: 1.5),
+              style: Theme.of(context).textTheme.bodyMedium!.copyWith(height: 1.5),
             ),
           ],
         ),
@@ -182,14 +263,43 @@ class BackupGuidePage extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               '• 不要在容器运行时直接复制 tidy.db：数据库是 WAL 模式，运行中拷贝可能丢数据或损坏。\n'
               '• -v 挂载必须用绝对路径，且挂载到容器内 /app/data。挂错路径会导致数据写在容器里，重启即丢。\n'
               '• 迁移后若全员被踢下线，检查 .secret_key 是否一起恢复。',
-              style: const TextStyle(height: 1.5),
+              style: Theme.of(context).textTheme.bodyMedium!.copyWith(height: 1.5),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildAdvancedCli(BuildContext context) {
+    const cmd = 'docker stop tidy\n'
+        'tar czf tidy-backup-\$(date +%F).tar.gz /volume1/docker/tidy\n'
+        'docker start tidy';
+    return Card(
+      child: ExpansionTile(
+        leading: const Icon(Icons.terminal),
+        title: const Text('高级：命令行备份 / 定时脚本'),
+        subtitle: const Text('适合已有 SSH 或想设置定时任务的用户'),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          Text(
+            '1. 执行下面三条命令；先停容器再打包，避免 SQLite 处于写入状态。',
+            style: Theme.of(context).textTheme.bodyMedium!.copyWith(height: 1.5),
+          ),
+          const SizedBox(height: 12),
+          _CodeBlock(command: cmd),
+          const SizedBox(height: 12),
+          Text(
+            '2. 把生成的 tar.gz 复制到另一块硬盘或云端（别只留在 NAS 上）。\n'
+            '3. 建议在 NAS 的定时任务里设置每周自动执行，并保留最近 4 份。\n'
+            '命令里的 /volume1/docker/tidy 请按实际路径替换。',
+            style: Theme.of(context).textTheme.bodyMedium!.copyWith(height: 1.5),
+          ),
+        ],
       ),
     );
   }
