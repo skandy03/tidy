@@ -147,8 +147,12 @@ jobs:
             gh release upload "$TAG" "$f" --clobber --repo "$GITHUB_REPOSITORY"
           done
 
+      # 日常迭代产物（7 天保留）。与 Releases 共享 500MB 存储配额，
+      # 配额满时 GitHub 会拒绝上传并重算（6-12h）；这里降级为非致命，
+      # 保证 Analyze/构建/发版流程不因此变红（正式 APK 走 Releases，不占此配额）
       - name: Upload APK (debug / release)
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: tidy-apk
           path: |
