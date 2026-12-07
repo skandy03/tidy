@@ -128,17 +128,16 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
     );
 
     if (confirmed ?? false) {
-      for (final item in selectedItems) {
-        if (isFromRecycleOrTrash) {
-          await itemProvider.permanentDeleteItem(item);
-        } else {
-          await itemProvider.deleteItem(item);
-        }
-      }
+      final (ok, failed) = await itemProvider.deleteItems(
+        selectedItems,
+        permanent: isFromRecycleOrTrash,
+      );
       _toggleSelectionMode();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已处理 ${selectedItems.length} 个物品')),
+          SnackBar(content: Text(failed == 0
+              ? '已处理 ${selectedItems.length} 个物品'
+              : '已处理 $ok 个，$failed 个失败')),
         );
       }
     }

@@ -230,15 +230,15 @@ class _SpaceTabState extends State<SpaceTab> {
     final messenger = ScaffoldMessenger.of(context);
 
     if (permanentDelete) {
-      for (final item in selectedItems) {
-        await itemProvider.permanentDeleteItem(item);
-      }
+      final (ok, failed) = await itemProvider.deleteItems(selectedItems, permanent: true);
       _clearSelection();
       _toggleSelectionMode();
       // 刷新数据以即时更新空间物品数量
       await _refreshData();
       messenger.showSnackBar(
-        SnackBar(content: Text('已彻底删除 ${selectedItems.length} 个物品')),
+        SnackBar(content: Text(failed == 0
+            ? '已彻底删除 ${selectedItems.length} 个物品'
+            : '已彻底删除 $ok 个，$failed 个失败')),
       );
     } else {
       final recycleSpace = spaceProvider.getRecycleBinSpace(selectedItems.first.houseId);
@@ -249,15 +249,15 @@ class _SpaceTabState extends State<SpaceTab> {
         return;
       }
 
-      for (final item in selectedItems) {
-        await itemProvider.moveItem(item, recycleSpace.id);
-      }
+      final (ok, failed) = await itemProvider.moveItems(selectedItems, recycleSpace.id);
       _clearSelection();
       _toggleSelectionMode();
       // 刷新数据以即时更新空间物品数量
       await _refreshData();
       messenger.showSnackBar(
-        SnackBar(content: Text('已移至回收站 ${selectedItems.length} 个物品')),
+        SnackBar(content: Text(failed == 0
+            ? '已移至回收站 ${selectedItems.length} 个物品'
+            : '已移至回收站 $ok 个，$failed 个失败')),
       );
     }
   }

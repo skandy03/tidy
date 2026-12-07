@@ -444,6 +444,48 @@ class ItemProvider extends ChangeNotifier {
     await loadItems(item.houseId);
   }
 
+  /// 批量删除（软删或彻底删除）。
+  /// 性能关键：循环内只发删除请求，最后统一 loadItems 一次。
+  /// 单个 deleteItem 每次都会 loadItems，而一次 loadItems = 全量列表 +
+  /// 逐个拉取家庭内每个物品的扩展属性（约 M+2 个请求）；批量删 N 个物品
+  /// 若逐个刷新就是 N×(M+2) 个串行请求，N 大时明显卡顿。
+  /// 返回 (成功数, 失败数)。
+  Future<(int, int)> deleteItems(List<Item> items, {bool permanent = false}) async {
+    var ok = 0;
+    var failed = 0;
+    for (final item in items) {
+      try {
+        await _itemsApi.delete(item.id, permanent: permanent);
+        ok++;
+      } catch (_) {
+        failed++;
+      }
+    }
+    if (items.isNotEmpty) {
+      await loadItems(items.first.houseId);
+    }
+    return (ok, failed);
+  }
+
+  /// 批量移动到指定空间（如移至回收站）。同 [deleteItems]：最后只刷新一次。
+  /// 返回 (成功数, 失败数)。
+  Future<(int, int)> moveItems(List<Item> items, String targetSpaceId) async {
+    var ok = 0;
+    var failed = 0;
+    for (final item in items) {
+      try {
+        await _itemsApi.move(item.id, targetSpaceId);
+        ok++;
+      } catch (_) {
+        failed++;
+      }
+    }
+    if (items.isNotEmpty) {
+      await loadItems(items.first.houseId);
+    }
+    return (ok, failed);
+  }
+
   Future<void> restoreItem(Item item, String targetSpaceId) async {
     await _itemsApi.move(item.id, targetSpaceId);
     await loadItems(item.houseId);
