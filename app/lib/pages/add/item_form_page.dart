@@ -191,6 +191,10 @@ class _ItemFormPageState extends State<ItemFormPage> {
   /// 已确定时不再让后续结果或默认逻辑覆盖。
   bool _pinnedSpace = false;
 
+  /// 位置是「沿用上一件」静默带入的（非空间页上下文固定）→ 显示提示条，
+  /// 用户可一键取消固定改为手动选择（ux-spec §6.1 P1-3）。
+  bool _spaceCarryoverBanner = false;
+
   // 扩展属性 Future 必须缓存：写在 build 里每次重建都重发请求，错误态也显示不出来
   Future<List<models.Attribute>>? _extAttributesFuture;
   String? _extAttributesCategoryId;
@@ -261,6 +265,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
           setState(() {
             _selectedSpaceId = prevSpace.id;
             _pinnedSpace = true;
+            _spaceCarryoverBanner = true;
           });
         }
       }
@@ -1252,6 +1257,10 @@ class _ItemFormPageState extends State<ItemFormPage> {
               if (_fieldErrors.isNotEmpty) const SizedBox(height: 16),
               if (_showBookNotFoundHint) _buildBookNotFoundHint(),
               if (_showBookNotFoundHint) const SizedBox(height: 16),
+              if (_spaceCarryoverBanner && _selectedSpaceId != null)
+                _buildCarryoverSpaceBanner(),
+              if (_spaceCarryoverBanner && _selectedSpaceId != null)
+                const SizedBox(height: 16),
               _buildBasicInfoSection(),
               const SizedBox(height: 16),
               _buildExtendedInfoSection(),
@@ -1541,6 +1550,62 @@ class _ItemFormPageState extends State<ItemFormPage> {
     if (created != null && mounted) {
       setState(() => _selectedSubcategoryId = created.id);
     }
+  }
+
+  /// 位置沿用提示条（P1-3）：warning 提示点 + surfaceContainerLow 底，
+  /// 「取消固定」清空位置并解除钉住，改为用户手动选择。
+  Widget _buildCarryoverSpaceBanner() {
+    final spaceProvider = context.read<SpaceProvider>();
+    final space = spaceProvider.spaces
+        .where((s) => s.id == _selectedSpaceId)
+        .firstOrNull;
+    final name = space?.name ?? '上一件的位置';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: AppColors.of(context).warning,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '位置沿用「$name」',
+              style: AppText.bodySmall(context),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              setState(() {
+                _spaceCarryoverBanner = false;
+                _pinnedSpace = false;
+                _selectedSpaceId = null;
+              });
+            },
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            child: Text(
+              '取消固定',
+              style: AppText.labelSmall(context).copyWith(
+                color: AppColors.of(context).warning,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildBasicInfoSection() {
@@ -2089,6 +2154,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
                         setState(() {
                           _selectedSpaceId = pendingSpace.id;
                           _onSpaceChanged(pendingSpace);
+                          _spaceCarryoverBanner = false;
                         });
                         _clearFieldError('space');
                         Navigator.pop(context);
@@ -2132,6 +2198,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
               setState(() {
                 _selectedSpaceId = space.id;
                 _onSpaceChanged(space);
+                _spaceCarryoverBanner = false;
               });
               _clearFieldError('space');
               Navigator.pop(sheetContext);
@@ -3237,6 +3304,15 @@ class _ItemFormPageState extends State<ItemFormPage> {
       subcategoryId: _selectedSubcategoryId,
     );
 
+    // 保存反馈（P1-6）：含物品名/数量。
+    final savedName = _nameController.text.trim();
+    final savedQty = int.tryParse(_quantityController.text) ?? 1;
+    final savedHint = savedName.isEmpty
+        ? '物品添加成功'
+        : '已添加「$savedName」× $savedQty';
+    // 静默保存路径（扫码/识图连续录入）经 store 传递给目标页做页面内提示
+    EntryDefaultsStore.instance.lastSavedHint = savedHint;
+
     // 扫码/识图「保存继续」会立刻返回上一页，此时弹提示会浮在相机取景上遮挡
     final silent = stayOnPage &&
         (widget.entryMode == EntryMode.barcode ||
@@ -3245,7 +3321,10 @@ class _ItemFormPageState extends State<ItemFormPage> {
     _justSaved = true;
     if (!silent) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('物品添加成功')),
+        SnackBar(
+          content: Text(savedHint),
+          duration: const Duration(milliseconds: 2500),
+        ),
       );
     }
 
@@ -3253,6 +3332,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
       switch (widget.entryMode) {
         case EntryMode.barcode:
           // 由录入页的扫码循环重新打开相机扫下一件
+          // （savedHint 留在 store，扫码页读取后自行清空）
           Navigator.pop(context, ContinueSignal.next);
           return;
         case EntryMode.chat:
@@ -3265,7 +3345,9 @@ class _ItemFormPageState extends State<ItemFormPage> {
           // 不清 store：新表单还要沿用上一件的位置/分类。
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(builder: (context) => const AiVisionScanPage()),
+            MaterialPageRoute(
+              builder: (context) => AiVisionScanPage(successHint: savedHint),
+            ),
           );
           return;
         case EntryMode.manual:
@@ -3279,7 +3361,9 @@ class _ItemFormPageState extends State<ItemFormPage> {
     if (widget.entryMode == EntryMode.vision) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const AiVisionScanPage()),
+        MaterialPageRoute(
+          builder: (context) => AiVisionScanPage(successHint: savedHint),
+        ),
       );
     } else {
       Navigator.pop(context, ContinueSignal.done);

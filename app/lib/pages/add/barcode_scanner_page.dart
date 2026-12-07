@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
@@ -17,7 +19,15 @@ class BarcodeScannerPage extends StatefulWidget {
   /// 物品表单里的扫码框（填条码字段）应传 false，避免误触丢失表单状态。
   final bool allowDeepLink;
 
-  const BarcodeScannerPage({super.key, this.allowDeepLink = true});
+  /// 连续录入提示：上一件保存成功后重新打开相机时传入
+  /// （如「已添加"XX"× 2」），在取景框顶部页内展示 2.5s，不遮挡取景中心。
+  final String? successHint;
+
+  const BarcodeScannerPage({
+    super.key,
+    this.allowDeepLink = true,
+    this.successHint,
+  });
 
   @override
   State<BarcodeScannerPage> createState() => _BarcodeScannerPageState();
@@ -36,16 +46,29 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
   );
   bool _isProcessing = false;
   bool _hasScanned = false;
+  String? _successHint;
+  Timer? _successHintTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // 连续录入：上一件保存成功后的页内提示，2.5s 自动消失（P1-6）
+    _successHint = widget.successHint;
+    if (_successHint != null) {
+      _successHintTimer = Timer(
+        const Duration(milliseconds: 2500),
+        () {
+          if (mounted) setState(() => _successHint = null);
+        },
+      );
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _successHintTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -226,6 +249,39 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
     }
   }
 
+  /// 保存成功页内提示（P1-6）：置顶不挡取景中心，相机页沿用黑底白字约定。
+  Widget _buildSuccessHintBanner() {
+    return Positioned(
+      top: MediaQuery.paddingOf(context).top + 56,
+      left: 16,
+      right: 16,
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.72),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.check_circle_outline,
+                  color: Colors.white, size: 18),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  _successHint!,
+                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _resumeScan(String message) {
     if (!mounted) return;
     setState(() {
@@ -254,6 +310,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
           _buildScanOverlay(),
           if (_isProcessing) _buildLoadingOverlay(),
           _buildTopBar(),
+          if (_successHint != null) _buildSuccessHintBanner(),
           _buildBottomBar(),
         ],
       ),

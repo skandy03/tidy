@@ -13,6 +13,7 @@ import '../../providers/ai_provider.dart';
 import '../../widgets/error_state_view.dart';
 import '../profile/ai_settings_page.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_colors.dart';
 
 class AddTab extends StatefulWidget {
   const AddTab({super.key});
@@ -80,6 +81,9 @@ class _AddTabState extends State<AddTab> {
       );
     }
 
+    // watch：AI 默认模型配置变化（首次加载/去设置配置后返回）时角标即时刷新
+    final aiProvider = context.watch<AiProviderProvider>();
+
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -101,6 +105,8 @@ class _AddTabState extends State<AddTab> {
                       '拍照或从相册选图，AI自动识别物品信息',
                       AppDataPalette.entryMode['vision']!,
                       () => _navigateToAiVision(context),
+                      isConfigured:
+                          aiProvider.defaultVisionModelId.isNotEmpty,
                     ),
                     const SizedBox(height: 16),
                     _buildAIInputCard(
@@ -109,6 +115,7 @@ class _AddTabState extends State<AddTab> {
                       '用自然语言描述，AI帮你整理录入',
                       AppDataPalette.entryMode['chat']!,
                       () => _navigateToAiChat(context),
+                      isConfigured: aiProvider.defaultChatModelId.isNotEmpty,
                     ),
                     const SizedBox(height: 16),
                     _buildInputCard(
@@ -138,54 +145,93 @@ class _AddTabState extends State<AddTab> {
 
   /// AI 卡与普通卡同一表面规格（surfaceContainerLow 底 + 身份色图标块），
   /// 不再用渐变白字（redesign-vision.md §1.5 / §3：禁手写渐变与 Colors.white）。
+  /// [isConfigured] 为 false 时右上角显示「未配置」角标
+  /// （warning 提示点 + bodySmall，ux-spec §6.1 P1-5），不再点击后才提示。
   Widget _buildAIInputCard(
     IconData icon,
     String title,
     String description,
     Color accentColor,
-    VoidCallback onTap,
-  ) {
+    VoidCallback onTap, {
+    required bool isConfigured,
+  }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          color: Theme.of(context).colorScheme.surfaceContainerLow,
-        ),
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: 0.12),
-                borderRadius: const BorderRadius.all(Radius.circular(16)),
-              ),
-              child: Icon(icon, size: 32, color: accentColor),
+      child: Stack(
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
             ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold),
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: accentColor.withValues(alpha: 0.12),
+                    borderRadius: const BorderRadius.all(Radius.circular(16)),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    description,
-                    style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  child: Icon(icon, size: 32, color: accentColor),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: AppText.titleMedium(context)
+                            .copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        description,
+                        style: AppText.bodyMedium(context).copyWith(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                Icon(Icons.arrow_forward_ios,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ],
             ),
-            Icon(Icons.arrow_forward_ios,
-                color: Theme.of(context).colorScheme.onSurfaceVariant),
-          ],
-        ),
+          ),
+          if (!isConfigured) Positioned(top: 12, right: 14, child: _buildUnconfiguredBadge()),
+        ],
+      ),
+    );
+  }
+
+  /// 「未配置」角标：warning 提示点 + bodySmall（P1-5）。
+  Widget _buildUnconfiguredBadge() {
+    final warning = AppColors.of(context).warning;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: warning.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: warning, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            '未配置',
+            style: AppText.bodySmall(context).copyWith(color: warning),
+          ),
+        ],
       ),
     );
   }
@@ -262,13 +308,17 @@ class _AddTabState extends State<AddTab> {
     // 非图书条码的商品 API 门禁由扫码页内部处理。
     // 每次进入扫码录入即新的一批：清掉上一批的沿用值，避免串批。
     EntryDefaultsStore.instance.beginBatch();
+    // 连续录入保存提示（P1-6）：SnackBar 会浮在相机取景上，
+    // 改为在下一轮相机页顶部展示页内提示条（2.5s 自动消失）。
+    String? savedHint;
     while (true) {
       final result = await Navigator.push<BarcodeScanResult>(
         context,
         MaterialPageRoute(
-          builder: (context) => const BarcodeScannerPage(),
+          builder: (context) => BarcodeScannerPage(successHint: savedHint),
         ),
       );
+      savedHint = null;
       if (!mounted) break;
       if (result == null) break;
 
@@ -283,6 +333,8 @@ class _AddTabState extends State<AddTab> {
       );
       if (!mounted) break;
       if (signal != ContinueSignal.next) break;
+      savedHint = EntryDefaultsStore.instance.lastSavedHint;
+      EntryDefaultsStore.instance.lastSavedHint = null;
     }
   }
 

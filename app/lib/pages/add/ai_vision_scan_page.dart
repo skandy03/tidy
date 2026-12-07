@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -16,7 +17,11 @@ import '../profile/ai_settings_page.dart';
 import '../../theme/app_text.dart';
 
 class AiVisionScanPage extends StatefulWidget {
-  const AiVisionScanPage({super.key});
+  /// 连续录入提示：上一件保存成功后返回本页时传入
+  /// （如「已添加"XX"× 2」），页面顶部展示 2.5s（P1-6）。
+  final String? successHint;
+
+  const AiVisionScanPage({super.key, this.successHint});
 
   @override
   State<AiVisionScanPage> createState() => _AiVisionScanPageState();
@@ -28,6 +33,51 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
   bool _pickedFromCamera = false;
   bool _isProcessing = false;
   String _statusText = '';
+  String? _successHint;
+  Timer? _successHintTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _successHint = widget.successHint;
+    if (_successHint != null) {
+      _successHintTimer = Timer(const Duration(milliseconds: 2500), () {
+        if (mounted) setState(() => _successHint = null);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _successHintTimer?.cancel();
+    super.dispose();
+  }
+
+  /// 保存成功页内提示条（P1-6）：primaryContainer 底 + onPrimaryContainer 字。
+  Widget _buildSuccessHintBanner() {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.check_circle_outline,
+              color: scheme.onPrimaryContainer, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _successHint!,
+              style: AppText.bodySmall(context)
+                  .copyWith(color: scheme.onPrimaryContainer),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +88,8 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (_successHint != null) _buildSuccessHintBanner(),
+          if (_successHint != null) const SizedBox(height: 16),
           _buildImageSection(),
           const SizedBox(height: 16),
           _buildVisionModelSelector(context),

@@ -20,6 +20,10 @@ class EntryDefaultsStore {
   /// 空间页选中空间的快照（整批固定）。
   String? contextSpaceId;
 
+  /// 最近一次成功保存的提示文案（如「已添加"XX"× 2」）。
+  /// 静默保存（扫码/识图连续录入）后由目标页消费并清空，避免提示浮在取景上。
+  String? lastSavedHint;
+
   bool get hasBatch => houseId != null && spaceId != null;
 
   /// 开启新一批录入：清空上一批残留，避免「下钻空间后未保存就退出」串批。
@@ -46,5 +50,6 @@ class EntryDefaultsStore {
     categoryId = null;
     subcategoryId = null;
     contextSpaceId = null;
+    lastSavedHint = null;
   }
 }
