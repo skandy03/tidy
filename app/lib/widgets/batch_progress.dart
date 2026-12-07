@@ -23,8 +23,6 @@ ValueNotifier<int> showBatchProgress(
   required int total,
 }) {
   final notifier = ValueNotifier<int>(0);
-  // 只回收已关闭的旧句柄，避免 map 增长；不触碰队列里其他 SnackBar。
-  _progressBars.removeWhere((key, value) => value.closed);
   final controller = messenger.showSnackBar(
     SnackBar(
       duration: const Duration(minutes: 5),
@@ -49,14 +47,23 @@ ValueNotifier<int> showBatchProgress(
     ),
   );
   _progressBars[notifier] = controller;
+  // SnackBar 自动关闭（5 分钟超时/被顶掉）时回收句柄；主动 hide 的会先
+  // remove，这里 identical 判断拿不到就跳过，避免二次 dispose。
+  controller.closed.then((_) {
+    if (identical(_progressBars[notifier], controller)) {
+      _progressBars.remove(notifier);
+      notifier.dispose();
+    }
+  });
   return notifier;
 }
 
 /// 只关闭本条进度 SnackBar 并释放 notifier。
 void hideBatchProgress(ScaffoldMessengerState messenger, ValueNotifier<int> notifier) {
   final controller = _progressBars.remove(notifier);
-  if (controller != null && !controller.closed) {
+  if (controller != null) {
+    // 对已自动关闭的 SnackBar 再调 close 是无害 no-op（内部有动画状态守卫）
     controller.close();
+    notifier.dispose();
   }
-  notifier.dispose();
 }

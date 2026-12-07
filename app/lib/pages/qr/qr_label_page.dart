@@ -41,7 +41,7 @@ class _QrLabelPageState extends State<QrLabelPage> {
       final boundary = _labelKey.currentContext?.findRenderObject();
       if (boundary is! RenderRepaintBoundary) return;
       final image = await boundary.toImage(pixelRatio: 3);
-      final data = await image.toByteData(format: ui.ImageByteData.png);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
       if (data == null) return;
       final dir = await getTemporaryDirectory();
       final safeName = widget.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
