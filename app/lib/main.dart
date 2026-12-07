@@ -339,7 +339,7 @@ class _BootFlowState extends State<_BootFlow> {
                 // 启动页主视觉（万物至简，生活 Tidy）
                 Flexible(
                   child: Image.asset(
-                    'assets/splash_welcome.jpg',
+                    'assets/splash_welcome.png',
                     fit: BoxFit.contain,
                   ),
                 ),

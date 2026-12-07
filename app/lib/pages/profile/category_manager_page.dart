@@ -114,10 +114,15 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
   Widget _buildCategoryCard(BuildContext context, CategoryProvider provider, models.Category category) {
     final isOther = category.name == '其他';
 
-    return Card(
+    // 间距用 Padding 包在子项内部而不是 Card margin：ReorderableListView
+    // 测量子项占位不含 margin，margin 方案在拖拽时会累积错位、列表尾部
+    // 露出一块空白（真机实测），padding 方案占位与视觉完全一致。
+    return Padding(
       key: ValueKey(category.id),
-      margin: const EdgeInsets.only(bottom: 12),
-      child: ListTile(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: _buildCategoryIcon(category.name, category.icon),
         title: Text(
@@ -158,6 +163,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
                 tooltip: (_categoryUsageCache[category.id] ?? false) ? '该分类已被使用，无法删除' : '删除',
               ),
           ],
+        ),
         ),
       ),
     );

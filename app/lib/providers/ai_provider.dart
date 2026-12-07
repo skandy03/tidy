@@ -568,6 +568,22 @@ class AiProviderProvider extends ChangeNotifier {
       'builtInApiKey': 'lis_sk_298cf78155f231c7_DkrDcNLHnK8dJRnfFrJCd4JGDbBLMkHrC3T-wLpvC9zy0BPemsyFuQ',
       'isEnabledByDefault': true,
     },
+    {
+      'key': 'agnes',
+      'name': 'Agnes AI',
+      'apiBaseUrl': 'https://apihub.agnes-ai.com/v1',
+      'rateLimit': '免费档文本 10 RPM',
+      'registerUrl': 'https://platform.agnes-ai.com',
+      'freeQuota': 'Flash 系模型限免（阶段性 0 元）',
+    },
+    {
+      'key': 'sensenova',
+      'name': '商汤日日新 / SenseNova',
+      'apiBaseUrl': 'https://token.sensenova.cn/v1',
+      'rateLimit': '公测积分池：通用 12万积分/5小时（周 120万）',
+      'registerUrl': 'https://platform.sensenova.cn',
+      'freeQuota': '公测期免费（积分制，需注册+实名）',
+    },
   ];
 
   static const _defaultModelsData = {
@@ -633,6 +649,16 @@ class AiProviderProvider extends ChangeNotifier {
       {'name': 'MiniCPM-V-4.6-Instruct', 'type': 'vision'},
       {'name': 'MiniCPM-V-4.6-Thinking', 'type': 'vision'},
       {'name': 'MiniCPM-o-4.5', 'type': 'vision'},
+    ],
+    'agnes': [
+      {'name': 'agnes-3.0-flash', 'type': 'chat'},
+      {'name': 'agnes-2.0-flash', 'type': 'vision'},
+    ],
+    'sensenova': [
+      {'name': 'sensenova-6.8-flash-lite', 'type': 'vision'},
+      {'name': 'kimi-k3', 'type': 'chat'},
+      {'name': 'glm-5.2', 'type': 'chat'},
+      {'name': 'deepseek-v4-flash', 'type': 'chat'},
     ],
   };
 
