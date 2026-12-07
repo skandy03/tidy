@@ -78,6 +78,11 @@ jobs:
         working-directory: app
         run: flutter analyze --no-fatal-infos
 
+      # 单元测试（expiry_semantics 过期语义等）。失败即终止，不让坏契约进构建。
+      - name: Test
+        working-directory: app
+        run: flutter test
+
       - name: Build (debug, 日常迭代)
         if: ${{ inputs.build_mode != 'release' }}
         working-directory: app

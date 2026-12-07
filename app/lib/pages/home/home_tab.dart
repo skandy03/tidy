@@ -1410,7 +1410,7 @@ class _HomeTabState extends State<HomeTab> {
     if (isExpired) {
       return ActionPane(
         motion: const ScrollMotion(),
-        extentRatio: 0.55,
+        extentRatio: 0.4,
         children: [
           SlidableActionButton(
             onPressed: (context) => _navigateToRestockPage(context, item),
@@ -1422,7 +1422,7 @@ class _HomeTabState extends State<HomeTab> {
             borderRadius: BorderRadius.circular(12),
           ),
           SlidableActionButton(
-            onPressed: (context) => _showConfirmDialog(context, '扔掉物品', 
+            onPressed: (context) => _showConfirmDialog(context, '扔掉物品',
                 '确定将物品移至垃圾桶吗？', () async {
               await _moveToTrashOrDelete(context, item, itemProvider, spaceProvider, true);
             }),
@@ -1438,28 +1438,10 @@ class _HomeTabState extends State<HomeTab> {
       );
     }
 
-    // 价格模式下右侧滑动改为使用+1
-    if (_displayMode == 'price') {
-      return ActionPane(
-        motion: const ScrollMotion(),
-        children: [
-          SlidableActionButton(
-            onPressed: (ctx) async {
-              await _handleIncrementUsage(ctx, item);
-            },
-            backgroundColor: colorScheme.primaryContainer,
-            foregroundColor: colorScheme.onPrimaryContainer,
-            semanticsLabel: '使用一次，数量加一',
-            // icon: Icons.add,
-            label: '使用+1',
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ],
-      );
-    }
-
     return ActionPane(
       motion: const ScrollMotion(),
+      // 恒定映射（§4.9）：右 = 复制/拆分，2 个动作固定 0.4，不随显示模式变化
+      extentRatio: 0.4,
       children: [
         SlidableActionButton(
           onPressed: (context) async {
@@ -1511,63 +1493,6 @@ class _HomeTabState extends State<HomeTab> {
         ),
       ],
     );
-  }
-
-  Future<void> _handleIncrementUsage(BuildContext context, dynamic item) async {
-    final attributeProvider = context.read<AttributeProvider>();
-    final itemProvider = context.read<ItemProvider>();
-
-    if (attributeProvider.attributes.isEmpty) {
-      await attributeProvider.loadAttributes();
-    }
-
-    final usageCountAttr = attributeProvider.attributes.firstWhere(
-      (a) => a.name == '使用次数',
-      orElse: () => Attribute(
-        id: '',
-        houseId: '',
-        name: '',
-        type: '',
-        hint: null,
-        options: null,
-        required: false,
-        sortOrder: 0,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      ),
-    );
-
-    final attrs = await itemProvider.getItemAttributes(item.id);
-    bool hasUsageCount = false;
-    if (usageCountAttr.id.isNotEmpty && item.categoryId != null) {
-      final boundAttrs =
-          await attributeProvider.getAttributesForCategory(item.categoryId!);
-      hasUsageCount = boundAttrs.any((a) => a.id == usageCountAttr.id);
-    }
-
-    if (!hasUsageCount) {
-      if (!context.mounted) return;
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('提示'),
-          content: const Text('该物品没有"使用次数"属性，无法记录使用次数。'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('确定'),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
-    final currentValueStr = attrs[usageCountAttr.id];
-    final currentValue = int.tryParse(currentValueStr ?? '') ?? 0;
-    final newValue = currentValue + 1;
-
-    await itemProvider.setItemAttributeValue(item.id, usageCountAttr.id, newValue.toString());
   }
 
   void _showConfirmDialog(BuildContext context, String title, String message, Future<void> Function() onConfirm) {

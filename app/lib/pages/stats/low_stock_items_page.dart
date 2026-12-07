@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:provider/provider.dart';
 import '../item/item_detail_page.dart';
+import '../home/restock_page.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/house_provider.dart';
@@ -10,6 +11,7 @@ import '../../widgets/space_target_selector.dart';
 import '../../widgets/item_thumbnail.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/error_state_view.dart';
+import '../../widgets/slidable_action_button.dart';
 import '../../widgets/batch_progress.dart';
 import '../../providers/settings_provider.dart';
 import '../../domain/expiry_semantics.dart';
@@ -359,33 +361,17 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
     );
   }
 
-  ActionPane _buildLeftSlideActions(BuildContext context, Item item, ItemProvider itemProvider,
+  ActionPane? _buildLeftSlideActions(BuildContext context, Item item, ItemProvider itemProvider,
       SpaceProvider spaceProvider, bool isExpired) {
+    // 恒定映射（§4.9）：过期物品左侧不提供动作（右侧有 补货/扔掉）
     if (isExpired) {
-      return ActionPane(
-        motion: const ScrollMotion(),
-        extentRatio: 0.25,
-        children: [
-          SlidableAction(
-            onPressed: (context) => _showConfirmDialog(context, '扔掉物品',
-                '确定将物品移至垃圾桶吗？', () async {
-              await _moveToTrashOrDelete(context, item, itemProvider, spaceProvider, true);
-            }),
-            backgroundColor: Theme.of(context).colorScheme.error,
-
-            foregroundColor: Theme.of(context).colorScheme.onError,
-            icon: Icons.delete,
-            label: '扔掉',
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ],
-      );
+      return null;
     }
     return ActionPane(
       motion: const ScrollMotion(),
       extentRatio: 0.4,
       children: [
-        SlidableAction(
+        SlidableActionButton(
           onPressed: (ctx) async {
             if (item.quantity <= 1) {
               _showConfirmDialog(ctx, '移至回收站',
@@ -400,9 +386,10 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
 
           foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
           label: '-1',
+          semanticsLabel: '减少数量',
           borderRadius: BorderRadius.circular(12),
         ),
-        SlidableAction(
+        SlidableActionButton(
           onPressed: (context) async {
             await _incrementQuantityWithoutPop(context, item, itemProvider);
           },
@@ -410,6 +397,7 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
 
           foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
           label: '+1',
+          semanticsLabel: '增加数量',
           borderRadius: BorderRadius.circular(12),
         ),
       ],
@@ -419,10 +407,30 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
   ActionPane _buildRightSlideActions(BuildContext context, Item item, ItemProvider itemProvider,
       SpaceProvider spaceProvider, bool isExpired) {
     if (isExpired) {
+      // 恒定映射（§4.9）：过期物品右 = 补货/扔掉，与首页、空间页一致；
+      // 扔掉固定右 2 位 + 二次确认。
       return ActionPane(
         motion: const ScrollMotion(),
+        extentRatio: 0.4,
         children: [
-          SlidableAction(
+          SlidableActionButton(
+            onPressed: (context) {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => RestockPage(item: item),
+                ),
+              );
+            },
+            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+
+            foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
+            icon: Icons.refresh,
+            label: '补货',
+            semanticsLabel: '补货',
+            borderRadius: BorderRadius.circular(12),
+          ),
+          SlidableActionButton(
             onPressed: (context) => _showConfirmDialog(context, '扔掉物品',
                 '确定将物品移至垃圾桶吗？', () async {
               await _moveToTrashOrDelete(context, item, itemProvider, spaceProvider, true);
@@ -432,6 +440,7 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
             foregroundColor: Theme.of(context).colorScheme.onError,
             icon: Icons.delete,
             label: '扔掉',
+            semanticsLabel: '扔掉，移至垃圾桶，无法撤销',
             borderRadius: BorderRadius.circular(12),
           ),
         ],
@@ -439,8 +448,10 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
     }
     return ActionPane(
       motion: const ScrollMotion(),
+      // 恒定映射（§4.9）：右 = 复制/拆分，2 个动作固定 0.4
+      extentRatio: 0.4,
       children: [
-        SlidableAction(
+        SlidableActionButton(
           onPressed: (context) {
             Navigator.push(
               context,
@@ -454,9 +465,10 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
           foregroundColor: Theme.of(context).colorScheme.tertiary,
           icon: Icons.copy,
           label: '复制',
+          semanticsLabel: '复制物品',
           borderRadius: BorderRadius.circular(12),
         ),
-        SlidableAction(
+        SlidableActionButton(
           onPressed: (context) {
             Navigator.push(
               context,
@@ -465,11 +477,12 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
               ),
             );
           },
-          backgroundColor: Theme.of(context).colorScheme.primary,
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
 
-          foregroundColor: Theme.of(context).colorScheme.onPrimary,
+          foregroundColor: Theme.of(context).colorScheme.tertiary,
           icon: Icons.cut,
           label: '拆分',
+          semanticsLabel: '拆分物品',
           borderRadius: BorderRadius.circular(12),
         ),
       ],

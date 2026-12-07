@@ -697,7 +697,8 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
       key: ValueKey(model.id),
       endActionPane: ActionPane(
         motion: const ScrollMotion(),
-        extentRatio: 0.35,
+        // 恒定映射（§4.9）：2 个动作固定 0.4
+        extentRatio: 0.4,
         children: [
           SlidableAction(
             onPressed: (_) => _editModel(context, model),

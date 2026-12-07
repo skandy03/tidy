@@ -10,6 +10,7 @@ import '../../providers/house_provider.dart';
 import '../../models/models.dart';
 import '../../widgets/item_thumbnail.dart';
 import '../../widgets/error_state_view.dart';
+import '../../widgets/slidable_action_button.dart';
 import '../../widgets/batch_progress.dart';
 
 class TotalValueItemsPage extends StatefulWidget {
@@ -382,14 +383,16 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
       key: ValueKey(item.id),
       endActionPane: ActionPane(
         motion: const ScrollMotion(),
-        extentRatio: 0.3,
+        // 恒定映射（§4.9）：1 个动作固定 0.2
+        extentRatio: 0.2,
         children: [
-          SlidableAction(
+          SlidableActionButton(
             onPressed: (ctx) => _handleIncrementUsage(ctx, item),
-            backgroundColor: Colors.blue,
-            foregroundColor: Colors.white,
+            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+            foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
             // icon: Icons.add,
             label: '使用+1',
+            semanticsLabel: '使用一次，数量加一',
             borderRadius: BorderRadius.circular(12),
           ),
         ],

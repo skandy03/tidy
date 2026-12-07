@@ -881,7 +881,7 @@ class _SpaceTabState extends State<SpaceTab> {
       enabled: !_isGridDragging,
       endActionPane: ActionPane(
         motion: const ScrollMotion(),
-        extentRatio: 0.5,
+        extentRatio: 0.4,
         children: [
           SlidableActionButton(
             onPressed: (ctx) => _editSpace(ctx, spaceProvider, space),
@@ -1226,7 +1226,7 @@ class _SpaceTabState extends State<SpaceTab> {
           : _buildLeftSlideActions(context, item, isExpired),
       endActionPane: isSpecialSpace
           ? _buildSpecialSpaceItemSlideActions(context, item)
-          : _buildRightSlideActions(context, item),
+          : _buildRightSlideActions(context, item, isExpired),
       child: card,
     );
   }
@@ -1245,7 +1245,7 @@ class _SpaceTabState extends State<SpaceTab> {
       key: ValueKey(space.id),
       endActionPane: ActionPane(
         motion: const ScrollMotion(),
-        extentRatio: 0.5,
+        extentRatio: 0.4,
         children: [
           SlidableActionButton(
             onPressed: (context) => _editSpace(context, spaceProvider, space),
@@ -1452,7 +1452,7 @@ class _SpaceTabState extends State<SpaceTab> {
             : _buildLeftSlideActions(context, item, isExpired),
         endActionPane: isSpecialSpace
             ? _buildSpecialSpaceItemSlideActions(context, item)
-            : _buildRightSlideActions(context, item),
+            : _buildRightSlideActions(context, item, isExpired),
         child: ListTile(
           leading: _buildItemImage(context, item),
           title: Text(item.name),
@@ -1535,7 +1535,7 @@ class _SpaceTabState extends State<SpaceTab> {
                 : _buildLeftSlideActions(context, item, isExpired),
             endActionPane: isSpecialSpace
                 ? _buildSpecialSpaceItemSlideActions(context, item)
-                : _buildRightSlideActions(context, item),
+                : _buildRightSlideActions(context, item, isExpired),
             child: InkWell(
               onTap: () async {
                 await Navigator.push(
@@ -1689,32 +1689,15 @@ class _SpaceTabState extends State<SpaceTab> {
     );
   }
 
-  ActionPane _buildLeftSlideActions(BuildContext context, Item item, bool isExpired) {
+  ActionPane? _buildLeftSlideActions(BuildContext context, Item item, bool isExpired) {
+    // 恒定映射（§4.9）：过期物品左侧不提供动作（右滑有 补货/扔掉），
+    // 未过期左 = -1/+1，与首页一致。
     if (isExpired) {
-      return ActionPane(
-        motion: const ScrollMotion(),
-        extentRatio: 0.25,
-        children: [
-          SlidableActionButton(
-            onPressed: (context) {
-              _showConfirmDialog(context, '扔掉物品',
-                  '确定将物品移至垃圾桶吗？', () async {
-                await _moveItemToTrash(context, item);
-              });
-            },
-            backgroundColor: Theme.of(context).colorScheme.error,
-
-            foregroundColor: Theme.of(context).colorScheme.onError,
-            icon: Icons.delete,
-            label: '扔掉',
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ],
-      );
+      return null;
     }
     return ActionPane(
       motion: const ScrollMotion(),
-      extentRatio: 0.5,
+      extentRatio: 0.4,
       children: [
         SlidableActionButton(
           onPressed: (ctx) async {
@@ -1731,6 +1714,7 @@ class _SpaceTabState extends State<SpaceTab> {
 
           foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
           label: '-1',
+          semanticsLabel: '减少数量',
           borderRadius: BorderRadius.circular(12),
         ),
         SlidableActionButton(
@@ -1741,16 +1725,61 @@ class _SpaceTabState extends State<SpaceTab> {
 
           foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
           label: '+1',
+          semanticsLabel: '增加数量',
           borderRadius: BorderRadius.circular(12),
         ),
       ],
     );
   }
 
-  ActionPane _buildRightSlideActions(BuildContext context, Item item) {
+  ActionPane _buildRightSlideActions(BuildContext context, Item item, bool isExpired) {
+    if (isExpired) {
+      // 恒定映射（§4.9）：过期物品右 = 补货/扔掉，与首页、过期页一致；
+      // 扔掉固定右 2 位 + 二次确认。
+      return ActionPane(
+        motion: const ScrollMotion(),
+        extentRatio: 0.4,
+        children: [
+          SlidableActionButton(
+            onPressed: (context) async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => RestockPage(item: item),
+                ),
+              );
+              if (mounted) {
+                await _refreshData();
+              }
+            },
+            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+            foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
+            icon: Icons.refresh,
+            label: '补货',
+            semanticsLabel: '补货',
+            borderRadius: BorderRadius.circular(12),
+          ),
+          SlidableActionButton(
+            onPressed: (context) {
+              _showConfirmDialog(context, '扔掉物品',
+                  '确定将物品移至垃圾桶吗？', () async {
+                await _moveItemToTrash(context, item);
+              });
+            },
+            backgroundColor: Theme.of(context).colorScheme.error,
+            foregroundColor: Theme.of(context).colorScheme.onError,
+            icon: Icons.delete,
+            label: '扔掉',
+            semanticsLabel: '扔掉，移至垃圾桶，无法撤销',
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ],
+      );
+    }
     return ActionPane(
       motion: const ScrollMotion(),
-      extentRatio: 0.5,
+      // 恒定映射（§4.9）：右 = 复制/拆分，2 个动作固定 0.4
+      extentRatio: 0.4,
       children: [
         SlidableActionButton(
           onPressed: (context) async {
@@ -1770,6 +1799,7 @@ class _SpaceTabState extends State<SpaceTab> {
           foregroundColor: Theme.of(context).colorScheme.tertiary,
           icon: Icons.copy,
           label: '复制',
+          semanticsLabel: '复制物品',
           borderRadius: BorderRadius.circular(12),
         ),
         SlidableActionButton(
@@ -1785,11 +1815,12 @@ class _SpaceTabState extends State<SpaceTab> {
               await _refreshData();
             }
           },
-          backgroundColor: Theme.of(context).colorScheme.primary,
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
 
-          foregroundColor: Theme.of(context).colorScheme.onPrimary,
+          foregroundColor: Theme.of(context).colorScheme.tertiary,
           icon: Icons.cut,
           label: '拆分',
+          semanticsLabel: '拆分物品',
           borderRadius: BorderRadius.circular(12),
         ),
       ],
@@ -1799,7 +1830,8 @@ class _SpaceTabState extends State<SpaceTab> {
   ActionPane _buildSpecialSpaceItemSlideActions(BuildContext context, Item item) {
     return ActionPane(
       motion: const ScrollMotion(),
-      extentRatio: 0.55,
+      // 特殊空间（回收站/垃圾桶）：2 个动作固定 0.4（§4.9 几何规则）
+      extentRatio: 0.4,
       children: [
         SlidableActionButton(
           onPressed: (context) async {

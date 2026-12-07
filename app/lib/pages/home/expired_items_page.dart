@@ -12,6 +12,7 @@ import '../../widgets/space_target_selector.dart';
 import '../../widgets/item_thumbnail.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/error_state_view.dart';
+import '../../widgets/slidable_action_button.dart';
 import '../../widgets/batch_progress.dart';
 import '../../domain/expiry_semantics.dart';
 import '../../theme/app_text.dart';
@@ -214,26 +215,30 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
   }
 
   ActionPane _buildEndSlideActions(BuildContext context, dynamic item, ItemProvider itemProvider, SpaceProvider spaceProvider) {
+    // 恒定映射（§4.9）：过期页右 = 补货/扔掉，与首页、空间页一致；
+    // 扔掉固定右 2 位 + 二次确认。
     return ActionPane(
       motion: const ScrollMotion(),
-      extentRatio: 0.55,
+      extentRatio: 0.4,
       children: [
-        SlidableAction(
+        SlidableActionButton(
           onPressed: (context) => _navigateToRestockPage(context, item),
           backgroundColor: Theme.of(context).colorScheme.primaryContainer,
 
           foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
           icon: Icons.refresh,
           label: '补货',
+          semanticsLabel: '补货',
           borderRadius: BorderRadius.circular(12),
         ),
-        SlidableAction(
+        SlidableActionButton(
           onPressed: (context) => _moveToTrash(context, item, itemProvider, spaceProvider),
           backgroundColor: Theme.of(context).colorScheme.error,
 
           foregroundColor: Theme.of(context).colorScheme.onError,
           icon: Icons.delete,
           label: '扔掉',
+          semanticsLabel: '扔掉，移至垃圾桶，无法撤销',
           borderRadius: BorderRadius.circular(12),
         ),
       ],
