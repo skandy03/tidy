@@ -739,23 +739,28 @@ class _HomeTabState extends State<HomeTab> {
   }
 
   Widget _buildEmptyState() {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 48),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.inventory_2_outlined, size: 64, color: Colors.grey[400]),
-          const SizedBox(height: 16),
-          Text(
-            '暂无物品',
-            style: TextStyle(color: Colors.grey[600], fontSize: 16),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '点击录入"+"添加物品\n支持滑动和长按操作',
-            style: TextStyle(color: Colors.grey[400], fontSize: 14),
-          ),
-        ],
+    // 用 Center 包裹：外层 Column 是 crossAxisAlignment.start，Container 无宽度
+    // 会收缩到内容宽并贴左；Center 让空状态在剩余区域内水平、垂直都居中
+    return Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 48),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.inventory_2_outlined, size: 64, color: Colors.grey[400]),
+            const SizedBox(height: 16),
+            Text(
+              '暂无物品',
+              style: TextStyle(color: Colors.grey[600], fontSize: 16),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '点击录入"+"添加物品\n支持滑动和长按操作',
+              style: TextStyle(color: Colors.grey[400], fontSize: 14),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
       ),
     );
   }
