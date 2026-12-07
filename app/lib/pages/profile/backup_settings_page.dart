@@ -214,8 +214,9 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
                       Text(
                         '家庭、空间、物品与图片全部保存在你的自托管服务器上，'
                         '无需本地备份。多端登录同一账号即可看到相同数据。\n\n'
-                        '如需离线备份，可在"我的 → 数据导出/导入"页面将数据'
-                        '（含图片）导出为 JSON / CSV / ZIP 文件。',
+                        '如需离线备份，可在"我的 → 数据导出/导入"页面导出 JSON'
+                        '（推荐，不含图片）；含图片的 ZIP 属于高级选项，'
+                        '图片多时可能超时或超过 200MB 导入上限。CSV 仅含物品表格。',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
@@ -236,7 +237,7 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '仅 JSON / ZIP 完整导出计入；CSV 不算完整备份。',
+                        '仅 JSON 或未超限的 ZIP 完整导出计入；CSV 不算完整备份。',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       const SizedBox(height: 12),

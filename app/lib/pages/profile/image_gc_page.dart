@@ -52,7 +52,7 @@ class _ImageGcPageState extends State<ImageGcPage> {
         title: const Text('确认清理孤儿图片'),
         content: const Text(
           '将删除 24 小时前生成、且数据库中没有任何引用的图片文件（原图/详情/缩略图）。'
-          '删除不可撤销，建议先做一次 ZIP 完整备份。确定继续？',
+          '删除不可撤销，建议先确认服务器磁盘已另行备份（JSON 备份只含数据，不含图片）。确定继续？',
         ),
         actions: [
           TextButton(

@@ -1,10 +1,10 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 完整备份（JSON / ZIP）提醒：仅本机记录，不涉及服务器。
+/// 完整备份（推荐 JSON，或导出后未超限的 ZIP）提醒：仅本机记录，不涉及服务器。
 ///
 /// 计时口径：
 /// - 首次使用时先写入 next_prompt = now + interval，不立刻打扰；
-/// - JSON / ZIP 导出成功后 markBackedUp() 重置计时；
+/// - JSON / 未超限 ZIP 导出成功后 markBackedUp() 重置计时；
 /// - 「7 天后再提醒」只推后下次提示，不改变上次备份时间。
 class BackupReminderService {
   static const _keyLastExportAt = 'backup_last_export_at';

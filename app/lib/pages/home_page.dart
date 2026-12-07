@@ -69,8 +69,8 @@ class _HomePageState extends State<HomePage> {
         ? null
         : DateTime.now().difference(last).inDays;
     final detail = days == null
-        ? '你还没有做过完整备份。建议导出一份 JSON / ZIP 存到 NAS 以外的位置。'
-        : '距上次完整备份已 $days 天。建议导出一份 JSON / ZIP 存到 NAS 以外的位置。';
+        ? '你还没有做过完整备份。建议导出一份 JSON 存到 NAS 以外的位置（图片由服务器自身备份）。'
+        : '距上次完整备份已 $days 天。建议导出一份 JSON 存到 NAS 以外的位置（图片由服务器自身备份）。';
     final choice = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(

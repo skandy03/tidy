@@ -72,7 +72,7 @@ class _ImportExportPageState extends State<ImportExportPage> {
                           style: Theme.of(context).textTheme.titleMedium),
                       const SizedBox(height: 4),
                       Text(
-                        '将当前家庭的数据导出为文件',
+                        '推荐用 JSON 做日常备份；图片由服务器自身负责',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
@@ -84,8 +84,8 @@ class _ImportExportPageState extends State<ImportExportPage> {
           const Divider(height: 1),
           ListTile(
             leading: const Icon(Icons.code),
-            title: const Text('导出为 JSON'),
-            subtitle: const Text('完整物品数据'),
+            title: const Text('导出为 JSON（推荐）'),
+            subtitle: const Text('完整数据，不含图片，适合日常备份'),
             trailing: const Icon(Icons.chevron_right),
             onTap: _isProcessing ? null : () => _handleExport('json'),
           ),
@@ -98,8 +98,8 @@ class _ImportExportPageState extends State<ImportExportPage> {
           ),
           ListTile(
             leading: const Icon(Icons.folder_zip),
-            title: const Text('导出为 ZIP'),
-            subtitle: const Text('完整数据和图片，适合备份迁移'),
+            title: const Text('导出为 ZIP（含图片，高级）'),
+            subtitle: const Text('图片较多时可能超时或超 200MB，导出前会提示风险'),
             trailing: const Icon(Icons.chevron_right),
             onTap: _isProcessing ? null : () => _handleExport('zip'),
           ),
@@ -215,11 +215,19 @@ class _ImportExportPageState extends State<ImportExportPage> {
       return;
     }
 
-    final confirmed = await _showConfirmDialog(
-      '确认导出',
-      '将「${house.name}」的数据导出为 ${format.toUpperCase()} 格式？',
-    );
-    if (confirmed != true) return;
+    // 含图片的大包先做风险告知；用户可以直接改用 JSON。
+    String targetFormat = format;
+    if (format == 'zip') {
+      final choice = await _showZipRiskDialog(house.name);
+      if (choice == null) return;
+      if (choice == 'json') targetFormat = 'json';
+    } else {
+      final confirmed = await _showConfirmDialog(
+        '确认导出',
+        '将「${house.name}」的数据导出为 ${format.toUpperCase()} 格式？',
+      );
+      if (confirmed != true) return;
+    }
 
     setState(() {
       _isProcessing = true;
@@ -233,7 +241,7 @@ class _ImportExportPageState extends State<ImportExportPage> {
 
       setState(() => _progress = 0.3);
 
-      switch (format) {
+      switch (targetFormat) {
         case 'json':
           filePath = await service.exportToJson(house.id);
           break;
@@ -250,7 +258,11 @@ class _ImportExportPageState extends State<ImportExportPage> {
       setState(() => _progress = 1.0);
 
       final file = File(filePath);
-      if (await file.exists()) {
+      final exists = await file.exists();
+      final oversized = targetFormat == 'zip' &&
+          exists &&
+          await file.length() > 200 * 1024 * 1024;
+      if (exists) {
         await SharePlus.instance.share(
           ShareParams(
             files: [XFile(filePath)],
@@ -259,12 +271,15 @@ class _ImportExportPageState extends State<ImportExportPage> {
         );
       }
 
-      // CSV 只含物品列表，不算完整备份；JSON/ZIP 成功后重置提醒计时。
-      if (format != 'csv') {
+      // CSV 只含物品列表；超 200MB 的 ZIP 导不回去，两者都不算有效备份。
+      if (targetFormat != 'csv' && !oversized) {
         await BackupReminderService().markBackedUp();
       }
       setState(() {
-        _statusMessage = '成功导出 ${format.toUpperCase()} 文件';
+        _statusMessage = oversized
+            ? '成功导出 ZIP，但文件超过 200MB，可能无法导入恢复。'
+                '建议改用 JSON 备份数据，图片由服务器自身备份。'
+            : '成功导出 ${targetFormat.toUpperCase()} 文件';
       });
     } catch (e) {
       setState(() {
@@ -273,6 +288,40 @@ class _ImportExportPageState extends State<ImportExportPage> {
     } finally {
       setState(() => _isProcessing = false);
     }
+  }
+
+  /// 含图 ZIP 的风险告知。返回 null=取消，'json'=改用 JSON，'zip'=仍要导出。
+  Future<String?> _showZipRiskDialog(String houseName) {
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('含图片导出提醒'),
+        content: SingleChildScrollView(
+          child: Text(
+            '将「$houseName」的数据导出为含图 ZIP：\n\n'
+            'ZIP 会把原图、中图、缩略图全部打包，体积约为照片原件的 1.3～1.5 倍。\n\n'
+            '• 超过 200MB 的文件无法导入恢复\n'
+            '• 下载需在 20 秒内完成，图片多时容易超时失败\n'
+            '• 图片已存在服务器磁盘上，日常备份用 JSON 即可\n\n'
+            '建议改用 JSON（不含图片）。仍要导出含图 ZIP 吗？',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'json'),
+            child: const Text('改用 JSON'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, 'zip'),
+            child: const Text('仍要导出'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _handleImport(String format) async {
