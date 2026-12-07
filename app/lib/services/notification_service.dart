@@ -52,7 +52,7 @@ class NotificationService {
         data: 'package:com.tidy.app',
       );
       await intent.launch();
-    } catch (e) {
+    } catch (_) {
     // 失败不阻塞主流程
     }
   }
@@ -71,13 +71,13 @@ class NotificationService {
         android: initializationSettingsAndroid,
       );
 
-      final result = await _notificationsPlugin.initialize(
+      await _notificationsPlugin.initialize(
         initializationSettings,
         onDidReceiveNotificationResponse: _handleNotificationTap,
       );
 
       _initialized = true;
-    } catch (e) {
+    } catch (_) {
     // 失败不阻塞主流程
     }
   }
@@ -148,7 +148,7 @@ class NotificationService {
             UILocalNotificationDateInterpretation.absoluteTime,
       );
 
-    } catch (e, stackTrace) {
+    } catch (_) {
     // 失败不阻塞主流程
     }
   }
@@ -195,7 +195,7 @@ class NotificationService {
 
       onNotificationSent?.call(title, body, 'expire', null);
 
-    } catch (e, stackTrace) {
+    } catch (_) {
     // 失败不阻塞主流程
     }
   }
@@ -212,7 +212,7 @@ class NotificationService {
   Future<void> cancelNotification(int notificationId) async {
     try {
       await _notificationsPlugin.cancel(notificationId);
-    } catch (e) {
+    } catch (_) {
     // 失败不阻塞主流程
     }
   }
@@ -220,7 +220,7 @@ class NotificationService {
   Future<void> cancelAllNotifications() async {
     try {
       await _notificationsPlugin.cancelAll();
-    } catch (e) {
+    } catch (_) {
     // 失败不阻塞主流程
     }
   }
@@ -233,7 +233,7 @@ class NotificationService {
       final attrs = await metaApi.listAttributes();
       final matched = attrs.where((a) => a.name == '过期提醒').toList();
       return matched.isEmpty ? null : matched.first.id;
-    } catch (e) {
+    } catch (_) {
       return null;
     }
   }
@@ -279,8 +279,6 @@ class NotificationService {
       final houses = await housesApi.list();
 
       final expireReminderAttributeId = await _findExpireReminderAttributeId(metaApi);
-
-      int scheduledCount = 0;
 
       for (final house in houses) {
         final allItems = await itemsApi.list(houseId: house.id);
@@ -328,12 +326,11 @@ class NotificationService {
               notificationDateTime,
               body,
             );
-            scheduledCount++;
           }
         }
       }
 
-    } catch (e, stackTrace) {
+    } catch (_) {
     // 失败不阻塞主流程
     }
   }
@@ -406,7 +403,7 @@ class NotificationService {
         await prefs.setString(_keyLastImmediateNotificationDate, todayStr);
       }
 
-    } catch (e, stackTrace) {
+    } catch (_) {
     // 失败不阻塞主流程
     }
   }
