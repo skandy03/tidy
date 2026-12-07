@@ -39,7 +39,7 @@ class BackupGuidePage extends StatelessWidget {
           '你的所有数据（包括照片）都存放在自托管服务器的「数据目录」里，'
           '而不是手机上。完整备份 = 打包整个数据目录；App 里的 JSON/ZIP '
           '导出只含数据库内容，不是完整备份。照片较多时，请用本页的方法。',
-          height: 1.6,
+          style: const TextStyle(height: 1.6),
         ),
       ),
     );
@@ -63,8 +63,8 @@ class BackupGuidePage extends StatelessWidget {
             Text(
               '数据目录在服务器容器里是 /app/data，对应 NAS 上的挂载目录'
               '（例如 /volume1/docker/tidy）。请按自己的实际路径替换。',
-              style: Theme.of(context).textTheme.bodySmall,
-              height: 1.5,
+              style: Theme.of(context).textTheme.bodySmall!
+                  .copyWith(height: 1.5),
             ),
           ],
         ),
@@ -124,7 +124,7 @@ class BackupGuidePage extends StatelessWidget {
             const Text(
               '1. 在 NAS 的终端（SSH 或 Docker 管理界面）执行下面三条命令；'
               '先停容器再打包，避免 SQLite 处于写入状态。',
-              height: 1.5,
+              style: const TextStyle(height: 1.5),
             ),
             const SizedBox(height: 12),
             _CodeBlock(command: cmd),
@@ -132,7 +132,7 @@ class BackupGuidePage extends StatelessWidget {
             const Text(
               '2. 把生成的 tar.gz 复制到另一块硬盘或云端（别只留在 NAS 上）。\n'
               '3. 建议在 NAS 的定时任务里设置每周自动执行，并保留最近 4 份。',
-              height: 1.5,
+              style: const TextStyle(height: 1.5),
             ),
           ],
         ),
@@ -154,7 +154,7 @@ class BackupGuidePage extends StatelessWidget {
               '2. 把备份包解压回原来的数据目录（覆盖同名文件）。\n'
               '3. 重新运行容器：docker start tidy（或按原来的 docker run 命令重建）。\n\n'
               '数据在卷里，删掉容器本身不会丢数据；迁移到新机器只需拷贝整个目录。',
-              height: 1.5,
+              style: const TextStyle(height: 1.5),
             ),
           ],
         ),
@@ -186,7 +186,7 @@ class BackupGuidePage extends StatelessWidget {
               '• 不要在容器运行时直接复制 tidy.db：数据库是 WAL 模式，运行中拷贝可能丢数据或损坏。\n'
               '• -v 挂载必须用绝对路径，且挂载到容器内 /app/data。挂错路径会导致数据写在容器里，重启即丢。\n'
               '• 迁移后若全员被踢下线，检查 .secret_key 是否一起恢复。',
-              height: 1.5,
+              style: const TextStyle(height: 1.5),
             ),
           ],
         ),
