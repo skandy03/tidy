@@ -202,9 +202,21 @@ def test_full_flow():
     r = client.get("/api/export?include_images=true", headers=h)
     assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
 
-    # zip 回导（dry_run 预检）
+    # zip 回导（dry_run 预检）：DB 回滚且图片目录不得有任何新文件
+    def _image_file_count():
+        return sum(
+            1
+            for folder in (IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR)
+            for f in folder.iterdir()
+            if f.is_file()
+        )
+
+    before = _image_file_count()
     r2 = client.post("/api/import?dry_run=true", files={"file": ("e.zip", r.content, "application/zip")}, headers=h)
     assert r2.status_code == 200, r2.text
+    assert r2.json()["images_written"] > 0  # 预览报告「将会写入」
+    assert "skipped" in r2.json()
+    assert _image_file_count() == before  # 但一张都没真落盘
 
     # --- 删 house 级联（M1 补验）---
     assert client.delete(f"/api/houses/{house_id}", headers=h).status_code == 204

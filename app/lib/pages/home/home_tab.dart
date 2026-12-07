@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../providers/house_provider.dart';
@@ -35,6 +36,15 @@ class HomeTab extends StatefulWidget {
 
 class _HomeTabState extends State<HomeTab> {
   final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
+
+  /// 连续输入时只在停顿 250ms 后过滤，避免每敲一个字符重建整列表+图片卡片。
+  void _applySearchDebounced(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) context.read<ItemProvider>().setSearchQuery(value);
+    });
+  }
   String _sortBy = 'createdAt';
   String _displayMode = 'default'; // default, expire, price
   String? _lastHouseId;
@@ -102,6 +112,7 @@ class _HomeTabState extends State<HomeTab> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -591,6 +602,7 @@ class _HomeTabState extends State<HomeTab> {
                 ? IconButton(
                     icon: Icon(Icons.clear, color: Colors.grey[400]),
                     onPressed: () {
+                      _searchDebounce?.cancel();
                       _searchController.clear();
                       itemProvider.setSearchQuery('');
                     },
@@ -599,9 +611,7 @@ class _HomeTabState extends State<HomeTab> {
             border: InputBorder.none,
             contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
           ),
-          onChanged: (value) {
-            itemProvider.setSearchQuery(value);
-          },
+          onChanged: _applySearchDebounced,
         ),
       ),
     );

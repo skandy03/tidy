@@ -10,6 +10,8 @@ import 'space/space_tab.dart';
 import 'add/add_tab.dart';
 import 'stats/stats_tab.dart';
 import 'profile/profile_tab.dart';
+import 'profile/import_export_page.dart';
+import '../services/backup_reminder_service.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -49,6 +51,63 @@ class _HomePageState extends State<HomePage> {
     StatsTab(),
     ProfileTab(),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    // 首帧后再弹备份提醒，避免与启动流程/其他弹窗抢 navigator。
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowBackupReminder());
+  }
+
+  Future<void> _maybeShowBackupReminder() async {
+    if (!mounted) return;
+    if (context.read<ItemProvider>().items.isEmpty) return;
+    final service = BackupReminderService();
+    if (!await service.shouldRemind() || !mounted) return;
+    final last = await service.lastBackupAt();
+    final days = last == null
+        ? null
+        : DateTime.now().difference(last).inDays;
+    final detail = days == null
+        ? '你还没有做过完整备份。建议导出一份 JSON / ZIP 存到 NAS 以外的位置。'
+        : '距上次完整备份已 $days 天。建议导出一份 JSON / ZIP 存到 NAS 以外的位置。';
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('备份提醒'),
+        content: Text(detail),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'later'),
+            child: const Text('7 天后再提醒'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'done'),
+            child: const Text('我已备份'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, 'backup'),
+            child: const Text('去备份'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case 'backup':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ImportExportPage()),
+        );
+        break;
+      case 'done':
+        await service.markBackedUp();
+        break;
+      case 'later':
+      default:
+        await service.snooze(7);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

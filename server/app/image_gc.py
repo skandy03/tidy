@@ -1,0 +1,129 @@
+"""孤儿图片扫描/清理：比对三档图片目录与 DB 引用，清理无引用文件。
+
+安全约束：
+- 24h 宽限期（mtime），接口侧 grace_hours>=1；
+- 只处理 uuid[_m|_t] 形态的文件名，其他文件一律跳过；
+- 删除前用**新会话**二次查库，避免看到扫描会话的旧读视图；
+- 进程内 RLock 互斥（Docker entrypoint 为单 worker；多 worker 需换跨进程锁）。
+"""
+import os
+import re
+import threading
+import time
+from pathlib import Path
+
+from sqlalchemy.orm import Session
+
+from . import models
+from .database import IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR, SessionLocal
+
+# images_utils.is_safe_filename 不匹配 _m/_t 派生名，这里自带正则
+_GC_NAME = re.compile(r"^([0-9a-fA-F-]{36})(?:_(m|t))?\.(jpg|jpeg|png|webp)$")
+_DIRS = (("images", IMAGES_DIR), ("medium", MEDIUM_DIR), ("thumbs", THUMBS_DIR))
+GC_LOCK = threading.RLock()
+
+
+def _stem_of(filename: str | None) -> str | None:
+    if not filename:
+        return None
+    match = _GC_NAME.match(filename)
+    if match:
+        return match.group(1)
+    # DB 里历史文件名形态（uuid.jpg 等），取无后缀名兜底；
+    # 但绝不把任意杂项文件（如 not-a-uuid.txt）当成图片 stem。
+    stem = os.path.splitext(filename)[0]
+    return stem if re.fullmatch(r"[0-9a-fA-F-]{36}", stem) else None
+
+
+def _referenced_stems(db: Session) -> set[str]:
+    refs: set[str] = set()
+    for model in (models.Item, models.Space):
+        for (name,) in db.query(model.image_file).filter(model.image_file.isnot(None)):
+            stem = _stem_of(name)
+            if stem:
+                refs.add(stem.lower())
+    return refs
+
+
+def scan_orphans(
+    db: Session,
+    grace_hours: int = 24,
+    dry_run: bool = True,
+    *,
+    now_ts: float | None = None,
+) -> dict:
+    """扫描孤儿文件；dry_run 只统计不删除，两种模式都返回完整清单。"""
+    grace_hours = max(1, int(grace_hours))
+    now = time.time() if now_ts is None else now_ts
+    cutoff = now - grace_hours * 3600
+
+    refs = _referenced_stems(db)
+    scanned: dict[str, int] = {}
+    orphans: list[dict] = []
+    skipped_non_uuid = 0
+    skipped_recent = 0
+    orphan_bytes = 0
+
+    for kind, folder in _DIRS:
+        files = list(folder.iterdir()) if folder.exists() else []
+        scanned[kind] = len(files)
+        for path in files:
+            if not path.is_file():
+                continue
+            stem = _stem_of(path.name)
+            if stem is None:
+                skipped_non_uuid += 1
+                continue
+            try:
+                stat = path.stat()
+            except OSError:
+                skipped_non_uuid += 1
+                continue
+            if stat.st_mtime > cutoff:
+                skipped_recent += 1
+                continue
+            if stem.lower() in refs:
+                continue
+            orphans.append({
+                "name": path.name,
+                "kind": kind,
+                "bytes": int(stat.st_size),
+                "path": f"{kind}/{path.name}",
+                "stem": stem,
+            })
+            orphan_bytes += int(stat.st_size)
+
+    deleted_count = 0
+    deleted_bytes = 0
+    if not dry_run and orphans:
+        with GC_LOCK:
+            # 二次查库：必须用新会话，扫描会话的读视图看不到刚提交的引用
+            with SessionLocal() as fresh:
+                fresh_refs = _referenced_stems(fresh)
+            folders = dict(_DIRS)
+            for item in orphans:
+                if item["stem"].lower() in fresh_refs:
+                    continue
+                try:
+                    (Path(folders[item["kind"]]) / item["name"]).unlink()
+                    deleted_count += 1
+                    deleted_bytes += item["bytes"]
+                except OSError:
+                    continue
+
+    # stem 是内部字段，不回传给客户端
+    for item in orphans:
+        item.pop("stem", None)
+
+    return {
+        "dry_run": dry_run,
+        "grace_hours": grace_hours,
+        "scanned": scanned,
+        "orphan_count": len(orphans),
+        "orphan_bytes": orphan_bytes,
+        "skipped_non_uuid": skipped_non_uuid,
+        "skipped_recent": skipped_recent,
+        "orphans": orphans,
+        "deleted_count": deleted_count,
+        "deleted_bytes": deleted_bytes,
+    }

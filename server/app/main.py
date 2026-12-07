@@ -1,11 +1,39 @@
 """FastAPI 入口：/api 前缀、CORS、启动迁移。"""
+import asyncio
+import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .booksvc import runtime
+from .database import SessionLocal
+from .image_gc import scan_orphans
 from .migrations import run_migrations
+
+log = logging.getLogger("tidy.gc")
+
+
+async def _periodic_image_gc() -> None:
+    """定时孤儿图片清理：默认关闭，开启后每 N 小时扫一次（24h 宽限期）。"""
+    interval_hours = max(1.0, float(os.environ.get("TIDY_GC_INTERVAL_HOURS", "24")))
+    grace_hours = max(1, int(os.environ.get("TIDY_GC_GRACE_HOURS", "24")))
+    while True:
+        await asyncio.sleep(interval_hours * 3600)
+        try:
+            def _sweep():
+                with SessionLocal() as db:
+                    return scan_orphans(db, grace_hours=grace_hours, dry_run=False)
+
+            report = await asyncio.to_thread(_sweep)
+            if report["deleted_count"]:
+                log.info(
+                    "image GC deleted %d files (%d bytes)",
+                    report["deleted_count"], report["deleted_bytes"],
+                )
+        except Exception:
+            log.exception("image GC failed")
 from .routers import (
     attributes,
     auth,
@@ -15,6 +43,7 @@ from .routers import (
     houses,
     images,
     items,
+    maintenance,
     notifications,
     spaces,
     tags,
@@ -26,9 +55,19 @@ async def lifespan(app: FastAPI):
     run_migrations()
     # 图书查询子服务（原独立 booksvc）：建目录、建缓存表、开 HTTP 客户端
     await runtime.init()
+    gc_task = None
+    if os.environ.get("TIDY_GC_ENABLED", "false").strip().lower() in ("1", "true", "yes"):
+        gc_task = asyncio.create_task(_periodic_image_gc())
+        log.info("image GC scheduler enabled")
     try:
         yield
     finally:
+        if gc_task is not None:
+            gc_task.cancel()
+            try:
+                await gc_task
+            except asyncio.CancelledError:
+                pass
         await runtime.shutdown()
 
 
@@ -60,6 +99,7 @@ app.include_router(notifications.router)
 app.include_router(images.router)
 app.include_router(export.router)
 app.include_router(books.router)
+app.include_router(maintenance.router)
 
 
 @app.get("/api/health", tags=["meta"])

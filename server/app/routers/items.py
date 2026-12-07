@@ -252,6 +252,9 @@ def delete_item(
         db.query(models.Item)
         .filter(models.Item.image_file == image_file, models.Item.id != item.id)
         .count()
+        + db.query(models.Space)
+        .filter(models.Space.image_file == image_file)
+        .count()
         if image_file
         else 0
     )

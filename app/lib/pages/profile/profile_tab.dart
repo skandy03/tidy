@@ -15,6 +15,7 @@ import 'about_app_page.dart';
 import 'house_manager_page.dart';
 import 'barcode_settings_page.dart';
 import 'import_export_page.dart';
+import 'image_gc_page.dart';
 import 'backup_settings_page.dart';
 import 'ai_settings_page.dart';
 
@@ -263,9 +264,19 @@ class ProfileTab extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.import_export),
                 title: const Text('导入导出'),
-                subtitle: const Text('CSV/JSON/ZIP 数据格式'),
+                subtitle: const Text('CSV/JSON/ZIP 数据格式，支持导入预览'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _showImportExportPage(context),
+              ),
+              ListTile(
+                leading: const Icon(Icons.cleaning_services_outlined),
+                title: const Text('图片清理'),
+                subtitle: const Text('预览并手动删除无引用的孤儿图片'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ImageGcPage()),
+                ),
               ),
             ],
           ),

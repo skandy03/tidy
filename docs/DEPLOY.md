@@ -61,6 +61,9 @@ services:
   - `SECRET_KEY`：自定义 JWT 签名密钥（不填则首启自动生成 64 位 hex 并写入 `/app/data/.secret_key`，重启不失效）。
   - `TIDY_DATA_DIR`：容器内数据目录，默认 `/app/data`，一般不用改。
   - `TZ`：容器时区，默认 `Asia/Shanghai`。
+  - `TIDY_GC_ENABLED`：孤儿图片定时清理开关，**默认关闭**（`false`）。设为 `true` 后每 `TIDY_GC_INTERVAL_HOURS` 小时扫一次，只删 24 小时以上无引用文件；建议开启前先做一次 ZIP 完整备份。App「我的 → 图片清理」可随时手动预览/执行，无需开定时。
+  - `TIDY_GC_INTERVAL_HOURS`：定时间隔，默认 24（最小 1）。
+  - `TIDY_GC_GRACE_HOURS`：文件宽限期，默认 24（最小 1）。
 
 ## 首次使用（注册首个用户）
 

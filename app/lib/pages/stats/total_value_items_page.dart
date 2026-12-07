@@ -73,15 +73,22 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
     );
 
     if (result != null) {
-      for (final item in selectedItems) {
-        await itemProvider.moveItem(item, result);
-      }
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      final progress = showBatchProgress(messenger,
+          label: '移动中', total: selectedItems.length);
+      final (ok, failed) = await itemProvider.moveItems(
+        selectedItems,
+        result,
+        onProgress: (done, _) => progress.value = done,
+      );
+      hideBatchProgress(messenger, progress);
       _toggleSelectionMode();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已移动 ${selectedItems.length} 个物品')),
-        );
-      }
+      messenger.showSnackBar(
+        SnackBar(content: Text(failed == 0
+            ? '已移动 ${selectedItems.length} 个物品'
+            : '已移动 $ok 个，$failed 个失败')),
+      );
     }
   }
 

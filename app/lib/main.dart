@@ -26,114 +26,15 @@ import 'services/notification_service.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
-/// 启动诊断：收集启动过程中的所有错误。
-/// release 模式下默认只渲染一个灰盒子，看不到原因；把错误记录下来显示到屏幕上，
-/// 真机出问题时用户截图即可定位。问题修复后可整体移除。
-class StartupDiagnostics {
-  static final ValueNotifier<List<String>> errors = ValueNotifier<List<String>>([]);
-
-  /// 启动阶段（加载页期间）为 true：错误全屏显示帮助定位。
-  /// 启动完成后置 false：错误只弹提示条，绝不再接管整个界面。
-  static bool startupPhase = true;
-
-  static void report(String message) {
-    if (startupPhase) {
-      errors.value = [...errors.value, message];
-      return;
-    }
-    // 启动完成后：错误弹 SnackBar（红底），不打断正常使用
-    final ctx = navigatorKey.currentState?.context;
-    if (ctx != null) {
-      ScaffoldMessenger.maybeOf(ctx)?.hideCurrentSnackBar();
-      ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(
-        SnackBar(
-          content: Text(
-            message.length > 160 ? '${message.substring(0, 160)}…' : message,
-          ),
-          backgroundColor: const Color(0xFFB3402A),
-          duration: const Duration(seconds: 4),
-        ),
-      );
-    }
-  }
-
-  static bool get hasErrors => errors.value.isNotEmpty;
-}
-
 void main() {
+  // 临时启动诊断页已移除（问题修复后清理）；仅保留异步错误兜底日志，
+  // 避免未捕获错误静默丢失。启动失败仍由 _failBoot → _ConnectionFailedPage 呈现。
   runZonedGuarded(() {
     WidgetsFlutterBinding.ensureInitialized();
-    // 任何 widget 构建错误：不再渲染默认灰盒子，直接把错误文字显示出来
-    ErrorWidget.builder = (FlutterErrorDetails details) {
-      StartupDiagnostics.report(details.toString());
-      return _StartupErrorPage(
-        title: '界面渲染错误',
-        message: details.toString(),
-      );
-    };
-    FlutterError.onError = (FlutterErrorDetails details) {
-      StartupDiagnostics.report(details.toString());
-      FlutterError.presentError(details);
-    };
     runApp(const _BootstrapApp());
   }, (Object error, StackTrace stack) {
-    // 未被 Flutter 捕获的异步错误
-    final message = error is FlutterErrorDetails
-        ? error.exceptionAsString()
-        : error.toString();
-    StartupDiagnostics.report('$message\n$stack');
+    debugPrint('未捕获的异步错误: $error\n$stack');
   });
-}
-
-/// 错误详情展示页（诊断用）
-class _StartupErrorPage extends StatelessWidget {
-  final String title;
-  final String message;
-
-  const _StartupErrorPage({required this.title, required this.message});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0xFFFFF3E0),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.warning_amber_rounded,
-                      color: Colors.deepOrange, size: 28),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(title,
-                        style: const TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              const Text('请截图此页面反馈（这是临时诊断信息）',
-                  style: TextStyle(fontSize: 12, color: Colors.black54)),
-              const Divider(height: 24),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: SelectableText(
-                    message.length > 4000
-                        ? '${message.substring(0, 4000)}…'
-                        : message,
-                    style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// 启动壳：先读服务器配置，未配置时显示服务器配置页，配置完成后热切换到主应用。
@@ -148,22 +49,7 @@ class _BootstrapApp extends StatelessWidget {
   const _BootstrapApp();
 
   @override
-  Widget build(BuildContext context) {
-    // 启动过程中出现过错误（含异步错误）时，直接显示错误详情页而非灰屏/卡加载
-    return ValueListenableBuilder<List<String>>(
-      valueListenable: StartupDiagnostics.errors,
-      builder: (context, errs, child) {
-        if (errs.isNotEmpty && StartupDiagnostics.startupPhase) {
-          return _StartupErrorPage(
-            title: '启动出错（共 ${errs.length} 条）',
-            message: errs.join('\n\n──────────\n\n'),
-          );
-        }
-        return child ?? const SizedBox.shrink();
-      },
-      child: const _BootFlow(),
-    );
-  }
+  Widget build(BuildContext context) => const _BootFlow();
 }
 
 /// 全局共用 MaterialApp 参数（加载页 / 配置页 / 主应用三阶段主题一致）
@@ -254,27 +140,15 @@ class _BootFlowState extends State<_BootFlow> {
     });
   }
 
-  /// 启动失败收口：结束加载、清掉诊断错误、落到「连接失败」页。
-  ///
-  /// 顺序不能调换：必须在清空 [StartupDiagnostics.errors] **之前**取摘要，
-  /// 否则失败页只剩一句笼统提示，用户无法自查（M8）。
+  /// 启动失败收口：结束加载，落到「连接失败」页。
   void _failBoot(String msg, {bool authError = false}) {
     if (!_loading) return; // 幂等：看门狗与外层 catch 可能先后触发
     _watchdog?.cancel();
-    final errs = StartupDiagnostics.errors.value;
-    final brief = errs.isEmpty
-        ? null
-        : (errs.first.length > 120
-            ? '${errs.first.substring(0, 120)}…'
-            : errs.first);
-    // 先关掉全屏诊断接管（否则错误页会被诊断页覆盖，P4），再清空列表
-    StartupDiagnostics.startupPhase = false;
-    StartupDiagnostics.errors.value = <String>[];
     if (!mounted) return;
     setState(() {
       _loading = false;
       _app = null;
-      _bootError = brief == null ? msg : '$msg\n\n$brief';
+      _bootError = msg;
       _bootAuthError = authError;
     });
   }
@@ -317,7 +191,7 @@ class _BootFlowState extends State<_BootFlow> {
     } catch (e) {
       // 本地存储读取异常，不是网络问题：落到服务器配置页让用户重填。
       // 这里必须显式取消看门狗，否则 40 秒后会对着配置页误报超时。
-      StartupDiagnostics.report('读取配置失败: $e');
+      debugPrint('读取配置失败: $e');
       if (!mounted) return;
       _watchdog?.cancel();
       setState(() {
@@ -440,10 +314,6 @@ class _BootFlowState extends State<_BootFlow> {
 
   @override
   Widget build(BuildContext context) {
-    // 启动阶段结束（加载页消失）后，错误只走 SnackBar，不再全屏接管
-    if (!_loading && StartupDiagnostics.startupPhase) {
-      StartupDiagnostics.startupPhase = false;
-    }
     if (_loading) {
       // 阶段一：加载页（独立 MaterialApp，进入下一阶段时整个换掉）
       return MaterialApp(

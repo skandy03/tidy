@@ -13,6 +13,7 @@ import '../../providers/category_provider.dart';
 import '../../providers/tag_provider.dart';
 import '../../providers/attribute_provider.dart';
 import '../../services/import_export_service.dart';
+import '../../services/backup_reminder_service.dart';
 
 class ImportExportPage extends StatefulWidget {
   const ImportExportPage({super.key});
@@ -258,6 +259,10 @@ class _ImportExportPageState extends State<ImportExportPage> {
         );
       }
 
+      // CSV 只含物品列表，不算完整备份；JSON/ZIP 成功后重置提醒计时。
+      if (format != 'csv') {
+        await BackupReminderService().markBackedUp();
+      }
       setState(() {
         _statusMessage = '成功导出 ${format.toUpperCase()} 文件';
       });
@@ -302,8 +307,36 @@ class _ImportExportPageState extends State<ImportExportPage> {
       return;
     }
 
-    final confirmMessage = '将 ${format.toUpperCase()} 文件导入到「${house.name}」？';
+    // 第一步：预检（服务端 dry_run / CSV 客户端统计），不写任何数据
+    setState(() {
+      _isProcessing = true;
+      _progress = 0.1;
+      _statusMessage = '正在预检…';
+    });
+    ImportPreview preview;
+    try {
+      final service = ImportExportService(context.read<ApiClient>());
+      preview = format == 'csv'
+          ? await service.previewCsv(filePath)
+          : await service.previewImportFile(filePath);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isProcessing = false;
+        _statusMessage = '预检失败：$e';
+      });
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _isProcessing = false;
+      _statusMessage = '';
+    });
 
+    final confirmMessage = '将 ${format.toUpperCase()} 文件导入到「${house.name}」？\n\n'
+        '新增 ${preview.createdItems} 件 · 复用 ${preview.reusedItems} 件 · '
+        '跳过 ${preview.skippedItems} 件 · 图片 ${preview.images} 张\n\n'
+        '${format == 'csv' ? 'CSV 按行新增，不做去重。' : '预检不修改数据，以实际导入结果为准。'}';
     final confirmed = await _showConfirmDialog('确认导入', confirmMessage);
     if (confirmed != true) return;
 

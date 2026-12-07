@@ -13,6 +13,34 @@ import '../api/meta_api.dart';
 import '../api/spaces_api.dart';
 import '../models/models.dart';
 
+/// 导入预检结果（JSON/ZIP 来自服务端 dry_run，CSV 由客户端按行统计）。
+class ImportPreview {
+  final int createdItems;
+  final int reusedItems;
+  final int skippedItems;
+  final int images;
+
+  const ImportPreview({
+    required this.createdItems,
+    required this.reusedItems,
+    required this.skippedItems,
+    required this.images,
+  });
+
+  factory ImportPreview.fromReport(Map<String, dynamic> report) {
+    int count(String key) {
+      final map = (report[key] as Map?)?.cast<String, dynamic>() ?? {};
+      return (map['items'] as num?)?.toInt() ?? 0;
+    }
+    return ImportPreview(
+      createdItems: count('created'),
+      reusedItems: count('reused'),
+      skippedItems: count('skipped'),
+      images: (report['images_written'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 /// 数据导出 / 导入：数据源为服务器（/api/export 与 /api/import）。
 /// 页面入口与方法签名保持不变。
 class ImportExportService {
@@ -183,6 +211,46 @@ class ImportExportService {
     final zipPath = p.join(dir.path, 'tidy_export_$timestamp.zip');
     await _exportApi.exportZip(File(zipPath));
     return zipPath;
+  }
+
+  /// JSON / ZIP 预检：服务端 dry_run（事务回滚、不写图片），只返回统计。
+  Future<ImportPreview> previewImportFile(String filePath) async {
+    final file = File(filePath);
+    if (!await file.exists()) throw Exception('文件不存在');
+    return ImportPreview.fromReport(
+      await _exportApi.importFile(file, dryRun: true),
+    );
+  }
+
+  /// CSV 预检：服务端 dry_run 不认 CSV 格式，客户端按行统计。
+  /// CSV 导入始终按行新增（不去重），名称为空的行会被跳过。
+  Future<ImportPreview> previewCsv(String filePath) async {
+    final file = File(filePath);
+    if (!await file.exists()) throw Exception('文件不存在');
+    var content = utf8.decode(await file.readAsBytes());
+    if (content.startsWith('\ufeff')) content = content.substring(1);
+    final rows = const CsvToListConverter().convert(content);
+    if (rows.isEmpty) throw Exception('CSV文件为空');
+    final header = rows.first.map((e) => e.toString()).toList();
+    final nameIdx = _findIndex(header, '名称');
+    if (nameIdx == -1) throw Exception('CSV缺少"名称"列');
+    var created = 0;
+    var skipped = 0;
+    for (var i = 1; i < rows.length; i++) {
+      final row = rows[i];
+      final name = nameIdx < row.length ? _getCellValue(row, nameIdx).trim() : '';
+      if (name.isEmpty) {
+        skipped++;
+      } else {
+        created++;
+      }
+    }
+    return ImportPreview(
+      createdItems: created,
+      reusedItems: 0,
+      skippedItems: skipped,
+      images: 0,
+    );
   }
 
   /// 导入 JSON / CSV / ZIP：统一走服务器 /api/import（dry_run=false 直接写入）。

@@ -67,7 +67,11 @@ def export_data(
         for label, folder in (("images", IMAGES_DIR), ("medium", MEDIUM_DIR), ("thumbs", THUMBS_DIR)):
             for f in folder.iterdir():
                 if f.is_file():
-                    zf.write(f, f"{label}/{f.name}")
+                    try:
+                        zf.write(f, f"{label}/{f.name}")
+                    except OSError:
+                        # GC 与导出并发时个别文件可能刚好消失；跳过即可，zip 仍完整
+                        continue
     buf.seek(0)
     return Response(
         content=buf.getvalue(),
@@ -76,16 +80,30 @@ def export_data(
     )
 
 
-def _apply_import(db: Session, manifest: dict, image_files: dict[str, bytes] | None) -> dict:
-    """完整导入流程。调用方负责 dry_run 时 rollback / 正常时 commit。"""
+def _apply_import(
+    db: Session,
+    manifest: dict,
+    image_files: dict[str, bytes] | None,
+    dry_run: bool = False,
+) -> dict:
+    """完整导入流程。调用方负责 dry_run 时 rollback / 正常时 commit。
+
+    dry_run 只统计图片「将会写入」的数量，绝不实际落盘——否则 DB 回滚了，
+    NAS 上的图片文件却已经残留。
+    """
     created = {name: 0 for name, _ in TABLES}
     reused = {name: 0 for name, _ in TABLES}
+    skipped = {name: 0 for name, _ in TABLES}
 
     for name, model in TABLES:
         rows = manifest.get("tables", {}).get(name) or []
         # 主键列名（支持复合主键，如 item_attributes / category_attributes，没有 id 列）
         pk_names = [c.name for c in model.__table__.primary_key.columns]
         for row in rows:
+            # 复合主键缺任一列无法安全插入（会产生 NULL 主键），跳过并计数
+            if len(pk_names) > 1 and any(row.get(n) is None for n in pk_names):
+                skipped[name] += 1
+                continue
             # 按主键查重：已存在则 reuse，不重复插入
             if pk_names and all(row.get(n) is not None for n in pk_names):
                 existing = (
@@ -102,25 +120,31 @@ def _apply_import(db: Session, manifest: dict, image_files: dict[str, bytes] | N
             db.add(model(**payload))
             created[name] += 1
 
-    # 图片落盘（zip 导入时）
+    # 图片落盘（zip 导入时）；dry_run 只统计不写盘
     written_images = 0
     if image_files:
         import re
 
         safe_re = re.compile(r"^[\w.\-]+$")
         for filename, content in image_files.items():
-            if not safe_re.match(filename) or ".." in filename or "/" in filename or "\\" in filename:
-                continue
             for label, folder in (("images/", IMAGES_DIR), ("medium/", MEDIUM_DIR), ("thumbs/", THUMBS_DIR)):
-                if filename.startswith(label):
-                    (folder / filename[len(label):]).write_bytes(content)
-                    written_images += 1
+                if not filename.startswith(label):
+                    continue
+                # 安全检查只针对去掉目录前缀后的文件名：
+                # 整名含 "images/" 中的 "/" 会让旧代码把每张图都跳过。
+                rel = filename[len(label):]
+                if not safe_re.match(rel) or ".." in rel or "/" in rel or "\\" in rel:
                     break
+                if not dry_run:
+                    (folder / rel).write_bytes(content)
+                written_images += 1
+                break
 
     totals = {name: len(manifest.get("tables", {}).get(name) or []) for name, _ in TABLES}
     return {
         "created": created,
         "reused": reused,
+        "skipped": skipped,
         "totals": totals,
         "images_written": written_images,
     }
@@ -163,7 +187,7 @@ async def import_data(
         raise HTTPException(status_code=400, detail="manifest.json 缺少 tables 字段")
 
     try:
-        report = _apply_import(db, manifest, image_files)
+        report = _apply_import(db, manifest, image_files, dry_run=dry_run)
         if dry_run:
             db.rollback()  # 预览：什么都没写进去
         else:

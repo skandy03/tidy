@@ -4,6 +4,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:intl/intl.dart';
 
 import '../../providers/server_settings_provider.dart';
 import '../../services/settings_backup_service.dart';
@@ -24,6 +25,25 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
   bool _isTesting = false;
   bool _isExportingSettings = false;
   bool _isImportingSettings = false;
+  int _reminderDays = 30;
+  DateTime? _lastBackupAt;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBackupInfo();
+  }
+
+  Future<void> _loadBackupInfo() async {
+    final service = BackupReminderService();
+    final days = await service.getIntervalDays();
+    final last = await service.lastBackupAt();
+    if (!mounted) return;
+    setState(() {
+      _reminderDays = days;
+      _lastBackupAt = last;
+    });
+  }
 
   Future<void> _testConnection() async {
     setState(() => _isTesting = true);
@@ -196,6 +216,50 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
                         '如需离线备份，可在"我的 → 数据导出/导入"页面将数据'
                         '（含图片）导出为 JSON / CSV / ZIP 文件。',
                         style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              _sectionTitle('备份提醒'),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '上次完整备份：${_lastBackupAt == null ? '从未' : DateFormat('yyyy-MM-dd HH:mm').format(_lastBackupAt!)}',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '仅 JSON / ZIP 完整导出计入；CSV 不算完整备份。',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Text('提醒间隔',
+                              style: Theme.of(context).textTheme.bodyMedium),
+                          const SizedBox(width: 16),
+                          DropdownButton<int>(
+                            value: _reminderDays,
+                            items: const [
+                              DropdownMenuItem(value: 0, child: Text('关闭')),
+                              DropdownMenuItem(value: 7, child: Text('7 天')),
+                              DropdownMenuItem(value: 30, child: Text('30 天')),
+                              DropdownMenuItem(value: 90, child: Text('90 天')),
+                            ],
+                            onChanged: (value) async {
+                              if (value == null) return;
+                              await BackupReminderService()
+                                  .setIntervalDays(value);
+                              await _loadBackupInfo();
+                            },
+                          ),
+                        ],
                       ),
                     ],
                   ),

@@ -265,11 +265,26 @@ username=admin&password=secret123
 **POST /api/import**
 
 - 上传 JSON 文件或 zip（含 `manifest.json`）；大小上限 **200MB**（`413`）；空文件 / 解析失败 / 缺 `tables` 字段 → `400`。
-- `dry_run=true`（默认）：走完整导入流程后 **rollback**，不写任何数据，只返回"会发生什么"；要真写必须**显式**传 `dry_run=false`。
+- `dry_run=true`（默认）：走完整导入流程后 **rollback**，不写任何数据，**图片也不落盘**，只返回"会发生什么"；要真写必须**显式**传 `dry_run=false`。App 的「导入预览」走此模式。
 - 整个导入是**一个事务**，任何错误整体回滚（`400 导入失败已回滚：...`）。
-- **幂等**：houses/spaces/items 等 10 张表按 `id` 识别已存在的记录（复用不重建），重复导入不会翻倍。
-- zip 导入时图片按文件名白名单（`[\w.\-]+`，拒绝路径成分）落盘到对应三档目录。
-- 响应：`{"ok": true, "dry_run", "file", "format": "json|zip", "created": {表: 数}, "reused": {表: 数}, "totals": {表: 数}, "images_written": 数}`
+- **幂等**：houses/spaces/items 等 10 张表按主键识别已存在的记录（复用不重建），重复导入不会翻倍；复合主键表（如 `item_attributes`）缺任一主键列的行计入 `skipped`，不插入。
+- zip 导入时图片按**去掉目录前缀后**的文件名白名单（`[\w.\-]+`）校验并落盘到对应三档目录；非法名字跳过。
+- 响应：`{"ok": true, "dry_run", "file", "format": "json|zip", "created": {表: 数}, "reused": {表: 数}, "skipped": {表: 数}, "totals": {表: 数}, "images_written": 数}`（`dry_run=true` 时 `images_written` 是"将会写入"的数量）。
+
+## maintenance（图片 GC）
+
+均需 Bearer JWT。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/maintenance/image-gc/preview?grace_hours=24` | 预览孤儿文件，不删除 |
+| POST | `/api/maintenance/image-gc/run?grace_hours=24` | 手动执行清理（不可撤销） |
+
+- `grace_hours` 默认 24，范围 `1~720`，越界 → `422`。
+- 只处理三档目录中超过宽限期、且 `items` / `spaces` 两表都不引用的 `uuid[_m|_t]` 图片；其他文件一律跳过。
+- 响应：`dry_run, grace_hours, scanned{kind:n}, orphan_count, orphan_bytes, skipped_non_uuid, skipped_recent, orphans[], deleted_count, deleted_bytes`；`orphans[]` 每项含 `name / kind / bytes / path`。
+- 服务端定时扫描默认关闭，可用 `TIDY_GC_ENABLED=true` 开启；详见 `docs/DEPLOY.md`。
+- 导出与清理并发时，个别图片可能刚好消失：`/api/export?include_images=true` 会静默跳过不可读文件，备份 zip 可能缺图。
 
 ## CORS 说明
 
