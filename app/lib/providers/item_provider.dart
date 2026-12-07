@@ -475,15 +475,19 @@ class ItemProvider extends ChangeNotifier {
   /// 逐个拉取家庭内每个物品的扩展属性（约 M+2 个请求）；批量删 N 个物品
   /// 若逐个刷新就是 N×(M+2) 个串行请求，N 大时明显卡顿。
   /// [onProgress] 每完成一个调用一次 (已完成数, 总数)，用于 UI 进度反馈。
+  /// [shouldContinue] 每个物品处理前检查一次，返回 false 时提前终止
+  /// （已完成的不回滚），用于批量进度条的「取消」。
   /// 返回 (成功数, 失败数)。
   Future<(int, int)> deleteItems(
     List<Item> items, {
     bool permanent = false,
     void Function(int done, int total)? onProgress,
+    bool Function()? shouldContinue,
   }) async {
     var ok = 0;
     var failed = 0;
     for (final item in items) {
+      if (shouldContinue?.call() == false) break;
       try {
         await _itemsApi.delete(item.id, permanent: permanent);
         ok++;
@@ -500,15 +504,18 @@ class ItemProvider extends ChangeNotifier {
 
   /// 批量移动到指定空间（如移至回收站）。同 [deleteItems]：最后只刷新一次。
   /// [onProgress] 每完成一个调用一次 (已完成数, 总数)。
+  /// [shouldContinue] 每个物品处理前检查一次，返回 false 时提前终止。
   /// 返回 (成功数, 失败数)。
   Future<(int, int)> moveItems(
     List<Item> items,
     String targetSpaceId, {
     void Function(int done, int total)? onProgress,
+    bool Function()? shouldContinue,
   }) async {
     var ok = 0;
     var failed = 0;
     for (final item in items) {
+      if (shouldContinue?.call() == false) break;
       try {
         await _itemsApi.move(item.id, targetSpaceId);
         ok++;

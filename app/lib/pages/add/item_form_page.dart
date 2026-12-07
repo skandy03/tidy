@@ -82,6 +82,108 @@ class _ItemFormPageState extends State<ItemFormPage> {
   bool _isSubmitting = false;
   final _lowStockThresholdController = TextEditingController();
 
+  // ---- inline 校验（§6.1-1）：字段级错误，提交时写入，修改对应字段时清除 ----
+  Map<String, String> _fieldErrors = {};
+  final _nameFieldKey = GlobalKey();
+  final _spaceFieldKey = GlobalKey();
+  final _categoryFieldKey = GlobalKey();
+  final _quantityFieldKey = GlobalKey();
+
+  // ---- 未保存离开保护（§6.1-2）----
+  /// 表单基线签名：默认值/沿用值应用完成后快照一次；
+  /// 保存继续重置表单后重新快照。扫码/AI 预填不重新快照 → 预填内容受离开保护。
+  String? _baselineSignature;
+  /// 刚保存成功：本次离开是保存后的正常返回，不再弹确认。
+  bool _justSaved = false;
+
+  String _formSignature() {
+    final attrs = _customAttributes.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    return [
+      _nameController.text,
+      _quantityController.text,
+      _unitController.text,
+      _priceController.text,
+      _totalPriceController.text,
+      _noteController.text,
+      _lowStockThresholdController.text,
+      _selectedCategory,
+      _selectedCategoryId,
+      _selectedSubcategoryId,
+      _selectedSpaceId,
+      _selectedTags.join('|'),
+      attrs.map((e) => '${e.key}=${e.value}').join('|'),
+      _imagePath,
+      _localPickedFile?.path,
+    ].join('§');
+  }
+
+  void _captureBaseline() {
+    _baselineSignature = _formSignature();
+    _justSaved = false;
+  }
+
+  bool get _hasUnsavedChanges {
+    if (_justSaved || _baselineSignature == null) return false;
+    return _formSignature() != _baselineSignature;
+  }
+
+  /// 未保存离开确认：取消按钮默认焦点，主按钮「放弃修改」用 error 色（不可恢复）。
+  Future<bool> _confirmDiscardChanges() async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('放弃修改？'),
+        content: const Text('当前物品尚未保存，离开后将丢失已填写的内容。'),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('继续编辑'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('放弃修改'),
+          ),
+        ],
+      ),
+    );
+    return result == true;
+  }
+
+  /// 滚动到第一个有错误的字段（布局顺序：名称 → 位置 → 分类 → 数量）。
+  void _scrollToFirstError() {
+    const order = ['name', 'space', 'category', 'quantity'];
+    final keys = {
+      'name': _nameFieldKey,
+      'space': _spaceFieldKey,
+      'category': _categoryFieldKey,
+      'quantity': _quantityFieldKey,
+    };
+    for (final key in order) {
+      if (!_fieldErrors.containsKey(key)) continue;
+      final fieldContext = keys[key]?.currentContext;
+      if (fieldContext != null) {
+        Scrollable.ensureVisible(
+          fieldContext,
+          duration: const Duration(milliseconds: 300),
+          alignment: 0.15,
+        );
+      }
+      return;
+    }
+  }
+
+  void _clearFieldError(String key) {
+    if (_fieldErrors.containsKey(key)) {
+      setState(() => _fieldErrors.remove(key));
+    }
+  }
+
   /// 位置是否已确定（空间页上下文 / 沿用上一件 / AI 识别），
   /// 已确定时不再让后续结果或默认逻辑覆盖。
   bool _pinnedSpace = false;
@@ -172,6 +274,10 @@ class _ItemFormPageState extends State<ItemFormPage> {
     if (widget.chatResult != null) {
       _applyChatResult(widget.chatResult!);
     }
+
+    // 默认值/沿用值应用完毕，记录表单基线（扫码/AI 预填是异步的，
+    // 预填落地后表单与基线不同 → 会被离开保护拦下，符合预期）
+    _captureBaseline();
   }
 
   /// 空间页下钻选中的空间（[SpaceProvider.currentSpace]）。
@@ -1119,21 +1225,72 @@ class _ItemFormPageState extends State<ItemFormPage> {
           ),
         ],
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (_showBookNotFoundHint) _buildBookNotFoundHint(),
-            if (_showBookNotFoundHint) const SizedBox(height: 16),
-            _buildBasicInfoSection(),
-            const SizedBox(height: 16),
-            _buildExtendedInfoSection(),
-            const SizedBox(height: 100),
-          ],
+      // 未保存离开保护（§6.1-2）：系统返回与 AppBar 返回都走这里；
+      // 保存后的程序化 pop 由 _justSaved 直接放行。
+      body: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) async {
+          if (didPop) return;
+          if (!_hasUnsavedChanges) {
+            Navigator.of(context).pop();
+            return;
+          }
+          final discard = await _confirmDiscardChanges();
+          if (discard && mounted) {
+            Navigator.of(context).pop();
+          }
+        },
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (_fieldErrors.isNotEmpty) _buildErrorSummaryBar(),
+              if (_fieldErrors.isNotEmpty) const SizedBox(height: 16),
+              if (_showBookNotFoundHint) _buildBookNotFoundHint(),
+              if (_showBookNotFoundHint) const SizedBox(height: 16),
+              _buildBasicInfoSection(),
+              const SizedBox(height: 16),
+              _buildExtendedInfoSection(),
+              const SizedBox(height: 100),
+            ],
+          ),
         ),
       ),
       bottomNavigationBar: _buildSubmitButton(),
+    );
+  }
+
+  /// 顶部校验汇总条（§6.1-1）：点击滚到第一个错误字段。
+  Widget _buildErrorSummaryBar() {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.errorContainer,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: _scrollToFirstError,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Icon(Icons.error_outline, size: 20, color: scheme.onErrorContainer),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '有 ${_fieldErrors.length} 项需要修改',
+                  style: TextStyle(
+                    color: scheme.onErrorContainer,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Icon(Icons.arrow_upward, size: 18, color: scheme.onErrorContainer),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -1587,6 +1744,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
 
   Widget _buildNameField() {
     return TextFormField(
+      key: _nameFieldKey,
       controller: _nameController,
       decoration: InputDecoration(
         labelText: '物品名称 *',
@@ -1594,7 +1752,11 @@ class _ItemFormPageState extends State<ItemFormPage> {
           borderRadius: BorderRadius.circular(12),
         ),
         prefixIcon: const Icon(Icons.inventory_2),
+        errorText: _fieldErrors['name'],
+        // 契约 §6.1：错误文本 error 色 ≥14sp
+        errorStyle: const TextStyle(fontSize: 14),
       ),
+      onChanged: (_) => _clearFieldError('name'),
       validator: (value) {
         if (value == null || value.isEmpty) {
           return '请输入物品名称';
@@ -1611,6 +1773,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
         if (currentHouse == null) return const SizedBox();
 
         return Column(
+          key: _categoryFieldKey,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('分类 *', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
@@ -1635,10 +1798,21 @@ class _ItemFormPageState extends State<ItemFormPage> {
                         categoryProvider.loadSubcategories(category.id);
                       }
                     });
+                    _clearFieldError('category');
                   },
                 );
               }).toList(),
             ),
+            if (_fieldErrors['category'] != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _fieldErrors['category']!,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                  fontSize: 14,
+                ),
+              ),
+            ],
           ],
         );
       },
@@ -1817,6 +1991,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
             : '请选择位置';
 
         return Column(
+          key: _spaceFieldKey,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('位置 *', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
@@ -1826,7 +2001,11 @@ class _ItemFormPageState extends State<ItemFormPage> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey[300]!),
+                  border: Border.all(
+                    color: _fieldErrors.containsKey('space')
+                        ? Theme.of(context).colorScheme.error
+                        : Colors.grey[300]!,
+                  ),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -1846,6 +2025,16 @@ class _ItemFormPageState extends State<ItemFormPage> {
                 ),
               ),
             ),
+            if (_fieldErrors['space'] != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _fieldErrors['space']!,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                  fontSize: 14,
+                ),
+              ),
+            ],
           ],
         );
       },
@@ -1908,6 +2097,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
                           _selectedSpaceId = pendingSpace.id;
                           _onSpaceChanged(pendingSpace);
                         });
+                        _clearFieldError('space');
                         Navigator.pop(context);
                       },
                     ),
@@ -1950,6 +2140,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
                 _selectedSpaceId = space.id;
                 _onSpaceChanged(space);
               });
+              _clearFieldError('space');
               Navigator.pop(sheetContext);
             },
           ),
@@ -1983,6 +2174,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
 
   Widget _buildQuantitySection() {
     return Row(
+      key: _quantityFieldKey,
       children: [
         Expanded(
           flex: 3,
@@ -1994,6 +2186,8 @@ class _ItemFormPageState extends State<ItemFormPage> {
                 borderRadius: BorderRadius.circular(12),
               ),
               prefixIcon: const Icon(Icons.numbers),
+              errorText: _fieldErrors['quantity'],
+              errorStyle: const TextStyle(fontSize: 14),
             ),
             keyboardType: TextInputType.number,
             validator: (value) {
@@ -2006,6 +2200,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
               return null;
             },
             onChanged: (value) {
+              _clearFieldError('quantity');
               if (_isCalculating) return;
               _isCalculating = true;
               setState(() {
@@ -2823,15 +3018,17 @@ class _ItemFormPageState extends State<ItemFormPage> {
   }
 
   Widget _buildSubmitButton() {
+    // 主次对调（§6.1-4）：右 = 「保存继续」FilledButton 主按钮（高频，内嵌进度），
+    // 左 = 「保存返回」OutlinedButton 次按钮；提交中两按钮禁用。
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Row(
         children: [
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: _isSubmitting ? null : () => _submitForm(stayOnPage: true),
+              onPressed: _isSubmitting ? null : () => _submitForm(stayOnPage: false),
               icon: const Icon(Icons.save),
-              label: const Text('保存继续'),
+              label: const Text('保存返回'),
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(
@@ -2843,7 +3040,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
           const SizedBox(width: 12),
           Expanded(
             child: FilledButton.icon(
-              onPressed: _isSubmitting ? null : () => _submitForm(stayOnPage: false),
+              onPressed: _isSubmitting ? null : () => _submitForm(stayOnPage: true),
               icon: _isSubmitting
                   ? const SizedBox(
                       width: 18,
@@ -2851,7 +3048,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.save),
-              label: const Text('保存返回'),
+              label: const Text('保存继续'),
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(
@@ -2865,20 +3062,23 @@ class _ItemFormPageState extends State<ItemFormPage> {
     );
   }
 
-  List<String> _validateRequiredFields() {
-    final errors = <String>[];
+  /// 必填项校验（§6.1-1）：返回字段级错误（key → 提示文案），
+  /// 由调用方写入 _fieldErrors 显示为 inline 文本 + 顶部汇总。
+  /// 位置缺失时沿用原逻辑先尝试自动补默认空间。
+  Map<String, String> _resolveAndValidateFields() {
+    final errors = <String, String>{};
 
     // 验证物品名称
     if (_nameController.text.trim().isEmpty) {
-      errors.add('请输入物品名称');
+      errors['name'] = '请输入物品名称';
     }
 
     // 验证分类
     if (_selectedCategory == null || _selectedCategory!.isEmpty) {
-      errors.add('请选择物品分类');
+      errors['category'] = '请选择物品分类';
     }
 
-    // 验证位置
+    // 验证位置（先沿用原逻辑自动补默认空间）
     if (_selectedSpaceId == null || _selectedSpaceId!.isEmpty) {
       final houseProvider = Provider.of<HouseProvider>(context, listen: false);
       final spaceProvider = Provider.of<SpaceProvider>(context, listen: false);
@@ -2899,14 +3099,14 @@ class _ItemFormPageState extends State<ItemFormPage> {
       }
 
       if (_selectedSpaceId == null || _selectedSpaceId!.isEmpty) {
-        errors.add('请选择物品位置');
+        errors['space'] = '请选择物品位置';
       }
     }
 
     // 验证数量
     final quantity = int.tryParse(_quantityController.text);
     if (quantity == null || quantity <= 0) {
-      errors.add('请输入有效的物品数量（大于0）');
+      errors['quantity'] = '请输入有效的物品数量（大于0）';
     }
 
     return errors;
@@ -2931,15 +3131,14 @@ class _ItemFormPageState extends State<ItemFormPage> {
     debugPrint('[_submitForm] _selectedSubcategoryId: $_selectedSubcategoryId');
     debugPrint('[_submitForm] _selectedCategoryId: $_selectedCategoryId');
 
-    final validationErrors = _validateRequiredFields();
-    if (validationErrors.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(validationErrors.join('\n')),
-          backgroundColor: Colors.red,
-          duration: const Duration(seconds: 3),
-        ),
-      );
+    final fieldErrors = _resolveAndValidateFields();
+    if (mounted) {
+      setState(() => _fieldErrors = fieldErrors);
+    }
+    if (fieldErrors.isNotEmpty) {
+      // inline 校验：错误已在字段下方 + 顶部汇总条，滚动到第一个错误字段，
+      // 不再合并成 SnackBar（§6.1-1）
+      _scrollToFirstError();
       return;
     }
 
@@ -3049,6 +3248,8 @@ class _ItemFormPageState extends State<ItemFormPage> {
     final silent = stayOnPage &&
         (widget.entryMode == EntryMode.barcode ||
             widget.entryMode == EntryMode.vision);
+    // 保存成功：本次因保存触发的 pop / pushReplacement 直接放行离开保护
+    _justSaved = true;
     if (!silent) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('物品添加成功')),
@@ -3119,8 +3320,11 @@ class _ItemFormPageState extends State<ItemFormPage> {
       // 上一件是「查书未找到」时，提示卡片不能带到下一件
       _showBookNotFoundHint = false;
       _isRetryingBook = false;
+      _fieldErrors = {};
     });
     _sanitizeSubcategory();
+    // 表单已清空并保留沿用值，重拍基线作为下一件的「干净状态」
+    _captureBaseline();
   }
 
   String _formatDate(DateTime date) {

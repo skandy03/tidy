@@ -76,14 +76,15 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
     if (result != null) {
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
-      final progress = showBatchProgress(messenger,
+      final progress = showBatchProgress(context,
           label: '移动中', total: selectedItems.length);
       final (ok, failed) = await itemProvider.moveItems(
         selectedItems,
         result,
-        onProgress: (done, _) => progress.value = done,
+        onProgress: (done, _) => progress.update(done),
+        shouldContinue: progress.shouldContinue,
       );
-      hideBatchProgress(messenger, progress);
+      progress.dismiss();
       _toggleSelectionMode();
       messenger.showSnackBar(
         SnackBar(content: Text(failed == 0
@@ -139,13 +140,14 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
     if (confirmed ?? false) {
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
-      final progress = showBatchProgress(messenger, label: '处理中', total: selectedItems.length);
+      final progress = showBatchProgress(context, label: '处理中', total: selectedItems.length);
       final (ok, failed) = await itemProvider.deleteItems(
         selectedItems,
         permanent: isFromRecycleOrTrash,
-        onProgress: (done, _) => progress.value = done,
+        onProgress: (done, _) => progress.update(done),
+        shouldContinue: progress.shouldContinue,
       );
-      hideBatchProgress(messenger, progress);
+      progress.dismiss();
       _toggleSelectionMode();
       messenger.showSnackBar(
         SnackBar(content: Text(failed == 0

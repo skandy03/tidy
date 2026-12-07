@@ -1774,6 +1774,7 @@ class _HomeTabState extends State<HomeTab> {
     var deletedOk = 0;
     var deletedFail = 0;
     var done = 0;
+    var cancelled = false;
 
     if (normalItems.isNotEmpty) {
       final recycleSpace = spaceProvider.getRecycleBinSpace(normalItems.first.houseId);
@@ -1783,32 +1784,37 @@ class _HomeTabState extends State<HomeTab> {
         );
         return;
       }
-      final progress = showBatchProgress(messenger, label: '删除中', total: total);
+      final progress = showBatchProgress(context, label: '删除中', total: total);
       final (ok, failed) = await itemProvider.moveItems(
         normalItems,
         recycleSpace.id,
         onProgress: (d, _) {
           done = d;
-          progress.value = done;
+          progress.update(done);
         },
+        shouldContinue: progress.shouldContinue,
       );
       movedOk = ok;
       movedFail = failed;
-      hideBatchProgress(messenger, progress);
+      cancelled = progress.isCancelled;
+      progress.dismiss();
     }
 
-    if (inBinItems.isNotEmpty) {
-      final progress = showBatchProgress(messenger, label: '删除中', total: total);
+    // 第一阶段被取消则跳过第二阶段（彻底删除），避免违背用户意图
+    if (inBinItems.isNotEmpty && !cancelled) {
+      final progress = showBatchProgress(context, label: '删除中', total: total);
       final (ok, failed) = await itemProvider.deleteItems(
         inBinItems,
         permanent: true,
         onProgress: (d, _) {
-          progress.value = normalItems.length + d;
+          progress.update(normalItems.length + d);
         },
+        shouldContinue: progress.shouldContinue,
       );
       deletedOk = ok;
       deletedFail = failed;
-      hideBatchProgress(messenger, progress);
+      cancelled = cancelled || progress.isCancelled;
+      progress.dismiss();
     }
 
     _clearSelection();
@@ -1817,6 +1823,7 @@ class _HomeTabState extends State<HomeTab> {
     final msg = StringBuffer('已移入回收站 $movedOk 个，彻底删除 $deletedOk 个');
     final failCount = movedFail + deletedFail;
     if (failCount > 0) msg.write('，$failCount 个失败');
+    if (cancelled) msg.write('（已取消剩余部分）');
     messenger.showSnackBar(SnackBar(content: Text(msg.toString())));
   }
 
@@ -1832,13 +1839,14 @@ class _HomeTabState extends State<HomeTab> {
     final messenger = ScaffoldMessenger.of(context);
 
     if (permanentDelete) {
-      final progress = showBatchProgress(messenger, label: '删除中', total: selectedItems.length);
+      final progress = showBatchProgress(context, label: '删除中', total: selectedItems.length);
       final (ok, failed) = await itemProvider.deleteItems(
         selectedItems,
         permanent: true,
-        onProgress: (done, _) => progress.value = done,
+        onProgress: (done, _) => progress.update(done),
+        shouldContinue: progress.shouldContinue,
       );
-      hideBatchProgress(messenger, progress);
+      progress.dismiss();
       _clearSelection();
       _toggleSelectionMode();
       messenger.showSnackBar(
@@ -1855,13 +1863,14 @@ class _HomeTabState extends State<HomeTab> {
         return;
       }
 
-      final progress = showBatchProgress(messenger, label: '移至回收站', total: selectedItems.length);
+      final progress = showBatchProgress(context, label: '移至回收站', total: selectedItems.length);
       final (ok, failed) = await itemProvider.moveItems(
         selectedItems,
         recycleSpace.id,
-        onProgress: (done, _) => progress.value = done,
+        onProgress: (done, _) => progress.update(done),
+        shouldContinue: progress.shouldContinue,
       );
-      hideBatchProgress(messenger, progress);
+      progress.dismiss();
       _clearSelection();
       _toggleSelectionMode();
       messenger.showSnackBar(
