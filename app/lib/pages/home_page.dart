@@ -12,6 +12,7 @@ import 'stats/stats_tab.dart';
 import 'profile/profile_tab.dart';
 import 'profile/import_export_page.dart';
 import '../services/backup_reminder_service.dart';
+import '../utils/app_navigation.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -57,6 +58,22 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     // 首帧后再弹备份提醒，避免与启动流程/其他弹窗抢 navigator。
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowBackupReminder());
+    AppNavigation.tabRequest.addListener(_onTabRequest);
+  }
+
+  @override
+  void dispose() {
+    AppNavigation.tabRequest.removeListener(_onTabRequest);
+    super.dispose();
+  }
+
+  void _onTabRequest() {
+    final index = AppNavigation.tabRequest.value;
+    if (index >= 0 && index < _tabs.length && mounted) {
+      setState(() => _currentIndex = index);
+      // 复位，避免同值二次请求被 ValueNotifier 去重吞掉
+      AppNavigation.tabRequest.value = -1;
+    }
   }
 
   Future<void> _maybeShowBackupReminder() async {

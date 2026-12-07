@@ -1,0 +1,55 @@
+import 'package:flutter/material.dart';
+
+import '../theme/app_text.dart';
+
+/// 破坏性 / 可逆操作的统一二次确认框（§2.3 / §4.8）。
+///
+/// - 标题 titleLarge、正文 bodyMedium；正文必须已由调用方列出受影响对象与数量。
+/// - 不可逆操作 danger=true：主按钮 error/onError，文案含「无法撤销」语义标签。
+/// - 取消为默认焦点（TextButton 置于 actions 首位，M3 对话框默认焦点在首按钮）。
+/// - 返回 true=确认 / false=取消 / null=被系统返回关闭（三者等价视为未确认）。
+Future<bool?> showActionConfirmDialog({
+  required BuildContext context,
+  required String title,
+  required String message,
+  required String confirmLabel,
+  bool danger = false,
+}) {
+  final colorScheme = Theme.of(context).colorScheme;
+  return showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      title: Text(title, style: AppText.titleLarge(ctx)),
+      content: Text(
+        message,
+        style: AppText.bodyMedium(ctx).copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+      ),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      actions: [
+        TextButton(
+          // 模态打开后默认焦点落在「取消」，满足 P0-2 / §2.3 验收项
+          autofocus: true,
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          style: FilledButton.styleFrom(
+            backgroundColor: danger ? colorScheme.error : null,
+            foregroundColor: danger ? colorScheme.onError : null,
+            minimumSize: const Size(0, 48),
+          ),
+          child: Text(
+            confirmLabel,
+            semanticsLabel: danger ? '$confirmLabel，无法撤销' : null,
+          ),
+        ),
+      ],
+    ),
+  );
+}

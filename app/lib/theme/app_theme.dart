@@ -1,0 +1,112 @@
+import 'package:flutter/material.dart';
+
+import 'app_colors.dart';
+
+/// 全库唯一主题工厂：加载页 / 连接失败页 / 配置页 / 主应用四处 MaterialApp
+/// 共用，保证 ThemeExtension（warning）在整棵树里都能取到。
+///
+/// 冻结契约（redesign-vision.md §1.2）：`ColorScheme.fromSeed(#3B6E5A)` 之后必须
+/// 用 `.copyWith(...)` 显式 pin 死下表 HEX；三组 error / warning / onSurfaceVariant
+/// 的对比度结论是对具体数值实测的，绝不能让 seed 漂移到不等值。
+class AppTheme {
+  const AppTheme._();
+
+  /// 品牌种子色，同时作为 light 的 primary。
+  static const Color seed = Color(0xFF3B6E5A);
+
+  /// L0 页面底（§1.3）：light = surfaceContainerLow，dark = surface。
+  /// 供无 Theme 的极早期过渡帧使用，避免再写裸 `Color(0x…)`。
+  static const Color lightPageBackground = Color(0xFFF3F4EF);
+  static const Color darkPageBackground = Color(0xFF121512);
+
+  static Color pageBackground(Brightness brightness) =>
+      brightness == Brightness.light ? lightPageBackground : darkPageBackground;
+
+  /// 7 级具名 textTheme。中文行高按 redesign-vision.md §2.1 表逐档 pin：
+  /// height = 行高px / 字号sp，只在 token 里定义一次，页面禁止裸写 height。
+  static const TextTheme textTheme = TextTheme(
+    displaySmall: TextStyle(
+      fontSize: 36,
+      height: 46 / 36,
+      fontWeight: FontWeight.w400,
+      letterSpacing: -0.5,
+    ),
+    headlineMedium: TextStyle(
+      fontSize: 28,
+      height: 38 / 28,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -0.3,
+    ),
+    titleLarge: TextStyle(
+      fontSize: 22,
+      height: 30 / 22,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -0.2,
+    ),
+    titleMedium: TextStyle(
+      fontSize: 16,
+      height: 24 / 16,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0,
+    ),
+    bodyMedium: TextStyle(
+      fontSize: 14,
+      height: 22 / 14,
+      fontWeight: FontWeight.w400,
+      letterSpacing: 0,
+    ),
+    bodySmall: TextStyle(
+      fontSize: 12,
+      height: 18 / 12,
+      fontWeight: FontWeight.w400,
+      letterSpacing: 0.1,
+    ),
+    labelSmall: TextStyle(
+      fontSize: 11,
+      height: 16 / 11,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0.3,
+    ),
+  );
+
+  static ThemeData build(Brightness brightness) {
+    final isLight = brightness == Brightness.light;
+    final seeded = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
+
+    final scheme = seeded.copyWith(
+      primary: isLight ? const Color(0xFF3B6E5A) : const Color(0xFF9CD5B7),
+      onPrimary: isLight ? const Color(0xFFFFFFFF) : const Color(0xFF12392A),
+      primaryContainer: isLight ? const Color(0xFFB9F0D4) : const Color(0xFF265743),
+      onPrimaryContainer: isLight ? const Color(0xFF1C4A38) : const Color(0xFFB9F0D4),
+      surface: isLight ? const Color(0xFFFAFAF7) : const Color(0xFF121512),
+      onSurface: isLight ? const Color(0xFF1A1C19) : const Color(0xFFE4E7E1),
+      surfaceContainerLow: isLight ? const Color(0xFFF3F4EF) : const Color(0xFF1E221E),
+      onSurfaceVariant: isLight ? const Color(0xFF5C615A) : const Color(0xFFA8ADA4),
+      outline: isLight ? const Color(0xFF767B73) : const Color(0xFF7E847B),
+      outlineVariant: isLight ? const Color(0xFFC4C9C0) : const Color(0xFF3A403A),
+      // 🔒 必须 pin 死：对比度是对这三个具体数值实测的。
+      error: isLight ? const Color(0xFFB3261E) : const Color(0xFFF2B8B5),
+      onError: isLight ? const Color(0xFFFFFFFF) : const Color(0xFF410E0B),
+      // 防 fromSeed 漂移，数值与冻结表逐位一致。
+      tertiary: isLight ? const Color(0xFF6A5E8C) : const Color(0xFFCFC4F5),
+      tertiaryContainer: isLight ? const Color(0xFFEFE1FF) : const Color(0xFF3B3160),
+    );
+
+    // 先让 M3 基于 colorScheme 派生完整 textTheme，再 merge 7 级 role，
+    // 保留 titleSmall / labelLarge 等未收口 role，避免现有页面 style 变 null。
+    final base = ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      brightness: brightness,
+    );
+    return base.copyWith(
+      // L0 页面底：light = surfaceContainerLow，dark = surface（§1.3）。
+      scaffoldBackgroundColor: isLight ? scheme.surfaceContainerLow : scheme.surface,
+      textTheme: base.textTheme.merge(textTheme),
+      // extensions 是 Set 不是 List；三元表达式不能放进 const 字面量。
+      extensions: <ThemeExtension<dynamic>>{
+        isLight ? AppColors.light : AppColors.dark,
+      },
+    );
+  }
+}

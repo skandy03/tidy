@@ -93,43 +93,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
       return;
     }
 
-    /// 解析 tidy://item/{id} / tidy://space/{id}；非本 App 标签返回 null。
-  static _TidyLink? _parseTidyLink(String raw) {
-    final match = RegExp(r'^tidy://(item|space)/([0-9a-fA-F-]{8,36})$').firstMatch(raw.trim());
-    if (match == null) return null;
-    return _TidyLink(kind: match.group(1)!, id: match.group(2)!);
-  }
-
-  Future<void> _handleDeepLink(_TidyLink link) async {
-    try {
-      if (link.kind == 'item') {
-        final api = context.read<ServerSettingsProvider>().api;
-        final item = await ItemsApi(api).get(link.id);
-        if (!mounted) return;
-        setState(() => _isProcessing = false);
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => ItemDetailPage(item: item)),
-        );
-        return;
-      }
-      // space：切到空间 Tab 并下钻到该空间
-      final spaceProvider = context.read<SpaceProvider>();
-      final ok = await spaceProvider.focusSpace(link.id);
-      if (!mounted) return;
-      if (!ok) {
-        _resumeScan('未找到该空间，可能属于其他家庭或已删除');
-        return;
-      }
-      setState(() => _isProcessing = false);
-      Navigator.pop(context);
-      AppNavigation.goToTab(1);
-    } catch (_) {
-      _resumeScan('标签对应的物品不存在或已删除');
-    }
-  }
-
-  final settingsProvider = context.read<SettingsProvider>();
+    final settingsProvider = context.read<SettingsProvider>();
     final isbn = normalizeIsbn(rawBarcode);
     final looksIsbn13 = RegExp(r'^97[89][0-9]{10}$').hasMatch(isbn);
 
@@ -225,6 +189,43 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
 
   /// Reset BOTH guards. `_onBarcodeDetected` checks `_isProcessing || _hasScanned`,
   /// so resetting only one of them makes the camera stop reacting on the next scan.
+  /// 解析 tidy://item/{id} / tidy://space/{id}；非本 App 标签返回 null。
+  static _TidyLink? _parseTidyLink(String raw) {
+    final match =
+        RegExp(r'^tidy://(item|space)/([0-9a-fA-F-]{8,36})$').firstMatch(raw.trim());
+    if (match == null) return null;
+    return _TidyLink(kind: match.group(1)!, id: match.group(2)!);
+  }
+
+  Future<void> _handleDeepLink(_TidyLink link) async {
+    try {
+      if (link.kind == 'item') {
+        final api = context.read<ServerSettingsProvider>().api;
+        final item = await ItemsApi(api).get(link.id);
+        if (!mounted) return;
+        setState(() => _isProcessing = false);
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => ItemDetailPage(item: item)),
+        );
+        return;
+      }
+      // space：切到空间 Tab 并下钻到该空间
+      final spaceProvider = context.read<SpaceProvider>();
+      final ok = await spaceProvider.focusSpace(link.id);
+      if (!mounted) return;
+      if (!ok) {
+        _resumeScan('未找到该空间，可能属于其他家庭或已删除');
+        return;
+      }
+      setState(() => _isProcessing = false);
+      Navigator.pop(context);
+      AppNavigation.goToTab(1);
+    } catch (_) {
+      _resumeScan('标签对应的物品不存在或已删除');
+    }
+  }
+
   void _resumeScan(String message) {
     if (!mounted) return;
     setState(() {

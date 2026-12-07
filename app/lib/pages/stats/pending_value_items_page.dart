@@ -12,6 +12,9 @@ import '../../widgets/item_thumbnail.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/batch_progress.dart';
+import '../../providers/settings_provider.dart';
+import '../../domain/expiry_semantics.dart';
+import '../../theme/app_text.dart';
 
 class PendingValueItemsPage extends StatefulWidget {
   const PendingValueItemsPage({super.key});
@@ -277,7 +280,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
             '${space.name} ×${item.quantity}',
             style: const TextStyle(fontSize: 12),
           ),
-          trailing: _buildExpireText(item),
+          trailing: _buildExpireText(context, item),
           onTap: () => _toggleItemSelection(item.id),
         ),
       );
@@ -295,7 +298,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
             '${space.name} ×${item.quantity}',
             style: const TextStyle(fontSize: 12),
           ),
-          trailing: _buildExpireText(item),
+          trailing: _buildExpireText(context, item),
           onTap: () {
             Navigator.push(
               context,
@@ -333,8 +336,9 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
               await _decrementQuantityWithoutPop(ctx, item, itemProvider);
             }
           },
-          backgroundColor: Colors.orange,
-          foregroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+
+          foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
           label: '-1',
           borderRadius: BorderRadius.circular(12),
         ),
@@ -342,8 +346,9 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
           onPressed: (context) async {
             await _incrementQuantityWithoutPop(context, item, itemProvider);
           },
-          backgroundColor: Colors.green,
-          foregroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+
+          foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
           label: '+1',
           borderRadius: BorderRadius.circular(12),
         ),
@@ -360,8 +365,9 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
         children: [
           SlidableAction(
             onPressed: (context) => _navigateToRestockPage(context, item),
-            backgroundColor: Colors.green,
-            foregroundColor: Colors.white,
+            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+
+            foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
             icon: Icons.refresh,
             label: '补货',
             borderRadius: BorderRadius.circular(12),
@@ -371,8 +377,9 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
                 '确定将物品移至垃圾桶吗？', () async {
               await _moveToTrashOrDelete(context, item, itemProvider, spaceProvider, true);
             }),
-            backgroundColor: Colors.red,
-            foregroundColor: Colors.white,
+            backgroundColor: Theme.of(context).colorScheme.error,
+
+            foregroundColor: Theme.of(context).colorScheme.onError,
             icon: Icons.delete,
             label: '扔掉',
             borderRadius: BorderRadius.circular(12),
@@ -392,8 +399,9 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
               ),
             );
           },
-          backgroundColor: Colors.purple,
-          foregroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+
+          foregroundColor: Theme.of(context).colorScheme.tertiary,
           icon: Icons.copy,
           label: '复制',
           borderRadius: BorderRadius.circular(12),
@@ -407,8 +415,9 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
               ),
             );
           },
-          backgroundColor: Colors.blue,
-          foregroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.primary,
+
+          foregroundColor: Theme.of(context).colorScheme.onPrimary,
           icon: Icons.cut,
           label: '拆分',
           borderRadius: BorderRadius.circular(12),
@@ -484,55 +493,17 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
     );
   }
 
-  Widget _buildExpireText(dynamic item) {
-    if (item.expireDate == null) return const SizedBox();
-    final text = _getExpireText(item.expireDate, item.customAttributes == 'warranty');
-    final color = _getExpireColor(item.expireDate);
-    return Text(
-      text,
-      style: TextStyle(
-        color: color,
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
-      ),
+  /// 过期文案单一出口：阈值从 settingsProvider 读，无日期显示「—」
+  /// 且读屏播报「过期状态：无」。
+  Widget _buildExpireText(BuildContext context, dynamic item) {
+    final threshold = context.read<SettingsProvider>().expiringThresholdDays;
+    final info = ExpiryInfo.ofItem(item as Item, threshold: threshold);
+    return AppText.expiry(
+      context,
+      info.label,
+      level: info.level,
+      semanticsLabel: info.semanticsLabel,
     );
-  }
-
-  String _getExpireText(DateTime? expireDate, [bool isWarrantyDate = false]) {
-    if (expireDate == null) return '';
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final expireDay = DateTime(expireDate.year, expireDate.month, expireDate.day);
-    final diff = expireDay.difference(today).inDays;
-
-    final suffix = isWarrantyDate ? '过保' : '过期';
-    if (diff < 0) {
-      return '已$suffix${-diff}天';
-    } else if (diff == 0) {
-      return '今日$suffix';
-    } else {
-      return '${diff}天后$suffix';
-    }
-  }
-
-  Color _getExpireColor(DateTime? expireDate) {
-    if (expireDate == null) return Colors.grey;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final expireDay = DateTime(expireDate.year, expireDate.month, expireDate.day);
-    final diff = expireDay.difference(today).inDays;
-
-    if (diff < 0) {
-      return Colors.red;
-    } else if (diff == 0) {
-      return Colors.red;
-    } else if (diff <= 7) {
-      return Colors.orange;
-    } else if (diff <= 30) {
-      return Colors.amber;
-    } else {
-      return Colors.green;
-    }
   }
 
   Widget _buildItemImage(BuildContext context, dynamic item) {

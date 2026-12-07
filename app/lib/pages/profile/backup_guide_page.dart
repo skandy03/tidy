@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../theme/app_colors.dart';
+import '../../theme/app_text.dart';
+
 /// 服务器备份指引：告诉用户完整备份应该备份什么、怎么备份、怎么恢复。
 /// 内容来自 docs/DEPLOY.md「备份与恢复」章节，纯静态展示，无网络请求。
 /// 图形界面步骤按品牌分块（群晖 / 飞牛），命令行收进「高级」折叠区。
@@ -64,14 +67,43 @@ class BackupGuidePage extends StatelessWidget {
       color: Theme.of(context).colorScheme.primaryContainer,
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Text(
-          '你的所有数据（包括照片）都存放在自托管服务器的「数据目录」里，'
-          '而不是手机上。完整备份 = 打包整个数据目录；App 里的 JSON/ZIP '
-          '导出只含数据库内容，不是完整备份。照片较多时，请按下面的图形界面步骤备份。',
-          style: TextStyle(
-            height: 1.6,
-            color: Theme.of(context).colorScheme.onPrimaryContainer,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '你的所有数据（包括照片）都存放在自托管服务器的「数据目录」里，'
+              '而不是手机上。完整备份 = 打包整个数据目录；App 里的 JSON/ZIP '
+              '导出只含数据库内容，不是完整备份。照片较多时，请按下面的图形界面步骤备份。',
+              // 样板迁移：行高收口到 textTheme token，不再手写 height
+              style: AppText.bodyMedium(context).copyWith(
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  ),
+            ),
+            const SizedBox(height: 12),
+            // 样板迁移：warning 只做图标色，容器用 surfaceContainerLow 承托；
+            // 同时验证 AppColors.of(context) 在主应用里确实注册可取。
+            Row(
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: AppColors.of(context).warning,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '完整备份需先停止容器，避免数据库处于写入状态',
+                    style: AppText.bodySmall(context).copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

@@ -7,6 +7,8 @@ import '../../providers/settings_provider.dart';
 import '../../providers/ai_provider.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../utils/app_info.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
 import 'attribute_manager_page.dart';
 import 'category_manager_page.dart';
 import 'tag_manager_page.dart';
@@ -111,27 +113,8 @@ class ProfileTab extends StatelessWidget {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => _showHouseManager(context),
                   ),
-                  ListTile(
-                    leading: const Icon(Icons.people),
-                    title: const Text('成员管理'),
-                    subtitle: const Text('查看当前家庭成员及角色'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _showFeatureComingSoon(context, '成员管理'),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.person_add),
-                    title: const Text('邀请成员'),
-                    subtitle: const Text('生成邀请码'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _showFeatureComingSoon(context, '邀请成员'),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.login),
-                    title: const Text('加入家庭'),
-                    subtitle: const Text('输入邀请码加入'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _showFeatureComingSoon(context, '加入家庭'),
-                  ),
+                  // 成员管理 / 邀请成员 / 加入家庭为 coming-soon 死胡同入口，
+                  // 本次隐藏（不删除当前家庭等其它入口），避免误导用户。
                 ],
               );
             },
@@ -301,22 +284,41 @@ class ProfileTab extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // §5 反例4：未配置态改 L2 底 + warning 提示点，去掉浅灰块
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.xs,
+            ),
             decoration: BoxDecoration(
               color: configured
                   ? Theme.of(context).colorScheme.primaryContainer
-                  : Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(4),
+                  : Theme.of(context).colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
-            child: Text(
-              statusText ?? (configured ? '已配置' : '未配置'),
-              style: TextStyle(
-                fontSize: 12,
-                color: configured
-                    ? Theme.of(context).colorScheme.onPrimaryContainer
-                    : Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!configured) ...[
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: AppColors.of(context).warning,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                ],
+                Text(
+                  statusText ?? (configured ? '已配置' : '未配置'),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: configured
+                            ? Theme.of(context).colorScheme.onPrimaryContainer
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                ),
+              ],
             ),
           ),
           const SizedBox(width: 8),
@@ -387,13 +389,6 @@ class ProfileTab extends StatelessWidget {
     );
   }
 
-  void _showFeatureComingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature 功能即将推出，敬请期待！'),
-      ),
-    );
-  }
 
   void _showAboutAppPage(BuildContext context) {
     Navigator.push(

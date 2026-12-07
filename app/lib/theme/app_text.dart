@@ -1,0 +1,82 @@
+import 'package:flutter/material.dart';
+
+import '../domain/expiry_semantics.dart';
+import 'app_colors.dart';
+
+/// 7 级具名排版 role + 专用过期文字（redesign-vision.md §2.1）。
+///
+/// 页面禁止裸写 `TextStyle(fontSize:)` / `Text(height:)`；7 级样式与中文行高
+/// 集中在 [AppTheme.textTheme] 定义一次，这里只按 role 取用。
+class AppText {
+  const AppText._();
+
+  static TextStyle displaySmall(BuildContext context) =>
+      Theme.of(context).textTheme.displaySmall!;
+  static TextStyle headlineMedium(BuildContext context) =>
+      Theme.of(context).textTheme.headlineMedium!;
+  static TextStyle titleLarge(BuildContext context) =>
+      Theme.of(context).textTheme.titleLarge!;
+  static TextStyle titleMedium(BuildContext context) =>
+      Theme.of(context).textTheme.titleMedium!;
+  static TextStyle bodyMedium(BuildContext context) =>
+      Theme.of(context).textTheme.bodyMedium!;
+  static TextStyle bodySmall(BuildContext context) =>
+      Theme.of(context).textTheme.bodySmall!;
+  static TextStyle labelSmall(BuildContext context) =>
+      Theme.of(context).textTheme.labelSmall!;
+
+  /// 统一过期文字：14sp（bodyMedium 行高），字重按 level 派生——
+  /// expired / today 用 w600，其余 w400；颜色同样按 level 从 colorToken 取。
+  ///
+  /// 字重不作为 ExpiryInfo 的第 4 个数据字段，label 自解释 + semanticsLabel
+  /// 保证「颜色 / 字重不是唯一线索」。
+  static Widget expiry(
+    BuildContext context,
+    String text, {
+    required ExpiryLevel level,
+    String? semanticsLabel,
+    Color? color,
+    TextAlign? textAlign,
+    int maxLines = 1,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    late final Color effectiveColor;
+    if (color != null) {
+      effectiveColor = color;
+    } else if (level == ExpiryLevel.expired) {
+      effectiveColor = scheme.error;
+    } else if (level == ExpiryLevel.today || level == ExpiryLevel.soon) {
+      effectiveColor = AppColors.of(context).warning;
+    } else {
+      // later / unknown：中性陈述，禁用绿色。
+      effectiveColor = scheme.onSurfaceVariant;
+    }
+
+    final fontWeight = (level == ExpiryLevel.expired || level == ExpiryLevel.today)
+        ? FontWeight.w600
+        : FontWeight.w400;
+
+    final label = semanticsLabel ?? '过期状态：$text';
+    return Semantics(
+      label: label,
+      child: Text(
+        text,
+        textAlign: textAlign,
+        maxLines: maxLines,
+        overflow: maxLines == 1 ? TextOverflow.ellipsis : null,
+        style: bodyMedium(context).copyWith(
+              color: effectiveColor,
+              fontWeight: fontWeight,
+            ),
+      ),
+    );
+  }
+
+  /// 按 ExpiryInfo.colorToken 取色，供需要单独 TextStyle 的消费方使用。
+  static Color expiryColor(BuildContext context, String colorToken) {
+    final scheme = Theme.of(context).colorScheme;
+    if (colorToken == 'error') return scheme.error;
+    if (colorToken == 'warning') return AppColors.of(context).warning;
+    return scheme.onSurfaceVariant;
+  }
+}

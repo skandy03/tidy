@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_text.dart';
+import '../theme/app_spacing.dart';
+
 /// 统一的错误态展示：居中的错误色卡片 + 说明 + 可选「重试 / 次级操作」。
 ///
 /// 用法：
@@ -35,51 +38,56 @@ class ErrorStateView extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final card = Card(
-      // 错误态走语义色 errorContainer，不再用橙色硬编码（深色模式不适配）
-      color: colorScheme.errorContainer,
+      // §4.6：错误态不再用橙色/整块红底，改中性 L2 底 + error 图标
+      color: colorScheme.surfaceContainerLow,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: colorScheme.error.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        side: BorderSide(color: colorScheme.outlineVariant),
       ),
       child: Padding(
-        padding: EdgeInsets.all(compact ? 16 : 24),
+        padding: EdgeInsets.all(compact ? AppSpacing.lg : AppSpacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Icon(icon,
-                size: compact ? 28 : 40, color: colorScheme.error),
-            SizedBox(height: compact ? 8 : 12),
+            // 24dp error 图标置于 48dp 圆（L2），不用橙色、不用整块红底
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: colorScheme.surface,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 24, color: colorScheme.error),
+            ),
+            SizedBox(height: compact ? AppSpacing.sm : AppSpacing.md),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: compact ? 13 : 15,
-                fontWeight: FontWeight.w600,
-                color: colorScheme.onErrorContainer,
-              ),
+              style: AppText.titleMedium(context).copyWith(
+                    color: colorScheme.onSurface,
+                  ),
             ),
             if (detail != null && detail!.isNotEmpty) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.sm - AppSpacing.xs),
               Text(
                 detail!,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colorScheme.onErrorContainer.withValues(alpha: 0.8),
-                  height: 1.4,
-                ),
+                style: AppText.bodyMedium(context).copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
               ),
             ],
             if (onRetry != null || (secondaryLabel != null && onSecondary != null)) ...[
-              SizedBox(height: compact ? 10 : 16),
+              SizedBox(height: compact ? AppSpacing.md : AppSpacing.lg),
               Wrap(
                 alignment: WrapAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
                 children: [
+                  // 恢复类操作用 primary，不用 error
                   if (onRetry != null)
                     FilledButton.icon(
                       onPressed: onRetry,

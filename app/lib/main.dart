@@ -23,6 +23,7 @@ import 'pages/notification/notification_page.dart';
 import 'pages/profile/server_settings_page.dart';
 import 'utils/app_info.dart';
 import 'services/notification_service.dart';
+import 'theme/app_theme.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -52,28 +53,12 @@ class _BootstrapApp extends StatelessWidget {
   Widget build(BuildContext context) => const _BootFlow();
 }
 
-/// 全局共用 MaterialApp 参数（加载页 / 配置页 / 主应用三阶段主题一致）
+/// 全局共用 MaterialApp 参数（加载页 / 连接失败页 / 配置页 / 主应用三阶段主题一致）
 ///
-/// 主色鼠尾草绿 #3B6E5A：温润克制，与错误红对立清晰，贴合「家 / 收纳」气质。
-/// 浅色 surface 用暖白 #FAFAF7（fromSeed 派生的 surface 偏冷白），
-/// 深色保持 seed 派生值。
-/// ⚠️ 全库唯一主题工厂：加载页 / 连接失败页 / 配置页 / 主应用四处
-/// MaterialApp 全部走这里，禁止再内联 ThemeData（否则 ThemeExtension
-/// 或后续全局样式只会在部分页面生效）。
-ThemeData _appTheme(Brightness brightness) {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF3B6E5A),
-    brightness: brightness,
-  );
-  return ThemeData(
-    colorScheme: brightness == Brightness.light
-        ? scheme.copyWith(surface: const Color(0xFFFAFAF7))
-        : scheme,
-    scaffoldBackgroundColor:
-        brightness == Brightness.light ? const Color(0xFFFAFAF7) : null,
-    useMaterial3: true,
-  );
-}
+/// ⚠️ 全库唯一主题工厂入口：四处 MaterialApp 全部走这里，禁止再内联 ThemeData
+/// （否则 ThemeExtension / warning token 只会在部分页面生效）。
+/// 具体色板 pin、textTheme、ThemeExtension 注册全部收敛在 AppTheme.build。
+ThemeData _appTheme(Brightness brightness) => AppTheme.build(brightness);
 
 /// 启动连接失败页：不依赖任何 Provider，只负责说清原因并给出下一步。
 class _ConnectionFailedPage extends StatelessWidget {
@@ -430,7 +415,7 @@ class _BootFlowState extends State<_BootFlow> {
       final dark =
           MediaQuery.platformBrightnessOf(context) == Brightness.dark;
       return Material(
-        color: dark ? const Color(0xFF121512) : const Color(0xFFFAFAF7),
+        color: AppTheme.pageBackground(dark ? Brightness.dark : Brightness.light),
         child: const Center(child: CircularProgressIndicator()),
       );
     }
