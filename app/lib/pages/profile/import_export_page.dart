@@ -14,6 +14,7 @@ import '../../providers/tag_provider.dart';
 import '../../providers/attribute_provider.dart';
 import '../../services/import_export_service.dart';
 import '../../services/backup_reminder_service.dart';
+import 'backup_guide_page.dart';
 
 class ImportExportPage extends StatefulWidget {
   const ImportExportPage({super.key});
@@ -36,9 +37,13 @@ class _ImportExportPageState extends State<ImportExportPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _buildBackupHint(context),
+          const SizedBox(height: 16),
           _buildExportSection(context),
           const SizedBox(height: 24),
           _buildImportSection(context),
+          const SizedBox(height: 16),
+          _buildAdvancedZipSection(context),
           if (_isProcessing) ...[
             const SizedBox(height: 24),
             _buildProgressIndicator(),
@@ -48,6 +53,47 @@ class _ImportExportPageState extends State<ImportExportPage> {
             _buildStatusMessage(),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildBackupHint(BuildContext context) {
+    return Card(
+      color: Theme.of(context).colorScheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.info_outline,
+                    color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
+                Text(
+                  '大量图片怎么备份？',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              '照片都存放在服务器上。照片较多时，推荐直接备份服务器数据目录'
+              '（一次打包数据库 + 图片，不受 200MB 限制），而不是用下方的 ZIP 导出。',
+              height: 1.5,
+            ),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => const BackupGuidePage()),
+              ),
+              icon: const Icon(Icons.menu_book),
+              label: const Text('查看服务器备份指引'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -95,13 +141,6 @@ class _ImportExportPageState extends State<ImportExportPage> {
             subtitle: const Text('物品列表，可用 Excel 打开查看'),
             trailing: const Icon(Icons.chevron_right),
             onTap: _isProcessing ? null : () => _handleExport('csv'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.folder_zip),
-            title: const Text('导出为 ZIP（含图片，高级）'),
-            subtitle: const Text('图片较多时可能超时或超 200MB，导出前会提示风险'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _isProcessing ? null : () => _handleExport('zip'),
           ),
         ],
       ),
@@ -152,14 +191,61 @@ class _ImportExportPageState extends State<ImportExportPage> {
             trailing: const Icon(Icons.chevron_right),
             onTap: _isProcessing ? null : () => _handleImport('csv'),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAdvancedZipSection(BuildContext context) {
+    return Card(
+      child: ExpansionTile(
+        leading: const Icon(Icons.folder_zip),
+        title: const Text('高级：含图片 ZIP 备份 / 恢复'),
+        subtitle: const Text('少量图片、换设备迁移用；图片多请用服务器备份'),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '适合少量图片的完整迁移：换手机、换服务器时整体搬迁。'
+                  '照片较多时请改用服务器备份——本方式受 200MB 上限和 20 秒超时限制，'
+                  '图片多容易失败。',
+                  height: 1.5,
+                ),
+                const SizedBox(height: 4),
+                TextButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const BackupGuidePage()),
+                  ),
+                  icon: const Icon(Icons.menu_book, size: 18),
+                  label: const Text('查看服务器备份指引'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
           ListTile(
-            leading: const Icon(Icons.folder_zip),
-            title: const Text('导入 ZIP'),
-            subtitle: const Text('从 ZIP 文件恢复数据及图片'),
-            trailing: const Icon(Icons.chevron_right),
+            leading: const Icon(Icons.upload_file),
+            title: const Text('导出 ZIP（含图片）'),
+            subtitle: const Text('打包数据库 + 原图，导出前会提示风险'),
+            onTap: _isProcessing ? null : () => _handleExport('zip'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.download),
+            title: const Text('导入 ZIP（含图片）'),
+            subtitle: const Text('从 ZIP 恢复数据及图片'),
             onTap: _isProcessing ? null : () => _handleImport('zip'),
           ),
-
         ],
       ),
     );

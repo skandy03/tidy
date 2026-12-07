@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../services/settings_backup_service.dart';
 import '../../services/backup_reminder_service.dart';
+import 'backup_guide_page.dart';
 
 /// 服务器与备份页：
 /// - 显示服务器连接信息，可测试连接 / 退出登录
@@ -216,8 +217,19 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
                         '无需本地备份。多端登录同一账号即可看到相同数据。\n\n'
                         '如需离线备份，可在"我的 → 数据导出/导入"页面导出 JSON'
                         '（推荐，不含图片）；含图片的 ZIP 属于高级选项，'
-                        '图片多时可能超时或超过 200MB 导入上限。CSV 仅含物品表格。',
+                        '图片多时可能超时或超过 200MB 导入上限。CSV 仅含物品表格。\n\n'
+                        '照片较多时推荐直接备份服务器数据目录，详见下方指引。',
                         style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const BackupGuidePage()),
+                        ),
+                        icon: const Icon(Icons.menu_book),
+                        label: const Text('查看服务器备份指引'),
                       ),
                     ],
                   ),
