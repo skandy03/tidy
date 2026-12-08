@@ -21,6 +21,9 @@ import '../../widgets/photo_preview.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/item_edit_shared.dart';
 import '../../theme/app_text.dart';
+part 'detail_sections/cover.dart';
+part 'detail_sections/quantity_log.dart';
+part 'detail_sections/move_actions.dart';
 
 class ItemDetailPage extends StatefulWidget {
   final models.Item item;
@@ -38,7 +41,7 @@ class ItemDetailPage extends StatefulWidget {
   State<ItemDetailPage> createState() => _ItemDetailPageState();
 }
 
-class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared {
+class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, ItemDetailCover, ItemDetailQuantityLog, ItemDetailMoveActions {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _quantityController = TextEditingController();
@@ -268,13 +271,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared {
     return bits.isEmpty ? null : bits.join(' · ');
   }
 
-  static const _quantitySourceLabels = {
-    'manual': '手动',
-    'barcode': '扫码',
-    'ai': 'AI',
-    'import': '导入',
-  };
-
   /// 保修状态卡：仅当物品是保修类型（customAttributes == 'warranty'）且有到期日时显示。
   Widget? _buildWarrantyCard() {
     final item = widget.item;
@@ -331,99 +327,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared {
     );
   }
 
-  Widget _buildQuantityLogSection() {
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
-        ),
-      ),
-      elevation: 0,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('数量流水', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(
-              '记录每次数量增减，便于回顾消耗速度',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-            ),
-            const SizedBox(height: 12),
-            FutureBuilder<List<models.QuantityLog>>(
-              future: _quantityLogsFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                  );
-                }
-                final logs = snapshot.data ?? const <models.QuantityLog>[];
-                if (logs.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      '暂无数量变动记录，在列表或详情里加减数量后会出现在这里',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                  );
-                }
-                return Column(
-                  children: [
-                    for (final log in logs.take(10))
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          children: [
-                            Text(
-                              '${log.delta > 0 ? '+' : ''}${log.delta}',
-                              style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600, color: log.delta > 0
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Theme.of(context).colorScheme.error),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                '${_formatLogTime(log.createdAt)} · 余 ${log.after} · '
-                                '${_quantitySourceLabels[log.source] ?? log.source}',
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                    ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _formatLogTime(DateTime time) {
-    final local = time.toLocal();
-    final now = DateTime.now();
-    if (local.year == now.year &&
-        local.month == now.month &&
-        local.day == now.day) {
-      return '今天 ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-    }
-    return '${local.month}/${local.day} ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-  }
-
   Widget _buildBasicInfoSection() {
     return Card(
       shape: RoundedRectangleBorder(
@@ -462,163 +365,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared {
         ),
       ),
     );
-  }
-
-  Widget _buildCoverSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('封面'),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            InkWell(
-              onTap: _imagePath != null ? () => _showImagePreview() : null,
-              child: Container(
-                width: 100,
-                height: 100,
-                decoration: BoxDecoration(
-                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: _localPickedFile != null
-                    ? ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.file(_localPickedFile!, fit: BoxFit.cover),
-                      )
-                    : _imagePath != null
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: RemoteImage(
-                              imageFile: _imagePath,
-                              tier: ImageTier.medium,
-                              width: 100,
-                              height: 100,
-                            ),
-                          )
-                        : IconButton(
-                        icon: Icon(Icons.add_a_photo, size: 40, color: Theme.of(context).colorScheme.outline),
-                        onPressed: () => _showImagePicker(),
-                      ),
-              ),
-            ),
-            const SizedBox(width: 16),
-            if (_imagePath != null)
-              Column(
-                children: [
-                  TextButton(
-                    onPressed: () => _showImagePicker(),
-                    child: const Text('更换封面'),
-                  ),
-                  TextButton(
-                    onPressed: () => _removeImage(),
-                    child: const Text('删除封面'),
-                  ),
-                ],
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Future<void> _showImagePicker() async {
-    final picker = ImagePicker();
-    final source = await showDialog<ImageSource>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('选择图片来源'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, ImageSource.camera),
-            child: const Text('相机'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, ImageSource.gallery),
-            child: const Text('相册'),
-          ),
-        ],
-      ),
-    );
-
-    if (source != null) {
-      final pickedFile = await picker.pickImage(source: source);
-      if (pickedFile != null) {
-        final appDir = await getApplicationDocumentsDirectory();
-        final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
-        final targetPath = '${appDir.path}/$fileName';
-        
-        await _compressAndSaveImage(pickedFile.path, targetPath);
-
-        // 拍照来源：压缩完成后删除相机缓存临时文件（相册图片不动）
-        if (source == ImageSource.camera) {
-          try {
-            final f = File(pickedFile.path);
-            if (await f.exists()) await f.delete();
-          } catch (_) {}
-        }
-
-        // 先本地预览，再上传服务器
-        setState(() {
-          _localPickedFile = File(targetPath);
-        });
-        try {
-          final imagesApi = ImagesApi(ApiClient.instance);
-          final serverFile = await imagesApi.uploadImage(File(targetPath));
-          if (mounted) {
-            setState(() {
-              _imagePath = serverFile;
-            });
-          }
-          // 拍照来源：上传成功后删除本地压缩副本，预览回退服务器图
-          if (source == ImageSource.camera) {
-            try {
-              if (mounted) setState(() => _localPickedFile = null);
-              final f = File(targetPath);
-              if (await f.exists()) await f.delete();
-            } catch (_) {}
-          }
-        } catch (e) {
-          debugPrint('图片上传失败: $e');
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('图片上传失败，请检查服务器连接')),
-            );
-          }
-        }
-      }
-    }
-  }
-
-  Future<void> _compressAndSaveImage(String sourcePath, String targetPath) async {
-    try {
-      final result = await FlutterImageCompress.compressAndGetFile(
-        sourcePath,
-        targetPath,
-        quality: 70,
-        minWidth: 1200,
-        minHeight: 1200,
-        format: CompressFormat.jpeg,
-      );
-      
-      if (result == null) {
-        await File(sourcePath).copy(targetPath);
-      }
-    } catch (e) {
-      await File(sourcePath).copy(targetPath);
-    }
-  }
-
-  void _removeImage() {
-    setState(() {
-      _imagePath = null;
-      _localPickedFile = null;
-    });
-  }
-
-  void _showImagePreview() {
-    if (_imagePath == null || _imagePath!.isEmpty) return;
-    showPhotoPreview(context, _imagePath!);
   }
 
   Widget _buildNameField() {
@@ -1315,86 +1061,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared {
     return current?.type == 'recycle';
   }
 
-  Widget _buildRestoreToOriginalButton() {
-    return SizedBox(
-      width: double.infinity,
-      child: FilledButton.icon(
-        onPressed: () => _restoreToOriginal(context),
-        icon: const Icon(Icons.restore),
-        label: const Text('恢复到原位置'),
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          padding: const EdgeInsets.symmetric(vertical: 16),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _restoreToOriginal(BuildContext context) async {
-    final spaceProvider = context.read<SpaceProvider>();
-    final itemProvider = context.read<ItemProvider>();
-    final original = spaceProvider.getSpaceById(widget.item.originalSpaceId);
-    if (original == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('原位置已被删除，请手动选择位置')),
-      );
-      return;
-    }
-    try {
-      await itemProvider.moveItem(widget.item, original.id);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已恢复到「${original.name}」')),
-        );
-        setState(() {
-          _selectedSpaceId = original.id;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('恢复失败，请手动选择位置')),
-        );
-      }
-    }
-  }
-
-  Widget _buildMoveButton() {
-    return SizedBox(
-      width: double.infinity,
-      child: OutlinedButton.icon(
-        onPressed: () => _moveToSpace(context),
-        icon: const Icon(Icons.drive_file_move),
-        label: const Text('移动到其他空间'),
-        style: OutlinedButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          padding: const EdgeInsets.symmetric(vertical: 16),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMoveToOtherHouseButton() {
-    return SizedBox(
-      width: double.infinity,
-      child: OutlinedButton.icon(
-        onPressed: () => _moveToOtherHouse(context),
-        icon: const Icon(Icons.home_outlined),
-        label: const Text('移动到其他家庭'),
-        style: OutlinedButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          padding: const EdgeInsets.symmetric(vertical: 16),
-        ),
-      ),
-    );
-  }
-
   Widget _buildSubmitButton() {
     String buttonText = '保存修改';
     if (widget.isCopy) {
@@ -1420,127 +1086,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared {
         ),
       ),
     );
-  }
-
-  Future<void> _moveToSpace(BuildContext context) async {
-    final spaceProvider = context.read<SpaceProvider>();
-    final itemProvider = context.read<ItemProvider>();
-
-    final result = await SpaceTargetSelector.show(
-      context: context,
-      spaceProvider: spaceProvider,
-      houseId: widget.item.houseId,
-      title: '选择目标空间',
-      excludedSpaceId: widget.item.spaceId,
-    );
-
-    if (result != null) {
-      await itemProvider.moveItem(widget.item, result);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('物品已移动')),
-        );
-        setState(() {
-          _selectedSpaceId = result;
-        });
-      }
-    }
-  }
-
-  Future<void> _moveToOtherHouse(BuildContext context) async {
-    final houseProvider = context.read<HouseProvider>();
-    final spaceProvider = context.read<SpaceProvider>();
-    final itemProvider = context.read<ItemProvider>();
-
-    // 获取除当前家庭外的其他家庭
-    final otherHouses = houseProvider.houses
-        .where((h) => h.id != widget.item.houseId)
-        .toList();
-
-    if (otherHouses.isEmpty) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('没有其他家庭可移动')),
-        );
-      }
-      return;
-    }
-
-    if (!mounted) return;
-
-    // 第一步：选择目标家庭
-    final selectedHouse = await showModalBottomSheet<models.House>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.6,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Row(
-                children: [
-                  Text('选择目标家庭', style: AppText.titleLarge(context)),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: otherHouses.length,
-                itemBuilder: (context, index) {
-                  final house = otherHouses[index];
-                  return ListTile(
-                    leading: const Icon(Icons.home_outlined),
-                    title: Text(house.name),
-                    onTap: () => Navigator.pop(context, house),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (selectedHouse == null || !mounted) return;
-
-    // 第二步：选择目标空间
-    final selectedSpaceId = await SpaceTargetSelector.show(
-      context: context,
-      spaceProvider: spaceProvider,
-      houseId: selectedHouse.id,
-      title: '选择 ${selectedHouse.name} 中的空间',
-    );
-
-    if (selectedSpaceId != null) {
-      await itemProvider.moveItem(
-        widget.item,
-        selectedSpaceId,
-        targetHouseId: selectedHouse.id,
-      );
-
-      // 切换到目标家庭并加载物品和空间数据
-      houseProvider.switchHouse(selectedHouse);
-      await itemProvider.loadItems(selectedHouse.id);
-      await spaceProvider.loadSpaces(selectedHouse.id);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('物品已移动到 ${selectedHouse.name}')),
-        );
-        Navigator.pop(context);
-      }
-    }
   }
 
   Future<void> _saveChanges() async {

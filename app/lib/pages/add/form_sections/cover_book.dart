@@ -1,0 +1,490 @@
+// G4 表单页专属区块拆分：封面图片链路 + 图书查询链路。
+// part of item_form_page.dart（同一 library，私有成员直接可见）；
+// 方法体逐行搬移，逻辑零变化。
+part of '../item_form_page.dart';
+
+/// 封面图片与图书查询：仅表单页使用的区块。
+mixin ItemFormCoverBook on State<ItemFormPage> {
+  // ==== 宿主 State 私有成员（同库字段直接满足以下抽象声明）====
+  String? get _imagePath;
+  set _imagePath(String? v);
+  File? get _localPickedFile;
+  set _localPickedFile(File? v);
+  bool get _isRetryingBook;
+  set _isRetryingBook(bool v);
+  bool get _showBookNotFoundHint;
+  set _showBookNotFoundHint(bool v);
+  String? get _selectedCategoryId;
+  set _selectedCategoryId(String? v);
+  String? get _selectedSubcategoryId;
+  set _selectedSubcategoryId(String? v);
+  TextEditingController get _nameController;
+  TextEditingController get _noteController;
+  Map<String, String> get _customAttributes;
+
+  Widget _buildCoverSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('封面'),
+        const SizedBox(height: 8),
+        Container(
+          width: 100,
+          height: 100,
+          decoration: BoxDecoration(
+            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: _localPickedFile != null
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.file(_localPickedFile!, fit: BoxFit.cover),
+                )
+              : _imagePath != null
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: RemoteImage(
+                        imageFile: _imagePath,
+                        tier: ImageTier.thumb,
+                        width: 100,
+                        height: 100,
+                      ),
+                    )
+                  : IconButton(
+                  icon: Icon(Icons.add_a_photo, size: 40, color: Theme.of(context).colorScheme.outline),
+                  onPressed: () => _showImagePicker(),
+                ),
+        ),
+        if (_imagePath != null || _localPickedFile != null)
+          TextButton(
+            onPressed: () => setState(() {
+              _imagePath = null;
+              _localPickedFile = null;
+            }),
+            child: const Text('移除封面'),
+          ),
+      ],
+    );
+  }
+
+  /// AI 识图 / 扫码流程产出的本地图片：先本地预览，再上传服务器
+  Future<void> _adoptLocalImage(String path, {bool deleteAfterUpload = false}) async {
+    final file = File(path);
+    if (!await file.exists()) return;
+    setState(() => _localPickedFile = file);
+    try {
+      final imagesApi = ImagesApi(ApiClient.instance);
+      final serverFile = await imagesApi.uploadImage(file);
+      if (mounted) {
+        setState(() => _imagePath = serverFile);
+      }
+      // 拍照来源（AI识图/扫码拍照）：上传成功后删除本地副本，预览回退服务器图
+      if (deleteAfterUpload) {
+        try {
+          if (mounted) setState(() => _localPickedFile = null);
+          if (await file.exists()) await file.delete();
+        } catch (_) {}
+      }
+    } catch (e) {
+      debugPrint('图片上传失败: $e');
+      if (mounted) {
+        setState(() => _imagePath = path);
+      }
+    }
+  }
+
+  Future<void> _showImagePicker() async {
+    final picker = ImagePicker();
+    final source = await showDialog<ImageSource>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('选择图片来源'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, ImageSource.camera),
+            child: const Text('相机'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, ImageSource.gallery),
+            child: const Text('相册'),
+          ),
+        ],
+      ),
+    );
+
+    if (source != null) {
+      final pickedFile = await picker.pickImage(source: source);
+      if (pickedFile != null) {
+        final appDir = await getApplicationDocumentsDirectory();
+        final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
+        final targetPath = '${appDir.path}/$fileName';
+
+        await _compressAndSaveImage(pickedFile.path, targetPath);
+
+        // 拍照来源：压缩完成后删除相机缓存临时文件（相册图片不动）
+        if (source == ImageSource.camera) {
+          try {
+            final f = File(pickedFile.path);
+            if (await f.exists()) await f.delete();
+          } catch (_) {}
+        }
+
+        // 先用本地文件预览，再上传服务器
+        setState(() {
+          _localPickedFile = File(targetPath);
+        });
+        try {
+          final imagesApi = ImagesApi(ApiClient.instance);
+          final serverFile = await imagesApi.uploadImage(File(targetPath));
+          if (mounted) {
+            setState(() {
+              _imagePath = serverFile;
+            });
+          }
+          // 拍照来源：上传成功后删除本地压缩副本，预览回退服务器图
+          if (source == ImageSource.camera) {
+            try {
+              if (mounted) setState(() => _localPickedFile = null);
+              final f = File(targetPath);
+              if (await f.exists()) await f.delete();
+            } catch (_) {}
+          }
+        } catch (e) {
+          debugPrint('图片上传失败: $e');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('图片上传失败，请检查服务器连接')),
+            );
+          }
+        }
+      }
+    }
+  }
+
+  Future<void> _compressAndSaveImage(String sourcePath, String targetPath) async {
+    try {
+      final result = await FlutterImageCompress.compressAndGetFile(
+        sourcePath,
+        targetPath,
+        quality: 70,
+        minWidth: 1200,
+        minHeight: 1200,
+        format: CompressFormat.jpeg,
+      );
+      
+      if (result == null) {
+        await File(sourcePath).copy(targetPath);
+      }
+    } catch (e) {
+      await File(sourcePath).copy(targetPath);
+    }
+  }
+
+  Future<void> _downloadAndSetImage(String imageUrl) async {
+    try {
+      // 图书封面来自主服务 /api/books/covers/（JWT 鉴权）；
+      // 仅当 URL 属于主服务时附加 token，绝不把 token 发给第三方图床。
+      final headers = <String, String>{};
+      final base = ApiClient.instance.baseUrl;
+      if (base.isNotEmpty && imageUrl.startsWith(base)) {
+        final token = ApiClient.instance.token;
+        if (token.isNotEmpty) headers['Authorization'] = 'Bearer $token';
+      }
+      final response = await http
+          .get(Uri.parse(imageUrl), headers: headers)
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+        final appDir = await getApplicationDocumentsDirectory();
+        final tempFileName = 'temp_${DateTime.now().millisecondsSinceEpoch}.jpg';
+        final tempPath = '${appDir.path}/$tempFileName';
+        final tempFile = File(tempPath);
+        await tempFile.writeAsBytes(response.bodyBytes);
+
+        final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
+        final targetPath = '${appDir.path}/$fileName';
+        await _compressAndSaveImage(tempPath, targetPath);
+
+        if (await tempFile.exists()) {
+          await tempFile.delete();
+        }
+
+        final targetFile = File(targetPath);
+        final exists = await targetFile.exists();
+        final length = exists ? await targetFile.length() : 0;
+        debugPrint('图片下载压缩: $imageUrl -> $targetPath (exists=$exists, size=$length)');
+        if (mounted && exists && length > 0) {
+          // 先本地预览，再上传服务器
+          setState(() {
+            _localPickedFile = targetFile;
+          });
+          try {
+            final imagesApi = ImagesApi(ApiClient.instance);
+            final serverFile = await imagesApi.uploadImage(targetFile);
+            if (mounted) {
+              setState(() {
+                _imagePath = serverFile;
+              });
+            }
+          } catch (e) {
+            debugPrint('图片上传失败: $e');
+          }
+        }
+      } else {
+        debugPrint('图片下载失败: statusCode=${response.statusCode}, bodyLength=${response.bodyBytes.length}');
+      }
+    } catch (e) {
+      debugPrint('图片下载异常: $e');
+    }
+  }
+
+  void _showBookSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Widget _buildBookNotFoundHint() {
+    return Card(
+      color: AppColors.of(context).warning.withValues(alpha: 0.12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '未查到这本书的信息，已填好 ISBN。可改书名重查，或手动补书名后保存。',
+              style: AppText.bodySmall(context),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                TextButton.icon(
+                  onPressed: _isRetryingBook ? null : _retryBookByTitle,
+                  icon: const Icon(Icons.search),
+                  label: const Text('按书名重查'),
+                ),
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: _aiDescribeBook,
+                  icon: const Icon(Icons.auto_awesome),
+                  label: const Text('AI 描述录入'),
+                ),
+              ],
+            ),
+            if (_isRetryingBook)
+              const LinearProgressIndicator(minHeight: 2),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _aiDescribeBook() async {
+    await Clipboard.setData(ClipboardData(text: _nameController.text));
+    if (!mounted) return;
+    // pushReplacement: AiChatPage pushes a form again on completion.
+    await Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (context) => const AiChatPage()),
+    );
+  }
+
+  Future<void> _retryBookByTitle() async {
+    final initial = _nameController.text;
+    final controller = TextEditingController(text: initial);
+    controller.selection = TextSelection(baseOffset: 0, extentOffset: initial.length);
+    final title = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('按书名重查'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: '书名',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('搜索'),
+          ),
+        ],
+      ),
+    );
+    if (title == null || title.isEmpty) return;
+
+    setState(() => _isRetryingBook = true);
+    try {
+      final api = BooksApi(
+        const BookMainTransport(),
+        sourceConfig: context.read<SettingsProvider>().bookSourceConfig,
+      );
+      final candidates = await api.search(title);
+      if (!mounted) return;
+      if (candidates.isEmpty) {
+        setState(() => _isRetryingBook = false);
+        _showBookSnack('没搜到，表单内容已保留');
+        return;
+      }
+
+      BookLookup? book;
+      if (candidates.length == 1) {
+        book = await api.fetchBySubject(candidates.first.subjectId);
+      } else {
+        book = await _pickBookCandidate(context, candidates, api);
+      }
+      if (!mounted) return;
+      setState(() => _isRetryingBook = false);
+      if (book == null || !book.found) {
+        _showBookSnack('没搜到，表单内容已保留');
+        return;
+      }
+      await _applyBookLookup(book);
+    } on BookSvcUnavailable catch (_) {
+      if (mounted) setState(() => _isRetryingBook = false);
+      _showBookSnack('查书服务未连接');
+    } catch (e) {
+      if (mounted) setState(() => _isRetryingBook = false);
+      _showBookSnack('重查失败：$e');
+    }
+  }
+
+  Future<BookLookup?> _pickBookCandidate(
+    BuildContext context,
+    List<BookCandidate> candidates,
+    BooksApi api,
+  ) async {
+    return showModalBottomSheet<BookLookup>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('选择版本', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: candidates.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (_, index) {
+                  final candidate = candidates[index];
+                  return ListTile(
+                    leading: candidate.coverUrl.isNotEmpty
+                        ? CachedNetworkImage(
+                            imageUrl: candidate.coverUrl,
+                            httpHeaders: const {'Referer': 'https://m.douban.com/'},
+                            width: 36,
+                            height: 50,
+                            fit: BoxFit.cover,
+                            cacheManager: AppImageCacheManager.instance,
+                            placeholder: (_, __) => const Icon(Icons.book),
+                            errorWidget: (_, __, ___) => const Icon(Icons.book),
+                          )
+                        : const Icon(Icons.book),
+                    title: Text(candidate.title),
+                    subtitle: Text(candidate.subtitle),
+                    onTap: () async {
+                      final result = await api.fetchBySubject(candidate.subjectId);
+                      if (ctx.mounted) Navigator.pop(ctx, result);
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _applyBookLookup(BookLookup book) async {
+    if (book.title.isNotEmpty) _nameController.text = book.title;
+
+    final attributeProvider = context.read<AttributeProvider>();
+    // Drop stale book fields from the first scan so a retry cannot duplicate them.
+    final noteParts = _noteController.text
+        .split('\n')
+        .where((line) =>
+            !line.startsWith('描述:') &&
+            !line.startsWith('作者:') &&
+            !line.startsWith('出版社:'))
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
+
+    final categoryId = _selectedCategoryId;
+    if (categoryId != null && categoryId.isNotEmpty) {
+      // Category may have changed from 其他 to 书籍; re-read its attributes.
+      final attributes = await attributeProvider.getAttributesForCategory(categoryId);
+      final attrByName = {for (final attr in attributes) attr.name: attr};
+      final fields = <String, String>{
+        '作者': book.authors.join('、'),
+        '出版社': book.publisher,
+        '描述': _clipText(book.intro, 200),
+      };
+      final matched = <String>{};
+      for (final entry in fields.entries) {
+        if (entry.value.isEmpty) continue;
+        final attr = attrByName[entry.key];
+        if (attr != null) {
+          _customAttributes[attr.id] = entry.value;
+          matched.add(entry.key);
+        }
+      }
+      for (final entry in fields.entries) {
+        if (entry.value.isNotEmpty && !matched.contains(entry.key)) {
+          noteParts.add('${entry.key}: ${entry.value}');
+        }
+      }
+    } else {
+      if (book.authors.isNotEmpty) noteParts.add('作者: ${book.authors.join('、')}');
+      if (book.publisher.isNotEmpty) noteParts.add('出版社: ${book.publisher}');
+      if (book.intro.isNotEmpty) noteParts.add('描述: ${_clipText(book.intro, 200)}');
+    }
+    _noteController.text = noteParts.join('\n');
+
+    if (book.coverUrl != null && book.coverUrl!.isNotEmpty) {
+      await _downloadAndSetImage(book.coverUrl!);
+    }
+    // 重查路径同样应用二级分类提示
+    await _applySubcategoryHint(book.subcategory);
+    if (mounted) setState(() => _showBookNotFoundHint = false);
+  }
+
+  /// 二级分类 match-or-create：已存在同名则选中，不存在则自动创建（与 AI 识别一致）。
+  Future<void> _applySubcategoryHint(String hint) async {
+    if (hint.isEmpty) return;
+    final categoryId = _selectedCategoryId;
+    if (categoryId == null || categoryId.isEmpty) return;
+    final categoryProvider = context.read<CategoryProvider>();
+    final existing = categoryProvider.getSubcategoriesForCategory(categoryId);
+    final matched = existing.firstWhereOrNull((s) => s.name == hint);
+    if (matched != null) {
+      if (mounted) setState(() => _selectedSubcategoryId = matched.id);
+      return;
+    }
+    final currentHouse = context.read<HouseProvider>().currentHouse;
+    if (currentHouse == null) return;
+    await categoryProvider.addSubcategory(categoryId: categoryId, name: hint);
+    final refreshed = categoryProvider.getSubcategoriesForCategory(categoryId);
+    final created = refreshed.firstWhereOrNull((s) => s.name == hint);
+    if (created != null && mounted) {
+      setState(() => _selectedSubcategoryId = created.id);
+    }
+  }
+}
+
+// 原 State 静态工具，随迁为顶层函数（调用方在本文件与 ai_prefill.dart 内）
+String _clipText(String text, int max) =>
+    text.length <= max ? text : text.substring(0, max);
