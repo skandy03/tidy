@@ -561,7 +561,7 @@ class AiProviderProvider extends ChangeNotifier {
     {
       'key': 'openbmb',
       'name': '面壁智能 / OpenBMB',
-      'apiBaseUrl': 'https://api.modelbest.co/v1',
+      'apiBaseUrl': 'https://api.modelbest.cn/v1',
       'rateLimit': '未知',
       'registerUrl': 'https://github.com/OpenBMB',
       'freeQuota': '官方公开免费的 API 密钥',
@@ -571,16 +571,16 @@ class AiProviderProvider extends ChangeNotifier {
     {
       'key': 'agnes',
       'name': 'Agnes AI',
-      'apiBaseUrl': 'https://apihub.agnes-ai.com/v1',
+      'apiBaseUrl': 'https://apihub.agnes-ai.cn/v1',
       'rateLimit': '免费档文本 10 RPM',
-      'registerUrl': 'https://platform.agnes-ai.com',
+      'registerUrl': 'https://platform.agnes-ai.cn',
       'freeQuota': 'Flash 系模型限免（阶段性 0 元）',
     },
     {
       'key': 'sensenova',
       'name': '商汤日日新 / SenseNova',
       'apiBaseUrl': 'https://token.sensenova.cn/v1',
-      'rateLimit': '公测积分池：通用 12万积分/5小时（周 120万）',
+      'rateLimit': '公测积分池：通用 12万积分/5小时（周 120万）；Flash-lite 系列单独积分池，与通用分别计算',
       'registerUrl': 'https://platform.sensenova.cn',
       'freeQuota': '公测期免费（积分制，需注册+实名）',
     },

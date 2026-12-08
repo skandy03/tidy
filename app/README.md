@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/logo.png" alt="归巢 Logo" width="120" height="120">
+  <img src="assets/logo_brand.png" alt="归巢 Logo" width="120" height="120">
 </p>
 
 ---

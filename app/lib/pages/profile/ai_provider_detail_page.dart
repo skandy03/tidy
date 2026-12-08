@@ -640,7 +640,8 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
               child: Text('暂无模型'),
             )
           else
-            ReorderableListView.builder(
+            SlidableAutoCloseBehavior(
+              child: ReorderableListView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: models.length,
@@ -668,6 +669,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                 return _buildModelTile(context, aiProvider, model, index);
               },
             ),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: SizedBox(
@@ -694,7 +696,11 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
     return ClipRRect(
       key: ValueKey(model.id),
       borderRadius: BorderRadius.circular(12),
-      child: Slidable(
+      // 左滑互斥：划开任一条目时自动关闭其他条目（SlidableAutoCloseBehavior
+      // 统一调度）；Init 必须在 key 之内、Slidable 之外，保证 ReorderableListView
+      // 条目根节点仍有 key（否则 release 下灰块复发）
+      child: SlidableAutoCloseBehaviorInit(
+        child: Slidable(
         key: ValueKey('slidable_${model.id}'),
         endActionPane: ActionPane(
           motion: const ScrollMotion(),
@@ -758,6 +764,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
         ),
         ),
       ),
+    ),
     );
   }
 
