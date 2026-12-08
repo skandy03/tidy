@@ -259,7 +259,7 @@ class _HomeTabState extends State<HomeTab> {
           ),
         ],
       ),
-        ),
+        );
         },
       );
   }
@@ -404,7 +404,7 @@ class _HomeTabState extends State<HomeTab> {
         if (_displayMode == 'price')
           _buildPriceStatCards(context, items),
       ],
-        ),
+        );
         },
       );
   }
@@ -638,7 +638,7 @@ class _HomeTabState extends State<HomeTab> {
           onChanged: _applySearchDebounced,
         ),
       ),
-        ),
+        );
         },
       );
   }
@@ -676,7 +676,7 @@ class _HomeTabState extends State<HomeTab> {
           }),
         ],
       ),
-        ),
+        );
         },
       );
   }
@@ -756,7 +756,7 @@ class _HomeTabState extends State<HomeTab> {
           }),
         ],
       ),
-        ),
+        );
         },
       );
   }
