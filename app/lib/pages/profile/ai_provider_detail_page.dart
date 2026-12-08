@@ -689,10 +689,13 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
     // §4.9 规范化：动作按钮与首页物品卡同一套（SlidableActionButton，圆角 12，
     // 编辑 = primaryContainer / 删除 = error + onError），ClipRRect 裁掉色块
     // 溢出卡片圆角的部分。
+    // key 必须在 ReorderableListView 条目的根节点上（v1.6.0 包 ClipRRect 时
+    // 把 key 留在了内层 Slidable，根节点缺 key → release 下列表渲染成灰块）
     return ClipRRect(
+      key: ValueKey(model.id),
       borderRadius: BorderRadius.circular(12),
       child: Slidable(
-        key: ValueKey(model.id),
+        key: ValueKey('slidable_${model.id}'),
         endActionPane: ActionPane(
           motion: const ScrollMotion(),
           // 恒定映射（§4.9）：2 个动作固定 0.4
