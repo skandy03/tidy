@@ -161,7 +161,7 @@ mixin ItemDetailQuantityLog on State<ItemDetailPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('记录失败：$e')),
+          const SnackBar(content: Text('记录失败，请稍后重试')),
         );
       }
     }

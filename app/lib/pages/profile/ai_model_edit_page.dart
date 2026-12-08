@@ -244,7 +244,7 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('获取模型列表失败：$e')),
+          const SnackBar(content: Text('获取模型列表失败，请检查网络后重试')),
         );
       }
     }

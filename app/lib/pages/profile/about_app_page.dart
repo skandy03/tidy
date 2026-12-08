@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_text.dart';
 import '../../utils/app_info.dart';
 
 class AboutAppPage extends StatefulWidget {
@@ -33,18 +35,14 @@ class _AboutAppPageState extends State<AboutAppPage> {
   }
 
   Widget _buildAppInfo(BuildContext context) {
+    // P1-a 后卡片层级由全局 cardTheme 统一表达，本卡不再自带 shape/elevation。
     return Card(
-      // V9：静态信息卡回归全库统一的无阴影层级（色阶表达），不再 elevation 4。
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(16),
               // 品牌底色版 logo（米色 #F3F4EF + 绿图案），与桌面图标/启动页一致；
               // 白底版 logo.png 在白卡片上显得"图标是白色的"
               child: Image.asset(
@@ -59,8 +57,14 @@ class _AboutAppPageState extends State<AboutAppPage> {
               '简物 Tidy',
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            const SizedBox(height: 8),
-            Text('版本 ${AppInfo.version}'),
+            const SizedBox(height: AppSpacing.xs),
+            // P2-3：版本号升为次要信息层级，不再与正文同色同字重混排。
+            Text(
+              '版本 ${AppInfo.version}',
+              style: AppText.bodySmall(context).copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 16),
             Text(
               '万物至简，生活 Tidy。\n\n'

@@ -463,7 +463,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
     } catch (e) {
       if (mounted) {
         messenger.showSnackBar(
-          SnackBar(content: Text('图片处理失败：$e')),
+          const SnackBar(content: Text('图片处理失败，请检查网络后重试')),
         );
       }
       return null;
@@ -610,7 +610,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('识别失败：$e')),
+          const SnackBar(content: Text('识别失败，请检查网络后重试')),
         );
       }
     }
@@ -853,8 +853,8 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
               });
             },
             style: TextButton.styleFrom(
-              // U10：命中区放宽到 ≥44dp，避免紧凑密度下点不中。
-              minimumSize: const Size(64, 44),
+              // U10：命中区 ≥48dp（契约 §5.2），避免紧凑密度下点不中。
+              minimumSize: const Size(64, 48),
               padding: const EdgeInsets.symmetric(horizontal: 8),
             ),
             child: Text(
@@ -1097,7 +1097,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('添加失败：$e'),
+                      const SnackBar(content: Text('添加失败，请稍后重试'),
                       backgroundColor: Theme.of(context).colorScheme.error,
                     ),
                   );

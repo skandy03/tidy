@@ -85,7 +85,7 @@ class _ImageGcPageState extends State<ImageGcPage> {
       if (!mounted) return;
       setState(() => _busy = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('清理失败：${e is ApiException ? e.message : e}')),
+        SnackBar(content: Text(e is ApiException ? '清理失败：${e.message}' : '清理失败，请稍后重试')),
       );
     }
   }

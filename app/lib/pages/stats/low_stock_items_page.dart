@@ -11,6 +11,7 @@ import '../../widgets/space_target_selector.dart';
 import '../../widgets/item_thumbnail.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/error_state_view.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/slidable_action_button.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/batch_feedback.dart';
@@ -233,8 +234,12 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
 
           return FutureBuilder<List<Item>>(
             future: _lowStockFuture,
-            initialData: const [],
             builder: (context, snapshot) {
+              // 加载中显示进度占位，不闪空态（§3.1；initialData 会让
+              // 数据返回前先渲染「暂无库存不足」空态，误导用户）。
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
               if (snapshot.hasError) {
                 return ErrorStateView(
                   message: '未能加载库存数据',
@@ -517,26 +522,15 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
   }
 
   void _showConfirmDialog(BuildContext context, String title, String message, VoidCallback onConfirm) {
-    showDialog(
+    // 统一走 danger_confirm_dialog：动词主按钮 + 取消默认焦点（§2.3）。
+    showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(context);
-              onConfirm();
-            },
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
+      title: title,
+      message: message,
+      confirmLabel: title,
+    ).then((confirmed) {
+      if (confirmed == true) onConfirm();
+    });
   }
 
   /// 过期文案单一出口：45 天后过期应为中性 onSurfaceVariant +「45天后过期」，

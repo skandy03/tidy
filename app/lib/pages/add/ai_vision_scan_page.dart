@@ -385,7 +385,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
     } catch (e) {
       setState(() {
         _isProcessing = false;
-        _statusText = '图片处理失败：$e';
+        _statusText = '图片处理失败，请检查网络后重试';
       });
     }
   }
@@ -564,11 +564,11 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
     } catch (e) {
       setState(() {
         _isProcessing = false;
-        _statusText = '识别失败：$e';
+        _statusText = '识别失败，请检查网络后重试';
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('识别失败：$e')),
+          const SnackBar(content: Text('识别失败，请检查网络后重试')),
         );
       }
     }

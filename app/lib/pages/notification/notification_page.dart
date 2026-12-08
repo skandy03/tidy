@@ -175,14 +175,14 @@ class NotificationPage extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       notification.body,
-                      style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.outline),
+                      style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
                     Text(
                       timeAgo,
-                      style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.outline),
+                      style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -255,7 +255,7 @@ class NotificationPage extends StatelessWidget {
       BuildContext context, NotificationProvider provider) async {
     final confirmed = await showActionConfirmDialog(
       context: context,
-      title: '清除全部通知',
+      title: '全部清除',
       message: '所有消息通知将被清除，此操作无法撤销。',
       confirmLabel: '清除',
       danger: true,

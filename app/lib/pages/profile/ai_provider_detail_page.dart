@@ -535,7 +535,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
           width: 72,
           child: Text(
             label,
-            style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.outline),
+            style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
         ),
         Expanded(

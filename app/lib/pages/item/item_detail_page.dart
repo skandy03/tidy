@@ -284,8 +284,10 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
         .difference(DateTime(today.year, today.month, today.day))
         .inDays;
     final bool expired = days < 0;
-    // U9：与列表文案 ExpiryInfo 逐字一致（「已过保 N 天」，无空格漂移）。
-    final label = expired ? '已过保${-days}天' : '保修剩余 $days 天';
+    // U9：与列表文案 ExpiryInfo 逐字一致（「已过保 N 天 / 今日过保 / N 天后过保」，无空格漂移）。
+    final label = expired
+        ? '已过保${-days}天'
+        : (days == 0 ? '今日过保' : '$days天后过保');
     final color = expired
         ? Theme.of(context).colorScheme.error
         : Theme.of(context).colorScheme.primary;
@@ -606,7 +608,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('添加失败：$e'),
+                      const SnackBar(content: Text('添加失败，请稍后重试'),
                       backgroundColor: Theme.of(context).colorScheme.error,
                     ),
                   );

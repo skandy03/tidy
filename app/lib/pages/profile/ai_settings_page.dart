@@ -97,7 +97,7 @@ class AiSettingsPage extends StatelessWidget {
       children: [
         Text(
           label,
-          style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.outline),
+          style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(

@@ -1128,27 +1128,18 @@ class _HomeTabState extends State<HomeTab> {
     );
   }
 
-  void _showConfirmDialog(BuildContext context, String title, String message, Future<void> Function() onConfirm) {
-    showDialog(
+  void _showConfirmDialog(BuildContext context, String title, String message, Future<void> Function() onConfirm, {bool danger = false}) {
+    // 统一走 danger_confirm_dialog：动词主按钮 + 取消默认焦点（§2.3）。
+    // 标题本身即动词（移至回收站/扔掉物品），直接复用为主按钮文案。
+    showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              await onConfirm();
-            },
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
+      title: title,
+      message: message,
+      confirmLabel: title,
+      danger: danger,
+    ).then((confirmed) {
+      if (confirmed == true) onConfirm();
+    });
   }
 
   void _navigateToRestockPage(BuildContext context, dynamic item) {
@@ -1672,7 +1663,7 @@ class _HomeTabState extends State<HomeTab> {
             if (!mounted) return;
             RetrySnackBar.show(
               context,
-              '切换家庭失败：$e',
+              '切换家庭失败，请稍后重试',
               onRetry: () => itemProvider.loadItems(houseId),
             );
           }

@@ -1469,6 +1469,7 @@ class _SpaceTabState extends State<SpaceTab> {
                   await _refreshData();
                 }
               },
+              danger: true, // 不可逆：主按钮 error 色 + 读屏播报「无法撤销」
             );
           },
           backgroundColor: Theme.of(context).colorScheme.error,
@@ -1484,27 +1485,17 @@ class _SpaceTabState extends State<SpaceTab> {
     );
   }
 
-  void _showConfirmDialog(BuildContext context, String title, String message, Future<void> Function() onConfirm) {
-    showDialog(
+  void _showConfirmDialog(BuildContext context, String title, String message, Future<void> Function() onConfirm, {bool danger = false}) {
+    // 统一走 danger_confirm_dialog：动词主按钮 + 取消默认焦点（§2.3）。
+    showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              await onConfirm();
-            },
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
+      title: title,
+      message: message,
+      confirmLabel: title,
+      danger: danger,
+    ).then((confirmed) {
+      if (confirmed == true) onConfirm();
+    });
   }
 
   Future<void> _incrementQuantity(Item item) async {

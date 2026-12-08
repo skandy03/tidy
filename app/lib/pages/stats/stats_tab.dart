@@ -928,6 +928,8 @@ class _StatsTabState extends State<StatsTab> {
 
   /// V4：饼图扇区标签色随扇区底色亮度自适应——浅色扇区用深字，
   /// 深色扇区用白字；不再一律白字（浅色扇区上对比度仅约 1.5–2.3:1）。
+  /// 阈值 0.18 是黑白字的 WCAG 对比度交叉点（0.5 会把 orange/cyan 等
+  /// 中亮度扇区误判给白字，实测仅 2.2-2.3:1）。
   Color _pieLabelColor(Color sector) =>
-      sector.computeLuminance() > 0.5 ? Colors.black87 : Colors.white;
+      sector.computeLuminance() > 0.18 ? Colors.black87 : Colors.white;
 }

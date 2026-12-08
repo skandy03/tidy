@@ -110,7 +110,7 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('导出失败：$e')),
+          const SnackBar(content: Text('导出失败，请稍后重试')),
         );
       }
     } finally {
@@ -139,7 +139,7 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('导入失败：$e')),
+          const SnackBar(content: Text('导入失败，请稍后重试')),
         );
       }
     } finally {
