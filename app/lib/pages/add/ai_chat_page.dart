@@ -16,6 +16,7 @@ import '../../providers/attribute_provider.dart';
 import '../../models/models.dart' as models;
 import 'ai_vision_scan_page.dart';
 import 'item_form_page.dart';
+import '../../widgets/duplicate_check.dart';
 import 'entry_mode.dart';
 import '../../theme/app_text.dart';
 
@@ -1022,6 +1023,26 @@ class _AiChatPageState extends State<AiChatPage> {
       expireDateSource = 'warranty';
     } else if (expireDate != null) {
       expireDateSource = 'expire';
+    }
+
+    // v1.7.7 同空间同名/同条码查重：命中弹非阻断确认框
+    final dupDecision = await guardDuplicateAdd(
+      context,
+      houseId: currentHouse.id,
+      spaceId: spaceId,
+      name: result.name.isNotEmpty ? result.name : '未知物品',
+    );
+    if (!mounted) return;
+    if (dupDecision == DuplicateDecision.viewExisting) {
+      setState(() {
+        _extractedResult = null;
+        _messages.add(_ChatMessage(
+          text: '已跳转到已有的同名物品。如需累计数量，可在物品详情页使用「+1」。',
+          isUser: false,
+        ));
+      });
+      _scrollToBottom();
+      return;
     }
 
     // 保存物品

@@ -43,6 +43,22 @@ def _row_dict(obj) -> dict:
     }
 
 
+def _coerce_dates(model, row: dict) -> dict:
+    """客户端生成的 manifest（CSV 导入转换）日期是 ISO 字符串；
+    SQLite DateTime 列只认 datetime 对象，这里统一解析。
+    解析失败保留原值，让数据库报错走整体回滚。"""
+    from sqlalchemy import DateTime
+
+    out = dict(row)
+    for c in model.__table__.columns:
+        if isinstance(c.type, DateTime) and isinstance(out.get(c.name), str):
+            try:
+                out[c.name] = datetime.fromisoformat(out[c.name])
+            except ValueError:
+                pass
+    return out
+
+
 @router.get("/export")
 def export_data(
     include_images: bool = Query(False, description="true=打 zip 连三档图片一起导出"),
@@ -117,6 +133,7 @@ def _apply_import(
             # 清掉不属于表结构的键
             cols = {c.name for c in model.__table__.columns}
             payload = {k: v for k, v in row.items() if k in cols}
+            payload = _coerce_dates(model, payload)
             db.add(model(**payload))
             created[name] += 1
 

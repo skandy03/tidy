@@ -167,7 +167,7 @@ class _ImportExportPageState extends State<ImportExportPage> {
                           style: Theme.of(context).textTheme.titleMedium),
                       const SizedBox(height: 4),
                       Text(
-                        '从文件恢复数据到当前家庭',
+                        'JSON/ZIP 为全量恢复（含所有家庭）；CSV 在当前家庭下新增物品',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
@@ -180,14 +180,14 @@ class _ImportExportPageState extends State<ImportExportPage> {
           ListTile(
             leading: const Icon(Icons.code),
             title: const Text('导入 JSON'),
-            subtitle: const Text('从 JSON 文件恢复完整数据'),
+            subtitle: const Text('全量恢复：按文件内容重建所有家庭/空间/物品，已存在的按 id 复用'),
             trailing: const Icon(Icons.chevron_right),
             onTap: _isProcessing ? null : () => _handleImport('json'),
           ),
           ListTile(
             leading: const Icon(Icons.table_chart),
             title: const Text('导入 CSV'),
-            subtitle: const Text('从 CSV 文件导入添加物品'),
+            subtitle: const Text('在当前家庭下新增物品（单事务，失败自动回滚不留半截数据）'),
             trailing: const Icon(Icons.chevron_right),
             onTap: _isProcessing ? null : () => _handleImport('csv'),
           ),
@@ -471,10 +471,18 @@ class _ImportExportPageState extends State<ImportExportPage> {
       _statusMessage = '';
     });
 
-    final confirmMessage = '将 ${format.toUpperCase()} 文件导入到「${house.name}」？\n\n'
-        '新增 ${preview.createdItems} 件 · 复用 ${preview.reusedItems} 件 · '
-        '跳过 ${preview.skippedItems} 件 · 图片 ${preview.images} 张\n\n'
-        '${format == 'csv' ? 'CSV 按行新增，不做去重。' : '预检不修改数据，以实际导入结果为准。'}';
+    final confirmMessage = format == 'csv'
+        ? '将 CSV 文件导入到「${house.name}」？\n\n'
+            '新增 ${preview.createdItems} 件 · 复用 ${preview.reusedItems} 件 · '
+            '跳过 ${preview.skippedItems} 件\n\n'
+            'CSV 按行新增，不做去重；位置/分类/属性不存在时自动创建。'
+            '整个导入为单事务，失败自动回滚，不会留下半截数据。'
+        : '导入 ${format.toUpperCase()} 文件？\n\n'
+            '新增 ${preview.createdItems} 件 · 复用 ${preview.reusedItems} 件 · '
+            '跳过 ${preview.skippedItems} 件 · 图片 ${preview.images} 张\n\n'
+            '注意：JSON/ZIP 是全量恢复——按文件内容重建所有家庭/空间/物品，'
+            '与当前所选家庭无关；已存在的记录按 id 复用，不会重复创建。'
+            '预检不修改数据，以实际导入结果为准。';
     final confirmed = await _showConfirmDialog('确认导入', confirmMessage);
     if (confirmed != true) return;
 

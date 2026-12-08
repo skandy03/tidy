@@ -287,7 +287,9 @@ class ImportExportService {
     );
   }
 
-  /// CSV 导入：逐行通过 REST API 创建（物品 + 扩展属性）。
+  /// CSV 导入（v1.7.7 服务端化）：客户端解析 CSV → 组装 manifest JSON →
+  /// 一次性提交 /api/import。服务端单事务，失败整体回滚，不会留下半截数据；
+  /// 服务端按 id 幂等（已存在则复用），重复导入不会翻倍。
   Future<ImportResult> _importCsvViaApi(String filePath, String houseId) async {
     final file = File(filePath);
     if (!await file.exists()) throw Exception('文件不存在');
@@ -329,6 +331,7 @@ class ImportExportService {
     // 全局共享分类 / 属性
     final categories = await _metaApi.listCategories();
     final categoryNameMap = {for (var c in categories) c.name: c};
+    final newCategoryIds = <String, String>{};
 
     final existingSubcategories = await _metaApi.listSubcategories();
     final subcategoryNameMap = <String, Map<String, Subcategory>>{};
@@ -336,6 +339,7 @@ class ImportExportService {
       subcategoryNameMap.putIfAbsent(sc.categoryId, () => {});
       subcategoryNameMap[sc.categoryId]![sc.name] = sc;
     }
+    final newSubcategoryIds = <String, String>{};
 
     final existingAttributes = await _metaApi.listAttributes();
     final attrNameToId = {for (var a in existingAttributes) a.name: a.id};
@@ -353,13 +357,28 @@ class ImportExportService {
       }
     }
 
+    // ---- manifest 累积器：全部行进同一事务，服务端失败整体回滚 ----
+    final spacesManifest = <Map<String, dynamic>>[];
+    final categoriesManifest = <Map<String, dynamic>>[];
+    final subcategoriesManifest = <Map<String, dynamic>>[];
+    final attributesManifest = <Map<String, dynamic>>[];
+    final itemAttributesManifest = <Map<String, dynamic>>[];
+    final categoryAttributesManifest = <Map<String, dynamic>>[];
+    final itemsManifest = <Map<String, dynamic>>[];
+
     int itemCount = 0;
+    int skippedCount = 0;
     final now = DateTime.now();
+    final iso = now.toIso8601String();
+    const uuid = Uuid();
 
     for (int i = 1; i < rows.length; i++) {
       final row = rows[i];
       final name = _getCellValue(row, nameIdx).trim();
-      if (name.isEmpty) continue;
+      if (name.isEmpty) {
+        skippedCount++;
+        continue;
+      }
 
       final quantityStr = _getCellValue(row, quantityIdx);
       final quantity = int.tryParse(quantityStr) ?? 1;
@@ -389,46 +408,59 @@ class ImportExportService {
             spaceId = existingSpace.id;
             parentId = existingSpace.id;
           } else {
-            final newSpace = await _spacesApi.create(
-              houseId: houseId,
-              name: partName,
-              parentId: parentId,
-              type: parentId == null ? 'room' : 'container',
-            );
-            spaces.add(newSpace);
-            spaceId = newSpace.id;
-            parentId = newSpace.id;
+            // 只入 manifest，不再逐个调接口——由服务端同一事务创建
+            final newId = uuid.v4();
+            final type = parentId == null ? 'room' : 'container';
+            spacesManifest.add({
+              'id': newId,
+              'house_id': houseId,
+              'name': partName,
+              'type': type,
+              'parent_id': parentId,
+              'created_at': iso,
+              'updated_at': iso,
+            });
+            spaces.add(Space(
+              id: newId, houseId: houseId, name: partName,
+              type: type, parentId: parentId,
+              createdAt: now, updatedAt: now,
+            ));
+            spaceId = newId;
+            parentId = newId;
           }
         }
       }
 
       String? categoryId;
       if (categoryName.isNotEmpty) {
-        final existingCategory = categoryNameMap[categoryName];
-        if (existingCategory != null) {
-          categoryId = existingCategory.id;
-        } else {
-          final created = await _metaApi.createCategory(name: categoryName);
-          categoryId = created.id;
-          categoryNameMap[categoryName] = created;
+        categoryId = categoryNameMap[categoryName]?.id ?? newCategoryIds[categoryName];
+        if (categoryId == null) {
+          categoryId = uuid.v4();
+          newCategoryIds[categoryName] = categoryId;
+          categoriesManifest.add({
+            'id': categoryId,
+            'house_id': houseId,
+            'name': categoryName,
+            'created_at': iso,
+          });
         }
       }
 
       final subcategoryName = _getCellValue(row, subcategoryIdx).trim();
       String? subcategoryId;
       if (subcategoryName.isNotEmpty && categoryId != null) {
-        final catSubcats = subcategoryNameMap[categoryId] ?? {};
-        final existingSubcat = catSubcats[subcategoryName];
-        if (existingSubcat != null) {
-          subcategoryId = existingSubcat.id;
-        } else {
-          final created = await _metaApi.createSubcategory(
-            categoryId: categoryId,
-            name: subcategoryName,
-          );
-          subcategoryId = created.id;
-          subcategoryNameMap.putIfAbsent(categoryId, () => {});
-          subcategoryNameMap[categoryId]![subcategoryName] = created;
+        final subkey = '$categoryId|$subcategoryName';
+        subcategoryId = subcategoryNameMap[categoryId]?[subcategoryName]?.id
+            ?? newSubcategoryIds[subkey];
+        if (subcategoryId == null) {
+          subcategoryId = uuid.v4();
+          newSubcategoryIds[subkey] = subcategoryId;
+          subcategoriesManifest.add({
+            'id': subcategoryId,
+            'category_id': categoryId,
+            'name': subcategoryName,
+            'created_at': iso,
+          });
         }
       }
 
@@ -470,33 +502,31 @@ class ImportExportService {
         expireDateSource = 'expire';
       }
 
-      final id = const Uuid().v4();
-      final newItem = Item(
-        id: id,
-        houseId: houseId,
-        spaceId: spaceId,
-        name: name,
-        quantity: quantity,
-        unit: unit.isEmpty ? '件' : unit,
-        price: price,
-        productionDate: productionDate,
-        shelfLife: shelfLife,
-        expireDate: finalExpireDate,
-        category: categoryName.isNotEmpty ? categoryName : null,
-        categoryId: categoryId,
-        subcategoryId: subcategoryId,
-        tags: tagsStr.isNotEmpty ? tagsStr : null,
-        note: note.isNotEmpty ? note : null,
-        customAttributes: expireDateSource,
-        creatorId: 'user',
-        modifierId: 'user',
-        createdAt: now,
-        updatedAt: now,
-      );
-      await _itemsApi.create(newItem);
+      final id = uuid.v4();
+      itemsManifest.add({
+        'id': id,
+        'house_id': houseId,
+        'space_id': spaceId,
+        'name': name,
+        'quantity': quantity,
+        'unit': unit.isEmpty ? '件' : unit,
+        'price': price,
+        'production_date': productionDate?.toIso8601String(),
+        'shelf_life': shelfLife,
+        'expire_date': finalExpireDate?.toIso8601String(),
+        'category': categoryName.isNotEmpty ? categoryName : null,
+        'category_id': categoryId,
+        'subcategory_id': subcategoryId,
+        'tags': tagsStr.isNotEmpty ? tagsStr : null,
+        'note': note.isNotEmpty ? note : null,
+        'custom_attributes': expireDateSource,
+        'creator_id': 'user',
+        'modifier_id': 'user',
+        'created_at': iso,
+        'updated_at': iso,
+      });
       itemCount++;
 
-      final itemAttrs = <ItemAttribute>[];
       final categoryAttrIds = <String>[];
 
       for (final entry in extendedValues.entries) {
@@ -507,19 +537,22 @@ class ImportExportService {
 
         var attrId = attrNameToId[csvAttrName];
         if (attrId == null) {
-          final created = await _metaApi.createAttribute(
-            name: csvAttrName,
-            type: _inferAttributeType(csvAttrName),
-          );
-          attrId = created.id;
+          attrId = uuid.v4();
           attrNameToId[csvAttrName] = attrId;
+          attributesManifest.add({
+            'id': attrId,
+            'house_id': houseId,
+            'name': csvAttrName,
+            'type': _inferAttributeType(csvAttrName),
+            'created_at': iso,
+          });
         }
 
-        itemAttrs.add(ItemAttribute(
-          itemId: id,
-          attributeId: attrId,
-          value: attrValue,
-        ));
+        itemAttributesManifest.add({
+          'item_id': id,
+          'attribute_id': attrId,
+          'value': attrValue,
+        });
 
         if (categoryId != null && !categoryAttrIds.contains(attrId)) {
           categoryAttrIds.add(attrId);
@@ -527,42 +560,65 @@ class ImportExportService {
       }
 
       if (lowStockThreshold != null && lowStockThreshold >= 0) {
-        itemAttrs.add(ItemAttribute(
-          itemId: id,
-          attributeId: '_low_stock_threshold',
-          value: lowStockThreshold.toString(),
-        ));
+        itemAttributesManifest.add({
+          'item_id': id,
+          'attribute_id': '_low_stock_threshold',
+          'value': lowStockThreshold.toString(),
+        });
       }
 
-      if (itemAttrs.isNotEmpty) {
-        await _itemsApi.replaceAttributes(id, itemAttrs);
-      }
-
-      // 把新属性绑定到分类（整体替换，先查后并）
-      if (categoryId != null && categoryAttrIds.isNotEmpty) {
-        final bound = await _metaApi.listBoundAttributes(categoryId);
-        final ids = bound.map((b) => b.id).toList();
-        var changed = false;
-        for (final attrId in categoryAttrIds) {
-          if (!ids.contains(attrId)) {
-            ids.add(attrId);
-            changed = true;
-          }
-        }
-        if (changed) {
-          await _metaApi.bindAttributes(categoryId, ids);
-        }
+      // 分类-属性绑定：服务端按复合主键幂等，已有绑定自动复用不会重复
+      for (final attrId in categoryAttrIds) {
+        categoryAttributesManifest.add({
+          'category_id': categoryId,
+          'attribute_id': attrId,
+        });
       }
     }
 
-    return ImportResult(
-      success: true,
-      houseId: houseId,
-      houseName: '',
-      itemCount: itemCount,
-      spaceCount: 0,
-      message: '成功导入 $itemCount 个物品',
-    );
+    // ---- 组装 manifest，写临时 JSON，单事务提交 ----
+    final manifest = {
+      'schema_version': 1,
+      'exported_at': iso,
+      'tables': {
+        'spaces': spacesManifest,
+        'items': itemsManifest,
+        'categories': categoriesManifest,
+        'subcategories': subcategoriesManifest,
+        'attributes': attributesManifest,
+        'item_attributes': itemAttributesManifest,
+        'category_attributes': categoryAttributesManifest,
+      },
+    };
+
+    final dir = await getTemporaryDirectory();
+    final tmp = File(p.join(dir.path, 'csv_import_${uuid.v4()}.json'));
+    await tmp.writeAsString(jsonEncode(manifest));
+
+    try {
+      final report = await _exportApi.importFile(tmp, dryRun: false);
+      final created = (report['created'] as Map?)?.cast<String, dynamic>() ?? {};
+      final itemCount2 = (created['items'] as num?)?.toInt() ?? itemCount;
+      final spaceCount = (created['spaces'] as num?)?.toInt() ?? 0;
+
+      return ImportResult(
+        success: true,
+        houseId: houseId,
+        houseName: '',
+        itemCount: itemCount2,
+        spaceCount: spaceCount,
+        message: skippedCount > 0
+            ? '成功导入 $itemCount2 个物品（新增空间 $spaceCount 个，跳过 $skippedCount 行空名称）'
+            : '成功导入 $itemCount2 个物品（新增空间 $spaceCount 个）',
+      );
+    } finally {
+      // 临时 manifest 清理（失败也要清）
+      if (await tmp.exists()) {
+        try {
+          await tmp.delete();
+        } catch (_) {}
+      }
+    }
   }
 
   int _findIndex(List<String> header, String name) {

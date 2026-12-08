@@ -6,6 +6,7 @@ import '../../providers/attribute_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../models/models.dart' as models;
+import '../../widgets/duplicate_check.dart';
 
 class RestockPage extends StatefulWidget {
   final models.Item item;
@@ -245,6 +246,17 @@ class _RestockPageState extends State<RestockPage> {
 
     // 获取目标位置，如果用户没有选择则使用原物品的位置
     final targetSpaceId = _selectedSpaceId ?? widget.item.spaceId;
+
+    // v1.7.7 查重：排除源物品本身——沿用原名补货不弹窗；
+    // 改名后撞了别的同名物品、或空间里已有第三件同名的才提示。
+    final dupDecision = await guardDuplicateAdd(
+      context,
+      houseId: widget.item.houseId,
+      spaceId: targetSpaceId,
+      name: _nameController.text.trim(),
+      excludeItemId: widget.item.id,
+    );
+    if (dupDecision == DuplicateDecision.viewExisting || !mounted) return;
 
     // 创建新物品，保留原物品的大部分信息，只更新过期日期相关字段
     await itemProvider.addItem(

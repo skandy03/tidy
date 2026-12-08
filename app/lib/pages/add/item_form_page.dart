@@ -14,6 +14,7 @@ import '../../api/images_api.dart';
 import '../../api/books_api.dart';
 import '../../api/book_transport.dart';
 import '../../widgets/remote_image.dart';
+import '../../widgets/duplicate_check.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:io';
@@ -1697,6 +1698,17 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
       );
       return;
     }
+
+    // v1.7.7 同空间同名/同条码查重：命中弹非阻断确认框，
+    // 「查看已有」跳详情并中断本次保存，「仍要添加」放行。
+    final dupDecision = await guardDuplicateAdd(
+      context,
+      houseId: currentHouse.id,
+      spaceId: _selectedSpaceId!,
+      name: _nameController.text,
+      barcode: widget.barcodeResult?.barcode,
+    );
+    if (dupDecision == DuplicateDecision.viewExisting || !mounted) return;
 
     // 自动同步新标签到数据库
     if (_selectedTags.isNotEmpty) {
