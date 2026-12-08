@@ -150,8 +150,8 @@ jobs:
               | awk 'NF{last=NR} {line[NR]=$0} END{for(i=1;i<=last;i++) print line[i]}' > "$NOTES"
           fi
           if [ ! -s "$NOTES" ]; then
-            echo "找不到 CHANGELOG.md 中 $TAG 的段落，使用兜底说明" >&2
-            echo "自动发布：build-apk workflow_dispatch" > "$NOTES"
+            echo "CHANGELOG.md 中找不到 $TAG 段落——发版前必须先补更新说明（硬门禁，不再兜底）" >&2
+            exit 1
           fi
           echo "----- release notes -----"
           cat "$NOTES"

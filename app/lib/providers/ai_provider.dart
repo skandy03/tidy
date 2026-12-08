@@ -165,9 +165,11 @@ class AiProviderProvider extends ChangeNotifier {
         if (index >= 0) {
           // 内置 Key 从有变无且用户未自填 Key：同步禁用该 Provider，
           // 避免「开关还开着、实际未配置」，AI 入口才走申请引导而不是直接报错
-          final demote = existing.builtInApiKey.isNotEmpty &&
-              newBuiltInApiKey.isEmpty &&
-              existing.apiKey.isEmpty;
+          final demote = shouldDemoteBuiltInProvider(
+            oldBuiltInApiKey: existing.builtInApiKey,
+            newBuiltInApiKey: newBuiltInApiKey,
+            userApiKey: existing.apiKey,
+          );
           _providers[index] = existing.copyWith(
             apiBaseUrl: newApiBaseUrl,
             builtInApiKey: newBuiltInApiKey,
@@ -770,4 +772,17 @@ class AiProviderProvider extends ChangeNotifier {
       return (false, '连接失败：$e');
     }
   }
+}
+
+/// A3 升级自洽决策（纯函数，可单测）：
+/// 内置 Key 从有变无、且用户没有自填 Key 时，应同步禁用该 Provider，
+/// 避免「开关还开着、实际未配置」；用户已自填 Key 则开关保持不变。
+bool shouldDemoteBuiltInProvider({
+  required String oldBuiltInApiKey,
+  required String newBuiltInApiKey,
+  required String userApiKey,
+}) {
+  return oldBuiltInApiKey.isNotEmpty &&
+      newBuiltInApiKey.isEmpty &&
+      userApiKey.isEmpty;
 }

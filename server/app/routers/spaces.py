@@ -137,13 +137,26 @@ def delete_space(
     if space.type in models.Space.SPECIAL_TYPES:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="特殊空间不可删除")
     doomed = _descendant_ids(db, space_id)
-    # 物品移入回收站
+    # 物品移入回收站；首次进回收站的记住原位置（恢复语义完整）。
+    # SQL 单语句 SET 里 original_space_id=space_id 取的是行旧值，顺序安全；
+    # 已在回收站的物品排除在外，防止原位置被记成回收站自己（对齐 items.delete_item）。
     recycle = (
         db.query(models.Space)
         .filter(models.Space.house_id == space.house_id, models.Space.type == "recycle")
         .first()
     )
     if recycle:
+        db.query(models.Item).filter(
+            models.Item.space_id.in_(doomed), models.Item.space_id != recycle.id
+        ).update(
+            {
+                models.Item.space_id: recycle.id,
+                models.Item.original_space_id: models.Item.space_id,
+                models.Item.original_house_id: models.Item.house_id,
+            },
+            synchronize_session=False,
+        )
+        # 极端情况：待删子树里嵌着回收站自己的物品——只修空间归属，不动原位置记忆
         db.query(models.Item).filter(models.Item.space_id.in_(doomed)).update(
             {models.Item.space_id: recycle.id}, synchronize_session=False
         )

@@ -6,7 +6,7 @@ tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 
 
 ```
 ┌──────────────────────────┐
-│  Flutter App (app/)      │  改造自 NestBack (MIT/AGPL 上游，见 THIRD_PARTY_NOTICES.md)
+│  Flutter App (app/)      │  改造自 NestBack (AGPL-3.0 上游，见 THIRD_PARTY_NOTICES.md)
 │  pages / providers /     │  UI + 状态 + 本地通知 + AI Key（存手机本地）
 │  api/ (REST 封装)        │  图片：image_picker → FlutterImageCompress 压缩后上传
 └───────────┬──────────────┘
@@ -33,7 +33,7 @@ tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 
             │ SQLAlchemy Engine (WAL / busy_timeout=5000 / foreign_keys=ON)
             ▼
 ┌──────────────────────┐   ┌────────────────────────────────┐
-│  SQLite tidy.db      │   │  文件系统（同一 /data 卷）      │
+│  SQLite tidy.db      │   │  文件系统（同一 /app/data 卷）  │
 │  11 张表             │   │  images/<uuid>.webp 原图      │
 └──────────────────────┘   │  medium/<uuid>_m.webp 1080px   │
                            │  thumbs/<uuid>_t.webp 200px    │

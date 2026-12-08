@@ -82,24 +82,46 @@ class ImportExportService {
 
     final itemAttrValues = <String, Map<String, String>>{};
     final lowStockThresholds = <String, String>{};
-    for (final item in items) {
-      try {
-        final itemAttrs = await _itemsApi.listAttributes(item.id);
-        for (final ia in itemAttrs) {
-          if (ia.attributeId == '_low_stock_threshold' &&
-              ia.value != null &&
-              ia.value!.isNotEmpty) {
-            lowStockThresholds[item.id] = ia.value!;
-            continue;
-          }
-          final attrName = attrMap[ia.attributeId]?.name;
-          if (attrName != null && ia.value != null && ia.value!.isNotEmpty) {
-            itemAttrValues.putIfAbsent(item.id, () => {});
-            itemAttrValues[item.id]![attrName] = ia.value!;
-          }
+    // N6：一次批量拉全家庭属性（替代逐物品请求，消除 N+1）；
+    // 批量失败时回退逐物品模式，不让导出直接挂掉。
+    List<ItemAttribute> allAttrs = [];
+    try {
+      allAttrs = await _itemsApi.listAllAttributes(houseId: houseId);
+    } catch (_) {}
+    if (allAttrs.isNotEmpty) {
+      for (final ia in allAttrs) {
+        if (ia.attributeId == '_low_stock_threshold' &&
+            ia.value != null &&
+            ia.value!.isNotEmpty) {
+          lowStockThresholds[ia.itemId] = ia.value!;
+          continue;
         }
-      } catch (_) {
-        // 单个物品属性拉取失败不阻塞导出
+        final attrName = attrMap[ia.attributeId]?.name;
+        if (attrName != null && ia.value != null && ia.value!.isNotEmpty) {
+          itemAttrValues.putIfAbsent(ia.itemId, () => {});
+          itemAttrValues[ia.itemId]![attrName] = ia.value!;
+        }
+      }
+    } else {
+      for (final item in items) {
+        try {
+          final itemAttrs = await _itemsApi.listAttributes(item.id);
+          for (final ia in itemAttrs) {
+            if (ia.attributeId == '_low_stock_threshold' &&
+                ia.value != null &&
+                ia.value!.isNotEmpty) {
+              lowStockThresholds[item.id] = ia.value!;
+              continue;
+            }
+            final attrName = attrMap[ia.attributeId]?.name;
+            if (attrName != null && ia.value != null && ia.value!.isNotEmpty) {
+              itemAttrValues.putIfAbsent(item.id, () => {});
+              itemAttrValues[item.id]![attrName] = ia.value!;
+            }
+          }
+        } catch (_) {
+          // 单个物品属性拉取失败不阻塞导出
+        }
       }
     }
 
