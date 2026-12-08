@@ -325,6 +325,9 @@ class _BootFlowState extends State<_BootFlow> {
   Widget build(BuildContext context) {
     if (_loading) {
       // 阶段一：加载页（独立 MaterialApp，进入下一阶段时整个换掉）
+      // 注意：内容必须抽成独立 widget 放进 MaterialApp 树内——若用外层
+      // context 取 Theme.of(context)，拿到的是 MaterialApp 之上的兜底浅色
+      // 主题，深色模式下会出现"深底配浅色图形+深色文字"看不见的问题。
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         localizationsDelegates: const [
@@ -341,49 +344,7 @@ class _BootFlowState extends State<_BootFlow> {
         darkTheme: _appTheme(Brightness.dark),
         themeMode: ThemeMode.system,
         builder: _clampTextScale,
-        home: Scaffold(
-          body: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // 启动页主视觉（万物至简，生活 Tidy）
-                // H2 图形按深浅模式切换资源；深色用浅绿版，保证首帧对比度 ≥ AA
-                Flexible(
-                  child: Image.asset(
-                    Theme.of(context).brightness == Brightness.dark
-                        ? 'assets/splash_welcome_dark.png'
-                        : 'assets/splash_welcome.png',
-                    fit: BoxFit.contain,
-                    width: 180,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Text('简物 tidy', style: AppText.titleLarge(context)),
-                const SizedBox(height: 8),
-                Text(
-                  '万物至简，生活 Tidy',
-                  style: AppText.bodySmall(context).copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 40),
-                const SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: CircularProgressIndicator(strokeWidth: 2.5),
-                ),
-                if (_stage.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Text(
-                    _stage,
-                    style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  ),
-                ],
-                const SizedBox(height: 60),
-              ],
-            ),
-          ),
-        ),
+        home: _LoadingPage(stage: _stage),
       );
     }
     if (_bootError != null) {
@@ -463,6 +424,60 @@ class _BootFlowState extends State<_BootFlow> {
         themeMode: ThemeMode.system,
         builder: _clampTextScale,
         home: ServerSettingsPage(onConfigured: _bootstrap),
+      ),
+    );
+  }
+}
+
+/// 加载页内容。独立 widget，建在 MaterialApp 树内，Theme/MediaQuery 取值
+/// 才能跟随系统深浅模式（修复深色启动页"黑乎乎看不见"）。
+class _LoadingPage extends StatelessWidget {
+  final String stage;
+  const _LoadingPage({required this.stage});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // 启动页主视觉（万物至简，生活 Tidy）
+            // H2 图形按深浅模式切换资源；深色用浅绿版，保证首帧对比度 ≥ AA
+            Flexible(
+              child: Image.asset(
+                Theme.of(context).brightness == Brightness.dark
+                    ? 'assets/splash_welcome_dark.png'
+                    : 'assets/splash_welcome.png',
+                fit: BoxFit.contain,
+                width: 150,
+              ),
+            ),
+            const SizedBox(height: 24),
+            Text('简物 tidy', style: AppText.titleLarge(context)),
+            const SizedBox(height: 8),
+            Text(
+              '万物至简，生活 Tidy',
+              style: AppText.bodySmall(context).copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 40),
+            const SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            ),
+            if (stage.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(
+                stage,
+                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+            ],
+            const SizedBox(height: 60),
+          ],
+        ),
       ),
     );
   }

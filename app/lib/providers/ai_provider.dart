@@ -150,13 +150,25 @@ class AiProviderProvider extends ChangeNotifier {
 
       final newApiBaseUrl = p['apiBaseUrl'] as String;
       final newBuiltInApiKey = (p['builtInApiKey'] as String?) ?? '';
+      final newRegisterUrl = p['registerUrl'] as String?;
+      final newFreeQuota = p['freeQuota'] as String?;
+      final newRateLimit = p['rateLimit'] as String?;
 
-      if (existing.apiBaseUrl != newApiBaseUrl || existing.builtInApiKey != newBuiltInApiKey) {
+      // 文案字段（registerUrl/freeQuota/rateLimit）一并同步：种子数据修正后
+      // 老设备才能刷到新申请页与额度说明，否则只有新装设备可见。
+      if (existing.apiBaseUrl != newApiBaseUrl ||
+          existing.builtInApiKey != newBuiltInApiKey ||
+          existing.registerUrl != newRegisterUrl ||
+          existing.freeQuota != newFreeQuota ||
+          existing.rateLimit != newRateLimit) {
         final index = _providers.indexWhere((e) => e.id == existing!.id);
         if (index >= 0) {
           _providers[index] = existing.copyWith(
             apiBaseUrl: newApiBaseUrl,
             builtInApiKey: newBuiltInApiKey,
+            registerUrl: newRegisterUrl,
+            freeQuota: newFreeQuota,
+            rateLimit: newRateLimit,
             updatedAt: now,
           );
         }
@@ -563,9 +575,9 @@ class AiProviderProvider extends ChangeNotifier {
       'name': '面壁智能 / OpenBMB',
       'apiBaseUrl': 'https://api.modelbest.cn/v1',
       'rateLimit': '未知',
-      'registerUrl': 'https://github.com/OpenBMB',
-      'freeQuota': '官方公开免费的 API 密钥',
-      'builtInApiKey': 'lis_sk_298cf78155f231c7_DkrDcNLHnK8dJRnfFrJCd4JGDbBLMkHrC3T-wLpvC9zy0BPemsyFuQ',
+      // 内置公开 Key 已死且不可控，下线：需自行注册获取
+      'registerUrl': 'https://platform.modelbest.cn/',
+      'freeQuota': '需注册获取 API Key',
       'isEnabledByDefault': true,
     },
     {

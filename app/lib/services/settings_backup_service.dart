@@ -9,6 +9,8 @@ import '../services/prefs_store.dart';
 /// 不含业务数据（业务数据由服务器管理，走"数据导出/导入"）。
 class SettingsBackupService {
   final PrefsStore _prefs = PrefsStore();
+  // 本次导入建立的「备份旧模型 UUID → 本地实际 id」映射（供 aiDefaults 重映射）
+  Map<String, String> _modelIdMap = const {};
 
   /// 导出所有设置为 JSON 字符串
   Future<String> exportSettings() async {
@@ -154,12 +156,18 @@ class SettingsBackupService {
         }
 
         final merged = List<AiModel>.from(existingModels);
+        // 模型 id 映射：备份中的旧模型 UUID → 导入后本地实际 id。
+        // 匹配到本地同名模型的保留本地 id，新增的沿用备份 id。
+        // aiDefaults 写入前必须经此映射，否则重装/换机后默认模型指向
+        // 不存在的 UUID，AI 表现为"无法生效"。
+        final modelIdMap = <String, String>{};
         for (final mData in modelList) {
           final mMap = Map<String, dynamic>.from(mData as Map);
           final oldProviderId = (mMap['provider_id'] ?? mMap['providerId']) as String;
           final currentProviderId = providerIdMap[oldProviderId] ?? oldProviderId;
           final modelId = (mMap['model_id'] ?? mMap['modelId']) as String;
           final key = '${currentProviderId}_$modelId';
+          final oldModelId = mMap['id'] as String;
 
           final imported = AiModel.fromJson({
             ...mMap,
@@ -175,24 +183,31 @@ class SettingsBackupService {
               createdAt: merged[existingIndex].createdAt,
               updatedAt: now,
             );
+            modelIdMap[oldModelId] = merged[existingIndex].id;
           } else {
             merged.add(imported.copyWith(createdAt: now, updatedAt: now));
+            modelIdMap[oldModelId] = imported.id;
           }
         }
         await _prefs.saveAiModels(merged);
+        _modelIdMap = modelIdMap;
       }
 
-      // 导入 AI 默认模型设置
+      // 导入 AI 默认模型设置（id 经映射；映射不到本地模型则不动本地默认值）
       if (data.containsKey('aiDefaults')) {
         final aiDefaults = data['aiDefaults'] as Map<String, dynamic>;
         final prefs = await SharedPreferences.getInstance();
+        final models = await _prefs.loadAiModels();
+        final modelIds = models.map((m) => m.id).toSet();
         final chatModelId = aiDefaults['defaultChatModelId'] as String? ?? '';
         final visionModelId = aiDefaults['defaultVisionModelId'] as String? ?? '';
-        if (chatModelId.isNotEmpty) {
-          await prefs.setString('default_chat_model_id', chatModelId);
+        final chatMapped = _modelIdMap[chatModelId] ?? chatModelId;
+        final visionMapped = _modelIdMap[visionModelId] ?? visionModelId;
+        if (chatMapped.isNotEmpty && modelIds.contains(chatMapped)) {
+          await prefs.setString('default_chat_model_id', chatMapped);
         }
-        if (visionModelId.isNotEmpty) {
-          await prefs.setString('default_vision_model_id', visionModelId);
+        if (visionMapped.isNotEmpty && modelIds.contains(visionMapped)) {
+          await prefs.setString('default_vision_model_id', visionMapped);
         }
       }
 
