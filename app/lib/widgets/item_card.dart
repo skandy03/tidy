@@ -195,39 +195,41 @@ Widget itemListCard({
       groupTag: 'tidy_item_cards',
       startActionPane: startActionPane,
       endActionPane: endActionPane,
-      child: ListTile(
-        leading: itemCardImage(context, item),
-        title: Text(item.name),
-        subtitle: Row(
-          children: [
-            Flexible(
-              child: Text(
-                subtitle,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.bodySmall(context),
+      child: SlideSquish(
+        child: ListTile(
+          leading: itemCardImage(context, item),
+          title: Text(item.name),
+          subtitle: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  subtitle,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.bodySmall(context),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              '×${item.quantity}',
-              style: AppText.bodySmall(context).copyWith(
-                  color: Theme.of(context).colorScheme.secondary,
-                  fontWeight: FontWeight.w500),
-            ),
-          ],
+              const SizedBox(width: 8),
+              Text(
+                '×${item.quantity}',
+                style: AppText.bodySmall(context).copyWith(
+                    color: Theme.of(context).colorScheme.secondary,
+                    fontWeight: FontWeight.w500),
+              ),
+            ],
+          ),
+          trailing: itemPropertyValue(context, item),
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => ItemDetailPage(item: item),
+              ),
+            );
+            // 返回后刷新数据
+            await onDetailClosed();
+          },
+          onLongPress: onLongPress,
         ),
-        trailing: itemPropertyValue(context, item),
-        onTap: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => ItemDetailPage(item: item),
-            ),
-          );
-          // 返回后刷新数据
-          await onDetailClosed();
-        },
-        onLongPress: onLongPress,
       ),
     ),
   );
@@ -275,7 +277,8 @@ Widget _priceListCard({
           groupTag: 'tidy_item_cards',
           startActionPane: startActionPane,
           endActionPane: endActionPane,
-          child: InkWell(
+          child: SlideSquish(
+            child: InkWell(
             onTap: () async {
               await Navigator.push(
                 context,
@@ -331,6 +334,7 @@ Widget _priceListCard({
                 ],
               ),
             ),
+          ),
           ),
         ),
       );
@@ -542,6 +546,50 @@ Widget _gridItemCardBody({
     groupTag: 'tidy_item_cards',
     startActionPane: startActionPane,
     endActionPane: endActionPane,
-    child: card,
+    child: SlideSquish(child: card),
   );
+}
+
+/// 压缩式滑动（方案 A）：抵消 [Slidable] 对 child 的整体平移，改为按拖拽
+/// 进度在拖出侧收缩 child 宽度——内容原地压缩让位，动作按钮随进度同步
+/// 露出。消除 ScrollMotion 的"文字在动、按钮不动"视差分离，以及内容被
+/// 屏幕边缘裁切的观感。
+///
+/// 原理：Slidable 内部用 SlideTransition 把 child 平移
+/// `animation.value × direction × child宽`（value 上限为 pane extentRatio）；
+/// 本组件以等量反向 Transform.translate 抵消，再对拖出侧加等量 padding
+/// 使 child 宽度收缩。关闭状态（value = 0）直接透传，零开销。
+class SlideSquish extends StatelessWidget {
+  const SlideSquish({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = Slidable.of(context);
+    if (controller == null) return child;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return AnimatedBuilder(
+          animation: controller.animation,
+          child: child,
+          builder: (context, child) {
+            final t = controller.animation.value; // 0..extentRatio
+            if (t <= 0) return child!;
+            final dir = controller.direction.value.toDouble(); // ±1
+            final w = constraints.maxWidth;
+            final shift = t * w; // SlideTransition 的实际平移像素
+            final inset = EdgeInsets.only(
+              left: dir > 0 ? shift : 0,
+              right: dir < 0 ? shift : 0,
+            );
+            return Transform.translate(
+              offset: Offset(-t * dir * w, 0),
+              child: Padding(padding: inset, child: child),
+            );
+          },
+        );
+      },
+    );
+  }
 }
