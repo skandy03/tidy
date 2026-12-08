@@ -1037,7 +1037,7 @@ class _AiChatPageState extends State<AiChatPage> {
       setState(() {
         _extractedResult = null;
         _messages.add(_ChatMessage(
-          text: '已跳转到已有的同名物品。如需累计数量，可在物品详情页使用「+1」。',
+          text: '已跳转到已有的同名物品。如需累计数量，可在列表左滑该物品点「+1」，或到详情页编辑数量后保存。',
           isUser: false,
         ));
       });

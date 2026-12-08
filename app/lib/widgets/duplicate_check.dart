@@ -100,7 +100,7 @@ Future<DuplicateDecision> guardDuplicateAdd(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: Text(byBarcode ? '该条码已录过' : '可能重复录入'),
-      content: Text('$content$more\n\n若想累计数量，建议去已有物品上使用「+1」。'),
+      content: Text('$content$more\n\n若想累计数量，请在列表左滑该物品点「+1」，或到详情页编辑数量后保存。'),
       actions: [
         TextButton(
           onPressed: () =>

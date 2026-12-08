@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'app_spacing.dart';
 
 /// 全库唯一主题工厂：加载页 / 连接失败页 / 配置页 / 主应用四处 MaterialApp
 /// 共用，保证 ThemeExtension（warning）在整棵树里都能取到。
@@ -102,6 +103,18 @@ class AppTheme {
     return base.copyWith(
       // L0 页面底：light = surfaceContainerLow，dark = surface（§1.3）。
       scaffoldBackgroundColor: isLight ? scheme.surfaceContainerLow : scheme.surface,
+      // L1 卡片层级（P1-a）：浅色页面底是 surfaceContainerLow，Card 默认色恰好
+      // 同色 → 全靠 elevation1 阴影硬撑。统一 cardTheme 让 L1 回归契约：
+      // light 卡片 = surface（#FAFAF7）、dark 卡片 = surfaceContainerLow；
+      // 阴影一律 0，需要额外分界的页面用 side: outlineVariant 画边。
+      cardTheme: CardThemeData(
+        color: isLight ? scheme.surface : scheme.surfaceContainerLow,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
+        ),
+      ),
       textTheme: base.textTheme.merge(textTheme),
       // extensions 是 Set 不是 List；三元表达式不能放进 const 字面量。
       extensions: <ThemeExtension<dynamic>>{
