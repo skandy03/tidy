@@ -604,8 +604,12 @@ class _SpaceTabState extends State<SpaceTab> {
               children: [
                 _buildBreadcrumb(context, breadcrumb, currentHouse.name),
                 Expanded(
-                  child: _buildSpaceList(context, spaceProvider, currentHouse.id,
-                      allItems, settingsProvider.isGridView),
+                  // 左滑互斥：所有空间/物品分支的 Slidable 都在此子树内，
+                  // 统一由 SlidableAutoCloseBehavior 调度，划开一条自动关闭其他
+                  child: SlidableAutoCloseBehavior(
+                    child: _buildSpaceList(context, spaceProvider, currentHouse.id,
+                        allItems, settingsProvider.isGridView),
+                  ),
                 ),
               ],
             ),
@@ -883,6 +887,7 @@ class _SpaceTabState extends State<SpaceTab> {
 
     final cell = Slidable(
       key: ValueKey(space.id),
+      groupTag: 'tidy_space_cards',
       enabled: !_isGridDragging,
       endActionPane: ActionPane(
         motion: const ScrollMotion(),
@@ -1136,6 +1141,7 @@ class _SpaceTabState extends State<SpaceTab> {
 
     return Slidable(
       key: ValueKey(space.id),
+      groupTag: 'tidy_space_cards',
       endActionPane: ActionPane(
         motion: const ScrollMotion(),
         extentRatio: 0.4,

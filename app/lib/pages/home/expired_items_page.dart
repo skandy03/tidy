@@ -343,6 +343,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Slidable(
+        groupTag: 'tidy_expired_items',
         endActionPane: _buildEndSlideActions(context, item, itemProvider, spaceProvider),
         child: ListTile(
           leading: _buildItemImage(context, item),
@@ -503,12 +504,14 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
                       ],
                     ),
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      return _buildItemCard(context, items[index], itemProvider, spaceProvider);
-                    },
+                : SlidableAutoCloseBehavior(
+                    child: ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: items.length,
+                      itemBuilder: (context, index) {
+                        return _buildItemCard(context, items[index], itemProvider, spaceProvider);
+                      },
+                    ),
                   ),
           ),
         );

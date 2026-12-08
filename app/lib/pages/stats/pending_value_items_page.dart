@@ -248,12 +248,14 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
             );
           }
 
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: items.length,
-            itemBuilder: (context, index) {
-              return _buildItemCard(context, items[index], itemProvider, spaceProvider);
-            },
+          return SlidableAutoCloseBehavior(
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: items.length,
+              itemBuilder: (context, index) {
+                return _buildItemCard(context, items[index], itemProvider, spaceProvider);
+              },
+            ),
           );
         },
       ),
@@ -292,6 +294,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Slidable(
+        groupTag: 'tidy_stats_items',
         startActionPane: _buildLeftSlideActions(context, item, itemProvider, spaceProvider, isExpired),
         endActionPane: _buildRightSlideActions(context, item, itemProvider, spaceProvider, isExpired),
         child: ListTile(

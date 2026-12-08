@@ -192,6 +192,7 @@ Widget itemListCard({
   return Card(
     margin: const EdgeInsets.only(bottom: 12),
     child: Slidable(
+      groupTag: 'tidy_item_cards',
       startActionPane: startActionPane,
       endActionPane: endActionPane,
       child: ListTile(
@@ -271,6 +272,7 @@ Widget _priceListCard({
       return Card(
         margin: const EdgeInsets.only(bottom: 12),
         child: Slidable(
+          groupTag: 'tidy_item_cards',
           startActionPane: startActionPane,
           endActionPane: endActionPane,
           child: InkWell(
@@ -537,6 +539,7 @@ Widget _gridItemCardBody({
   if (isSelectionMode) return card;
   return Slidable(
     key: ValueKey(item.id),
+    groupTag: 'tidy_item_cards',
     startActionPane: startActionPane,
     endActionPane: endActionPane,
     child: card,

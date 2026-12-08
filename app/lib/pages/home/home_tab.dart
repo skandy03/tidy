@@ -765,26 +765,30 @@ class _HomeTabState extends State<HomeTab> {
     if (items.isEmpty) return _buildEmptyState(context, itemProvider);
 
     if (context.select<SettingsProvider, bool>((s) => s.isGridView)) {
-      return GridView.builder(
-        padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16, top: 4),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          // 0.78：卡片高度贴近内容，价格下方不再留大片空白（原 0.68 偏矮导致底部空洞）
-          childAspectRatio: 0.78,
+      return SlidableAutoCloseBehavior(
+        child: GridView.builder(
+          padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16, top: 4),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            // 0.78：卡片高度贴近内容，价格下方不再留大片空白（原 0.68 偏矮导致底部空洞）
+            childAspectRatio: 0.78,
+          ),
+          itemCount: items.length,
+          itemBuilder: (context, index) =>
+              _buildGridItemCard(context, items[index], itemProvider, spaceProvider),
         ),
-        itemCount: items.length,
-        itemBuilder: (context, index) =>
-            _buildGridItemCard(context, items[index], itemProvider, spaceProvider),
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16, top: 4),
-      itemCount: items.length,
-      itemBuilder: (context, index) =>
-          _buildItemCard(context, items[index], itemProvider, spaceProvider),
+    return SlidableAutoCloseBehavior(
+      child: ListView.builder(
+        padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16, top: 4),
+        itemCount: items.length,
+        itemBuilder: (context, index) =>
+            _buildItemCard(context, items[index], itemProvider, spaceProvider),
+      ),
     );
         },
       );

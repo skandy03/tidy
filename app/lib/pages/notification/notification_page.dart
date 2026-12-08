@@ -50,14 +50,16 @@ class NotificationPage extends StatelessWidget {
             );
           }
 
-          return RefreshIndicator(
-            onRefresh: () => provider.loadNotifications(),
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemCount: provider.notifications.length,
-              itemBuilder: (context, index) {
-                return _buildNotificationItem(context, provider, provider.notifications[index]);
-              },
+          return SlidableAutoCloseBehavior(
+            child: RefreshIndicator(
+              onRefresh: () => provider.loadNotifications(),
+              child: ListView.builder(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                itemCount: provider.notifications.length,
+                itemBuilder: (context, index) {
+                  return _buildNotificationItem(context, provider, provider.notifications[index]);
+                },
+              ),
             ),
           );
         },
@@ -70,6 +72,7 @@ class NotificationPage extends StatelessWidget {
     final timeAgo = _formatTimeAgo(notification.createdAt);
 
     return Slidable(
+      groupTag: 'tidy_notifications',
       endActionPane: ActionPane(
         motion: const BehindMotion(),
         extentRatio: 0.2,

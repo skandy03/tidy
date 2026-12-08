@@ -239,15 +239,17 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                       ],
                     ),
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: items.length + 1,
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
-                        return _buildSummaryCard(context, items);
-                      }
-                      return _buildItemCard(context, items[index - 1], itemProvider, spaceProvider);
-                    },
+                : SlidableAutoCloseBehavior(
+                    child: ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: items.length + 1,
+                      itemBuilder: (context, index) {
+                        if (index == 0) {
+                          return _buildSummaryCard(context, items);
+                        }
+                        return _buildItemCard(context, items[index - 1], itemProvider, spaceProvider);
+                      },
+                    ),
                   ),
           ),
         );
@@ -370,6 +372,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
 
     return Slidable(
       key: ValueKey(item.id),
+      groupTag: 'tidy_stats_items',
       endActionPane: ActionPane(
         motion: const ScrollMotion(),
         // 恒定映射（§4.9）：1 个动作固定 0.2
