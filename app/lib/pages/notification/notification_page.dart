@@ -8,6 +8,7 @@ import '../../providers/notification_provider.dart';
 import '../../providers/item_provider.dart';
 import '../item/item_detail_page.dart';
 import '../../widgets/danger_confirm_dialog.dart';
+import '../../widgets/slidable_action_button.dart';
 import '../../theme/app_text.dart';
 
 class NotificationPage extends StatelessWidget {

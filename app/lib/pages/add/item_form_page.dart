@@ -225,9 +225,10 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
           duration: const Duration(milliseconds: 300),
           alignment: 0.15,
         );
-        // U10：文本字段滚动后同步转移输入焦点；选择器字段只滚动。
+        // U10：文本字段滚动后同步转移输入焦点（requestKeyboard 未聚焦时会自动请求焦点）；
+        // 选择器字段只滚动。
         final editable = fieldContext.findAncestorStateOfType<EditableTextState>();
-        editable?.requestFocus();
+        editable?.requestKeyboard();
       }
       return;
     }

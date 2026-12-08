@@ -65,7 +65,7 @@ ThemeData _appTheme(Brightness brightness) => AppTheme.build(brightness);
 /// 四处 MaterialApp 都挂同一个 builder，保证全库行为一致。
 Widget _clampTextScale(BuildContext context, Widget? child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(
-        textScaler: MediaQuery.of(context).textScaler.clamp(0.0, 1.3),
+        textScaler: MediaQuery.of(context).textScaler.clamp(maxScaleFactor: 1.3),
       ),
       child: child!,
     );
