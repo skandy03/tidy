@@ -1097,7 +1097,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      const SnackBar(content: Text('添加失败，请稍后重试'),
+                      content: const Text('添加失败，请稍后重试'),
                       backgroundColor: Theme.of(context).colorScheme.error,
                     ),
                   );

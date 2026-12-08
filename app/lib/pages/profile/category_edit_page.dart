@@ -442,7 +442,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
               } catch (e) {
                 messenger.showSnackBar(
                   SnackBar(
-                    content: Text('添加失败：$e'),
+                    content: const Text('添加失败，请稍后重试'),
                     backgroundColor: Theme.of(context).colorScheme.error,
                   ),
                 );
