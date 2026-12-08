@@ -13,7 +13,6 @@ import '../../widgets/photo_preview.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/slidable_action_button.dart';
-import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/batch_feedback.dart';
 import '../../widgets/batch_progress.dart';
 import '../../providers/settings_provider.dart';
