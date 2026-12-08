@@ -337,10 +337,23 @@ class _BootFlowState extends State<_BootFlow> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 // 启动页主视觉（万物至简，生活 Tidy）
+                // H2 图形按深浅模式切换资源；深色用浅绿版，保证首帧对比度 ≥ AA
                 Flexible(
                   child: Image.asset(
-                    'assets/splash_welcome.png',
+                    Theme.of(context).brightness == Brightness.dark
+                        ? 'assets/splash_welcome_dark.png'
+                        : 'assets/splash_welcome.png',
                     fit: BoxFit.contain,
+                    width: 180,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Text('简物 tidy', style: AppText.titleLarge(context)),
+                const SizedBox(height: 8),
+                Text(
+                  '万物至简，生活 Tidy',
+                  style: AppText.bodySmall(context).copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 40),
