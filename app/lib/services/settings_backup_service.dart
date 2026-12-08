@@ -106,10 +106,18 @@ class SettingsBackupService {
             final existing = existingByName[name]!;
             final index = merged.indexWhere((p) => p.id == existing.id);
             if (index >= 0) {
-              // 提供商信息以本地为准，仅更新用户填写的 Key 与启用状态
+              // 提供商信息以本地为准，仅更新用户填写的 Key 与启用状态。
+              // 备份由 toJson() 导出，键为 snake_case（api_key/is_enabled）；
+              // 兼容读取 camelCase，避免历史备份混排。Key 为空时不覆盖本地值。
+              final importedKey =
+                  (pMap['api_key'] ?? pMap['apiKey']) as String?;
+              final importedEnabled =
+                  (pMap['is_enabled'] ?? pMap['isEnabled']) as bool?;
               merged[index] = existing.copyWith(
-                apiKey: pMap['apiKey'] as String? ?? existing.apiKey,
-                isEnabled: pMap['isEnabled'] as bool? ?? existing.isEnabled,
+                apiKey: (importedKey != null && importedKey.isNotEmpty)
+                    ? importedKey
+                    : existing.apiKey,
+                isEnabled: importedEnabled ?? existing.isEnabled,
                 updatedAt: now,
               );
             }

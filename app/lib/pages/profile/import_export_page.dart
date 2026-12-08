@@ -305,13 +305,16 @@ class _ImportExportPageState extends State<ImportExportPage> {
     // 含图片的大包先做风险告知；用户可以直接改用 JSON。
     String targetFormat = format;
     if (format == 'zip') {
-      final choice = await _showZipRiskDialog(house.name);
+      final choice = await _showZipRiskDialog();
       if (choice == null) return;
       if (choice == 'json') targetFormat = 'json';
     } else {
       final confirmed = await _showConfirmDialog(
         '确认导出',
-        '将「${house.name}」的数据导出为 ${format.toUpperCase()} 格式？',
+        format == 'json'
+            // JSON 走 /api/export 全量导出，并非只导当前家庭
+            ? '将导出服务器全部数据（包含所有家庭）为 JSON 格式？'
+            : '将「${house.name}」的物品列表导出为 CSV 格式？（仅当前家庭）',
       );
       if (confirmed != true) return;
     }
@@ -378,14 +381,14 @@ class _ImportExportPageState extends State<ImportExportPage> {
   }
 
   /// 含图 ZIP 的风险告知。返回 null=取消，'json'=改用 JSON，'zip'=仍要导出。
-  Future<String?> _showZipRiskDialog(String houseName) {
+  Future<String?> _showZipRiskDialog() {
     return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('含图片导出提醒'),
         content: SingleChildScrollView(
           child: Text(
-            '将「$houseName」的数据导出为含图 ZIP：\n\n'
+            '将服务器全部数据（包含所有家庭）导出为含图 ZIP：\n\n'
             'ZIP 会把原图、中图、缩略图全部打包，体积约为照片原件的 1.3～1.5 倍。\n\n'
             '• 超过 200MB 的文件无法导入恢复\n'
             '• 下载需在 20 秒内完成，图片多时容易超时失败\n'

@@ -151,7 +151,8 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '输入你的简物服务器地址，例如 http://192.168.1.10:8000',
+                    '输入你的简物服务器地址：IPv4 例如 http://192.168.1.10:8630；'
+                    'IPv6 需用方括号包裹，例如 http://[fd00::1]:8630',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
@@ -160,7 +161,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                     controller: _serverUrlController,
                     decoration: const InputDecoration(
                       labelText: '服务器地址',
-                      hintText: 'http://192.168.1.10:8000',
+                      hintText: 'http://192.168.1.10:8630',
                       border: OutlineInputBorder(),
                       prefixIcon: Icon(Icons.link),
                     ),
