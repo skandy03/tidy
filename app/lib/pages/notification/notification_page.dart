@@ -5,6 +5,9 @@ import 'package:provider/provider.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import '../../models/models.dart';
 import '../../providers/notification_provider.dart';
+import '../../providers/item_provider.dart';
+import '../item/item_detail_page.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 import '../../theme/app_text.dart';
 
 class NotificationPage extends StatelessWidget {
@@ -73,29 +76,19 @@ class NotificationPage extends StatelessWidget {
 
     return Slidable(
       groupTag: 'tidy_notifications',
+      // U4：只保留左滑一个删除入口 + 二次确认，避免两侧同动作误触。
       endActionPane: ActionPane(
         motion: const BehindMotion(),
         extentRatio: 0.2,
         children: [
-          SlidableAction(
-            onPressed: (_) => provider.deleteNotification(notification.id),
+          SlidableActionButton(
+            onPressed: (ctx) => _confirmDelete(ctx, provider, notification),
             backgroundColor: Theme.of(context).colorScheme.error,
             foregroundColor: Theme.of(context).colorScheme.onError,
             icon: Icons.delete_outline,
             label: '删除',
-          ),
-        ],
-      ),
-      startActionPane: ActionPane(
-        motion: const BehindMotion(),
-        extentRatio: 0.2,
-        children: [
-          SlidableAction(
-            onPressed: (_) => provider.deleteNotification(notification.id),
-            backgroundColor: Theme.of(context).colorScheme.error,
-            foregroundColor: Theme.of(context).colorScheme.onError,
-            icon: Icons.delete_outline,
-            label: '删除',
+            semanticsLabel: '删除通知',
+            borderRadius: BorderRadius.circular(12),
           ),
         ],
       ),
@@ -103,6 +96,28 @@ class NotificationPage extends StatelessWidget {
         onTap: () {
           if (isUnread) {
             provider.markAsRead(notification.id);
+          }
+          // U4：关联了物品的通知点击跳详情。
+          if (notification.itemId != null) {
+            final item = context
+                .read<ItemProvider>()
+                .allItems
+                .firstWhere(
+                  (i) => i.id == notification.itemId,
+                  orElse: () => Item(
+                    id: '', houseId: '', spaceId: '', name: '', unit: '',
+                    quantity: 0, creatorId: '', modifierId: '',
+                    createdAt: DateTime.now(), updatedAt: DateTime.now(),
+                  ),
+                );
+            if (item.id.isNotEmpty && context.mounted) {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => ItemDetailPage(item: item),
+                ),
+              );
+            }
           }
         },
         child: Container(
@@ -178,6 +193,24 @@ class NotificationPage extends StatelessWidget {
     );
   }
 
+  /// U4：删除前二次确认。
+  Future<void> _confirmDelete(
+    BuildContext context,
+    NotificationProvider provider,
+    AppNotification notification,
+  ) async {
+    final confirmed = await showActionConfirmDialog(
+      context: context,
+      title: '删除通知',
+      message: '「${notification.title}」将被删除。',
+      confirmLabel: '删除',
+      danger: true,
+    );
+    if (confirmed == true) {
+      await provider.deleteNotification(notification.id);
+    }
+  }
+
   IconData _getTypeIcon(String type) {
     switch (type) {
       case 'expire':
@@ -217,27 +250,17 @@ class NotificationPage extends StatelessWidget {
     return '${dateTime.month}月${dateTime.day}日';
   }
 
-  void _showClearAllDialog(BuildContext context, NotificationProvider provider) {
-    showDialog(
+  Future<void> _showClearAllDialog(
+      BuildContext context, NotificationProvider provider) async {
+    final confirmed = await showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('清除全部通知'),
-        content: const Text('确定要清除所有消息通知吗？此操作不可恢复。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              provider.deleteAllNotifications();
-              Navigator.pop(context);
-            },
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-            child: const Text('清除'),
-          ),
-        ],
-      ),
+      title: '清除全部通知',
+      message: '所有消息通知将被清除，此操作无法撤销。',
+      confirmLabel: '清除',
+      danger: true,
     );
+    if (confirmed == true) {
+      await provider.deleteAllNotifications();
+    }
   }
 }

@@ -7,6 +7,7 @@ import '../api/items_api.dart';
 import '../api/meta_api.dart';
 import '../api/spaces_api.dart';
 import '../models/models.dart';
+import '../domain/expiry_semantics.dart';
 
 class ItemProvider extends ChangeNotifier {
   final ApiClient _api;
@@ -555,26 +556,27 @@ class ItemProvider extends ChangeNotifier {
   }
 
   List<Item> getExpiredItems(String houseId) {
-    final now = DateTime.now();
+    // U6：与文案 ExpiryInfo 同口径（本地日历日），不再用 24h 时间戳。
     return _items
         .where((item) =>
             item.houseId == houseId &&
-            item.expireDate != null &&
-            item.expireDate!.isBefore(now) &&
+            isExpiredByCalendarDay(item) &&
             item.customAttributes != 'warranty')
         .toList();
   }
 
   List<Item> getExpiringItems(String houseId, int days) {
-    final now = DateTime.now();
-    final threshold = now.add(Duration(days: days));
-    return _items
-        .where((item) =>
-            item.houseId == houseId &&
-            item.expireDate != null &&
-            item.expireDate!.isAfter(now) &&
-            item.expireDate!.isBefore(threshold) &&
-            item.customAttributes != 'warranty')
-        .toList();
+    // U6：日历日口径，diff ∈ [0, days]；「今天过期」也算即将过期。
+    final reference = DateTime.now();
+    final today = DateTime(reference.year, reference.month, reference.day);
+    return _items.where((item) {
+      if (item.houseId != houseId) return false;
+      final d = item.expireDate;
+      if (d == null) return false;
+      if (item.customAttributes == 'warranty') return false;
+      final expireDay = DateTime(d.year, d.month, d.day);
+      final diff = expireDay.difference(today).inDays;
+      return diff >= 0 && diff <= days;
+    }).toList();
   }
 }

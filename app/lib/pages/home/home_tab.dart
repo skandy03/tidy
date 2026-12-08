@@ -13,6 +13,7 @@ import '../../providers/settings_provider.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/attribute_provider.dart';
 import '../../models/models.dart';
+import '../../domain/expiry_semantics.dart';
 import '../item/item_detail_page.dart';
 import '../notification/notification_page.dart';
 import '../stats/total_value_items_page.dart';
@@ -28,6 +29,7 @@ import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../utils/app_navigation.dart';
 import '../../widgets/danger_confirm_dialog.dart';
+import '../../widgets/batch_feedback.dart';
 
 class HomeTab extends StatefulWidget {
   const HomeTab({super.key});
@@ -579,9 +581,12 @@ class _HomeTabState extends State<HomeTab> {
                   child: Text(
                     value,
                     maxLines: 1,
+                    // V5：与 _calculateUniformFontSize 的测量字重（bold）一致，
+                    // 不再用默认 w400 渲染导致数值偏细、测量失真。
                     style: AppText.headlineMedium(context).copyWith(
                           color: valueColor,
                           fontSize: fontSize,
+                          fontWeight: FontWeight.bold,
                         ),
                   ),
                 ),
@@ -650,7 +655,7 @@ class _HomeTabState extends State<HomeTab> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         children: [
           Padding(
-            padding: const EdgeInsets.only(right: 10),
+            padding: const EdgeInsets.only(right: 12),
             child: _buildCategoryChip(
               '全部',
               itemProvider.selectedCategory == null,
@@ -660,7 +665,7 @@ class _HomeTabState extends State<HomeTab> {
           ),
           ...categoryProvider.categories.map((category) {
             return Padding(
-              padding: const EdgeInsets.only(right: 10),
+              padding: const EdgeInsets.only(right: 12),
               child: _buildCategoryChip(
                 category.name,
                 itemProvider.selectedCategory == category.name,
@@ -730,7 +735,7 @@ class _HomeTabState extends State<HomeTab> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         children: [
           Padding(
-            padding: const EdgeInsets.only(right: 10),
+            padding: const EdgeInsets.only(right: 12),
             child: _buildCategoryChip(
               '全部',
               itemProvider.selectedTag == null,
@@ -740,7 +745,7 @@ class _HomeTabState extends State<HomeTab> {
           ),
           ...tagProvider.tags.map((tag) {
             return Padding(
-              padding: const EdgeInsets.only(right: 10),
+              padding: const EdgeInsets.only(right: 12),
               child: _buildCategoryChip(
                 tag.name,
                 itemProvider.selectedTag == tag.name,
@@ -927,7 +932,7 @@ class _HomeTabState extends State<HomeTab> {
       ),
     );
     final spacePath = _getSpacePath(space, spaceProvider);
-    final isExpired = i.expireDate != null && i.expireDate!.isBefore(DateTime.now());
+    final isExpired = isExpiredByCalendarDay(i);
     // G2：网格卡主体下沉到 widgets/item_card.dart（home/space 共用）
     return itemGridCard(
       context: context,
@@ -964,7 +969,7 @@ class _HomeTabState extends State<HomeTab> {
       orElse: () => Space(id: '', houseId: i.houseId, name: '未知位置', type: 'room', createdAt: DateTime.now(), updatedAt: DateTime.now()),
     );
     final spacePath = _getSpacePath(space, spaceProvider);
-    final isExpired = i.expireDate != null && i.expireDate!.isBefore(DateTime.now());
+    final isExpired = isExpiredByCalendarDay(i);
     // G2：列表卡三态（选择/常规/价格）下沉到 widgets/item_card.dart
     return itemListCard(
       context: context,
@@ -1057,7 +1062,7 @@ class _HomeTabState extends State<HomeTab> {
             // 危险操作保留固定位置 + 二次确认（§4.9 允许「若保留」路径）
             backgroundColor: colorScheme.error,
             foregroundColor: colorScheme.onError,
-            semanticsLabel: '扔掉，移至垃圾桶，无法撤销',
+            semanticsLabel: '扔掉，移至垃圾桶，可在垃圾桶找回',
             icon: Icons.delete,
             label: '扔掉',
             borderRadius: BorderRadius.circular(12),
@@ -1458,9 +1463,10 @@ class _HomeTabState extends State<HomeTab> {
       _clearSelection();
       _toggleSelectionMode();
       messenger.showSnackBar(
-        SnackBar(content: Text(failed == 0
-            ? '已彻底删除 ${selectedItems.length} 个物品'
-            : '已彻底删除 $ok 个，$failed 个失败')),
+        SnackBar(content: Text(batchResultMessage(
+          actionLabel: '已彻底删除', ok: ok, failed: failed,
+          cancelled: progress.isCancelled,
+        ))),
       );
     } else {
       final recycleSpace = spaceProvider.getRecycleBinSpace(selectedItems.first.houseId);
@@ -1482,9 +1488,10 @@ class _HomeTabState extends State<HomeTab> {
       _clearSelection();
       _toggleSelectionMode();
       messenger.showSnackBar(
-        SnackBar(content: Text(failed == 0
-            ? '已移至回收站 ${selectedItems.length} 个物品'
-            : '已移至回收站 $ok 个，$failed 个失败')),
+        SnackBar(content: Text(batchResultMessage(
+          actionLabel: '已移至回收站', ok: ok, failed: failed,
+          cancelled: progress.isCancelled,
+        ))),
       );
     }
   }
@@ -1549,7 +1556,15 @@ class _HomeTabState extends State<HomeTab> {
                 unreadCount > 0 ? Icons.notifications : Icons.notifications_none,
                 size: 24,
               ),
-              onPressed: null,
+              // U5：onPressed 接跳转（读屏可达），外层 GestureDetector 只保留
+              // 视觉容器职责；tooltip 兼做语义标签，未读数并入语义描述。
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const NotificationPage()),
+                );
+              },
+              tooltip: unreadCount > 0 ? '消息通知，$unreadCount 条未读' : '消息通知',
               padding: const EdgeInsets.all(12),
               constraints: const BoxConstraints(),
             ),

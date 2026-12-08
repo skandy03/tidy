@@ -77,10 +77,10 @@ class _ImportExportPageState extends State<ImportExportPage> {
               ],
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               '照片都存放在服务器上。照片较多时，推荐直接备份服务器数据目录'
               '（一次打包数据库 + 图片，不受 200MB 限制），而不是用下方的 ZIP 导出。',
-              style: const TextStyle(height: 1.5),
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 8),
             TextButton.icon(
@@ -218,7 +218,6 @@ class _ImportExportPageState extends State<ImportExportPage> {
                   '适合少量图片的完整迁移：换手机、换服务器时整体搬迁。'
                   '照片较多时请改用服务器备份——本方式受 200MB 上限和 20 秒超时限制，'
                   '图片多容易失败。',
-                  style: const TextStyle(height: 1.5),
                 ),
                 const SizedBox(height: 4),
                 TextButton.icon(

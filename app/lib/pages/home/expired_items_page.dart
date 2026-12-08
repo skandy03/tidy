@@ -13,6 +13,8 @@ import '../../widgets/item_thumbnail.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/slidable_action_button.dart';
+import '../../widgets/danger_confirm_dialog.dart';
+import '../../widgets/batch_feedback.dart';
 import '../../widgets/batch_progress.dart';
 import '../../domain/expiry_semantics.dart';
 import '../../theme/app_text.dart';
@@ -97,12 +99,13 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
         onProgress: (done, _) => progress.update(done),
         shouldContinue: progress.shouldContinue,
       );
+      final cancelled = progress.isCancelled;
       progress.dismiss();
       _toggleSelectionMode();
       messenger.showSnackBar(
-        SnackBar(content: Text(failed == 0
-            ? '已移动 ${selectedItems.length} 个物品'
-            : '已移动 $ok 个，$failed 个失败')),
+        SnackBar(content: Text(batchResultMessage(
+          actionLabel: '已移动', ok: ok, failed: failed, cancelled: cancelled,
+        ))),
       );
     }
   }
@@ -130,24 +133,16 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
       return space.type == 'recycle' || space.type == 'trash';
     });
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(isFromRecycleOrTrash ? '彻底删除' : '移至回收站'),
-        content: Text(isFromRecycleOrTrash
-            ? '确定彻底删除选中的 ${selectedItems.length} 个物品吗？此操作不可恢复。'
-            : '确定将选中的 ${selectedItems.length} 个物品移至回收站吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('确定'),
-          ),
-        ],
-      ),
+      title: isFromRecycleOrTrash ? '彻底删除' : '移至回收站',
+      message: isFromRecycleOrTrash
+          ? '以下 ${selectedItems.length} 件将彻底删除：\n'
+              '${_formatDeleteTargets(selectedItems, spaceProvider)}\n\n此操作无法撤销。'
+          : '以下 ${selectedItems.length} 件将移入回收站：\n'
+              '${_formatDeleteTargets(selectedItems, spaceProvider)}',
+      confirmLabel: isFromRecycleOrTrash ? '彻底删除' : '移至回收站',
+      danger: isFromRecycleOrTrash,
     );
 
     if (confirmed ?? false) {
@@ -160,15 +155,20 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
         onProgress: (done, _) => progress.update(done),
         shouldContinue: progress.shouldContinue,
       );
+      final cancelled = progress.isCancelled;
       progress.dismiss();
       _toggleSelectionMode();
       messenger.showSnackBar(
-        SnackBar(content: Text(failed == 0
-            ? '已处理 ${selectedItems.length} 个物品'
-            : '已处理 $ok 个，$failed 个失败')),
+        SnackBar(content: Text(batchResultMessage(
+          actionLabel: '已处理', ok: ok, failed: failed, cancelled: cancelled,
+        ))),
       );
     }
   }
+
+  /// 确认弹窗列出具名目标（同 home_tab 样板）：最多列 5 件，超出报总数。
+  String _formatDeleteTargets(List<dynamic> items, SpaceProvider spaceProvider) =>
+      formatDeleteTargets(List<Item>.from(items), spaceProvider);
 
   Future<void> _loadData() async {
     await Future.delayed(const Duration(milliseconds: 100));
@@ -240,7 +240,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
           foregroundColor: Theme.of(context).colorScheme.onError,
           icon: Icons.delete,
           label: '扔掉',
-          semanticsLabel: '扔掉，移至垃圾桶，无法撤销',
+          semanticsLabel: '扔掉，移至垃圾桶，可在垃圾桶找回',
           borderRadius: BorderRadius.circular(12),
         ),
       ],
@@ -260,23 +260,12 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('扔掉物品'),
-        content: const Text('确定将物品移至垃圾桶吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-            child: const Text('确定'),
-          ),
-        ],
-      ),
+      title: '扔掉物品',
+      // 移入垃圾桶可从回收站找回，不属不可逆操作（U7 语义纠正），不用 danger 红
+      message: '确定将「${item.name}」移至垃圾桶吗？',
+      confirmLabel: '扔掉',
     );
 
     if (confirmed ?? false) {

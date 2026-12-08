@@ -20,7 +20,15 @@ mixin ItemDetailQuantityLog on State<ItemDetailPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('数量流水', style: Theme.of(context).textTheme.titleMedium),
+            Row(
+              children: [
+                Text('数量流水', style: Theme.of(context).textTheme.titleMedium),
+                const Spacer(),
+                // 「使用+1」下沉详情页（U1）：待耗价值页滑动动作统一后，
+                // 使用次数记录入口收敛到这里，仅对绑定了「使用次数」属性的物品显示。
+                _buildUsageIncrementButton(),
+              ],
+            ),
             const SizedBox(height: 4),
             Text(
               '记录每次数量增减，便于回顾消耗速度',
@@ -88,8 +96,78 @@ mixin ItemDetailQuantityLog on State<ItemDetailPage> {
     );
   }
 
-  String _formatLogTime(DateTime time) {
-    final local = time.toLocal();
+  /// 仅当物品分类绑定了「使用次数」属性时显示按钮。
+  Widget _buildUsageIncrementButton() {
+    return FutureBuilder<bool>(
+      future: _hasUsageCountAttribute(),
+      builder: (context, snapshot) {
+        if (snapshot.data != true) return const SizedBox.shrink();
+        return TextButton.icon(
+          onPressed: _incrementUsageCount,
+          icon: const Icon(Icons.touch_app, size: 18),
+          label: const Text('使用+1'),
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<bool> _hasUsageCountAttribute() async {
+    try {
+      final attributeProvider = context.read<AttributeProvider>();
+      if (attributeProvider.attributes.isEmpty) {
+        await attributeProvider.loadAttributes();
+      }
+      final usageAttr = attributeProvider.attributes
+          .where((a) => a.name == '使用次数')
+          .firstOrNull;
+      if (usageAttr == null || usageAttr.id.isEmpty) return false;
+      final categoryId = widget.item.categoryId;
+      if (categoryId == null) return false;
+      final bound = await attributeProvider.getAttributesForCategory(categoryId);
+      return bound.any((a) => a.id == usageAttr.id);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _incrementUsageCount() async {
+    try {
+      final attributeProvider = context.read<AttributeProvider>();
+      final itemProvider = context.read<ItemProvider>();
+      if (attributeProvider.attributes.isEmpty) {
+        await attributeProvider.loadAttributes();
+      }
+      final usageAttr = attributeProvider.attributes
+          .where((a) => a.name == '使用次数')
+          .firstOrNull;
+      if (usageAttr == null || usageAttr.id.isEmpty) return;
+
+      final attrs = await itemProvider.getItemAttributes(widget.item.id);
+      final currentValue =
+          int.tryParse(attrs[usageAttr.id] ?? '') ?? 0;
+      await itemProvider.setItemAttributeValue(
+        widget.item.id,
+        usageAttr.id,
+        (currentValue + 1).toString(),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('已记录使用，当前 ${currentValue + 1} 次')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('记录失败：$e')),
+        );
+      }
+    }
+  }
+
+  String _formatLogTime(DateTime time) {    final local = time.toLocal();
     final now = DateTime.now();
     if (local.year == now.year &&
         local.month == now.month &&

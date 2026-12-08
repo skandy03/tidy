@@ -61,6 +61,15 @@ class _BootstrapApp extends StatelessWidget {
 /// 具体色板 pin、textTheme、ThemeExtension 注册全部收敛在 AppTheme.build。
 ThemeData _appTheme(Brightness brightness) => AppTheme.build(brightness);
 
+/// V6：系统字号放大时钳制文本缩放上限 1.3×，防止统计卡 / 物品卡布局溢出。
+/// 四处 MaterialApp 都挂同一个 builder，保证全库行为一致。
+Widget _clampTextScale(BuildContext context, Widget? child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler: MediaQuery.of(context).textScaler.clamp(0.0, 1.3),
+      ),
+      child: child!,
+    );
+
 /// 启动连接失败页：不依赖任何 Provider，只负责说清原因并给出下一步。
 class _ConnectionFailedPage extends StatelessWidget {
   final String message;
@@ -331,6 +340,7 @@ class _BootFlowState extends State<_BootFlow> {
         theme: _appTheme(Brightness.light),
         darkTheme: _appTheme(Brightness.dark),
         themeMode: ThemeMode.system,
+        builder: _clampTextScale,
         home: Scaffold(
           body: Center(
             child: Column(
@@ -395,6 +405,7 @@ class _BootFlowState extends State<_BootFlow> {
         theme: _appTheme(Brightness.light),
         darkTheme: _appTheme(Brightness.dark),
         themeMode: ThemeMode.system,
+        builder: _clampTextScale,
         home: _ConnectionFailedPage(
           message: _bootError!,
           serverUrl: _serverProvider?.serverUrl ?? '',
@@ -450,6 +461,7 @@ class _BootFlowState extends State<_BootFlow> {
         theme: _appTheme(Brightness.light),
         darkTheme: _appTheme(Brightness.dark),
         themeMode: ThemeMode.system,
+        builder: _clampTextScale,
         home: ServerSettingsPage(onConfigured: _bootstrap),
       ),
     );
@@ -520,6 +532,7 @@ class NestBackApp extends StatelessWidget {
           theme: _appTheme(Brightness.light),
           darkTheme: _appTheme(Brightness.dark),
           themeMode: ThemeMode.system,
+          builder: _clampTextScale,
           initialRoute: '/',
           onGenerateRoute: (settings) {
             if (settings.name == '/expired') {

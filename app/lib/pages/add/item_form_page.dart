@@ -225,6 +225,9 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
           duration: const Duration(milliseconds: 300),
           alignment: 0.15,
         );
+        // U10：文本字段滚动后同步转移输入焦点；选择器字段只滚动。
+        final editable = fieldContext.findAncestorStateOfType<EditableTextState>();
+        editable?.requestFocus();
       }
       return;
     }
@@ -778,7 +781,10 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
   /// 顶部校验汇总条（§6.1-1）：点击滚到第一个错误字段。
   Widget _buildErrorSummaryBar() {
     final scheme = Theme.of(context).colorScheme;
-    return Material(
+    return Semantics(
+      // U10：汇总条可点击，补 button 语义供读屏识别。
+      button: true,
+      child: Material(
       color: scheme.errorContainer,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
@@ -800,6 +806,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -844,7 +851,8 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
               });
             },
             style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
+              // U10：命中区放宽到 ≥44dp，避免紧凑密度下点不中。
+              minimumSize: const Size(64, 44),
               padding: const EdgeInsets.symmetric(horizontal: 8),
             ),
             child: Text(

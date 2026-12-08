@@ -126,7 +126,8 @@ class _AddTabState extends State<AddTab> {
                     _buildInputCard(
                       Icons.qr_code_scanner,
                       '扫码录入',
-                      '扫描商品条码，自动填充品名信息',
+                      // U11：入口文案补齐标签直达能力，与扫码页实际功能一致。
+                      '扫商品条码自动填充信息，扫简物标签直达物品或空间',
                       AppDataPalette.entryMode['scan']!,
                       () => _navigateToScanner(context),
                     ),

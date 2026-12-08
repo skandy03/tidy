@@ -11,6 +11,8 @@ import '../../models/models.dart';
 import '../../widgets/item_thumbnail.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/slidable_action_button.dart';
+import '../../widgets/danger_confirm_dialog.dart';
+import '../../widgets/batch_feedback.dart';
 import '../../widgets/batch_progress.dart';
 import '../../theme/app_text.dart';
 
@@ -85,12 +87,13 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
         onProgress: (done, _) => progress.update(done),
         shouldContinue: progress.shouldContinue,
       );
+      final cancelled = progress.isCancelled;
       progress.dismiss();
       _toggleSelectionMode();
       messenger.showSnackBar(
-        SnackBar(content: Text(failed == 0
-            ? '已移动 ${selectedItems.length} 个物品'
-            : '已移动 $ok 个，$failed 个失败')),
+        SnackBar(content: Text(batchResultMessage(
+          actionLabel: '已移动', ok: ok, failed: failed, cancelled: cancelled,
+        ))),
       );
     }
   }
@@ -118,24 +121,16 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
       return space.type == 'recycle' || space.type == 'trash';
     });
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(isFromRecycleOrTrash ? '彻底删除' : '移至回收站'),
-        content: Text(isFromRecycleOrTrash
-            ? '确定彻底删除选中的 ${selectedItems.length} 个物品吗？此操作不可恢复。'
-            : '确定将选中的 ${selectedItems.length} 个物品移至回收站吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('确定'),
-          ),
-        ],
-      ),
+      title: isFromRecycleOrTrash ? '彻底删除' : '移至回收站',
+      message: isFromRecycleOrTrash
+          ? '以下 ${selectedItems.length} 件将彻底删除：\n'
+              '${formatDeleteTargets(selectedItems, spaceProvider)}\n\n此操作无法撤销。'
+          : '以下 ${selectedItems.length} 件将移入回收站：\n'
+              '${formatDeleteTargets(selectedItems, spaceProvider)}',
+      confirmLabel: isFromRecycleOrTrash ? '彻底删除' : '移至回收站',
+      danger: isFromRecycleOrTrash,
     );
 
     if (confirmed ?? false) {
@@ -148,12 +143,13 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
         onProgress: (done, _) => progress.update(done),
         shouldContinue: progress.shouldContinue,
       );
+      final cancelled = progress.isCancelled;
       progress.dismiss();
       _toggleSelectionMode();
       messenger.showSnackBar(
-        SnackBar(content: Text(failed == 0
-            ? '已处理 ${selectedItems.length} 个物品'
-            : '已处理 $ok 个，$failed 个失败')),
+        SnackBar(content: Text(batchResultMessage(
+          actionLabel: '已处理', ok: ok, failed: failed, cancelled: cancelled,
+        ))),
       );
     }
   }
@@ -373,18 +369,69 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
     return Slidable(
       key: ValueKey(item.id),
       groupTag: 'tidy_stats_items',
-      endActionPane: ActionPane(
+      // 恒定映射（§4.9，U1）：与待整理页一致——右 = -1/+1，左 = 复制/拆分。
+      // 原「使用+1」下沉详情页数量流水卡。
+      startActionPane: ActionPane(
         motion: const ScrollMotion(),
-        // 恒定映射（§4.9）：1 个动作固定 0.2
-        extentRatio: 0.2,
+        extentRatio: 0.4,
         children: [
           SlidableActionButton(
-            onPressed: (ctx) => _handleIncrementUsage(ctx, item),
+            onPressed: (ctx) async {
+              await itemProvider.decrementQuantity(item);
+            },
+            backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+            foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+            label: '-1',
+            semanticsLabel: '减少数量',
+            borderRadius: BorderRadius.circular(12),
+          ),
+          SlidableActionButton(
+            onPressed: (ctx) async {
+              await itemProvider.incrementQuantity(item);
+            },
             backgroundColor: Theme.of(context).colorScheme.primaryContainer,
             foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
-            // icon: Icons.add,
-            label: '使用+1',
-            semanticsLabel: '使用一次，数量加一',
+            label: '+1',
+            semanticsLabel: '增加数量',
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ],
+      ),
+      endActionPane: ActionPane(
+        motion: const ScrollMotion(),
+        // 恒定映射（§4.9）：2 个动作固定 0.4
+        extentRatio: 0.4,
+        children: [
+          SlidableActionButton(
+            onPressed: (ctx) {
+              Navigator.push(
+                ctx,
+                MaterialPageRoute(
+                  builder: (context) => ItemDetailPage(item: item, isCopy: true),
+                ),
+              );
+            },
+            backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+            foregroundColor: Theme.of(context).colorScheme.tertiary,
+            icon: Icons.copy,
+            label: '复制',
+            semanticsLabel: '复制物品',
+            borderRadius: BorderRadius.circular(12),
+          ),
+          SlidableActionButton(
+            onPressed: (ctx) {
+              Navigator.push(
+                ctx,
+                MaterialPageRoute(
+                  builder: (context) => ItemDetailPage(item: item, isSplit: true),
+                ),
+              );
+            },
+            backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+            foregroundColor: Theme.of(context).colorScheme.tertiary,
+            icon: Icons.cut,
+            label: '拆分',
+            semanticsLabel: '拆分物品',
             borderRadius: BorderRadius.circular(12),
           ),
         ],
@@ -440,65 +487,6 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
         ),
       ),
     );
-  }
-
-  Future<void> _handleIncrementUsage(BuildContext context, Item item) async {
-    final attributeProvider = context.read<AttributeProvider>();
-    final itemProvider = context.read<ItemProvider>();
-
-    // 如果属性列表未加载，先加载
-    if (attributeProvider.attributes.isEmpty) {
-      await attributeProvider.loadAttributes();
-    }
-
-    final usageCountAttr = attributeProvider.attributes.firstWhere(
-      (a) => a.name == '使用次数',
-      orElse: () => Attribute(
-        id: '',
-        houseId: '',
-        name: '',
-        type: '',
-        hint: null,
-        options: null,
-        required: false,
-        sortOrder: 0,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      ),
-    );
-
-    // 检查物品是否已有使用次数属性值
-    final attrs = await itemProvider.getItemAttributes(item.id);
-    bool hasUsageCount = false;
-    if (usageCountAttr.id.isNotEmpty && item.categoryId != null) {
-      final boundAttrs =
-          await attributeProvider.getAttributesForCategory(item.categoryId!);
-      hasUsageCount = boundAttrs.any((a) => a.id == usageCountAttr.id);
-    }
-
-    if (!hasUsageCount) {
-      if (!context.mounted) return;
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('提示'),
-          content: const Text('该物品没有"使用次数"属性，无法记录使用次数。'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('确定'),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
-    final currentValueStr = attrs[usageCountAttr.id];
-    final currentValue = int.tryParse(currentValueStr ?? '') ?? 0;
-    final newValue = currentValue + 1;
-
-    await itemProvider.setItemAttributeValue(item.id, usageCountAttr.id, newValue.toString());
   }
 
   Widget _buildOwnershipInfo(BuildContext context, Item item, double totalPrice) {

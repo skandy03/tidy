@@ -34,7 +34,8 @@ class _AboutAppPageState extends State<AboutAppPage> {
 
   Widget _buildAppInfo(BuildContext context) {
     return Card(
-      elevation: 4,
+      // V9：静态信息卡回归全库统一的无阴影层级（色阶表达），不再 elevation 4。
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
       ),
@@ -61,12 +62,13 @@ class _AboutAppPageState extends State<AboutAppPage> {
             const SizedBox(height: 8),
             Text('版本 ${AppInfo.version}'),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               '万物至简，生活 Tidy。\n\n'
               '一款数据存于自家 NAS 的家庭物品收纳应用。\n\n'
               '支持AI录入、扫码录入、层级空间、过期提醒、数据统计、导入导出、数据备份、实时同步等功能。',
               textAlign: TextAlign.center,
-              style: TextStyle(height: 1.6),
+              // V8：走 token 自带行高（bodyMedium 22/14），不再裸写 height。
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
           ],
         ),

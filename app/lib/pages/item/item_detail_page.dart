@@ -20,6 +20,7 @@ import '../../widgets/remote_image.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/item_edit_shared.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 import '../../theme/app_text.dart';
 part 'detail_sections/cover.dart';
 part 'detail_sections/quantity_log.dart';
@@ -283,7 +284,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
         .difference(DateTime(today.year, today.month, today.day))
         .inDays;
     final bool expired = days < 0;
-    final label = expired ? '已过保 ${-days} 天' : '保修剩余 $days 天';
+    // U9：与列表文案 ExpiryInfo 逐字一致（「已过保 N 天」，无空格漂移）。
+    final label = expired ? '已过保${-days}天' : '保修剩余 $days 天';
     final color = expired
         ? Theme.of(context).colorScheme.error
         : Theme.of(context).colorScheme.primary;
@@ -1278,60 +1280,37 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     }
   }
 
-  void _showDeleteDialog(BuildContext context) {
+  Future<void> _showDeleteDialog(BuildContext context) async {
     final spaceProvider = Provider.of<SpaceProvider>(context, listen: false);
     final space = spaceProvider.spaces.firstWhereOrNull((s) => s.id == widget.item.spaceId);
     final isInSpecialSpace = space != null && (space.type == 'recycle' || space.type == 'trash');
 
-    String title = '删除物品';
-    String message;
-    String buttonText;
-    
-    if (isInSpecialSpace) {
-      title = '彻底删除';
-      message = '确定要彻底删除这个物品吗？此操作无法撤销。';
-      buttonText = '彻底删除';
-    } else {
-      message = '确定将物品移至回收站吗？';
-      buttonText = '移至回收站';
-    }
-
-    showDialog(
+    // 统一确认框（U2）：取消默认焦点、确认按钮具名；确认与执行分离。
+    final confirmed = await showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final itemProvider = Provider.of<ItemProvider>(context, listen: false);
-              if (isInSpecialSpace) {
-                await itemProvider.permanentDeleteItem(widget.item);
-              } else {
-                await itemProvider.deleteItem(widget.item);
-              }
-              if (mounted) {
-                Navigator.pop(context);
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(isInSpecialSpace ? '物品已彻底删除' : '物品已移至回收站'),
-                  ),
-                );
-              }
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: isInSpecialSpace ? Theme.of(context).colorScheme.error : null,
-            ),
-            child: Text(buttonText),
-          ),
-        ],
-      ),
+      title: isInSpecialSpace ? '彻底删除' : '删除物品',
+      message: isInSpecialSpace
+          ? '「${widget.item.name}」将被彻底删除，此操作无法撤销。'
+          : '「${widget.item.name}」将移至回收站。',
+      confirmLabel: isInSpecialSpace ? '彻底删除' : '移至回收站',
+      danger: isInSpecialSpace,
     );
+    if (confirmed != true || !mounted) return;
+
+    final itemProvider = Provider.of<ItemProvider>(context, listen: false);
+    if (isInSpecialSpace) {
+      await itemProvider.permanentDeleteItem(widget.item);
+    } else {
+      await itemProvider.deleteItem(widget.item);
+    }
+    if (mounted) {
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(isInSpecialSpace ? '物品已彻底删除' : '物品已移至回收站'),
+        ),
+      );
+    }
   }
 
   Future<void> _launchUrl(String url) async {

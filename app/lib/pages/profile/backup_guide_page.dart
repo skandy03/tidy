@@ -127,7 +127,7 @@ class BackupGuidePage extends StatelessWidget {
             Text(
               '容器内路径是 /app/data，对应 NAS 上的挂载目录：群晖常见 /volume1/docker/tidy，'
               '飞牛常见 /vol1/1000/docker/tidy。请在 Docker 容器详情里核对实际路径，按自己的替换。',
-              style: Theme.of(context).textTheme.bodySmall!.copyWith(height: 1.5),
+              style: Theme.of(context).textTheme.bodySmall!,
             ),
           ],
         ),
@@ -196,7 +196,7 @@ class BackupGuidePage extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               precheck,
-              style: Theme.of(context).textTheme.bodySmall!.copyWith(height: 1.5),
+              style: Theme.of(context).textTheme.bodySmall!,
             ),
             const SizedBox(height: 10),
             for (var i = 0; i < steps.length; i++) ...[
@@ -211,7 +211,7 @@ class BackupGuidePage extends StatelessWidget {
               ),
               child: Text(
                 tip,
-                style: Theme.of(context).textTheme.bodySmall!.copyWith(height: 1.5),
+                style: Theme.of(context).textTheme.bodySmall!,
               ),
             ),
           ],
@@ -238,7 +238,7 @@ class BackupGuidePage extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: Theme.of(context).textTheme.bodyMedium!.copyWith(height: 1.5),
+              style: Theme.of(context).textTheme.bodyMedium!,
             ),
           ),
         ],
@@ -260,7 +260,7 @@ class BackupGuidePage extends StatelessWidget {
               '2. 把备份包解压回原来的数据目录，覆盖同名文件。\n'
               '3. 在 Docker 界面点「启动」（或按原来的 compose 配置重建容器）。\n\n'
               '数据在卷里，删掉容器本身不会丢数据；迁移到新机器只需拷贝整个目录。',
-              style: Theme.of(context).textTheme.bodyMedium!.copyWith(height: 1.5),
+              style: Theme.of(context).textTheme.bodyMedium!,
             ),
           ],
         ),
@@ -292,7 +292,7 @@ class BackupGuidePage extends StatelessWidget {
               '• 不要在容器运行时直接复制 tidy.db：数据库是 WAL 模式，运行中拷贝可能丢数据或损坏。\n'
               '• -v 挂载必须用绝对路径，且挂载到容器内 /app/data。挂错路径会导致数据写在容器里，重启即丢。\n'
               '• 迁移后若全员被踢下线，检查 .secret_key 是否一起恢复。',
-              style: Theme.of(context).textTheme.bodyMedium!.copyWith(height: 1.5),
+              style: Theme.of(context).textTheme.bodyMedium!,
             ),
           ],
         ),
@@ -313,7 +313,7 @@ class BackupGuidePage extends StatelessWidget {
         children: [
           Text(
             '1. 执行下面三条命令；先停容器再打包，避免 SQLite 处于写入状态。',
-            style: Theme.of(context).textTheme.bodyMedium!.copyWith(height: 1.5),
+            style: Theme.of(context).textTheme.bodyMedium!,
           ),
           const SizedBox(height: 12),
           _CodeBlock(command: cmd),
@@ -322,7 +322,7 @@ class BackupGuidePage extends StatelessWidget {
             '2. 把生成的 tar.gz 复制到另一块硬盘或云端（别只留在 NAS 上）。\n'
             '3. 建议在 NAS 的定时任务里设置每周自动执行，并保留最近 4 份。\n'
             '命令里的 /volume1/docker/tidy 请按实际路径替换。',
-            style: Theme.of(context).textTheme.bodyMedium!.copyWith(height: 1.5),
+            style: Theme.of(context).textTheme.bodyMedium!,
           ),
         ],
       ),

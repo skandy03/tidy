@@ -6,6 +6,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/models.dart';
+import '../../domain/expiry_semantics.dart';
 import '../../widgets/remote_image.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/space_provider.dart';
@@ -17,6 +18,7 @@ import '../item/item_detail_page.dart';
 import '../home/restock_page.dart';
 import '../../widgets/item_card.dart';
 import '../../widgets/danger_confirm_dialog.dart';
+import '../../widgets/batch_feedback.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/space_avatar.dart';
 import '../../widgets/slidable_action_button.dart';
@@ -356,9 +358,10 @@ class _SpaceTabState extends State<SpaceTab> {
       // 刷新数据以即时更新空间物品数量
       await _refreshData();
       messenger.showSnackBar(
-        SnackBar(content: Text(failed == 0
-            ? '已彻底删除 ${selectedItems.length} 个物品'
-            : '已彻底删除 $ok 个，$failed 个失败')),
+        SnackBar(content: Text(batchResultMessage(
+          actionLabel: '已彻底删除', ok: ok, failed: failed,
+          cancelled: progress.isCancelled,
+        ))),
       );
     } else {
       final recycleSpace = spaceProvider.getRecycleBinSpace(selectedItems.first.houseId);
@@ -382,9 +385,10 @@ class _SpaceTabState extends State<SpaceTab> {
       // 刷新数据以即时更新空间物品数量
       await _refreshData();
       messenger.showSnackBar(
-        SnackBar(content: Text(failed == 0
-            ? '已移至回收站 ${selectedItems.length} 个物品'
-            : '已移至回收站 $ok 个，$failed 个失败')),
+        SnackBar(content: Text(batchResultMessage(
+          actionLabel: '已移至回收站', ok: ok, failed: failed,
+          cancelled: progress.isCancelled,
+        ))),
       );
     }
   }
@@ -1067,8 +1071,7 @@ class _SpaceTabState extends State<SpaceTab> {
   }
 
   Widget _buildGridItemCard(BuildContext context, Item item, String? spaceType) {
-    final isExpired = item.expireDate != null &&
-        item.expireDate!.isBefore(DateTime.now());
+    final isExpired = isExpiredByCalendarDay(item);
     final isSpecialSpace = spaceType == 'recycle' || spaceType == 'trash';
     // G2：网格卡主体下沉到 widgets/item_card.dart（home/space 共用）
     return itemGridCard(
@@ -1099,8 +1102,7 @@ class _SpaceTabState extends State<SpaceTab> {
   }
 
   Widget _buildItemCard(BuildContext context, Item item, [String? spaceType]) {
-    final isExpired = item.expireDate != null &&
-        item.expireDate!.isBefore(DateTime.now());
+    final isExpired = isExpiredByCalendarDay(item);
     final isSpecialSpace = spaceType == 'recycle' || spaceType == 'trash';
     // G2：列表卡三态（选择/常规/价格）下沉到 widgets/item_card.dart
     return itemListCard(
@@ -1367,7 +1369,7 @@ class _SpaceTabState extends State<SpaceTab> {
             foregroundColor: Theme.of(context).colorScheme.onError,
             icon: Icons.delete,
             label: '扔掉',
-            semanticsLabel: '扔掉，移至垃圾桶，无法撤销',
+            semanticsLabel: '扔掉，移至垃圾桶，可在垃圾桶找回',
             borderRadius: BorderRadius.circular(12),
           ),
         ],
@@ -1474,6 +1476,8 @@ class _SpaceTabState extends State<SpaceTab> {
           foregroundColor: Theme.of(context).colorScheme.onError,
           icon: Icons.delete_forever,
           label: '删除',
+          // U7：真正不可逆的彻底删除才标「无法撤销」。
+          semanticsLabel: '彻底删除，无法撤销',
           borderRadius: BorderRadius.circular(12),
         ),
       ],
@@ -1576,30 +1580,23 @@ class _SpaceTabState extends State<SpaceTab> {
     }
   }
 
-  void _deleteSpace(
-      BuildContext context, SpaceProvider spaceProvider, dynamic space) {
-    showDialog(
+  Future<void> _deleteSpace(
+      BuildContext context, SpaceProvider spaceProvider, dynamic space) async {
+    // U8：如实描述行为——物品移入回收站而非删除；删除后给出成功反馈。
+    final confirmed = await showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('删除空间'),
-        content: Text('确定要删除"${space.name}"吗？该空间下的所有物品也会被删除。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              await spaceProvider.deleteSpace(space);
-              if (context.mounted) {
-                Navigator.pop(context);
-              }
-            },
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
+      title: '删除空间',
+      message: '「${space.name}」及其子空间将被删除，'
+          '空间下的物品会移入回收站。',
+      confirmLabel: '删除',
+      danger: true,
+    );
+    if (confirmed != true || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    await spaceProvider.deleteSpace(space);
+    messenger.showSnackBar(
+      SnackBar(content: Text('空间「${space.name}」已删除，物品已移入回收站')),
     );
   }
 

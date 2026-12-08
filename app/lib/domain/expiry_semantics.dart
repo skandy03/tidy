@@ -31,7 +31,7 @@ class ExpiryInfo {
 
   /// 从 Item 派生过期语义。
   ///
-  /// - [threshold] 必须由 settingsProvider.expiringThresholdDays 注入（当前默认 30），
+  /// - [threshold] 必须由 settingsProvider.expiringThresholdDays 注入（当前默认 7），
   ///   本文件绝不硬编码 7 / 30 作为判定。
   /// - [now] 可注入，便于纯单测覆盖边界；默认取当前时刻。
   /// - 按**本地日历日**比较，不用 24h 差、不用 UTC 直接相减。
@@ -97,4 +97,16 @@ class ExpiryInfo {
 
   @override
   String toString() => 'ExpiryInfo($level, $label, $colorToken)';
+}
+
+/// U6：过期判定统一走**本地日历日**口径（与 [ExpiryInfo.ofItem] 一致），
+/// 不再用 24h 时间戳比较——否则「今天过期」的物品上午还不算过期，
+/// 滑动档位与文案错配。
+bool isExpiredByCalendarDay(Item item, {DateTime? now}) {
+  final DateTime? d = item.expireDate;
+  if (d == null) return false;
+  final reference = now ?? DateTime.now();
+  final today = DateTime(reference.year, reference.month, reference.day);
+  final expireDay = DateTime(d.year, d.month, d.day);
+  return expireDay.isBefore(today);
 }

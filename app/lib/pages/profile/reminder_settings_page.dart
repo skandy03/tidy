@@ -151,7 +151,10 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                   children: [
                     ListTile(
                       title: const Text('即将过期阈值'),
-                      subtitle: Text('${settingsProvider.expiringThresholdDays} 天内过期视为即将过期'),
+                      subtitle: Text(
+                        '${settingsProvider.expiringThresholdDays} 天内过期视为即将过期。'
+                        '仅影响列表档位与文案，不改变提醒时间。',
+                      ),
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),

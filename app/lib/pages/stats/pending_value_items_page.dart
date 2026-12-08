@@ -12,6 +12,8 @@ import '../../widgets/item_thumbnail.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/slidable_action_button.dart';
+import '../../widgets/danger_confirm_dialog.dart';
+import '../../widgets/batch_feedback.dart';
 import '../../widgets/batch_progress.dart';
 import '../../providers/settings_provider.dart';
 import '../../domain/expiry_semantics.dart';
@@ -88,12 +90,13 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
         onProgress: (done, _) => progress.update(done),
         shouldContinue: progress.shouldContinue,
       );
+      final cancelled = progress.isCancelled;
       progress.dismiss();
       _toggleSelectionMode();
       messenger.showSnackBar(
-        SnackBar(content: Text(failed == 0
-            ? '已移动 ${selectedItems.length} 个物品'
-            : '已移动 $ok 个，$failed 个失败')),
+        SnackBar(content: Text(batchResultMessage(
+          actionLabel: '已移动', ok: ok, failed: failed, cancelled: cancelled,
+        ))),
       );
     }
   }
@@ -121,24 +124,16 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
       return space.type == 'recycle' || space.type == 'trash';
     });
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(isFromRecycleOrTrash ? '彻底删除' : '移至回收站'),
-        content: Text(isFromRecycleOrTrash
-            ? '确定彻底删除选中的 ${selectedItems.length} 个物品吗？此操作不可恢复。'
-            : '确定将选中的 ${selectedItems.length} 个物品移至回收站吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('确定'),
-          ),
-        ],
-      ),
+      title: isFromRecycleOrTrash ? '彻底删除' : '移至回收站',
+      message: isFromRecycleOrTrash
+          ? '以下 ${selectedItems.length} 件将彻底删除：\n'
+              '${formatDeleteTargets(selectedItems, spaceProvider)}\n\n此操作无法撤销。'
+          : '以下 ${selectedItems.length} 件将移入回收站：\n'
+              '${formatDeleteTargets(selectedItems, spaceProvider)}',
+      confirmLabel: isFromRecycleOrTrash ? '彻底删除' : '移至回收站',
+      danger: isFromRecycleOrTrash,
     );
 
     if (confirmed ?? false) {
@@ -151,12 +146,13 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
         onProgress: (done, _) => progress.update(done),
         shouldContinue: progress.shouldContinue,
       );
+      final cancelled = progress.isCancelled;
       progress.dismiss();
       _toggleSelectionMode();
       messenger.showSnackBar(
-        SnackBar(content: Text(failed == 0
-            ? '已处理 ${selectedItems.length} 个物品'
-            : '已处理 $ok 个，$failed 个失败')),
+        SnackBar(content: Text(batchResultMessage(
+          actionLabel: '已处理', ok: ok, failed: failed, cancelled: cancelled,
+        ))),
       );
     }
   }
@@ -268,7 +264,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
       (s) => s.id == item.spaceId,
       orElse: () => Space(id: '', houseId: '', name: '未知', type: '', parentId: null, icon: null, createdAt: DateTime.now(), updatedAt: DateTime.now()),
     );
-    final isExpired = item.expireDate != null && item.expireDate!.isBefore(DateTime.now());
+    final isExpired = isExpiredByCalendarDay(item);
     final isSelected = _selectedItemIds.contains(item.id);
 
     if (_isSelectionMode) {
@@ -392,7 +388,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
             foregroundColor: Theme.of(context).colorScheme.onError,
             icon: Icons.delete,
             label: '扔掉',
-            semanticsLabel: '扔掉，移至垃圾桶，无法撤销',
+            semanticsLabel: '扔掉，移至垃圾桶，可在垃圾桶找回',
             borderRadius: BorderRadius.circular(12),
           ),
         ],

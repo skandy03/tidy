@@ -634,7 +634,7 @@ class _StatsTabState extends State<StatsTab> {
                       value: count.toDouble(),
                       title: '$percentage%',
                       radius: isSelected ? 95 : 80,
-                      titleStyle: AppText.bodySmall(context).copyWith(fontWeight: FontWeight.bold, color: Colors.white),
+                      titleStyle: AppText.bodySmall(context).copyWith(fontWeight: FontWeight.bold, color: _pieLabelColor(colors[index])),
                     );
                   }).toList(),
                   sectionsSpace: 2,
@@ -808,7 +808,7 @@ class _StatsTabState extends State<StatsTab> {
                       value: count.toDouble(),
                       title: '$percentage%',
                       radius: 70,
-                      titleStyle: AppText.labelSmall(context).copyWith(fontWeight: FontWeight.bold, color: Colors.white),
+                      titleStyle: AppText.labelSmall(context).copyWith(fontWeight: FontWeight.bold, color: _pieLabelColor(colors[index])),
                     );
                   }).toList(),
                   sectionsSpace: 2,
@@ -925,4 +925,9 @@ class _StatsTabState extends State<StatsTab> {
     const colors = AppDataPalette.chartSeries;
     return List.generate(count, (index) => colors[index % colors.length]);
   }
+
+  /// V4：饼图扇区标签色随扇区底色亮度自适应——浅色扇区用深字，
+  /// 深色扇区用白字；不再一律白字（浅色扇区上对比度仅约 1.5–2.3:1）。
+  Color _pieLabelColor(Color sector) =>
+      sector.computeLuminance() > 0.5 ? Colors.black87 : Colors.white;
 }
