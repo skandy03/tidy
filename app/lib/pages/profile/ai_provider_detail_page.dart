@@ -696,12 +696,12 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
     return ClipRRect(
       key: ValueKey(model.id),
       borderRadius: BorderRadius.circular(12),
-      // 左滑互斥：划开任一条目时自动关闭其他条目（SlidableAutoCloseBehavior
-      // 统一调度）；Init 必须在 key 之内、Slidable 之外，保证 ReorderableListView
-      // 条目根节点仍有 key（否则 release 下灰块复发）
-      child: SlidableAutoCloseBehaviorInit(
-        child: Slidable(
+      // 左滑互斥：划开任一条目时自动关闭其他条目（列表外层的
+      // SlidableAutoCloseBehavior + 同 groupTag 分组调度）。
+      // 条目根节点保持 ClipRRect 持有 key，避免 ReorderableListView 灰块复发
+      child: Slidable(
         key: ValueKey('slidable_${model.id}'),
+        groupTag: 'ai_model_list',
         endActionPane: ActionPane(
           motion: const ScrollMotion(),
           // 恒定映射（§4.9）：2 个动作固定 0.4
@@ -764,7 +764,6 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
         ),
         ),
       ),
-    ),
     );
   }
 
