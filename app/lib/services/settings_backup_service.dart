@@ -148,9 +148,9 @@ class SettingsBackupService {
         final merged = List<AiModel>.from(existingModels);
         for (final mData in modelList) {
           final mMap = Map<String, dynamic>.from(mData as Map);
-          final oldProviderId = mMap['providerId'] as String;
+          final oldProviderId = (mMap['provider_id'] ?? mMap['providerId']) as String;
           final currentProviderId = providerIdMap[oldProviderId] ?? oldProviderId;
-          final modelId = mMap['modelId'] as String;
+          final modelId = (mMap['model_id'] ?? mMap['modelId']) as String;
           final key = '${currentProviderId}_$modelId';
 
           final imported = AiModel.fromJson({

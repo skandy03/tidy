@@ -5,6 +5,7 @@ import '../../providers/attribute_provider.dart';
 import '../../models/models.dart';
 import '../../theme/data_palette.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/reorder_item_proxy.dart';
 
 class AttributeManagerPage extends StatelessWidget {
   const AttributeManagerPage({super.key});
@@ -51,6 +52,7 @@ class AttributeManagerPage extends StatelessWidget {
           return ReorderableListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: attributeProvider.attributes.length,
+            proxyDecorator: reorderItemProxy,
             itemBuilder: (context, index) {
               final attribute = attributeProvider.attributes[index];
               return _buildAttributeCard(context, attributeProvider, attribute);

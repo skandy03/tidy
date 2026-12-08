@@ -44,8 +44,10 @@ class _AboutAppPageState extends State<AboutAppPage> {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(20),
+              // 品牌底色版 logo（米色 #F3F4EF + 绿图案），与桌面图标/启动页一致；
+              // 白底版 logo.png 在白卡片上显得"图标是白色的"
               child: Image.asset(
-                'assets/logo.png',
+                'assets/logo_brand.png',
                 width: 80,
                 height: 80,
                 fit: BoxFit.cover,

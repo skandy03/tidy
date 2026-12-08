@@ -4,6 +4,7 @@ import '../../providers/house_provider.dart';
 import '../../providers/tag_provider.dart';
 import '../../models/models.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/reorder_item_proxy.dart';
 
 class TagManagerPage extends StatefulWidget {
   const TagManagerPage({super.key});
@@ -72,6 +73,7 @@ class _TagManagerPageState extends State<TagManagerPage> {
               return ReorderableListView.builder(
                 padding: const EdgeInsets.all(16),
                 itemCount: tags.length,
+                proxyDecorator: reorderItemProxy,
                 itemBuilder: (context, index) {
                   final tag = tags[index];
                   return _buildTagCard(context, provider, tag);

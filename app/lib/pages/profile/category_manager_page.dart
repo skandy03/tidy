@@ -6,6 +6,7 @@ import '../../models/models.dart' as models;
 import 'category_edit_page.dart';
 import '../../theme/data_palette.dart';
 import '../../widgets/category_icon.dart';
+import '../../widgets/reorder_item_proxy.dart';
 import '../../theme/app_text.dart';
 
 class CategoryManagerPage extends StatefulWidget {
@@ -92,6 +93,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
               return ReorderableListView.builder(
                 padding: const EdgeInsets.all(16),
                 itemCount: categories.length,
+                proxyDecorator: reorderItemProxy,
                 itemBuilder: (context, index) {
                   final category = categories[index];
                   return _buildCategoryCard(context, provider, category);
