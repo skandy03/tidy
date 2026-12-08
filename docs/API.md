@@ -4,7 +4,7 @@
 
 ## 认证
 
-除 `GET /api/health` 外，**所有端点都需要 JWT**。登录/注册后拿到 token，后续请求带上：
+除 `GET /api/health`、注册（`POST /api/auth/register`）、登录（`POST /api/auth/login`）外，**所有端点都需要 JWT**。登录/注册后拿到 token，后续请求带上：
 
 ```
 Authorization: Bearer <access_token>
@@ -12,7 +12,7 @@ Authorization: Bearer <access_token>
 
 - token 由 HS256 签名，`sub` 为用户 id，有效期 **30 天**（`TOKEN_EXPIRE_DAYS = 30`）。
 - 密码使用 bcrypt 哈希存储。
-- SECRET_KEY 来源优先级：环境变量 `SECRET_KEY` > `/data/.secret_key`（容器首启自动生成）> 本地开发随机（重启失效）。密钥变化会使所有已发 token 失效。
+- SECRET_KEY 来源优先级：环境变量 `SECRET_KEY` > `${TIDY_DATA_DIR:-/app/data}/.secret_key`（容器首启自动生成）> 本地开发随机（重启失效）。密钥变化会使所有已发 token 失效。
 
 ### 认证错误码（HTTP 401）
 

@@ -4,13 +4,20 @@
 - quantity 原子增减在服务端做（防多端丢失更新）；减至 0 移入垃圾桶并重置为 1（对齐 NestBack）
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..deps import get_current_user, get_db
-from ..images_utils import delete_image_files
+from ..images_utils import delete_image_files, is_safe_filename
 
 router = APIRouter(prefix="/api/items", tags=["items"])
+
+
+def _validate_image_file(image_file: str | None) -> None:
+    """image_file 由客户端传入，必须校验：防删除路径穿越（delete_image_files 直 join）。"""
+    if image_file and not is_safe_filename(image_file):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="image_file 格式非法")
 
 
 def _get_item_or_404(db: Session, item_id: str) -> models.Item:
@@ -79,6 +86,7 @@ def create_item(
 ):
     if not body.name.strip():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="名称不能为空")
+    _validate_image_file(body.image_file)
     if not db.get(models.Space, body.space_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="空间不存在")
     item = models.Item(
@@ -124,6 +132,7 @@ def update_item(
     db: Session = Depends(get_db),
 ):
     item = _get_item_or_404(db, item_id)
+    _validate_image_file(body.image_file)
     # last-write-wins：以 updatedAt 判新（V1 约定，家庭场景冲突概率低）
     for field in (
         "name", "quantity", "unit", "price", "production_date", "shelf_life",
@@ -151,7 +160,8 @@ def change_quantity(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """服务端原子增减：单条 UPDATE 带 quantity+delta，杜绝多端丢失更新。
+    """服务端原子增减：单条 UPDATE quantity = quantity + delta（数据库行级原子），
+    并发多端不会互相覆盖丢失更新。减至 ≤0 移入垃圾桶并重置为 1（对齐 NestBack 语义）。
 
     同时写入 quantity_logs 流水（PUT 全量编辑不计流水，只有该端点记）。
     """
@@ -161,24 +171,50 @@ def change_quantity(
     if source not in _ALLOWED_SOURCES:
         source = "manual"
     item = _get_item_or_404(db, item_id)
-    before = item.quantity
-    new_qty = item.quantity + body.delta
-    if body.delta < 0 and new_qty <= 0:
-        # 减至 0：移入垃圾桶并重置为 1（对齐 NestBack 语义）
-        trash = _special_space(db, item.house_id, "trash")
-        item.quantity = 1
-        if trash:
-            item.space_id = trash.id
+    house_id = item.house_id
+    trash = _special_space(db, house_id, "trash") if body.delta < 0 else None
+
+    if body.delta < 0:
+        # 条件更新：quantity + delta > 0 才落增减；不满足则走清零分支
+        stmt = (
+            update(models.Item)
+            .where(models.Item.id == item_id, models.Item.quantity + body.delta > 0)
+            .values(quantity=models.Item.quantity + body.delta, modifier_id=user.id)
+            .returning(models.Item.quantity)
+        )
     else:
-        item.quantity = new_qty
-    item.modifier_id = user.id
+        stmt = (
+            update(models.Item)
+            .where(models.Item.id == item_id)
+            .values(quantity=models.Item.quantity + body.delta, modifier_id=user.id)
+            .returning(models.Item.quantity)
+        )
+    row = db.execute(stmt).first()
+
+    if row is not None:
+        after = int(row[0])
+        before = after - body.delta
+    else:
+        # 仅当 delta<0 且 quantity+delta<=0：重置为 1 并移入垃圾桶
+        before = item.quantity  # 竞态下为近似值，仅流水展示用
+        db.execute(
+            update(models.Item)
+            .where(models.Item.id == item_id)
+            .values(
+                quantity=1,
+                space_id=trash.id if trash else models.Item.space_id,
+                modifier_id=user.id,
+            )
+        )
+        after = 1
+
     db.add(
         models.QuantityLog(
-            item_id=item.id,
-            house_id=item.house_id,
+            item_id=item_id,
+            house_id=house_id,
             delta=body.delta,
             before=before,
-            after=item.quantity,
+            after=after,
             source=source,
         )
     )

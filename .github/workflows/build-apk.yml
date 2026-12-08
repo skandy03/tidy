@@ -33,6 +33,7 @@ on:
       - 'app/android/**'
       - 'app/analysis_options.yaml'
       - 'app/native_assets.yaml'
+      - 'server/**'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -44,7 +45,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 后端 pytest 门禁：红灯不出 APK（此前后端 7+ 用例全靠人工跑）
+  backend-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install deps
+        working-directory: server
+        run: pip install -r requirements-dev.txt
+      - name: Run pytest
+        working-directory: server
+        run: python -m pytest tests -q
+
   build:
+    needs: backend-tests
     runs-on: ubuntu-latest
     # 单架构 arm64 release 构建（已禁用混淆）通常远低于 30 分钟
     timeout-minutes: 30

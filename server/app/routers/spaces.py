@@ -8,8 +8,15 @@ from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..deps import get_current_user, get_db
+from ..images_utils import is_safe_filename
 
 router = APIRouter(prefix="/api/spaces", tags=["spaces"])
+
+
+def _validate_image_file(image_file: str | None) -> None:
+    """image_file 由客户端传入，必须校验：防删除路径穿越。"""
+    if image_file and not is_safe_filename(image_file):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="image_file 格式非法")
 
 
 def _get_space_or_404(db: Session, space_id: str) -> models.Space:
@@ -42,6 +49,7 @@ def create_space(
 ):
     if not db.get(models.House, body.house_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="家庭不存在")
+    _validate_image_file(body.image_file)
     if body.type in models.Space.SPECIAL_TYPES:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="不能手动创建特殊空间")
     if not body.name.strip():
@@ -74,6 +82,7 @@ def update_space(
     db: Session = Depends(get_db),
 ):
     space = _get_space_or_404(db, space_id)
+    _validate_image_file(body.image_file)
     if space.type in models.Space.SPECIAL_TYPES and body.type != space.type:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="特殊空间不可修改类型")
     if body.type in models.Space.SPECIAL_TYPES:

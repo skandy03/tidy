@@ -30,9 +30,9 @@ def _remove_quiet(path: str) -> None:
 
 def delete_image_files(image_file: str | None) -> None:
     """按引用计数语义删除三档文件（无引用时才真正删）。见 routers/items.py。"""
-    if not image_file:
+    # 防穿越兜底：image_file 曾由客户端可控入口写入，这里不信任任何非 uuid 命名
+    if not image_file or not is_safe_filename(image_file):
         return
-    # 由调用方确认引用计数后调用三档删除
     _remove_quiet(os.path.join(IMAGES_DIR, image_file))
     stem = os.path.splitext(image_file)[0]
     _remove_quiet(os.path.join(MEDIUM_DIR, f"{stem}_m.webp"))

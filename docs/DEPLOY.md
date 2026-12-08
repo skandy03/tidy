@@ -106,13 +106,13 @@ tar czf tidy-backup-$(date +%F).tar.gz /volume1/docker/tidy
 docker start tidy
 ```
 
-运行中直接拷 SQLite 文件有损坏风险。若必须不停机热备，用 SQLite 在线备份而不是直接 cp：
+运行中直接拷 SQLite 文件有损坏风险。若必须不停机热备，用 SQLite 在线备份 API（写入挂载卷，宿主可直接取回）：
 
 ```bash
-docker exec tidy python -c \
-  "import sqlite3,shutil; sqlite3.connect('/app/data/tidy.db').backup(shutil.copystat and __import__('tempfile').NamedTemporaryFile(delete=False).name)" \
-  # 或更直接：sqlite3 /app/data/tidy.db ".backup '/app/data/backup.db'"（容器内无 sqlite3 CLI 时用上一条 python 方式）
+docker exec tidy python -c "import sqlite3;s=sqlite3.connect('/app/data/tidy.db');d=sqlite3.connect('/app/data/tidy-hotbackup.db');s.backup(d);d.close();s.close()"
 ```
+
+**验收**：执行后确认宿主数据目录里出现了 `tidy-hotbackup.db` 且大小与 `tidy.db` 相当——热备命令跑通与否以此文件为准，不要只看命令无报错。
 
 **恢复**：解压回原目录 → `docker start tidy`。迁移到新 NAS = 拷贝整个目录 + 重新 `docker run`，无需任何额外步骤。
 

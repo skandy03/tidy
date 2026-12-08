@@ -89,19 +89,30 @@ def delete_house(
     # 级联：spaces(cascade) + items 按归属删除；图片文件清理由 export/images 路由的共享工具处理
     from ..images_utils import delete_house_images  # 延迟导入避免循环
 
-    item_image_files = [
-        row[0]
-        for row in db.query(models.Item.image_file)
-        .filter(models.Item.house_id == house_id, models.Item.image_file.isnot(None))
+    item_rows = (
+        db.query(models.Item.id, models.Item.image_file)
+        .filter(models.Item.house_id == house_id)
         .all()
-    ]
+    )
+    item_ids = [row[0] for row in item_rows]
+    item_image_files = [row[1] for row in item_rows if row[1]]
     space_image_files = [
         row[0]
         for row in db.query(models.Space.image_file)
         .filter(models.Space.house_id == house_id, models.Space.image_file.isnot(None))
         .all()
     ]
-    db.query(models.Item).filter(models.Item.house_id == house_id).delete()
+    # quantity_logs / app_notifications 无外键，应用层负责清理（防孤儿流水/通知）
+    db.query(models.QuantityLog).filter(models.QuantityLog.house_id == house_id).delete(
+        synchronize_session=False
+    )
+    if item_ids:
+        db.query(models.AppNotification).filter(
+            models.AppNotification.item_id.in_(item_ids)
+        ).delete(synchronize_session=False)
+    db.query(models.Item).filter(models.Item.house_id == house_id).delete(
+        synchronize_session=False
+    )
     db.delete(house)  # spaces 级联
     db.commit()
     delete_house_images(item_image_files + space_image_files)

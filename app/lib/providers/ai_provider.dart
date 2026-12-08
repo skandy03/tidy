@@ -163,12 +163,18 @@ class AiProviderProvider extends ChangeNotifier {
           existing.rateLimit != newRateLimit) {
         final index = _providers.indexWhere((e) => e.id == existing!.id);
         if (index >= 0) {
+          // 内置 Key 从有变无且用户未自填 Key：同步禁用该 Provider，
+          // 避免「开关还开着、实际未配置」，AI 入口才走申请引导而不是直接报错
+          final demote = existing.builtInApiKey.isNotEmpty &&
+              newBuiltInApiKey.isEmpty &&
+              existing.apiKey.isEmpty;
           _providers[index] = existing.copyWith(
             apiBaseUrl: newApiBaseUrl,
             builtInApiKey: newBuiltInApiKey,
             registerUrl: newRegisterUrl,
             freeQuota: newFreeQuota,
             rateLimit: newRateLimit,
+            isEnabled: demote ? false : null,
             updatedAt: now,
           );
         }
