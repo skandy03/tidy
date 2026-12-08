@@ -2,7 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/models.dart';
+import '../models/models.dart' as models;
 import '../pages/profile/category_edit_page.dart';
 import '../providers/attribute_provider.dart';
 import '../providers/category_provider.dart';
