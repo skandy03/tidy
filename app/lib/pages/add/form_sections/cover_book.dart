@@ -12,11 +12,9 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
   set _localPickedFile(File? v);
   bool get _isRetryingBook;
   set _isRetryingBook(bool v);
-  bool get _showBookNotFoundHint;
   set _showBookNotFoundHint(bool v);
   String? get _selectedCategoryId;
   set _selectedCategoryId(String? v);
-  String? get _selectedSubcategoryId;
   set _selectedSubcategoryId(String? v);
   TextEditingController get _nameController;
   TextEditingController get _noteController;

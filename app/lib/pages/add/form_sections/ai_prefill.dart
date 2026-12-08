@@ -7,18 +7,13 @@ part of '../item_form_page.dart';
 mixin ItemAiPrefill on ItemFormCoverBook {
   // ==== 宿主 State 私有成员 ====
   bool get _pinnedSpace;
-  set _pinnedSpace(bool v);
-  String? get _selectedCategory;
   set _selectedCategory(String? v);
-  String? get _selectedSpaceId;
   set _selectedSpaceId(String? v);
   TextEditingController get _priceController;
   TextEditingController get _quantityController;
   TextEditingController get _totalPriceController;
   TextEditingController get _unitController;
 
-  Widget _buildDurationField(models.Attribute attribute, String currentValue, List<String> options,
-      String targetDateField, String sourceDateField);
   void _sanitizeSubcategory();
   void _onSpaceChanged(models.Space space);
 

@@ -4,7 +4,6 @@ part of '../item_detail_page.dart';
 /// 移动动作：仅详情页使用的区块。
 mixin ItemDetailMoveActions on State<ItemDetailPage> {
   // ==== 宿主 State 私有成员 ====
-  String? get _selectedSpaceId;
   set _selectedSpaceId(String? v);
 
   Widget _buildRestoreToOriginalButton() {
