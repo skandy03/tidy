@@ -10,23 +10,21 @@ import '../../widgets/remote_image.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/item_provider.dart';
-import '../../providers/attribute_provider.dart';
 import '../../providers/settings_provider.dart';
 import 'space_hierarchy_page.dart';
 import 'space_edit_page.dart';
 import '../item/item_detail_page.dart';
 import '../home/restock_page.dart';
+import '../../widgets/item_card.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/space_target_selector.dart';
-import '../../widgets/item_thumbnail.dart';
 import '../../widgets/space_avatar.dart';
 import '../../widgets/slidable_action_button.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/list_layout_toggle.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/batch_progress.dart';
-import '../../domain/expiry_semantics.dart';
 import '../../theme/app_text.dart';
-import '../../widgets/danger_confirm_dialog.dart';
 import '../../utils/app_navigation.dart';
 
 /// 网格拖拽载荷；spaceId 用于提交前重新校验 index，避免重建后错位。
@@ -1064,173 +1062,65 @@ class _SpaceTabState extends State<SpaceTab> {
   }
 
   Widget _buildGridItemCard(BuildContext context, Item item, String? spaceType) {
-    final isSelected = _selectedItemIds.contains(item.id);
     final isExpired = item.expireDate != null &&
         item.expireDate!.isBefore(DateTime.now());
     final isSpecialSpace = spaceType == 'recycle' || spaceType == 'trash';
-    final itemDisplayMode = _getItemDisplayMode(item);
-
-    if (itemDisplayMode == 'price') {
-      final totalPrice = (item.price ?? 0) * item.quantity;
-      final itemProvider = context.read<ItemProvider>();
-      return FutureBuilder<Map<String, dynamic>>(
-        future: _getPriceItemCardData(
-            item, context.read<AttributeProvider>(), itemProvider),
-        builder: (context, snapshot) {
-          final data = snapshot.data ?? {};
-          final hasPurchaseDate = data['hasPurchaseDate'] == true;
-          final hasUsageCount = data['hasUsageCount'] == true;
-          final daysOwned = data['daysOwned'] as int? ?? 0;
-          final usageCount = data['usageCount'] as int? ?? 0;
-          final lines = <String>[];
-          if (hasPurchaseDate) {
-            final dailyCost = daysOwned > 0 ? totalPrice / daysOwned : totalPrice;
-            lines.add('¥${dailyCost.toStringAsFixed(2)} × $daysOwned天');
-          }
-          if (hasUsageCount) {
-            final costPerUse = usageCount > 0 ? totalPrice / usageCount : totalPrice;
-            lines.add('¥${costPerUse.toStringAsFixed(2)} × $usageCount次');
-          }
-          if (lines.isEmpty) {
-            lines.add('¥${item.price?.toStringAsFixed(2) ?? "0.00"} × ${item.quantity}件');
-          }
-          final priceText =
-              '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}';
-          return _buildGridItemCardBody(context, item, isSelected, lines,
-              priceText, isExpired, isSpecialSpace, spaceType);
-        },
-      );
-    }
-
-    final categoryText = item.category ?? '未分类';
-    return _buildGridItemCardBody(context, item, isSelected, [categoryText],
-        null, isExpired, isSpecialSpace, spaceType);
-  }
-
-  Widget _buildGridItemCardBody(
-    BuildContext context,
-    Item item,
-    bool isSelected,
-    List<String> subtitleLines,
-    String? priceText,
-    bool isExpired,
-    bool isSpecialSpace,
-    String? spaceType,
-  ) {
-    final hasImage = item.imagePath != null && item.imagePath!.isNotEmpty;
-    final theme = Theme.of(context);
-    final card = Card(
-      margin: EdgeInsets.zero,
-      color: isSelected ? theme.colorScheme.primaryContainer : null,
-      child: Stack(
-        children: [
-          InkWell(
-            onTap: () async {
-              if (_isSelectionMode) {
-                _toggleItemSelection(item.id);
-                return;
-              }
-              await Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => ItemDetailPage(item: item)),
-              );
-              if (mounted) await _refreshData();
-            },
-            onLongPress: _isSelectionMode
-                ? null
-                : () {
-                    _toggleSelectionMode();
-                    _toggleItemSelection(item.id);
-                  },
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    height: 100,
-                    child: Center(
-                      child: ItemThumbnail(
-                        imagePath: item.imagePath,
-                        category: item.category,
-                        size: 96,
-                        tier: ImageTier.medium,
-                        radius: 12,
-                        onTap: (_isSelectionMode || !hasImage)
-                            ? null
-                            : () => showPhotoPreview(context, item.imagePath!),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    item.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w500),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '×${item.quantity}',
-                    style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  ),
-                  if (priceText == null) ...[
-                    const SizedBox(height: 4),
-                    _buildPropertyValue(context, item),
-                  ],
-                  ...subtitleLines.map(
-                    (line) => Text(
-                      line,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                    ),
-                  ),
-                  if (priceText != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      priceText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          if (_isSelectionMode)
-            Positioned(
-              right: 8,
-              top: 8,
-              child: IgnorePointer(
-                child: CircleAvatar(
-                  radius: 12,
-                  backgroundColor:
-                      isSelected ? theme.colorScheme.primary : Colors.transparent,
-                  child: Icon(
-                    isSelected ? Icons.check : Icons.circle_outlined,
-                    size: 16,
-                    color: isSelected ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.outline,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-
-    if (_isSelectionMode) return card;
-    return Slidable(
-      key: ValueKey(item.id),
+    // G2：网格卡主体下沉到 widgets/item_card.dart（home/space 共用）
+    return itemGridCard(
+      context: context,
+      item: item,
+      displayMode: _displayMode,
+      metaText: '×${item.quantity}',
+      defaultSubLines: [item.category ?? '未分类'],
+      isSelectionMode: _isSelectionMode,
+      isSelected: _selectedItemIds.contains(item.id),
+      isExpired: isExpired,
       startActionPane: isSpecialSpace
           ? null
           : _buildLeftSlideActions(context, item, isExpired),
       endActionPane: isSpecialSpace
           ? _buildSpecialSpaceItemSlideActions(context, item)
           : _buildRightSlideActions(context, item, isExpired),
-      child: card,
+      onToggleSelection: () => _toggleItemSelection(item.id),
+      onLongPress: () {
+        _toggleSelectionMode();
+        _toggleItemSelection(item.id);
+      },
+      onDetailClosed: () async {
+        if (!mounted) return;
+        await _refreshData();
+      },
+    );
+  }
+
+  Widget _buildItemCard(BuildContext context, Item item, [String? spaceType]) {
+    final isExpired = item.expireDate != null &&
+        item.expireDate!.isBefore(DateTime.now());
+    final isSpecialSpace = spaceType == 'recycle' || spaceType == 'trash';
+    // G2：列表卡三态（选择/常规/价格）下沉到 widgets/item_card.dart
+    return itemListCard(
+      context: context,
+      item: item,
+      displayMode: _displayMode,
+      isSelectionMode: _isSelectionMode,
+      isSelected: _selectedItemIds.contains(item.id),
+      isExpired: isExpired,
+      subtitle: item.category ?? '未分类',
+      startActionPane: isSpecialSpace
+          ? null
+          : _buildLeftSlideActions(context, item, isExpired),
+      endActionPane: isSpecialSpace
+          ? _buildSpecialSpaceItemSlideActions(context, item)
+          : _buildRightSlideActions(context, item, isExpired),
+      onToggleSelection: () => _toggleItemSelection(item.id),
+      onLongPress: () {
+        _toggleSelectionMode();
+        _toggleItemSelection(item.id);
+      },
+      onDetailClosed: () async {
+        if (!mounted) return;
+        await _refreshData();
+      },
     );
   }
 
@@ -1387,294 +1277,6 @@ class _SpaceTabState extends State<SpaceTab> {
       type: space.type,
       size: 40,
       onTap: hasImage ? () => showPhotoPreview(context, space.imagePath!) : null,
-    );
-  }
-
-  String _getItemDisplayMode(Item item) {
-    if (_displayMode != 'default') return _displayMode;
-    if (item.expireDate != null) return 'expire';
-    if (item.price != null && item.price! > 0) return 'price';
-    return 'expire';
-  }
-
-  Widget _buildItemCard(BuildContext context, Item item, [String? spaceType]) {
-    final isSelected = _selectedItemIds.contains(item.id);
-    final isExpired = item.expireDate != null &&
-        item.expireDate!.isBefore(DateTime.now());
-    final isSpecialSpace = spaceType == 'recycle' || spaceType == 'trash';
-    final itemDisplayMode = _getItemDisplayMode(item);
-    final categoryText = item.category ?? '未分类';
-
-    if (_isSelectionMode) {
-      return Card(
-        margin: const EdgeInsets.only(bottom: 12),
-        color: isSelected
-            ? Theme.of(context).colorScheme.primaryContainer
-            : null,
-        child: ListTile(
-          leading: Checkbox(
-            value: isSelected,
-            onChanged: (value) => _toggleItemSelection(item.id),
-          ),
-          title: Text(item.name),
-          subtitle: Row(
-            children: [
-              Flexible(
-                child: Text(
-                  categoryText,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.bodySmall(context),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '×${item.quantity}',
-                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w500),
-              ),
-            ],
-          ),
-          trailing: _buildPropertyValue(context, item),
-          onTap: () => _toggleItemSelection(item.id),
-        ),
-      );
-    }
-
-    if (itemDisplayMode == 'price') {
-      return _buildPriceItemCard(context, item, isExpired, isSpecialSpace, spaceType);
-    }
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Slidable(
-        startActionPane: isSpecialSpace
-            ? null
-            : _buildLeftSlideActions(context, item, isExpired),
-        endActionPane: isSpecialSpace
-            ? _buildSpecialSpaceItemSlideActions(context, item)
-            : _buildRightSlideActions(context, item, isExpired),
-        child: ListTile(
-          leading: _buildItemImage(context, item),
-          title: Text(item.name),
-          subtitle: Row(
-            children: [
-              Flexible(
-                child: Text(
-                  categoryText,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.bodySmall(context),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '×${item.quantity}',
-                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w500),
-              ),
-            ],
-          ),
-          trailing: _buildPropertyValue(context, item),
-          onTap: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => ItemDetailPage(item: item),
-              ),
-            );
-            // 返回后刷新数据
-            if (mounted) {
-              await _refreshData();
-            }
-          },
-          onLongPress: () {
-            _toggleSelectionMode();
-            _toggleItemSelection(item.id);
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPriceItemCard(BuildContext context, Item item, bool isExpired,
-      bool isSpecialSpace, String? spaceType) {
-    final totalPrice = (item.price ?? 0) * item.quantity;
-    final attributeProvider = context.read<AttributeProvider>();
-    final itemProvider = context.read<ItemProvider>();
-
-    return FutureBuilder<Map<String, dynamic>>(
-      future: _getPriceItemCardData(item, attributeProvider, itemProvider),
-      builder: (context, snapshot) {
-        final data = snapshot.data ?? {};
-        final hasPurchaseDate = data['hasPurchaseDate'] == true;
-        final hasUsageCount = data['hasUsageCount'] == true;
-        final daysOwned = data['daysOwned'] as int? ?? 0;
-        final usageCount = data['usageCount'] as int? ?? 0;
-
-        final List<String> subtitleLines = [];
-        if (hasPurchaseDate) {
-          final dailyCost = daysOwned > 0 ? totalPrice / daysOwned : totalPrice;
-          subtitleLines.add('¥${dailyCost.toStringAsFixed(2)} × $daysOwned天');
-        }
-        if (hasUsageCount) {
-          final costPerUse = usageCount > 0 ? totalPrice / usageCount : totalPrice;
-          subtitleLines.add('¥${costPerUse.toStringAsFixed(2)} × $usageCount次');
-        }
-        if (subtitleLines.isEmpty) {
-          subtitleLines.add(
-              '¥${item.price?.toStringAsFixed(2) ?? "0.00"} × ${item.quantity}件');
-        }
-
-        return Card(
-          margin: const EdgeInsets.only(bottom: 12),
-          child: Slidable(
-            startActionPane: isSpecialSpace
-                ? null
-                : _buildLeftSlideActions(context, item, isExpired),
-            endActionPane: isSpecialSpace
-                ? _buildSpecialSpaceItemSlideActions(context, item)
-                : _buildRightSlideActions(context, item, isExpired),
-            child: InkWell(
-              onTap: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ItemDetailPage(item: item),
-                  ),
-                );
-                if (mounted) {
-                  await _refreshData();
-                }
-              },
-              onLongPress: () {
-                _toggleSelectionMode();
-                _toggleItemSelection(item.id);
-              },
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  children: [
-                    _buildItemImage(context, item),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.name,
-                            style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w500),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          ...subtitleLines.map((line) => Text(
-                                line,
-                                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.outline),
-                              )),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',
-                          style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
-                          maxLines: 1,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Future<Map<String, dynamic>> _getPriceItemCardData(
-      Item item, AttributeProvider attributeProvider, ItemProvider itemProvider) async {
-    if (attributeProvider.attributes.isEmpty) {
-      await attributeProvider.loadAttributes();
-    }
-
-    final purchaseDateAttr = attributeProvider.attributes.firstWhere(
-      (a) => a.name == '购买日期',
-      orElse: () => Attribute(
-        id: '',
-        houseId: '',
-        name: '',
-        type: '',
-        hint: null,
-        options: null,
-        required: false,
-        sortOrder: 0,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      ),
-    );
-    final usageCountAttr = attributeProvider.attributes.firstWhere(
-      (a) => a.name == '使用次数',
-      orElse: () => Attribute(
-        id: '',
-        houseId: '',
-        name: '',
-        type: '',
-        hint: null,
-        options: null,
-        required: false,
-        sortOrder: 0,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      ),
-    );
-
-    final attrs = await itemProvider.getItemAttributes(item.id);
-    final result = <String, dynamic>{};
-
-    if (purchaseDateAttr.id.isNotEmpty && attrs.containsKey(purchaseDateAttr.id)) {
-      final dateStr = attrs[purchaseDateAttr.id];
-      if (dateStr != null && dateStr.isNotEmpty) {
-        try {
-          final purchaseDate = DateTime.parse(dateStr);
-          final now = DateTime.now();
-          final today = DateTime(now.year, now.month, now.day);
-          final purchaseDay = DateTime(
-              purchaseDate.year, purchaseDate.month, purchaseDate.day);
-          final daysOwned = today.difference(purchaseDay).inDays;
-          if (daysOwned >= 0) {
-            result['hasPurchaseDate'] = true;
-            result['daysOwned'] = daysOwned;
-          }
-        } catch (_) {}
-      }
-    }
-
-    if (usageCountAttr.id.isNotEmpty && attrs.containsKey(usageCountAttr.id)) {
-      final countStr = attrs[usageCountAttr.id];
-      if (countStr != null && countStr.isNotEmpty) {
-        final count = int.tryParse(countStr);
-        if (count != null && count >= 0) {
-          result['hasUsageCount'] = true;
-          result['usageCount'] = count;
-        }
-      }
-    }
-
-    return result;
-  }
-
-  /// 过期文案单一出口：与首页共用 ExpiryInfo + AppText.expiry，
-  /// 阈值从 settingsProvider 读，保证同物品跨页文案与色 token 逐字一致。
-  Widget _buildPropertyValue(BuildContext context, Item item) {
-    final threshold = context.read<SettingsProvider>().expiringThresholdDays;
-    final info = ExpiryInfo.ofItem(item, threshold: threshold);
-    return AppText.expiry(
-      context,
-      info.label,
-      level: info.level,
-      semanticsLabel: info.semanticsLabel,
     );
   }
 
@@ -1921,15 +1523,6 @@ class _SpaceTabState extends State<SpaceTab> {
     await itemProvider.moveToTrash(item);
     // 刷新数据以即时更新空间物品数量
     await _refreshData();
-  }
-
-  Widget _buildItemImage(BuildContext context, Item item) {
-    final hasImage = item.imagePath != null && item.imagePath!.isNotEmpty;
-    return ItemThumbnail(
-      imagePath: item.imagePath,
-      category: item.category,
-      onTap: hasImage ? () => showPhotoPreview(context, item.imagePath!) : null,
-    );
   }
 
   Future<void> _navigateToSpace(BuildContext context, dynamic space) async {
