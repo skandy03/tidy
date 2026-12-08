@@ -15,12 +15,11 @@ import '../../providers/attribute_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/tag_provider.dart';
-import '../profile/category_edit_page.dart';
 import '../qr/qr_label_page.dart';
 import '../../widgets/remote_image.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/space_target_selector.dart';
-import '../../widgets/error_state_view.dart';
+import '../../widgets/item_edit_shared.dart';
 import '../../theme/app_text.dart';
 
 class ItemDetailPage extends StatefulWidget {
@@ -39,7 +38,7 @@ class ItemDetailPage extends StatefulWidget {
   State<ItemDetailPage> createState() => _ItemDetailPageState();
 }
 
-class _ItemDetailPageState extends State<ItemDetailPage> {
+class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _quantityController = TextEditingController();
@@ -54,22 +53,61 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   String? _selectedSpaceId;
 
   // 扩展属性 Future 必须缓存：写在 build 里每次重建都重发请求，错误态也显示不出来
-  Future<List<models.Attribute>>? _extAttributesFuture;
-  String? _extAttributesCategoryId;
-
   // 数量流水（同样缓存，避免 rebuild 重发）
   Future<List<models.QuantityLog>>? _quantityLogsFuture;
 
-  Future<List<models.Attribute>> _extAttributes(
-      AttributeProvider provider, String categoryId) {
-    if (_extAttributesFuture == null || _extAttributesCategoryId != categoryId) {
-      _extAttributesCategoryId = categoryId;
-      _extAttributesFuture = provider.getAttributesForCategory(categoryId);
-    }
-    return _extAttributesFuture!;
-  }
   List<String> _selectedTags = [];
   Map<String, String> _customAttributes = {};
+
+  // ==== G3 共享区块（widgets/item_edit_shared.dart）宿主实现 ====
+  @override
+  TextEditingController get noteController => _noteController;
+  @override
+  TextEditingController get priceController => _priceController;
+  @override
+  TextEditingController get quantityController => _quantityController;
+  @override
+  TextEditingController get totalPriceController => _totalPriceController;
+  @override
+  bool get isCalculating => _isCalculating;
+  @override
+  set isCalculating(bool v) => _isCalculating = v;
+  @override
+  Map<String, String> get customAttributes => _customAttributes;
+  @override
+  String? get selectedCategory => _selectedCategory;
+  @override
+  String? get selectedCategoryId => _selectedCategoryId;
+  @override
+  List<String> get selectedTags => _selectedTags;
+  @override
+  String? get selectedSpaceId => _selectedSpaceId;
+  @override
+  bool get attributeFieldHasKey => false;
+  @override
+  Future<void> Function(String url)? get onOpenTextLink => _launchUrl;
+  @override
+  Widget Function(models.Attribute attribute, String currentValue, List<String> options,
+      String targetDateField, String sourceDateField) get durationFieldBuilder => _buildDurationField;
+  @override
+  void Function(String sourceDateName) get targetDateHook => _tryCalculateTargetDate;
+  @override
+  Future<void> Function(models.Space space) get onSpacePicked => (space) async {
+    // 详情页位置切换需二次确认（移动语义），确认后才落字段
+    final confirmed = await _showMoveConfirmDialog(space.name);
+    if (confirmed) {
+      setState(() {
+        _selectedSpaceId = space.id;
+        _onSpaceChanged(space);
+      });
+    }
+  };
+
+  // 薄包装器：宿主 build 内调用点保持不变
+  Widget _buildTagSection() => buildTagSection();
+  Widget _buildNoteField() => buildNoteField();
+  Widget _buildPriceSection() => buildPriceSection();
+  Widget _buildExtendedInfoSection() => buildExtendedInfoSection();
   String? _imagePath;
   // 刚拍照/选图后尚未上传完成时的本地预览文件
   File? _localPickedFile;
@@ -870,7 +908,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             Text('位置 *', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             const SizedBox(height: 8),
             InkWell(
-              onTap: () => _showSpacePickerBottomSheet(spaceProvider, currentHouse.id),
+              onTap: () => showSpacePickerBottomSheet(spaceProvider, currentHouse.id),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
                 decoration: BoxDecoration(
@@ -898,124 +936,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         );
       },
     );
-  }
-
-  void _showSpacePickerBottomSheet(SpaceProvider spaceProvider, String houseId) {
-    final allSpaces = spaceProvider.getAllSpacesExceptSpecial(houseId);
-    final pendingSpace = spaceProvider.getPendingSpace(houseId);
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.5,
-        minChildSize: 0.3,
-        maxChildSize: 0.8,
-        expand: false,
-        builder: (context, scrollController) => Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Row(
-                children: [
-                  Text('选择位置', style: AppText.titleLarge(context)),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: ListView(
-                controller: scrollController,
-                padding: const EdgeInsets.all(8),
-                children: [
-                  if (pendingSpace != null)
-                    ListTile(
-                      dense: true,
-                      contentPadding: const EdgeInsets.only(left: 16, right: 16),
-                      leading: Icon(
-                        _selectedSpaceId == pendingSpace.id ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                        color: _selectedSpaceId == pendingSpace.id ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline,
-                      ),
-                      title: Text(
-                        '待整理',
-                        style: TextStyle(
-                          fontWeight: _selectedSpaceId == pendingSpace.id ? FontWeight.bold : FontWeight.normal,
-                        ),
-                      ),
-                      trailing: Icon(Icons.inbox, size: 18, color: Theme.of(context).colorScheme.outline),
-                      onTap: () async {
-                        final confirmed = await _showMoveConfirmDialog('待整理');
-                        if (confirmed) {
-                          setState(() {
-                            _selectedSpaceId = pendingSpace.id;
-                            _onSpaceChanged(pendingSpace);
-                          });
-                        }
-                        if (context.mounted) {
-                          Navigator.pop(context);
-                        }
-                      },
-                    ),
-                  ..._buildSpaceTreeItems(allSpaces, null, 0, context),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  List<Widget> _buildSpaceTreeItems(List<models.Space> allSpaces, String? parentId, int level, BuildContext sheetContext) {
-    final children = allSpaces.where((s) => s.parentId == parentId).toList();
-    return children.map((space) {
-      final subChildren = allSpaces.where((s) => s.parentId == space.id).toList();
-      final isSelected = _selectedSpaceId == space.id;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.only(left: 16.0 * level + 16, right: 16),
-            leading: Icon(
-              isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-              color: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline,
-            ),
-            title: Text(
-              space.name,
-              style: TextStyle(
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
-            trailing: subChildren.isNotEmpty
-                ? Icon(Icons.folder, size: 18, color: Theme.of(context).colorScheme.outline)
-                : null,
-            onTap: () async {
-              final targetSpace = space;
-              final confirmed = await _showMoveConfirmDialog(targetSpace.name);
-              if (confirmed) {
-                setState(() {
-                  _selectedSpaceId = space.id;
-                  _onSpaceChanged(space);
-                });
-              }
-              if (sheetContext.mounted) {
-                Navigator.pop(sheetContext);
-              }
-            },
-          ),
-          ..._buildSpaceTreeItems(allSpaces, space.id, level + 1, sheetContext),
-        ],
-      );
-    }).toList();
   }
 
   void _onSpaceChanged(models.Space space) {
@@ -1208,523 +1128,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     );
   }
 
-  Widget _buildPriceSection() {
-    return Column(
-      children: [
-        TextFormField(
-          controller: _priceController,
-          decoration: InputDecoration(
-            labelText: '单价（选填，不填则归入等待估值）',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            prefixIcon: const Icon(Icons.attach_money),
-            prefixText: '¥ ',
-          ),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (value) {
-            if (_isCalculating) return;
-            _isCalculating = true;
-            setState(() {
-              final price = double.tryParse(value);
-              final quantity = int.tryParse(_quantityController.text) ?? 1;
-              if (price != null) {
-                _totalPriceController.text = (price * quantity).toStringAsFixed(2);
-              } else {
-                _totalPriceController.clear();
-              }
-            });
-            _isCalculating = false;
-          },
-        ),
-        const SizedBox(height: 12),
-        TextFormField(
-          controller: _totalPriceController,
-          decoration: InputDecoration(
-            labelText: '总价（选填）',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            prefixIcon: const Icon(Icons.money),
-            prefixText: '¥ ',
-          ),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (value) {
-            if (_isCalculating) return;
-            _isCalculating = true;
-            setState(() {
-              final total = double.tryParse(value);
-              final quantity = int.tryParse(_quantityController.text) ?? 1;
-              if (total != null && quantity > 0) {
-                _priceController.text = (total / quantity).toStringAsFixed(2);
-              } else {
-                _priceController.clear();
-              }
-            });
-            _isCalculating = false;
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTagSection() {
-    return Consumer2<TagProvider, HouseProvider>(
-      builder: (context, tagProvider, houseProvider, _) {
-        final currentHouse = houseProvider.currentHouse;
-        if (currentHouse != null && tagProvider.tags.isEmpty) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            tagProvider.loadTags();
-          });
-        }
-
-        final tags = tagProvider.tags;
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text('标签（选填）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                const Spacer(),
-                TextButton.icon(
-                  onPressed: () => _showAddTagDialog(tagProvider, currentHouse),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('添加'),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: tags.map((tag) {
-                final isSelected = _selectedTags.contains(tag.name);
-                return FilterChip(
-                  label: Text(tag.name),
-                  selected: isSelected,
-                  showCheckmark: false,
-                  onSelected: (selected) {
-                    setState(() {
-                      if (selected) {
-                        if (!_selectedTags.contains(tag.name)) {
-                          _selectedTags.add(tag.name);
-                        }
-                      } else {
-                        _selectedTags.remove(tag.name);
-                      }
-                    });
-                  },
-                );
-              }).toList(),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<void> _showAddTagDialog(TagProvider tagProvider, models.House? currentHouse) async {
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('添加新标签'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            labelText: '标签名称',
-            hintText: '请输入标签名称',
-          ),
-          autofocus: true,
-          onSubmitted: (value) {
-            if (value.trim().isNotEmpty) {
-              Navigator.pop(context, value.trim());
-            }
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (controller.text.trim().isNotEmpty) {
-                Navigator.pop(context, controller.text.trim());
-              }
-            },
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
-
-    if (result != null && result.isNotEmpty && currentHouse != null) {
-      setState(() {
-        if (!_selectedTags.contains(result)) {
-          _selectedTags.add(result);
-        }
-      });
-      await tagProvider.addTag(houseId: currentHouse.id, name: result);
-    }
-  }
-
-  Widget _buildNoteField() {
-    return TextFormField(
-      controller: _noteController,
-      decoration: InputDecoration(
-        labelText: '备注',
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        prefixIcon: const Icon(Icons.note),
-      ),
-      maxLines: 2,
-    );
-  }
-
-  Widget _buildExtendedInfoSection() {
-    return Consumer3<AttributeProvider, CategoryProvider, HouseProvider>(
-      builder: (context, attributeProvider, categoryProvider, houseProvider, _) {
-        final currentHouse = houseProvider.currentHouse;
-        if (currentHouse == null) return const SizedBox();
-
-        final category = categoryProvider.categories.firstWhere(
-          (c) => c.name == _selectedCategory,
-          orElse: () => models.Category(id: '', houseId: currentHouse.id, name: '其他', icon: null, sortOrder: 0, createdAt: DateTime.now()),
-        );
-
-        return FutureBuilder<List<models.Attribute>>(
-          future: _extAttributes(attributeProvider, category.id),
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: ErrorStateView(
-                  compact: true,
-                  expand: false,
-                  message: '未能加载扩展属性',
-                  detail: snapshot.error.toString(),
-                  onRetry: () => setState(() {
-                    _extAttributesFuture = null;
-                    _extAttributesCategoryId = null;
-                  }),
-                ),
-              );
-            }
-            if (!snapshot.hasData) {
-              return const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-              );
-            }
-
-            final attributes = snapshot.data!;
-            
-            if (attributes.isEmpty) {
-              return const SizedBox();
-            }
-
-            return Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '扩展信息',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.edit, size: 18),
-                          tooltip: '编辑分类',
-                          onPressed: () {
-                            final categoryProvider = context.read<CategoryProvider>();
-                            final category = categoryProvider.categories.firstWhereOrNull(
-                              (c) => c.id == _selectedCategoryId,
-                            );
-                            if (category != null) {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => CategoryEditPage(category: category),
-                                ),
-                              );
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    ...attributes.map((attr) => _buildAttributeField(attr)),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildAttributeField(models.Attribute attribute) {
-    final options = attribute.options?.split(';') ?? [];
-    final currentValue = _customAttributes[attribute.id] ?? '';
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(attribute.name),
-          if (attribute.hint != null)
-            Text(attribute.hint!, style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          const SizedBox(height: 8),
-          _buildAttributeInput(attribute, currentValue, options),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAttributeInput(models.Attribute attribute, String currentValue, List<String> options) {
-    switch (attribute.type) {
-      case 'number':
-        return TextFormField(
-          initialValue: currentValue,
-          decoration: InputDecoration(
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (value) => _customAttributes[attribute.id] = value,
-        );
-      case 'duration':
-        if (attribute.name == '保质期') {
-          return _buildDurationField(attribute, currentValue, options, '过期日期', '生产日期');
-        } else if (attribute.name == '保修期') {
-          return _buildDurationField(attribute, currentValue, options, '过保日期', '购买日期');
-        }
-        return _buildDurationField(attribute, currentValue, options, '', '');
-      case 'date':
-        return InkWell(
-          onTap: () async {
-            final date = await showDatePicker(
-              context: context,
-              initialDate: currentValue.isNotEmpty
-                  ? DateTime.parse(currentValue)
-                  : DateTime.now(),
-              firstDate: DateTime.now().subtract(const Duration(days: 365 * 10)),
-              lastDate: DateTime.now().add(const Duration(days: 365 * 10)),
-            );
-            if (date != null) {
-              setState(() {
-                _customAttributes[attribute.id] = _formatDate(date);
-                _tryCalculateTargetDate(attribute.name);
-              });
-            }
-          },
-          child: InputDecorator(
-            decoration: InputDecoration(
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  currentValue.isNotEmpty ? currentValue : '请选择',
-                  style: TextStyle(color: currentValue.isNotEmpty ? null : Theme.of(context).colorScheme.onSurfaceVariant),
-                ),
-                const Icon(Icons.calendar_today),
-              ],
-            ),
-          ),
-        );
-      case 'select':
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: options.map((opt) {
-                final isSelected = currentValue == opt;
-                return FilterChip(
-                  label: Text(opt),
-                  selected: isSelected,
-                  showCheckmark: false,
-                  onSelected: (selected) {
-                    setState(() {
-                      if (selected) {
-                        _customAttributes[attribute.id] = opt;
-                      } else {
-                        _customAttributes.remove(attribute.id);
-                      }
-                    });
-                  },
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 4),
-            TextButton.icon(
-              onPressed: () => _showAddAttributeOptionDialog(attribute),
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text('添加选项'),
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
-          ],
-        );
-      case 'multi_select':
-        final selectedValues = currentValue.isNotEmpty ? currentValue.split(';') : <String>[];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: options.map((opt) {
-                final isSelected = selectedValues.contains(opt);
-                return FilterChip(
-                  label: Text(opt),
-                  selected: isSelected,
-                  showCheckmark: false,
-                  onSelected: (selected) {
-                    setState(() {
-                      if (selected) {
-                        selectedValues.add(opt);
-                      } else {
-                        selectedValues.remove(opt);
-                      }
-                      if (selectedValues.isNotEmpty) {
-                        _customAttributes[attribute.id] = selectedValues.join(';');
-                      } else {
-                        _customAttributes.remove(attribute.id);
-                      }
-                    });
-                  },
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 4),
-            TextButton.icon(
-              onPressed: () => _showAddAttributeOptionDialog(attribute),
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text('添加选项'),
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
-          ],
-        );
-      case 'link':
-        return TextFormField(
-          initialValue: currentValue,
-          decoration: InputDecoration(
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            prefixIcon: const Icon(Icons.link),
-            hintText: '请输入链接地址',
-            suffixIcon: currentValue.isNotEmpty
-                ? IconButton(
-                    icon: const Icon(Icons.open_in_new),
-                    tooltip: '打开链接',
-                    onPressed: () => _launchUrl(currentValue),
-                  )
-                : null,
-          ),
-          keyboardType: TextInputType.url,
-          maxLines: 1,
-          onChanged: (value) => _customAttributes[attribute.id] = value,
-        );
-      case 'text':
-        return TextFormField(
-          initialValue: currentValue,
-          decoration: InputDecoration(
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          keyboardType: TextInputType.multiline,
-          textInputAction: TextInputAction.newline,
-          minLines: 2,
-          maxLines: null,
-          onChanged: (value) => _customAttributes[attribute.id] = value,
-        );
-      default:
-        return TextFormField(
-          initialValue: currentValue,
-          decoration: InputDecoration(
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          onChanged: (value) => _customAttributes[attribute.id] = value,
-        );
-    }
-  }
-
-  Future<void> _showAddAttributeOptionDialog(models.Attribute attribute) async {
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('添加${attribute.name}选项'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            labelText: '选项名称',
-            hintText: '请输入选项名称',
-          ),
-          autofocus: true,
-          onSubmitted: (value) {
-            if (value.trim().isNotEmpty) {
-              Navigator.pop(context, value.trim());
-            }
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (controller.text.trim().isNotEmpty) {
-                Navigator.pop(context, controller.text.trim());
-              }
-            },
-            child: const Text('添加'),
-          ),
-        ],
-      ),
-    );
-
-    if (result != null && result.isNotEmpty) {
-      final attributeProvider = context.read<AttributeProvider>();
-      final currentOptions = attribute.options ?? '';
-      final newOptions = currentOptions.isEmpty ? result : '$currentOptions;$result';
-      await attributeProvider.updateAttributeOptions(attribute.id, newOptions);
-      setState(() {});
-    }
-  }
-
   Widget _buildDurationField(models.Attribute attribute, String currentValue, List<String> options, String targetDateField, String sourceDateField) {
     final valueParts = currentValue.split('|');
     final durationValue = valueParts.length > 0 ? valueParts[0] : '';
@@ -1770,7 +1173,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         }
         
         setState(() {
-          _customAttributes[targetDateAttr.id] = _formatDate(targetDate);
+          _customAttributes[targetDateAttr.id] = formatDate(targetDate);
         });
       } catch (_) {
         // 日期解析失败
@@ -1896,7 +1299,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
       }
       
       setState(() {
-        _customAttributes[targetDateAttr.id] = _formatDate(targetDate);
+        _customAttributes[targetDateAttr.id] = formatDate(targetDate);
       });
     } catch (_) {
       // 日期解析失败
@@ -2384,10 +1787,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         ],
       ),
     );
-  }
-
-  String _formatDate(DateTime date) {
-    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
   }
 
   Future<void> _launchUrl(String url) async {
