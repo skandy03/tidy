@@ -6,7 +6,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/category_provider.dart';
-import '../../providers/tag_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/ai_provider.dart';
 import '../../providers/server_settings_provider.dart';
