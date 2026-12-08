@@ -66,8 +66,10 @@ class RemoteImage extends StatelessWidget {
           );
     }
 
-    // context.watch：开关切换后本组件重建，重新按当前档位取 URL。
-    final dataSaver = context.watch<SettingsProvider>().dataSaverMode;
+    // G1：select 只订阅 dataSaverMode——设置页其它开关变化不再触发
+    // 全部图片位重建（列表页一次 notify 曾连带 10+ 处 RemoteImage 重挂载）。
+    // 开关切换后本组件仍会重建，重新按当前档位取 URL。
+    final dataSaver = context.select<SettingsProvider, bool>((s) => s.dataSaverMode);
 
     Widget image = CachedNetworkImage(
       imageUrl: _urlFor(dataSaver),

@@ -9,12 +9,13 @@ class ListLayoutToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final settings = context.watch<SettingsProvider>();
-    final isGrid = settings.isGridView;
+    // G1：只订阅 isGridView，其它设置变化不再重建切换按钮
+    final isGrid = context.select<SettingsProvider, bool>((s) => s.isGridView);
     return IconButton(
       icon: Icon(isGrid ? Icons.view_list_outlined : Icons.grid_view_outlined),
       tooltip: isGrid ? '切换为列表视图' : '切换为网格视图',
-      onPressed: () => settings.setListViewMode(isGrid ? 'list' : 'grid'),
+      onPressed: () =>
+          context.read<SettingsProvider>().setListViewMode(isGrid ? 'list' : 'grid'),
     );
   }
 }

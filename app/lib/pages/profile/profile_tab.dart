@@ -248,8 +248,9 @@ class ProfileTab extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
-          Consumer3<CategoryProvider, TagProvider, SettingsProvider>(
-            builder: (context, categoryProvider, tagProvider, settingsProvider, _) {
+          // G1 收窄：tagProvider 未在本区使用，移出监听（标签增删不再重建本卡）
+          Consumer2<CategoryProvider, SettingsProvider>(
+            builder: (context, categoryProvider, settingsProvider, _) {
               return Column(
                 children: [
                   ListTile(

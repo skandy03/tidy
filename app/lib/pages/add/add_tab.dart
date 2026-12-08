@@ -81,8 +81,14 @@ class _AddTabState extends State<AddTab> {
       );
     }
 
+    // G1：select 只订阅两个默认模型是否已配置（record 相等性比较），
+    // AI 提供商其它字段（如模型列表增删）变化不再整页重建。
     // watch：AI 默认模型配置变化（首次加载/去设置配置后返回）时角标即时刷新
-    final aiProvider = context.watch<AiProviderProvider>();
+    final (visionConfigured, chatConfigured) =
+        context.select<AiProviderProvider, (bool, bool)>((p) => (
+              p.defaultVisionModelId.isNotEmpty,
+              p.defaultChatModelId.isNotEmpty,
+            ));
 
     return Scaffold(
       body: SafeArea(
@@ -105,8 +111,7 @@ class _AddTabState extends State<AddTab> {
                       '拍照或从相册选图，AI自动识别物品信息',
                       AppDataPalette.entryMode['vision']!,
                       () => _navigateToAiVision(context),
-                      isConfigured:
-                          aiProvider.defaultVisionModelId.isNotEmpty,
+                      isConfigured: visionConfigured,
                     ),
                     const SizedBox(height: 16),
                     _buildAIInputCard(
@@ -115,7 +120,7 @@ class _AddTabState extends State<AddTab> {
                       '用自然语言描述，AI帮你整理录入',
                       AppDataPalette.entryMode['chat']!,
                       () => _navigateToAiChat(context),
-                      isConfigured: aiProvider.defaultChatModelId.isNotEmpty,
+                      isConfigured: chatConfigured,
                     ),
                     const SizedBox(height: 16),
                     _buildInputCard(

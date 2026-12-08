@@ -124,8 +124,10 @@ class _HomeTabState extends State<HomeTab> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer6<HouseProvider, ItemProvider, CategoryProvider, SpaceProvider, TagProvider, SettingsProvider>(
-      builder: (context, houseProvider, itemProvider, categoryProvider, spaceProvider, tagProvider, settingsProvider, _) {
+    // G1 拆区：外层只监听 House（空态兜底）+ Space/Item（初始化同步与选择模式
+    // 动作）；分类/标签/设置/通知角标变化只重建各自区块，不再整页重建。
+    return Consumer<HouseProvider>(
+      builder: (context, houseProvider, _) {
         final currentHouse = houseProvider.currentHouse;
 
         if (currentHouse == null) {
@@ -138,113 +140,105 @@ class _HomeTabState extends State<HomeTab> {
           );
         }
 
-        // 当家庭变化或空间数据变化时，设置特殊空间ID
-        // 必须在 post-frame 回调中执行，避免在 build 期间调用 notifyListeners
-        if (_lastHouseId != currentHouse.id || _lastSpaceCount != spaceProvider.spaces.length) {
-          _lastHouseId = currentHouse.id;
-          _lastSpaceCount = spaceProvider.spaces.length;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) {
-              _setSpecialSpaceIds(spaceProvider, itemProvider, currentHouse.id);
-              _setSpaceNames(spaceProvider, itemProvider);
+        return Consumer2<SpaceProvider, ItemProvider>(
+          builder: (context, spaceProvider, itemProvider, _) {
+            // 当家庭变化或空间数据变化时，设置特殊空间ID
+            // 必须在 post-frame 回调中执行，避免在 build 期间调用 notifyListeners
+            if (_lastHouseId != currentHouse.id || _lastSpaceCount != spaceProvider.spaces.length) {
+              _lastHouseId = currentHouse.id;
+              _lastSpaceCount = spaceProvider.spaces.length;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) {
+                  _setSpecialSpaceIds(spaceProvider, itemProvider, currentHouse.id);
+                  _setSpaceNames(spaceProvider, itemProvider);
+                }
+              });
             }
-          });
-        }
 
-        final expiredItems = itemProvider.getExpiredItems(currentHouse.id);
-        final expiringItems =
-            itemProvider.getExpiringItems(currentHouse.id, settingsProvider.expiringThresholdDays);
-
-        // 过滤掉回收站和垃圾桶空间的物品
-        final excludedSpaceTypes = {'recycle', 'trash'};
-        final excludedSpaceIds = spaceProvider.spaces
-            .where((s) => excludedSpaceTypes.contains(s.type))
-            .map((s) => s.id)
-            .toSet();
-        final filteredExpiredItems = expiredItems.where((item) => !excludedSpaceIds.contains(item.spaceId)).toList();
-        final filteredExpiringItems = expiringItems.where((item) => !excludedSpaceIds.contains(item.spaceId)).toList();
-
-        return PopScope(
-          canPop: !_isSelectionMode,
-          onPopInvokedWithResult: (bool didPop, Object? result) {
-            if (!didPop && _isSelectionMode) {
-              _toggleSelectionMode();
-            }
-          },
-          child: Scaffold(
-            appBar: _isSelectionMode
-                ? AppBar(
-                  leading: IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: _toggleSelectionMode,
-                  ),
-                  title: Text('已选择 ${_selectedItemIds.length} 个物品'),
-                  actions: [
-                    IconButton(
-                      icon: const Icon(Icons.select_all),
-                      onPressed: () => _selectAll(itemProvider.items),
-                      tooltip: '全选',
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.drive_file_move),
-                      onPressed: _selectedItemIds.isEmpty ? null : () => _batchMoveItems(context, itemProvider, spaceProvider),
-                      tooltip: '移动',
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete),
-                      onPressed: _selectedItemIds.isEmpty ? null : () => _showBatchDeleteDialog(context, itemProvider, spaceProvider),
-                      tooltip: '删除',
-                    ),
-                  ],
-                )
-              : null,
-          body: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                if (!_isSelectionMode)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: <Widget>[
-                        Text(
-                          '我的收纳',
-                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+            return PopScope(
+              canPop: !_isSelectionMode,
+              onPopInvokedWithResult: (bool didPop, Object? result) {
+                if (!didPop && _isSelectionMode) {
+                  _toggleSelectionMode();
+                }
+              },
+              child: Scaffold(
+                appBar: _isSelectionMode
+                    ? AppBar(
+                      leading: IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: _toggleSelectionMode,
+                      ),
+                      title: Text('已选择 ${_selectedItemIds.length} 个物品'),
+                      actions: [
+                        IconButton(
+                          icon: const Icon(Icons.select_all),
+                          onPressed: () => _selectAll(itemProvider.items),
+                          tooltip: '全选',
                         ),
-                        Row(
-                          children: <Widget>[
-                            _buildNotificationButton(context),
-                            const SizedBox(width: 8),
-                            _buildHouseSelector(context, houseProvider, currentHouse, itemProvider, categoryProvider, spaceProvider, tagProvider),
-                          ],
+                        IconButton(
+                          icon: const Icon(Icons.drive_file_move),
+                          onPressed: _selectedItemIds.isEmpty ? null : () => _batchMoveItems(context, itemProvider, spaceProvider),
+                          tooltip: '移动',
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete),
+                          onPressed: _selectedItemIds.isEmpty ? null : () => _showBatchDeleteDialog(context, itemProvider, spaceProvider),
+                          tooltip: '删除',
                         ),
                       ],
-                    ),
+                    )
+                  : null,
+                body: SafeArea(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      if (!_isSelectionMode)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: <Widget>[
+                              Text(
+                                '我的收纳',
+                                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                              ),
+                              Row(
+                                children: <Widget>[
+                                  _buildNotificationButton(context),
+                                  const SizedBox(width: 8),
+                                  _buildHouseSelector(context, houseProvider, currentHouse),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      _buildStatisticsBanner(context, currentHouse.id),
+                      _buildSearchBar(context),
+                      const SizedBox(height: 8),
+                      _buildCategoryFilter(context),
+                      const SizedBox(height: 8),
+                      _buildTagFilter(context),
+                      _buildSortAndPropertyBar(context),
+                      Expanded(
+                        child: _buildItemList(context),
+                      ),
+                    ],
                   ),
-                _buildStatisticsBanner(
-                  context, filteredExpiredItems.length, filteredExpiringItems.length, itemProvider.items),
-                _buildSearchBar(context, itemProvider),
-                const SizedBox(height: 8),
-                _buildCategoryFilter(context, categoryProvider, itemProvider),
-                const SizedBox(height: 8),
-                _buildTagFilter(context, tagProvider, itemProvider),
-                _buildSortAndPropertyBar(context, itemProvider),
-                Expanded(
-                  child: _buildItemList(context, itemProvider, spaceProvider),
                 ),
-              ],
-            ),
-          )
-        ),
+              ),
+            );
+          },
         );
       },
     );
   }
 
-  Widget _buildSortAndPropertyBar(BuildContext context, ItemProvider itemProvider) {
+  Widget _buildSortAndPropertyBar(BuildContext context) {
+    return Consumer<ItemProvider>(
+      builder: (context, itemProvider, _) {
     return Container(
       padding: const EdgeInsets.only(left: 16, right: 16, top: 8, bottom: 4),
       child: Row(
@@ -265,7 +259,9 @@ class _HomeTabState extends State<HomeTab> {
           ),
         ],
       ),
-    );
+        ),
+        },
+      );
   }
 
   Widget _buildModeButton(BuildContext context, ItemProvider itemProvider) {
@@ -344,9 +340,28 @@ class _HomeTabState extends State<HomeTab> {
   /// 过期统计卡常驻可见：任何显示模式都显示「已过期 / 即将过期」两张卡；
   /// price 模式在下方追加「物品总价 / 日均成本」，功能不丢失。
   /// 去掉全部 LinearGradient / Colors.white / 阴影，改用 primaryContainer 表面分层。
-  Widget _buildStatisticsBanner(
-      BuildContext context, int expiredCount, int expiringCount, List<dynamic> items) {
-    final threshold = context.read<SettingsProvider>().expiringThresholdDays;
+  /// G1 拆区：横幅自带 Consumer3<Item, Space, Settings>，原顶层构建期的
+  /// 过期/临期计算原样搬入（纯函数，逻辑不变），设置变化只重建本区块。
+  Widget _buildStatisticsBanner(BuildContext context, String houseId) {
+    return Consumer3<ItemProvider, SpaceProvider, SettingsProvider>(
+      builder: (context, itemProvider, spaceProvider, settingsProvider, _) {
+        final expiredItems = itemProvider.getExpiredItems(houseId);
+        final expiringItems =
+            itemProvider.getExpiringItems(houseId, settingsProvider.expiringThresholdDays);
+
+        // 过滤掉回收站和垃圾桶空间的物品
+        final excludedSpaceTypes = {'recycle', 'trash'};
+        final excludedSpaceIds = spaceProvider.spaces
+            .where((s) => excludedSpaceTypes.contains(s.type))
+            .map((s) => s.id)
+            .toSet();
+        final filteredExpiredItems = expiredItems.where((item) => !excludedSpaceIds.contains(item.spaceId)).toList();
+        final filteredExpiringItems = expiringItems.where((item) => !excludedSpaceIds.contains(item.spaceId)).toList();
+
+        final expiredCount = filteredExpiredItems.length;
+        final expiringCount = filteredExpiringItems.length;
+        final items = itemProvider.items;
+        final threshold = settingsProvider.expiringThresholdDays;
     final expiredCard = _buildStatCard(
       context,
       label: '已过期',
@@ -389,7 +404,9 @@ class _HomeTabState extends State<HomeTab> {
         if (_displayMode == 'price')
           _buildPriceStatCards(context, items),
       ],
-    );
+        ),
+        },
+      );
   }
 
   /// price 模式的遗留两张卡：语义色底 + 自适应数值，避免长价格溢出。
@@ -579,7 +596,9 @@ class _HomeTabState extends State<HomeTab> {
     );
   }
 
-  Widget _buildSearchBar(BuildContext context, ItemProvider itemProvider) {
+  Widget _buildSearchBar(BuildContext context) {
+    return Consumer<ItemProvider>(
+      builder: (context, itemProvider, _) {
     final colorScheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -619,11 +638,14 @@ class _HomeTabState extends State<HomeTab> {
           onChanged: _applySearchDebounced,
         ),
       ),
-    );
+        ),
+        },
+      );
   }
 
-  Widget _buildCategoryFilter(BuildContext context,
-      CategoryProvider categoryProvider, ItemProvider itemProvider) {
+  Widget _buildCategoryFilter(BuildContext context) {
+    return Consumer2<CategoryProvider, ItemProvider>(
+      builder: (context, categoryProvider, itemProvider, _) {
     return SizedBox(
       height: 48,
       child: ListView(
@@ -654,7 +676,9 @@ class _HomeTabState extends State<HomeTab> {
           }),
         ],
       ),
-    );
+        ),
+        },
+      );
   }
 
   /// §4.3 筛选 Chip：未选 L2 + onSurfaceVariant + 1dp outlineVariant，
@@ -695,8 +719,9 @@ class _HomeTabState extends State<HomeTab> {
     );
   }
 
-  Widget _buildTagFilter(BuildContext context, TagProvider tagProvider,
-      ItemProvider itemProvider) {
+  Widget _buildTagFilter(BuildContext context) {
+    return Consumer2<TagProvider, ItemProvider>(
+      builder: (context, tagProvider, itemProvider, _) {
     if (tagProvider.tags.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -731,14 +756,18 @@ class _HomeTabState extends State<HomeTab> {
           }),
         ],
       ),
-    );
+        ),
+        },
+      );
   }
 
-  Widget _buildItemList(BuildContext context, ItemProvider itemProvider, SpaceProvider spaceProvider) {
+  Widget _buildItemList(BuildContext context) {
+    return Consumer2<ItemProvider, SpaceProvider>(
+      builder: (context, itemProvider, spaceProvider, _) {
     final items = itemProvider.items;
     if (items.isEmpty) return _buildEmptyState(context, itemProvider);
 
-    if (context.watch<SettingsProvider>().isGridView) {
+    if (context.select<SettingsProvider, bool>((s) => s.isGridView)) {
       return GridView.builder(
         padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16, top: 4),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -760,6 +789,8 @@ class _HomeTabState extends State<HomeTab> {
       itemBuilder: (context, index) =>
           _buildItemCard(context, items[index], itemProvider, spaceProvider),
     );
+        },
+      );
   }
 
   /// 先判状态再渲染（§3.1）：范围内有物品但筛选结果为 0 → 空态 B；
@@ -1902,8 +1933,8 @@ class _HomeTabState extends State<HomeTab> {
   }
 
   Widget _buildNotificationButton(BuildContext context) {
-    final notificationProvider = context.watch<NotificationProvider>();
-    final unreadCount = notificationProvider.unreadCount;
+    // G1：只订阅未读数，通知列表内部变化不再重建按钮
+    final unreadCount = context.select<NotificationProvider, int>((n) => n.unreadCount);
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -1959,9 +1990,10 @@ class _HomeTabState extends State<HomeTab> {
     );
   }
 
-  Widget _buildHouseSelector(BuildContext context, HouseProvider houseProvider, dynamic currentHouse,
-      ItemProvider itemProvider, CategoryProvider categoryProvider, 
-      SpaceProvider spaceProvider, TagProvider tagProvider) {
+  Widget _buildHouseSelector(BuildContext context, HouseProvider houseProvider, dynamic currentHouse) {
+    // G1 拆区：切家庭要联动刷新的四个 provider 在本区块内自取。
+    return Consumer4<ItemProvider, CategoryProvider, SpaceProvider, TagProvider>(
+      builder: (context, itemProvider, categoryProvider, spaceProvider, tagProvider, _) {
     return Container(
       decoration: BoxDecoration(
         // §1.3：L2 底替代白块，去掉手写阴影
@@ -2038,6 +2070,8 @@ class _HomeTabState extends State<HomeTab> {
           }
         },
       ),
+        );
+        },
     );
   }
 }
