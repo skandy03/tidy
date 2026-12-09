@@ -17,6 +17,7 @@ import '../home/expired_items_page.dart';
 import './pending_value_items_page.dart';
 import './low_stock_items_page.dart';
 import './total_value_items_page.dart';
+import './declutter_page.dart';
 import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
 
@@ -131,6 +132,26 @@ class _StatsTabState extends State<StatsTab> {
                     const SizedBox(height: 16),
                     _buildSecondaryIndicators(
                         context, pendingValueItems, lowStockItems),
+                    const SizedBox(height: 16),
+                    // B 项：断舍离助手入口（第四张统计子页）
+                    Card(
+                      margin: EdgeInsets.zero,
+                      child: ListTile(
+                        leading: Icon(
+                          Icons.spa_outlined,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        title: const Text('断舍离助手'),
+                        subtitle: const Text('很久没用的物品清单，冷静决断'),
+                        trailing: const Icon(Icons.chevron_right_outlined),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const DeclutterPage(),
+                          ),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 16),
                     _buildConsumptionCard(context),
                     const SizedBox(height: 24),
