@@ -207,3 +207,17 @@ jobs:
           package-type: container
           delete-only-untagged-versions: true
           min-versions-to-keep: 10
+
+  # 清理之后的「可拉取」终验：smoke 跑在 cleanup 之前，防不住 cleanup 自伤
+  # （2026-12-09 实测：cleanup 删掉多架构子 manifest 后 smoke 已是过去时，全绿照旧）。
+  # 本 job 在 cleanup 完成后匿名 docker pull 最新镜像——cleanup 若再破坏镜像，此处必红。
+  verify-pullable:
+    runs-on: ubuntu-latest
+    needs: [cleanup]
+    timeout-minutes: 5
+    steps:
+      - name: 匿名拉取 latest 验证可拉取
+        run: |
+          IMAGE="ghcr.io/${{ github.repository_owner }}/tidy"
+          docker pull "$IMAGE:latest"
+          docker manifest inspect "$IMAGE:latest" > /dev/null && echo "manifest OK"
