@@ -121,7 +121,7 @@ NestBack（本地版）架构 → tidy（自托管版）改造：
 └── Docker 容器 tidy（python:3.12-slim）
     ├── ENTRYPOINT docker-entrypoint.sh   # SECRET_KEY 首启生成 → exec uvicorn
     ├── HEALTHCHECK → http://127.0.0.1:8000/api/health (30s/5s/15s/3)
-    ├── 监听 8000 → 宿主映射 8630（避开同机 8620 的 shounabao）
+    ├── 监听 8000 → 宿主映射 8630
     └── 卷挂载 /app/data ←→ NAS 绝对路径目录（全量数据）
 ```
 
