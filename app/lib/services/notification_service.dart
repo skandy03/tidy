@@ -417,4 +417,174 @@ class NotificationService {
   int _generateNotificationId(String itemId, int offset) {
     return itemId.hashCode + offset;
   }
+
+  // ==================== C 项：每日巡检汇总推送（v1.7.14） ====================
+
+  /// 每日汇总固定通知 id（唯一，重排前先取消旧调度）。
+  static const int dailySummaryNotificationId = 860001;
+  static const String _keyLastSummaryBody = 'daily_summary_last_body';
+
+  /// 每日重复调度：每天 [hour]:[minute] 弹一条汇总。
+  /// 用 matchDateTimeComponents.time 让插件每天重复；重排前取消旧 id。
+  /// 注意：通知文案在调度时刻固定（本地通知的固有限制），计数为「上次打开
+  /// App 时」的快照，文案已注明以 App 内为准。
+  Future<void> scheduleDailySummary({
+    required int hour,
+    required int minute,
+    required String body,
+  }) async {
+    try {
+      if (!_initialized) await init();
+      if (!_initialized) return;
+
+      final now = tz.TZDateTime.now(tz.location);
+      var scheduled = tz.TZDateTime(
+        tz.location, now.year, now.month, now.day, hour, minute,
+      );
+      if (!scheduled.isAfter(now)) {
+        scheduled = scheduled.add(const Duration(days: 1));
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      final unchanged = prefs.getString(_keyLastSummaryBody) == body &&
+          await _isDailySummaryScheduled();
+      if (unchanged) return; // 内容与调度都没变，不重排（减少无谓 alarm 重建）
+
+      await _notificationsPlugin.cancel(dailySummaryNotificationId);
+
+      const AndroidNotificationDetails androidDetails =
+          AndroidNotificationDetails(
+        'daily_summary_channel',
+        '每日巡检汇总',
+        channelDescription: '每天一条过期/库存概括通知',
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+        enableVibration: true,
+        visibility: NotificationVisibility.public,
+        icon: '@mipmap/launcher_icon',
+        largeIcon: DrawableResourceAndroidBitmap('@mipmap/launcher_icon'),
+        autoCancel: true,
+        category: AndroidNotificationCategory.reminder,
+      );
+      const NotificationDetails details =
+          NotificationDetails(android: androidDetails);
+
+      final canScheduleExact = await _canScheduleExactAlarms();
+      final scheduleMode = canScheduleExact
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle;
+
+      await _notificationsPlugin.zonedSchedule(
+        dailySummaryNotificationId,
+        '今日巡检',
+        body,
+        scheduled,
+        details,
+        androidScheduleMode: scheduleMode,
+        matchDateTimeComponents: DateTimeComponents.time,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+
+      await prefs.setString(_keyLastSummaryBody, body);
+    } catch (_) {
+      // 失败不阻塞主流程
+    }
+  }
+
+  Future<void> cancelDailySummary() async {
+    try {
+      await _notificationsPlugin.cancel(dailySummaryNotificationId);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_keyLastSummaryBody);
+    } catch (_) {
+      // 失败不阻塞主流程
+    }
+  }
+
+  /// 插件层是否已挂 dailySummaryNotificationId 的调度（用于跳过无谓重排）。
+  Future<bool> _isDailySummaryScheduled() async {
+    try {
+      final pending =
+          await _notificationsPlugin.pendingNotificationRequests();
+      return pending.any((p) => p.id == dailySummaryNotificationId);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 编排：读设置 → 统计计数 → 调度或取消。
+  /// 启动时 fire-and-forget 调用；设置页开关/改时间时同步调用。
+  ///
+  /// 计数口径（全部标注以 App 内为准）：
+  /// - 即将过期：expireDate 在 expiringThresholdDays 天内（缓存阈值）
+  /// - 低库存：quantity ≤ 每物品动态属性 _low_stock_threshold
+  /// - 待耗尽：quantity ≤ 1
+  Future<void> refreshDailySummarySchedule(
+    ApiClient api,
+    SettingsProvider settings,
+  ) async {
+    try {
+      if (!settings.enableDailySummary) {
+        await cancelDailySummary();
+        return;
+      }
+
+      final housesApi = HousesApi(api);
+      final itemsApi = ItemsApi(api);
+      final houses = await housesApi.list();
+
+      int expiring = 0;
+      int lowStock = 0;
+      int depleting = 0;
+      final now = DateTime.now();
+      final thresholdEnd =
+          now.add(Duration(days: settings.expiringThresholdDays));
+
+      for (final house in houses) {
+        final items = await itemsApi.list(houseId: house.id);
+        // 物品过多时跳过低库存统计（属性为逐物品请求，N+1 成本高）：
+        // 通知文案自动省略该段，其余计数不受影响。
+        final fetchAttrs = items.length <= 300;
+        for (final item in items) {
+          final ed = item.expireDate;
+          if (ed != null &&
+              !ed.isBefore(DateTime(now.year, now.month, now.day)) &&
+              !ed.isAfter(thresholdEnd)) {
+            expiring++;
+          }
+          if (item.quantity <= 1) depleting++;
+          if (fetchAttrs) {
+            // 低库存阈值存于每物品动态属性（键 _low_stock_threshold），
+            // 与低库存统计页同口径。
+            final attrs = await itemsApi.listAttributes(item.id);
+            final matched = attrs
+                .where((a) => a.attributeId == '_low_stock_threshold')
+                .toList();
+            if (matched.isNotEmpty) {
+              final t = int.tryParse(matched.first.value ?? '');
+              if (t != null && item.quantity <= t) lowStock++;
+            }
+          }
+        }
+      }
+
+      final parts = <String>[
+        if (expiring > 0) '即将过期 $expiring 件',
+        if (lowStock > 0) '低库存 $lowStock 件',
+        if (depleting > 0) '待耗尽 $depleting 件',
+      ];
+      final body = parts.isEmpty
+          ? '各项指标正常，点击查看详情（以 App 内为准）'
+          : '${parts.join(' · ')}（以 App 内为准）';
+
+      await scheduleDailySummary(
+        hour: settings.dailySummaryTime.hour,
+        minute: settings.dailySummaryTime.minute,
+        body: body,
+      );
+    } catch (_) {
+      // 失败不阻塞主流程
+    }
+  }
 }

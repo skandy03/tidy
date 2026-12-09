@@ -308,6 +308,15 @@ class _BootFlowState extends State<_BootFlow> {
       debugPrint('Notification initialization error: $e');
     }
 
+    // C 项：每日巡检汇总——刷新调度（开关/时间/计数快照）。
+    // 计数涉及逐物品属性请求：独立后台跑 + 12s 封顶，不阻塞进入主界面。
+    unawaited(NotificationService()
+        .refreshDailySummarySchedule(api, settingsProvider)
+        .timeout(const Duration(seconds: 12), onTimeout: () {})
+        .catchError((e) {
+      debugPrint('Daily summary schedule error: $e');
+    }));
+
     // D 项：更新自动检查——fire-and-forget，不阻塞进入主界面。
     // 24h 缓存内不打网络；发现新版写一条应用内通知（type=update），
     // 与过期提醒同一通道；网络失败由 UpdateService 静默吞掉。

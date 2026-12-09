@@ -10,6 +10,10 @@ class SettingsProvider extends ChangeNotifier {
   static const String _keyExpireNotificationHour = 'expire_notification_hour';
   static const String _keyExpireNotificationMinute = 'expire_notification_minute';
   static const String _keyEnableExpireNotification = 'enable_expire_notification';
+  // C 项（v1.7.14）：每日巡检汇总推送
+  static const String _keyEnableDailySummary = 'enable_daily_summary';
+  static const String _keyDailySummaryHour = 'daily_summary_hour';
+  static const String _keyDailySummaryMinute = 'daily_summary_minute';
   static const String _keyBarcodeApiProvider = 'barcode_api_provider';
   static const String _keyBarcodeApiKeyApizero = 'barcode_api_key_apizero';
   static const String _keyBarcodeApiKeyApizeroPro = 'barcode_api_key_apizero_pro';
@@ -25,6 +29,8 @@ class SettingsProvider extends ChangeNotifier {
   List<int> _expireWarningOffsets = [0, 7];
   TimeOfDay _expireNotificationTime = const TimeOfDay(hour: 9, minute: 0);
   bool _enableExpireNotification = false;
+  bool _enableDailySummary = false;
+  TimeOfDay _dailySummaryTime = const TimeOfDay(hour: 8, minute: 0);
   String _barcodeApiProvider = 'apizero';
   String _barcodeApiKeyApizero = '';
   String _barcodeApiKeyApizeroPro = '';
@@ -40,6 +46,8 @@ class SettingsProvider extends ChangeNotifier {
   List<int> get expireWarningOffsets => _expireWarningOffsets;
   TimeOfDay get expireNotificationTime => _expireNotificationTime;
   bool get enableExpireNotification => _enableExpireNotification;
+  bool get enableDailySummary => _enableDailySummary;
+  TimeOfDay get dailySummaryTime => _dailySummaryTime;
   String get barcodeApiProvider => _barcodeApiProvider;
   String get barcodeApiKeyApizero => _barcodeApiKeyApizero;
   String get barcodeApiKeyApizeroPro => _barcodeApiKeyApizeroPro;
@@ -102,6 +110,11 @@ class SettingsProvider extends ChangeNotifier {
 
     _enableExpireNotification = prefs.getBool(_keyEnableExpireNotification) ?? false;
 
+    _enableDailySummary = prefs.getBool(_keyEnableDailySummary) ?? false;
+    final dsHour = prefs.getInt(_keyDailySummaryHour) ?? 8;
+    final dsMinute = prefs.getInt(_keyDailySummaryMinute) ?? 0;
+    _dailySummaryTime = TimeOfDay(hour: dsHour, minute: dsMinute);
+
     _barcodeApiProvider = prefs.getString(_keyBarcodeApiProvider) ?? 'apizero';
     _barcodeApiKeyApizero = prefs.getString(_keyBarcodeApiKeyApizero) ?? '';
     _barcodeApiKeyApizeroPro = prefs.getString(_keyBarcodeApiKeyApizeroPro) ?? '';
@@ -144,6 +157,22 @@ class SettingsProvider extends ChangeNotifier {
     _enableExpireNotification = enabled;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyEnableExpireNotification, enabled);
+    notifyListeners();
+  }
+
+  /// C 项：每日巡检汇总开关与时间。
+  Future<void> toggleDailySummary(bool enabled) async {
+    _enableDailySummary = enabled;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyEnableDailySummary, enabled);
+    notifyListeners();
+  }
+
+  Future<void> setDailySummaryTime(TimeOfDay time) async {
+    _dailySummaryTime = time;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_keyDailySummaryHour, time.hour);
+    await prefs.setInt(_keyDailySummaryMinute, time.minute);
     notifyListeners();
   }
 

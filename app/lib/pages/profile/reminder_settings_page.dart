@@ -135,6 +135,25 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
     await NotificationService().checkAndScheduleExpireReminders(api, settingsProvider);
   }
 
+  /// C 项：开关每日汇总——开启时先确保通知权限。
+  Future<void> _handleDailySummaryToggle(
+      bool value, SettingsProvider settingsProvider) async {
+    if (value) {
+      await _ensurePermissions();
+    }
+    await settingsProvider.toggleDailySummary(value);
+    _refreshDailySummary();
+  }
+
+  void _refreshDailySummary() {
+    final api = Provider.of<ApiClient>(context, listen: false);
+    final settingsProvider = Provider.of<SettingsProvider>(context, listen: false);
+    // 计数涉及逐物品属性请求：后台跑，页面不转圈。
+    NotificationService()
+        .refreshDailySummarySchedule(api, settingsProvider)
+        .catchError((_) {});
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -302,6 +321,70 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                       onChanged: _requestExactAlarmPermission,
                     ),
                   ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              // C 项（v1.7.14）：每日巡检汇总——一天一条概括通知，
+              // 替代逐物品通知的碎片化；与逐物品过期提醒相互独立。
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('每日巡检汇总'),
+                        subtitle: const Text(
+                          '每天一条概括通知（即将过期/低库存/待耗尽），'
+                          '与逐物品过期提醒相互独立',
+                        ),
+                        value: settingsProvider.enableDailySummary,
+                        onChanged: (value) =>
+                            _handleDailySummaryToggle(value, settingsProvider),
+                      ),
+                      if (settingsProvider.enableDailySummary) ...[
+                        const Divider(),
+                        const SizedBox(height: 8),
+                        const Text(
+                          '汇总时间',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 8),
+                        InkWell(
+                          onTap: () async {
+                            final selectedTime = await showTimePicker(
+                              context: context,
+                              initialTime: settingsProvider.dailySummaryTime,
+                            );
+                            if (selectedTime != null) {
+                              await settingsProvider
+                                  .setDailySummaryTime(selectedTime);
+                              _refreshDailySummary();
+                            }
+                          },
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '${settingsProvider.dailySummaryTime.hour.toString().padLeft(2, '0')}:${settingsProvider.dailySummaryTime.minute.toString().padLeft(2, '0')}',
+                                style: AppText.titleMedium(context),
+                              ),
+                              const Icon(Icons.access_time_outlined),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '通知计数为上次打开 App 时的快照，以 App 内为准。',
+                          style: AppText.bodySmall(context).copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ],
