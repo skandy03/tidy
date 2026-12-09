@@ -172,9 +172,9 @@ class OrderExtractService {
       if (name.isEmpty) continue;
       result.add(OrderDraftItem(
         name: name,
-        quantity: _parseInt(e['quantity']),
-        price: _parseDouble(e['price']),
-        purchaseDate: _normalizeDate(e['purchase_date']?.toString()),
+        quantity: parseInt(e['quantity']),
+        price: parseDouble(e['price']),
+        purchaseDate: normalizeDate(e['purchase_date']?.toString()),
       ));
     }
     if (result.isEmpty) {
@@ -183,7 +183,7 @@ class OrderExtractService {
     return result;
   }
 
-  static int? _parseInt(dynamic v) {
+  static int? parseInt(dynamic v) {
     if (v == null) return null;
     if (v is num) return v.toInt();
     final cleaned = v.toString().replaceAll(RegExp(r'[^\d]'), '');
@@ -191,7 +191,7 @@ class OrderExtractService {
     return int.tryParse(cleaned);
   }
 
-  static double? _parseDouble(dynamic v) {
+  static double? parseDouble(dynamic v) {
     if (v == null) return null;
     if (v is num) return v.toDouble();
     final cleaned = v.toString().replaceAll(RegExp(r'[^\d.]'), '');
@@ -200,7 +200,7 @@ class OrderExtractService {
   }
 
   /// 日期归一化为 yyyy-MM-dd；无法解析时返回 null。
-  static String? _normalizeDate(String? raw) {
+  static String? normalizeDate(String? raw) {
     if (raw == null) return null;
     final s = raw.trim();
     if (s.isEmpty || s.toLowerCase() == 'null') return null;
