@@ -22,7 +22,7 @@ import 'backup_guide_page.dart';
 /// 备份与迁移（原「导入导出」页升级，F 项 / v1.7.14）：
 /// - 物品数据：JSON/CSV 导出导入、含图片 ZIP 高级选项
 /// - 备份提醒：上次完整备份时间 + 提醒间隔（自「服务器与备份」页迁入）
-/// - 本地设置：扫码/AI 配置导出导入 JSON（自「服务器与备份」页迁入）
+/// - 本机设置备份与恢复：扫码/AI 配置导出导入 JSON（自「服务器与备份」页迁入）
 /// 按用户心智「带走一切的操作在一页看全」归并。
 class BackupTransferPage extends StatefulWidget {
   const BackupTransferPage({super.key});
@@ -78,9 +78,9 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
           const SizedBox(height: 16),
           _buildAdvancedZipSection(context),
           const SizedBox(height: 24),
-          _buildBackupReminderSection(context),
-          const SizedBox(height: 24),
           _buildSettingsBackupSection(context),
+          const SizedBox(height: 24),
+          _buildBackupReminderSection(context),
           if (_isProcessing) ...[
             const SizedBox(height: 24),
             _buildProgressIndicator(),
@@ -303,7 +303,9 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              '仅 JSON 或未超限的 ZIP 完整导出计入；CSV 不算完整备份。',
+              '提醒针对全量数据：所有家庭/空间/物品的 JSON 导出，或含图片的'
+              ' ZIP 导出，都计入完整备份；CSV 只导物品、不算。'
+              '本机设置（扫码/AI 配置）体量小、可随时重配，不纳入此提醒。',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
@@ -342,11 +344,12 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('本地设置', style: Theme.of(context).textTheme.titleMedium),
+            Text('本机设置备份与恢复',
+                style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 6),
             Text(
-              '仅备份本机设置：扫码 API 配置、AI 提供商与模型配置。'
-              '不含物品数据。',
+              '仅导出/恢复本机设置：扫码 API 配置、AI 提供商与模型配置。'
+              '不含物品数据（物品数据请用上方「导出」或服务器备份）。',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 16),
@@ -403,7 +406,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         ShareParams(
           files: [XFile(file.path)],
           subject: '简物设置备份',
-          text: '简物本地设置备份（扫码/AI 配置）',
+          text: '简物本机设置备份（扫码/AI 配置）',
         ),
       );
     } catch (e) {

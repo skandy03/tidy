@@ -630,7 +630,7 @@ class _HomeTabState extends State<HomeTab> {
     return baseFontSize * (maxWidth / maxTextWidth);
   }
 
-  /// 统计卡统一视觉：primaryContainer 底 / radius16 / 高≥96dp / 无渐变 / 无白块。
+  /// 统计卡统一视觉：primaryContainer 底 / radius16 / 高≥88dp / 无渐变 / 无白块。
   /// 数值 headlineMedium（已过期卡用 error），标签 bodySmall，onPrimaryContainer。
   Widget _buildStatCard(
     BuildContext context, {
@@ -647,7 +647,7 @@ class _HomeTabState extends State<HomeTab> {
       button: true,
       label: semanticsLabel,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 96),
+        constraints: const BoxConstraints(minHeight: 88),
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppRadius.lg),
