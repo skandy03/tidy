@@ -29,7 +29,9 @@ on:
     paths:
       - 'app/lib/**'
       - 'app/assets/**'
+      - 'app/test/**'
       - 'app/pubspec.yaml'
+      - 'app/pubspec.lock'
       - 'app/android/**'
       - 'app/analysis_options.yaml'
       - 'app/native_assets.yaml'
@@ -39,10 +41,12 @@ on:
 permissions:
   contents: read
 
-# push 与手动触发共用同一 ref 分组，新运行取消排队/进行中的旧运行，避免重复构建叠加
+# 并发组拆分（2026-12-09 v1.7.11 发版被日常推送顶掉的教训）：
+# - release 构建：独立组 + 不取消——发版构建绝不误杀，也绝不与日常构建互顶
+# - push / 普通 dispatch：同 ref 一组，新运行取消旧运行，避免重复构建叠加
 concurrency:
-  group: build-apk-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.build_mode == 'release' && format('build-apk-release-{0}', inputs.release_tag) || format('build-apk-push-{0}', github.ref) }}
+  cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.build_mode == 'release') }}
 
 jobs:
   # 后端 pytest 门禁：红灯不出 APK（此前后端 7+ 用例全靠人工跑）
@@ -83,13 +87,24 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          # NestBack 要求 Dart ^3.11.5，跟随最新 stable（升级时注意 CI 与本地一致性）
-          channel: stable
+          # 版本 pin（CI 日志实取 2026-12-09）：不再追 stable 最新，避免上游升级突然挂。
+          # 升级 Flutter 时同步改这里，并保持与 app/pubspec.yaml 的 SDK 约束匹配。
+          flutter-version: 3.50.2
           cache: true
 
-      - name: Pub get
+      # enforce-lockfile：依赖版本以入库的 pubspec.lock 为准，CI 不隐式升级。
+      # lock 与 pubspec.yaml 不同步时会红灯退出，并自动把重新解析出的新 lock
+      # 上传为 artifact『tidy-pubspec-lock』——下载后提交入库即可恢复绿灯。
+      - name: Pub get (enforce-lockfile)
         working-directory: app
-        run: flutter pub get
+        run: |
+          if ! flutter pub get --enforce-lockfile; then
+            echo "::error::pubspec.lock 与 pubspec.yaml 不同步——已生成新 lock 上传为 artifact『tidy-pubspec-lock』，下载后提交入库再重跑"
+            flutter pub get
+            mkdir -p lockout
+            cp pubspec.lock lockout/
+            exit 1
+          fi
 
       # 编译前先 analyze 快速失败（本机没有 Flutter，靠这步兜编译错误）
       - name: Analyze
@@ -116,6 +131,19 @@ jobs:
           # ⚠️ 禁用 --obfuscate：自用 App 不需要混淆，且混淆会把异常类名
           # 变成 "Instance of 'nK'" 之类无法阅读的符号，真机排障全靠它。
           flutter build apk --release --target-platform android-arm64
+
+      # 假绿守卫：APK 产物存在 + 大小下限（防 0 字节/截断产物进 Release）
+      - name: Assert APK artifacts
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(app/build/app/outputs/flutter-apk/*.apk app/build/app/outputs/apk/**/*.apk)
+          [ ${#apks[@]} -gt 0 ] || { echo "CHECK_FAIL: 未找到任何 APK 产物" >&2; exit 1; }
+          for f in "${apks[@]}"; do
+            size=$(stat -c%s "$f")
+            echo "$f: $((size / 1048576))MB"
+            [ "$size" -ge 10485760 ] || { echo "CHECK_FAIL: $f 小于 10MB 下限（疑似截断产物）" >&2; exit 1; }
+          done
 
       - name: Publish APK to Release
         if: ${{ inputs.release_tag != '' }}
@@ -182,4 +210,14 @@ jobs:
             app/build/app/outputs/flutter-apk/*.apk
             app/build/app/outputs/apk/**/*.apk
           if-no-files-found: error
+          retention-days: 7
+
+      # Pub get 漂移守卫的配套：lock 不同步红灯时，重新解析的新 lock 在这里取
+      - name: Upload regenerated lock (仅漂移时)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tidy-pubspec-lock
+          path: app/lockout/pubspec.lock
+          if-no-files-found: ignore
           retention-days: 7
