@@ -5,6 +5,7 @@ import 'item_form_page.dart';
 import 'barcode_scanner_page.dart';
 import 'ai_vision_scan_page.dart';
 import 'ai_chat_page.dart';
+import 'order_import_page.dart';
 import 'entry_mode.dart';
 import 'entry_defaults_store.dart';
 import '../home_page.dart';
@@ -91,20 +92,21 @@ class _AddTabState extends State<AddTab> {
             ));
 
     // P2-4 录入页配色收敛：页内彩色种类 ≤3（契约 §0/P1）。
-    // AI 两入口共用 tertiary，扫码用 primary，手动录入走中性色，
-    // 四个高饱和身份色（data_palette.entryMode）不再整屏并排。
+    // AI 两入口共用 tertiary，扫码用 primary，订单导入走 tertiary（AI 提取同源），
+    // 手动录入走中性色，四个高饱和身份色（data_palette.entryMode）不再整屏并排。
+    // E1 一屏收紧：五卡 ~582dp 一屏全见（原 xl 边距 + 40 留白下 ~778dp 必滚动）。
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             children: [
-              const SizedBox(height: 40),
+              const SizedBox(height: AppSpacing.lg),
               Text(
                 '选择录入方式',
                 style: AppText.titleLarge(context),
               ),
-              const SizedBox(height: 40),
+              const SizedBox(height: AppSpacing.xl - AppSpacing.xs),
               Expanded(
                 child: ListView(
                   children: [
@@ -116,7 +118,7 @@ class _AddTabState extends State<AddTab> {
                       () => _navigateToAiVision(context),
                       isConfigured: visionConfigured,
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.md),
                     _buildAIInputCard(
                       Icons.message_outlined,
                       'AI聊天录入',
@@ -125,16 +127,25 @@ class _AddTabState extends State<AddTab> {
                       () => _navigateToAiChat(context),
                       isConfigured: chatConfigured,
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.md),
                     _buildInputCard(
                       Icons.qr_code_scanner_outlined,
                       '扫码录入',
                       // U11：入口文案补齐标签直达能力，与扫码页实际功能一致。
-                      '扫商品条码自动填充信息，扫简物标签直达物品或空间',
+                      // E1：收紧后描述单行化，原文超一行，精简文案。
+                      '扫商品条码自动填充，扫标签直达物品或空间',
                       Theme.of(context).colorScheme.primary,
                       () => _navigateToScanner(context),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.md),
+                    _buildInputCard(
+                      Icons.receipt_long_outlined,
+                      '订单导入',
+                      '订单截图或导出文件，批量提取物品草稿',
+                      Theme.of(context).colorScheme.tertiary,
+                      () => _navigateToOrderImport(context),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
                     _buildInputCard(
                       Icons.edit_note_outlined,
                       '手动录入',
@@ -174,17 +185,17 @@ class _AddTabState extends State<AddTab> {
               borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
               color: Theme.of(context).colorScheme.surface,
             ),
-            padding: const EdgeInsets.all(AppSpacing.xl),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Row(
               children: [
                 Container(
-                  width: 64,
-                  height: 64,
+                  width: 56,
+                  height: 56,
                   decoration: BoxDecoration(
                     color: accentColor.withValues(alpha: 0.12),
                     borderRadius: const BorderRadius.all(Radius.circular(16)),
                   ),
-                  child: Icon(icon, size: 32, color: accentColor),
+                  child: Icon(icon, size: 28, color: accentColor),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -259,17 +270,17 @@ class _AddTabState extends State<AddTab> {
           borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
           color: Theme.of(context).colorScheme.surface,
         ),
-        padding: const EdgeInsets.all(AppSpacing.xl),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Row(
           children: [
             Container(
-              width: 64,
-              height: 64,
+              width: 56,
+              height: 56,
               decoration: BoxDecoration(
                 color: iconColor.withValues(alpha: 0.12),
                 borderRadius: const BorderRadius.all(Radius.circular(16)),
               ),
-              child: Icon(icon, size: 32, color: iconColor),
+              child: Icon(icon, size: 28, color: iconColor),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -291,6 +302,18 @@ class _AddTabState extends State<AddTab> {
             Icon(Icons.arrow_forward_ios_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ],
         ),
+      ),
+    );
+  }
+
+  /// 订单导入（v1.7.15 E1/E2）：双通道入口页，
+  /// AI 识图卡同样的 tertiary 身份色，无需前置模型配置拦截——
+  /// 配置检查放在通道内（E3/E4）而不是入口上。
+  void _navigateToOrderImport(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const OrderImportPage(),
       ),
     );
   }
