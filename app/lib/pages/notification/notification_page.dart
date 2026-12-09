@@ -11,6 +11,7 @@ import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../widgets/slidable_action_button.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_spacing.dart';
 
 class NotificationPage extends StatelessWidget {
   const NotificationPage({super.key});
