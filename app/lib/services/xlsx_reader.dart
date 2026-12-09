@@ -1,0 +1,161 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:archive/archive.dart';
+import 'package:xml/xml.dart';
+
+/// 轻量 XLSX 读取器（v1.7.15 订单导入通道 2）。
+///
+/// 只读首个工作表的单元格值：sharedStrings 解引用、内联字符串、数字/文本
+/// 全部转为字符串，输出行矩阵供通用列映射使用。不解析样式、公式缓存以外的
+/// 特性；不支持的文件抛 [FormatException]。
+class XlsxReader {
+  const XlsxReader._();
+
+  /// 读取 .xlsx 文件，返回全部行（第一行为表头）。
+  static List<List<String>> read(File file) {
+    Archive archive;
+    try {
+      archive = ZipDecoder().decodeBytes(file.readAsBytesSync());
+    } catch (_) {
+      throw FormatException('不是有效的 Excel(xlsx) 文件');
+    }
+
+    // sharedStrings：字符串单元格存索引，先解出全部字符串
+    final sharedStrings = <String>[];
+    final sharedFile = _findEntry(archive, 'xl/sharedStrings.xml');
+    if (sharedFile != null) {
+      final doc = _parse(sharedFile);
+      for (final si in doc.findAllElements('si')) {
+        // <si> 可能有多个 <t>（富文本分段），按顺序拼接
+        final buf = StringBuffer();
+        for (final t in si.findAllElements('t')) {
+          buf.write(t.innerText);
+        }
+        sharedStrings.add(buf.toString());
+      }
+    }
+
+    // workbook：取第一个 sheet 的 r:id
+    final workbookFile = _findEntry(archive, 'xl/workbook.xml');
+    if (workbookFile == null) {
+      throw FormatException('Excel 文件缺少工作簿定义');
+    }
+    final workbook = _parse(workbookFile);
+    final sheets = workbook.findAllElements('sheet').toList();
+    if (sheets.isEmpty) {
+      throw FormatException('Excel 文件没有工作表');
+    }
+    final firstSheet = sheets.first;
+    final rid = firstSheet.getAttribute('r:id') ?? firstSheet.getAttribute('id');
+    if (rid == null || rid.isEmpty) {
+      throw FormatException('无法定位第一个工作表');
+    }
+
+    // workbook rels：r:id → sheet 文件路径
+    final relsFile = _findEntry(archive, 'xl/_rels/workbook.xml.rels');
+    if (relsFile == null) {
+      throw FormatException('Excel 文件缺少工作表索引');
+    }
+    final rels = _parse(relsFile);
+    String? target;
+    for (final rel in rels.findAllElements('Relationship')) {
+      if (rel.getAttribute('Id') == rid) {
+        target = rel.getAttribute('Target');
+        break;
+      }
+    }
+    if (target == null || target.isEmpty) {
+      throw FormatException('无法定位第一个工作表文件');
+    }
+    // Target 一般是 "worksheets/sheet1.xml"，也可能是绝对路径 "/xl/..."
+    var sheetPath = target.startsWith('/') ? target.substring(1) : 'xl/$target';
+
+    final sheetFile = _findEntry(archive, sheetPath);
+    if (sheetFile == null) {
+      throw FormatException('Excel 文件缺少工作表数据');
+    }
+    final sheet = _parse(sheetFile);
+
+    // sheetData：逐行逐格填充字符串矩阵
+    final rows = <List<String>>[];
+    for (final row in sheet.findAllElements('row')) {
+      final rowAttr = int.tryParse(row.getAttribute('r') ?? '');
+      final rowIndex =
+          rowAttr != null && rowAttr > 0 ? rowAttr - 1 : rows.length;
+      while (rows.length <= rowIndex) {
+        rows.add(<String>[]);
+      }
+      final line = rows[rowIndex];
+      for (final c in row.findElements('c').toList()) {
+        final ref = c.getAttribute('r') ?? '';
+        final colIndex = _colIndexFromRef(ref) ?? line.length;
+        while (line.length <= colIndex) {
+          line.add('');
+        }
+        line[colIndex] = _cellValue(c, sharedStrings);
+      }
+    }
+
+    // 去掉尾部全空行，让「没有数据行」的判断更准确
+    while (rows.isNotEmpty && rows.last.every((e) => e.trim().isEmpty)) {
+      rows.removeLast();
+    }
+    return rows;
+  }
+
+  static ArchiveFile? _findEntry(Archive archive, String path) {
+    // archive 4：Archive 本身可迭代（Iterable<ArchiveFile>）
+    for (final f in archive) {
+      if (f.isFile && f.name.toLowerCase() == path.toLowerCase()) return f;
+    }
+    return null;
+  }
+
+  static XmlDocument _parse(ArchiveFile entry) {
+    try {
+      return XmlDocument.parse(utf8.decode(entry.content, allowMalformed: true));
+    } catch (_) {
+      throw FormatException('Excel 文件内部数据损坏');
+    }
+  }
+
+  /// 取单元格显示值：t="s" 共享字符串 / t="inlineStr" 内联 / 其余取 <v>。
+  static String _cellValue(XmlElement c, List<String> sharedStrings) {
+    final t = c.getAttribute('t');
+    if (t == 's') {
+      final v = c.findElements('v').firstOrNull?.innerText;
+      final idx = int.tryParse((v ?? '').trim());
+      if (idx == null || idx < 0 || idx >= sharedStrings.length) return '';
+      return sharedStrings[idx];
+    }
+    if (t == 'inlineStr') {
+      final buf = StringBuffer();
+      for (final el in c.findElements('is')) {
+        for (final txt in el.findAllElements('t')) {
+          buf.write(txt.innerText);
+        }
+      }
+      return buf.toString();
+    }
+    return c.findElements('v').firstOrNull?.innerText ?? '';
+  }
+
+  /// "B3" → 列下标 1；无字母前缀返回 null。
+  static int? _colIndexFromRef(String ref) {
+    var col = 0;
+    var hasLetter = false;
+    for (final code in ref.codeUnits) {
+      if ((code >= 65 && code <= 90)) {
+        col = col * 26 + (code - 64);
+        hasLetter = true;
+      } else if (code >= 97 && code <= 122) {
+        col = col * 26 + (code - 96);
+        hasLetter = true;
+      } else {
+        break;
+      }
+    }
+    return hasLetter ? col - 1 : null;
+  }
+}

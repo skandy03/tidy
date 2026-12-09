@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:csv/csv.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flutter_image_compress/flutter_image_compress.dart';
@@ -9,10 +12,12 @@ import 'package:provider/provider.dart';
 
 import '../../providers/ai_provider.dart';
 import '../../services/order_extract_service.dart';
+import '../../services/xlsx_reader.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
 import '../profile/ai_settings_page.dart';
 import 'order_batch_preview_page.dart';
+import 'order_csv_mapping_page.dart';
 
 /// 订单导入主页（v1.7.15 E2）：双通道入口 + 使用指引。
 ///
@@ -297,11 +302,78 @@ class _OrderImportPageState extends State<OrderImportPage> {
       );
   }
 
-  /// 通道 2 入口（E4 施工）：选文件 → 列映射 → 批量预览页。
-  void _pickCsv() {
-    ScaffoldMessenger.of(context)
-      ..removeCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('文件导入通道接入中')));
+  /// 通道 2：选文件（csv / xlsx）→ 解析行矩阵 → 通用列映射页 → 批量预览页。
+  /// 全通用：不做任何平台预设，列头千差万别由手动映射 + 记忆机制兜底。
+  Future<void> _pickCsv() async {
+    if (_extracting) return;
+
+    final picked = await openFile(
+      acceptedTypeGroups: [
+        const XTypeGroup(label: '订单文件', extensions: ['csv', 'xlsx']),
+      ],
+    );
+    if (picked == null || !mounted) return;
+
+    setState(() {
+      _extracting = true;
+      _extractProgress = '正在解析文件...';
+    });
+
+    try {
+      final bytes = await picked.readAsBytes();
+      final ext = picked.name.split('.').last.toLowerCase();
+      final List<List<String>> table;
+      if (ext == 'xlsx') {
+        table = XlsxReader.read(File(picked.path));
+      } else {
+        table = _parseCsvBytes(bytes);
+      }
+      if (table.isEmpty) {
+        throw FormatException('文件为空');
+      }
+      final header = table.first.map((e) => e.trim()).toList();
+      final rows = table.skip(1).toList();
+      final hasData = rows.any((r) => r.any((c) => c.trim().isNotEmpty));
+      if (!hasData) {
+        throw FormatException('文件没有数据行');
+      }
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) =>
+              OrderCsvMappingPage(header: header, rows: rows),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..removeCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text('文件解析失败：$e')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _extracting = false;
+          _extractProgress = '';
+        });
+      }
+    }
+  }
+
+  /// CSV 字节 → 行矩阵：BOM 剥离 + utf8 容错解码 + csv 包解析（与现有
+  /// CSV 导入同款转换器配置）。行内单元格统一转字符串。
+  List<List<String>> _parseCsvBytes(List<int> bytes) {
+    var content = utf8.decode(bytes, allowMalformed: true);
+    if (content.startsWith('\ufeff')) {
+      content = content.substring(1);
+    }
+    final rows = const CsvToListConverter(shouldParseNumbers: false)
+        .convert(content);
+    return [
+      for (final row in rows)
+        [for (final cell in row) cell?.toString() ?? ''],
+    ];
   }
 
   /// 使用指引底部弹层：两段通用指引，不点名任何平台。
