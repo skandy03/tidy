@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -14,26 +15,57 @@ import '../../providers/tag_provider.dart';
 import '../../providers/attribute_provider.dart';
 import '../../services/import_export_service.dart';
 import '../../services/backup_reminder_service.dart';
+import '../../services/settings_backup_service.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import 'backup_guide_page.dart';
 
-class ImportExportPage extends StatefulWidget {
-  const ImportExportPage({super.key});
+/// 备份与迁移（原「导入导出」页升级，F 项 / v1.7.14）：
+/// - 物品数据：JSON/CSV 导出导入、含图片 ZIP 高级选项
+/// - 备份提醒：上次完整备份时间 + 提醒间隔（自「服务器与备份」页迁入）
+/// - 本地设置：扫码/AI 配置导出导入 JSON（自「服务器与备份」页迁入）
+/// 按用户心智「带走一切的操作在一页看全」归并。
+class BackupTransferPage extends StatefulWidget {
+  const BackupTransferPage({super.key});
 
   @override
-  State<ImportExportPage> createState() => _ImportExportPageState();
+  State<BackupTransferPage> createState() => _BackupTransferPageState();
 }
 
-class _ImportExportPageState extends State<ImportExportPage> {
+class _BackupTransferPageState extends State<BackupTransferPage> {
   bool _isProcessing = false;
   String _statusMessage = '';
   double _progress = 0;
+
+  // 本地设置备份（迁自 BackupSettingsPage）
+  bool _isExportingSettings = false;
+  bool _isImportingSettings = false;
+
+  // 备份提醒（迁自 BackupSettingsPage）
+  int _reminderDays = 30;
+  DateTime? _lastBackupAt;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBackupInfo();
+  }
+
+  Future<void> _loadBackupInfo() async {
+    final service = BackupReminderService();
+    final days = await service.getIntervalDays();
+    final last = await service.lastBackupAt();
+    if (!mounted) return;
+    setState(() {
+      _reminderDays = days;
+      _lastBackupAt = last;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('导入导出'),
+        title: const Text('备份与迁移'),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -45,6 +77,10 @@ class _ImportExportPageState extends State<ImportExportPage> {
           _buildImportSection(context),
           const SizedBox(height: 16),
           _buildAdvancedZipSection(context),
+          const SizedBox(height: 24),
+          _buildBackupReminderSection(context),
+          const SizedBox(height: 24),
+          _buildSettingsBackupSection(context),
           if (_isProcessing) ...[
             const SizedBox(height: 24),
             _buildProgressIndicator(),
@@ -115,7 +151,7 @@ class _ImportExportPageState extends State<ImportExportPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('导出数据',
+                      Text('导出物品数据',
                           style: Theme.of(context).textTheme.titleMedium),
                       const SizedBox(height: 4),
                       Text(
@@ -164,7 +200,7 @@ class _ImportExportPageState extends State<ImportExportPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('导入数据',
+                      Text('导入物品数据',
                           style: Theme.of(context).textTheme.titleMedium),
                       const SizedBox(height: 4),
                       Text(
@@ -250,6 +286,167 @@ class _ImportExportPageState extends State<ImportExportPage> {
       ),
     );
   }
+
+  /// 备份提醒（迁自 BackupSettingsPage）：上次完整备份时间 + 间隔设置。
+  Widget _buildBackupReminderSection(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('备份提醒', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            Text(
+              '上次完整备份：${_lastBackupAt == null ? '从未' : DateFormat('yyyy-MM-dd HH:mm').format(_lastBackupAt!)}',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '仅 JSON 或未超限的 ZIP 完整导出计入；CSV 不算完整备份。',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Text('提醒间隔',
+                    style: Theme.of(context).textTheme.bodyMedium),
+                const SizedBox(width: 16),
+                DropdownButton<int>(
+                  value: _reminderDays,
+                  items: const [
+                    DropdownMenuItem(value: 0, child: Text('关闭')),
+                    DropdownMenuItem(value: 7, child: Text('7 天')),
+                    DropdownMenuItem(value: 30, child: Text('30 天')),
+                    DropdownMenuItem(value: 90, child: Text('90 天')),
+                  ],
+                  onChanged: (value) async {
+                    if (value == null) return;
+                    await BackupReminderService().setIntervalDays(value);
+                    await _loadBackupInfo();
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 本地设置备份（迁自 BackupSettingsPage）：仅扫码/AI 配置，不含物品数据。
+  Widget _buildSettingsBackupSection(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('本地设置', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 6),
+            Text(
+              '仅备份本机设置：扫码 API 配置、AI 提供商与模型配置。'
+              '不含物品数据。',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                FilledButton.icon(
+                  onPressed:
+                      _isExportingSettings ? null : _exportSettings,
+                  icon: _isExportingSettings
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.upload_file_outlined, size: 18),
+                  label: const Text('导出设置'),
+                ),
+                const SizedBox(width: 12),
+                OutlinedButton.icon(
+                  onPressed:
+                      _isImportingSettings ? null : _importSettings,
+                  icon: _isImportingSettings
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.download_outlined, size: 18),
+                  label: const Text('恢复设置'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---------- 本地设置导入导出（迁自 BackupSettingsPage） ----------
+
+  Future<void> _exportSettings() async {
+    setState(() => _isExportingSettings = true);
+    try {
+      final service = SettingsBackupService();
+      final jsonStr = await service.exportSettings();
+
+      final tempDir = await Directory.systemTemp.createTemp('tidy');
+      final file = File(
+          '${tempDir.path}/tidy_settings_${DateTime.now().millisecondsSinceEpoch}.json');
+      await file.writeAsString(jsonStr);
+
+      if (!mounted) return;
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path)],
+          subject: '简物设置备份',
+          text: '简物本地设置备份（扫码/AI 配置）',
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('导出失败，请稍后重试')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isExportingSettings = false);
+    }
+  }
+
+  Future<void> _importSettings() async {
+    setState(() => _isImportingSettings = true);
+    try {
+      final file = await openFile(
+        acceptedTypeGroups: [
+          XTypeGroup(label: 'JSON', extensions: ['json']),
+        ],
+      );
+      if (file == null) return;
+
+      final content = await file.readAsString();
+      final service = SettingsBackupService();
+      final (success, message) = await service.importSettings(content);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: success ? null : Theme.of(context).colorScheme.error),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('导入失败，请稍后重试')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isImportingSettings = false);
+    }
+  }
+
+  // ---------- 物品数据导入导出（原逻辑不变） ----------
 
   Widget _buildProgressIndicator() {
     return Card(

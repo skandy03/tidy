@@ -10,7 +10,7 @@ import 'space/space_tab.dart';
 import 'add/add_tab.dart';
 import 'stats/stats_tab.dart';
 import 'profile/profile_tab.dart';
-import 'profile/import_export_page.dart';
+import 'profile/backup_transfer_page.dart';
 import '../services/backup_reminder_service.dart';
 import '../utils/app_navigation.dart';
 
@@ -114,7 +114,7 @@ class _HomePageState extends State<HomePage> {
       case 'backup':
         await Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const ImportExportPage()),
+          MaterialPageRoute(builder: (_) => const BackupTransferPage()),
         );
         break;
       case 'done':

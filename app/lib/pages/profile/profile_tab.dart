@@ -19,9 +19,9 @@ import 'reminder_settings_page.dart';
 import 'about_app_page.dart';
 import 'house_manager_page.dart';
 import 'barcode_settings_page.dart';
-import 'import_export_page.dart';
+import 'backup_transfer_page.dart';
 import 'image_gc_page.dart';
-import 'backup_settings_page.dart';
+import 'server_connection_page.dart';
 import 'ai_settings_page.dart';
 
 /// 头像操作来源（null = 用户关闭弹层，不视为移除）
@@ -308,11 +308,11 @@ class ProfileTab extends StatelessWidget {
                   return _buildSettingTile(
                     context,
                     icon: Icons.backup_outlined,
-                    title: '服务器与备份',
-                    subtitle: '自托管服务器 / 设置备份',
+                    title: '服务器设置',
+                    subtitle: '自托管服务器连接',
                     configured: serverProvider.isConfigured,
                     statusText: serverProvider.isConfigured ? '已配置' : null,
-                    onTap: () => _showBackupSettings(context),
+                    onTap: () => _showServerConnection(context),
                   );
                 },
               ),
@@ -358,10 +358,10 @@ class ProfileTab extends StatelessWidget {
               ),
               ListTile(
                 leading: const Icon(Icons.import_export_outlined),
-                title: const Text('导入导出'),
-                subtitle: const Text('CSV/JSON/ZIP 数据格式，支持导入预览'),
+                title: const Text('备份与迁移'),
+                subtitle: const Text('数据备份（JSON/CSV/ZIP）· AI/扫码配置备份'),
                 trailing: const Icon(Icons.chevron_right_outlined),
-                onTap: () => _showImportExportPage(context),
+                onTap: () => _showBackupTransfer(context),
               ),
               ListTile(
                 leading: const Icon(Icons.cleaning_services_outlined),
@@ -529,20 +529,20 @@ class ProfileTab extends StatelessWidget {
     );
   }
 
-  void _showImportExportPage(BuildContext context) {
+  void _showBackupTransfer(BuildContext context) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => const ImportExportPage(),
+        builder: (context) => const BackupTransferPage(),
       ),
     );
   }
 
-  void _showBackupSettings(BuildContext context) {
+  void _showServerConnection(BuildContext context) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => const BackupSettingsPage(),
+        builder: (context) => const ServerConnectionPage(),
       ),
     );
   }
