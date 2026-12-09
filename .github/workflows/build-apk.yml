@@ -1,6 +1,6 @@
 # GitHub Actions 云端出 APK —— 本机不用装 Flutter/Android SDK
 #
-# 结构参考 skandy03/shounabao-android 的 build-apk.yml：
+# 要点：
 # - 不用 android-actions/setup-android@v3（'tools' 包已被 Google 下架，必红），
 #   ubuntu-latest 镜像自带 Android SDK，只需要 flutter-action 装 Flutter
 # - push 到 main 且 app/** 有改动 → analyze + debug APK → Artifacts（日常迭代）
@@ -99,8 +99,11 @@ jobs:
         working-directory: app
         run: |
           if ! flutter pub get --enforce-lockfile; then
-            echo "::error::pubspec.lock 与 pubspec.yaml 不同步——已生成新 lock 上传为 artifact『tidy-pubspec-lock』，下载后提交入库再重跑"
+            echo "::error::pubspec.lock 与 pubspec.yaml 不同步——下方日志输出重新解析的完整 lock（PUBSPEC_LOCK 标记之间），提交入库即可恢复绿灯"
             flutter pub get
+            echo "===== PUBSPEC_LOCK_START ====="
+            cat pubspec.lock
+            echo "===== PUBSPEC_LOCK_END ====="
             mkdir -p lockout
             cp pubspec.lock lockout/
             exit 1
@@ -212,9 +215,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      # Pub get 漂移守卫的配套：lock 不同步红灯时，重新解析的新 lock 在这里取
+      # 配额恢复后的备用通道：artifact 上传（存储配额满时失败不影响流程——lock 走日志提取）
       - name: Upload regenerated lock (仅漂移时)
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: tidy-pubspec-lock
