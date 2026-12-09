@@ -18,6 +18,7 @@ import '../../widgets/batch_progress.dart';
 import '../../providers/settings_provider.dart';
 import '../../domain/expiry_semantics.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/empty_state_view.dart';
 
 class LowStockItemsPage extends StatefulWidget {
   const LowStockItemsPage({super.key});
@@ -252,18 +253,9 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
               final lowStockItems = snapshot.data ?? [];
 
               if (lowStockItems.isEmpty) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.check_circle_outline, size: 64, color: Theme.of(context).colorScheme.outline),
-                      const SizedBox(height: 16),
-                      Text(
-                        '暂无库存不足的物品',
-                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
+                return const EmptyStateView(
+                  icon: Icons.check_circle_outline,
+                  title: '暂无库存不足的物品',
                 );
               }
 

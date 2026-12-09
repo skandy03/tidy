@@ -564,7 +564,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
         return StatefulBuilder(
           builder: (sheetContext, sheetSetState) {
             return Consumer2<CategoryProvider, HouseProvider>(
-              builder: (context, sheetCategoryProvider, _, __) {
+              builder: (context, sheetCategoryProvider, sheetHouseProvider, _) {
                 final subs = (_selectedCategoryId?.isNotEmpty ?? false)
                     ? sheetCategoryProvider.getSubcategoriesForCategory(_selectedCategoryId!)
                     : const [];
@@ -628,7 +628,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                                       const Spacer(),
                                       TextButton.icon(
                                         onPressed: () async {
-                                          final newName = await _showAddSubcategoryDialog(sheetContext, sheetCategoryProvider, _.currentHouse);
+                                          final newName = await _showAddSubcategoryDialog(sheetContext, sheetCategoryProvider, sheetHouseProvider.currentHouse);
                                           if (newName != null && newName.isNotEmpty) {
                                             final subsAfter = sheetCategoryProvider.getSubcategoriesForCategory(_selectedCategoryId!);
                                             final newSub = subsAfter.firstWhereOrNull((s) => s.name == newName);

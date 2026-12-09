@@ -656,7 +656,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                       title: Text(
                         '待整理',
                         style: TextStyle(
-                          fontWeight: selectedSpaceId == pendingSpace.id ? FontWeight.bold : FontWeight.normal,
+                          fontWeight: selectedSpaceId == pendingSpace.id ? FontWeight.w600 : FontWeight.normal,
                         ),
                       ),
                       trailing: Icon(Icons.inbox_outlined, size: 18, color: Theme.of(context).colorScheme.outline),
@@ -694,7 +694,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
             title: Text(
               space.name,
               style: TextStyle(
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
               ),
             ),
             trailing: subChildren.isNotEmpty

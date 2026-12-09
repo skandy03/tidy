@@ -598,8 +598,12 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
       if (result != null && mounted) {
         await _applyVisionResult(result);
         if (mounted) {
+          // P3：识别完成反馈带品名摘要（识别到什么一眼可见）。
+          final recognizedName = _nameController.text.trim();
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('识别完成')),
+            SnackBar(
+              content: Text(recognizedName.isEmpty ? '识别完成' : '识别完成：$recognizedName'),
+            ),
           );
         }
       }

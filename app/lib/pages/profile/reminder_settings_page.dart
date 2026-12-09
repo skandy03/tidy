@@ -207,7 +207,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                     children: [
                       const Text(
                         '过期提前提醒',
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                        style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 8),
                       const Text('选择提醒时间点（可多选）'),
@@ -240,7 +240,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                       const SizedBox(height: 16),
                       const Text(
                         '过期提醒时间',
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                        style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 8),
                       InkWell(

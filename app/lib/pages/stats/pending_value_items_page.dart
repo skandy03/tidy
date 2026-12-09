@@ -18,6 +18,7 @@ import '../../widgets/batch_progress.dart';
 import '../../providers/settings_provider.dart';
 import '../../domain/expiry_semantics.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/empty_state_view.dart';
 
 class PendingValueItemsPage extends StatefulWidget {
   const PendingValueItemsPage({super.key});
@@ -229,18 +230,9 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
               .toList();
 
           if (items.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.money_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
-                  const SizedBox(height: 16),
-                  Text(
-                    '暂无等待估值的物品',
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  ),
-                ],
-              ),
+            return const EmptyStateView(
+              icon: Icons.money_outlined,
+              title: '暂无等待估值的物品',
             );
           }
 

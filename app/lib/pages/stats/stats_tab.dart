@@ -197,7 +197,7 @@ class _StatsTabState extends State<StatsTab> {
                     Text(
                       house.name,
                       style: TextStyle(
-                        fontWeight: selected ? FontWeight.bold : null,
+                        fontWeight: selected ? FontWeight.w600 : null,
                       ),
                     ),
                   ],
@@ -355,7 +355,7 @@ class _StatsTabState extends State<StatsTab> {
                     Text(
                       '$total 件',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w600,
                             color: color,
                           ),
                     ),
@@ -431,7 +431,7 @@ class _StatsTabState extends State<StatsTab> {
             Text(
               value,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                     color: color,
                   ),
             ),
@@ -472,7 +472,7 @@ class _StatsTabState extends State<StatsTab> {
                     Text(
                       '${pendingValueItems}件',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w600,
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                     ),
@@ -510,7 +510,7 @@ class _StatsTabState extends State<StatsTab> {
                     Text(
                       '${lowStockItems}件',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w600,
                             color: lowStockItems > 0
                               ? AppColors.of(context).warning
                               : Theme.of(context).colorScheme.onSurfaceVariant,
@@ -634,7 +634,7 @@ class _StatsTabState extends State<StatsTab> {
                       value: count.toDouble(),
                       title: '$percentage%',
                       radius: isSelected ? 95 : 80,
-                      titleStyle: AppText.bodySmall(context).copyWith(fontWeight: FontWeight.bold, color: _pieLabelColor(colors[index])),
+                      titleStyle: AppText.bodySmall(context).copyWith(fontWeight: FontWeight.w600, color: _pieLabelColor(colors[index])),
                     );
                   }).toList(),
                   sectionsSpace: 2,
@@ -808,7 +808,7 @@ class _StatsTabState extends State<StatsTab> {
                       value: count.toDouble(),
                       title: '$percentage%',
                       radius: 70,
-                      titleStyle: AppText.bodySmall(context).copyWith(fontWeight: FontWeight.bold, color: _pieLabelColor(colors[index])),
+                      titleStyle: AppText.bodySmall(context).copyWith(fontWeight: FontWeight.w600, color: _pieLabelColor(colors[index])),
                     );
                   }).toList(),
                   sectionsSpace: 2,

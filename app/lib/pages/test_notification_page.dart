@@ -15,7 +15,7 @@ class TestNotificationPage extends StatelessWidget {
         children: [
           const Text(
             '测试工具',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 16),
           ElevatedButton(
@@ -50,7 +50,7 @@ class TestNotificationPage extends StatelessWidget {
           const SizedBox(height: 24),
           const Text(
             '排查步骤',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           const Text('1. 确保已授予通知权限'),
@@ -60,7 +60,7 @@ class TestNotificationPage extends StatelessWidget {
           const SizedBox(height: 24),
           const Text(
             '日志说明',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           const Text('- [NotificationService] Timezone initialized: 时区初始化'),

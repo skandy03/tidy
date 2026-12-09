@@ -211,7 +211,7 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
             title: Text(
               space.name,
               style: TextStyle(
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
                 color: isExcluded ? Theme.of(context).colorScheme.outline : null,
               ),
             ),
@@ -254,7 +254,7 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
               children: [
                 Text(
                   widget.title,
-                  style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold),
+                  style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w600),
                 ),
                 const Spacer(),
                 IconButton(
@@ -286,7 +286,7 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
                       '待整理',
                       style: TextStyle(
                         fontWeight: isPendingSelected
-                            ? FontWeight.bold
+                            ? FontWeight.w600
                             : FontWeight.normal,
                       ),
                     ),

@@ -108,8 +108,10 @@ Future<DuplicateDecision> guardDuplicateAdd(
           child: const Text('仍要添加'),
         ),
         // P3-5：查重场景首选动作是「查看已有」（引导用户复用而非重复建档），
+        // 默认焦点落在它上面（autofocus），键盘/遥控直接确认即可。
         // 因此升为主按钮（Filled），「仍要添加」降为次要出口。
         FilledButton(
+          autofocus: true,
           onPressed: () =>
               Navigator.pop(dialogContext, DuplicateDecision.viewExisting),
           child: const Text('查看已有'),

@@ -155,7 +155,7 @@ class BackupGuidePage extends StatelessWidget {
                 children: [
                   TextSpan(
                     text: name,
-                    style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.bold),
+                    style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w600),
                   ),
                   const TextSpan(text: '  '),
                   TextSpan(text: desc),

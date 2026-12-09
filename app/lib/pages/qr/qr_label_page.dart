@@ -132,7 +132,7 @@ class _QrLabelPageState extends State<QrLabelPage> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: Color(0xFF1F2A25),
                       ),
                     ),

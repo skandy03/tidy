@@ -340,7 +340,7 @@ class _RestockPageState extends State<RestockPage> {
                   children: [
                     const Text(
                       '原物品信息',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                      style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 8),
                     Text('物品名称：${widget.item.name}'),
@@ -362,7 +362,7 @@ class _RestockPageState extends State<RestockPage> {
                   children: [
                     const Text(
                       '补货信息',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                      style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 16),
                     TextFormField(

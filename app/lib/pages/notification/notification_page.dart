@@ -8,6 +8,7 @@ import '../../providers/notification_provider.dart';
 import '../../providers/item_provider.dart';
 import '../item/item_detail_page.dart';
 import '../../widgets/danger_confirm_dialog.dart';
+import '../../widgets/empty_state_view.dart';
 import '../../widgets/slidable_action_button.dart';
 import '../../theme/app_text.dart';
 
@@ -25,6 +26,10 @@ class NotificationPage extends StatelessWidget {
               if (provider.notifications.isEmpty) return const SizedBox.shrink();
               return TextButton(
                 onPressed: () => _showClearAllDialog(context, provider),
+                style: TextButton.styleFrom(
+                  // P3：命中区 ≥48dp（AppBar 内 TextButton 默认高度不足）。
+                  minimumSize: const Size(48, 48),
+                ),
                 child: Text(
                   '全部清除',
                   style: TextStyle(
@@ -39,18 +44,11 @@ class NotificationPage extends StatelessWidget {
       body: Consumer<NotificationProvider>(
         builder: (context, provider, _) {
           if (provider.notifications.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.notifications_none_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
-                  const SizedBox(height: 16),
-                  Text(
-                    '暂无消息通知',
-                    style: AppText.titleMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  ),
-                ],
-              ),
+            // P2-9：空态收口 EmptyStateView。
+            return EmptyStateView(
+              icon: Icons.notifications_none_outlined,
+              title: '暂无消息通知',
+              message: '过期提醒与库存预警会出现在这里',
             );
           }
 
@@ -93,7 +91,13 @@ class NotificationPage extends StatelessWidget {
           ),
         ],
       ),
-      child: InkWell(
+      child: MergeSemantics(
+        // P2-7：未读态原本只有颜色+粗体两个视觉线索，读屏用户拿不到。
+        // 合并整行为单条语义节点，未读状态显式念出来。
+        child: Semantics(
+          label: '${isUnread ? '未读通知：' : ''}${notification.title}，'
+              '${notification.body}，$timeAgo${notification.itemId != null ? '，点按查看关联物品' : ''}',
+          child: InkWell(
         onTap: () {
           if (isUnread) {
             provider.markAsRead(notification.id);
@@ -124,9 +128,12 @@ class NotificationPage extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
+            // P3：未读底回正语义色（surfaceContainerHighest 承托，不再 15% 手调透明度），
+            // 圆角走 AppRadius.md；未读信号由圆点+粗体+语义标签承担。
             color: isUnread
-                ? Theme.of(context).colorScheme.primaryContainer.withOpacity(0.15)
+                ? Theme.of(context).colorScheme.surfaceContainerHighest
                 : null,
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -154,7 +161,7 @@ class NotificationPage extends StatelessWidget {
                         Expanded(
                           child: Text(
                             notification.title,
-                            style: AppText.bodyMedium(context).copyWith(fontWeight: isUnread ? FontWeight.bold : FontWeight.w500),
+                            style: AppText.bodyMedium(context).copyWith(fontWeight: isUnread ? FontWeight.w600 : FontWeight.w500),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -191,6 +198,8 @@ class NotificationPage extends StatelessWidget {
           ),
         ),
       ),
+          ),
+        ),
     );
   }
 

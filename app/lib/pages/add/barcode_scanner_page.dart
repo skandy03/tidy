@@ -308,6 +308,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
             onDetect: _onBarcodeDetected,
           ),
           _buildScanOverlay(),
+          _buildCornerBrackets(),
           if (_isProcessing) _buildLoadingOverlay(),
           _buildTopBar(),
           if (_successHint != null) _buildSuccessHintBanner(),
@@ -336,12 +337,62 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
               width: 280,
               height: 160,
               decoration: BoxDecoration(
-                color: Colors.red,
+                // 说明：这是 srcOut 挖孔遮罩的形状，颜色本身不渲染（280x160 区域被
+                // 打透显示相机画面）。改为白色避免误读为可见取景框；
+                // 可见取景框是下方 _buildCornerBrackets 的 primary 角标。
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// 可见取景框：四角 L 形角标，primary 色（原来只有挖孔遮罩，没有可见框）。
+  Widget _buildCornerBrackets() {
+    final color = Theme.of(context).colorScheme.primary;
+    const size = 26.0;
+    const stroke = 3.5;
+    const radius = 12.0;
+    Widget corner({required bool left, required bool top}) {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              top: top ? BorderSide(color: color, width: stroke) : BorderSide.none,
+              bottom: !top ? BorderSide(color: color, width: stroke) : BorderSide.none,
+              left: left ? BorderSide(color: color, width: stroke) : BorderSide.none,
+              right: !left ? BorderSide(color: color, width: stroke) : BorderSide.none,
+            ),
+            borderRadius: BorderRadius.only(
+              topLeft: left && top ? Radius.circular(radius) : Radius.zero,
+              topRight: !left && top ? Radius.circular(radius) : Radius.zero,
+              bottomLeft: left && !top ? Radius.circular(radius) : Radius.zero,
+              bottomRight: !left && !top ? Radius.circular(radius) : Radius.zero,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return IgnorePointer(
+      child: Center(
+        child: SizedBox(
+          width: 280,
+          height: 160,
+          child: Stack(
+            children: [
+              Positioned(top: 0, left: 0, child: corner(left: true, top: true)),
+              Positioned(top: 0, right: 0, child: corner(left: false, top: true)),
+              Positioned(bottom: 0, left: 0, child: corner(left: true, top: false)),
+              Positioned(bottom: 0, right: 0, child: corner(left: false, top: false)),
+            ],
+          ),
+        ),
       ),
     );
   }

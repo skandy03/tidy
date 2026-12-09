@@ -167,7 +167,7 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
                 const SizedBox(width: 8),
                 const Text(
                   '从 API 获取模型',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ],
             ),

@@ -57,7 +57,7 @@ class _AiProviderEditPageState extends State<AiProviderEditPage> {
                   children: [
                     const Text(
                       '基本信息',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                      style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
@@ -126,7 +126,7 @@ class _AiProviderEditPageState extends State<AiProviderEditPage> {
                   children: [
                     const Text(
                       '补充信息（可选）',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                      style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 16),
                     TextFormField(

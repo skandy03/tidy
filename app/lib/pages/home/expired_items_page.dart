@@ -7,6 +7,7 @@ import '../../providers/space_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../models/models.dart';
 import '../item/item_detail_page.dart';
+import '../../widgets/empty_state_view.dart';
 import 'restock_page.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/item_thumbnail.dart';
@@ -476,22 +477,12 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
                     title: Text(title),
                   ),
             body: items.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          widget.isExpiring ? Icons.check_circle : Icons.check_circle,
-                          size: 64,
-                          color: Theme.of(context).colorScheme.outlineVariant,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          widget.isExpiring ? '暂无即将过期的物品' : '暂无已过期的物品',
-                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
+                ? // P2-9：空态收口 EmptyStateView（原图标是无意义重复三元 + filled 1.6:1）
+                  EmptyStateView(
+                    icon: widget.isExpiring
+                        ? Icons.schedule_outlined
+                        : Icons.event_busy_outlined,
+                    title: widget.isExpiring ? '暂无即将过期的物品' : '暂无已过期的物品',
                   )
                 : SlidableAutoCloseBehavior(
                     child: ListView.builder(

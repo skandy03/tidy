@@ -6,6 +6,7 @@ import '../../models/models.dart';
 import '../../theme/data_palette.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/reorder_item_proxy.dart';
+import '../../widgets/empty_state_view.dart';
 
 class AttributeManagerPage extends StatelessWidget {
   const AttributeManagerPage({super.key});
@@ -28,24 +29,11 @@ class AttributeManagerPage extends StatelessWidget {
           }
 
           if (attributeProvider.attributes.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.settings_applications_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
-                  const SizedBox(height: 16),
-                  Text(
-                    '暂无属性',
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: 8),
-                  FilledButton.icon(
-                    onPressed: () => _showAddAttributeDialog(context),
-                    icon: const Icon(Icons.add_outlined),
-                    label: const Text('添加属性'),
-                  ),
-                ],
-              ),
+            return EmptyStateView(
+              icon: Icons.settings_applications_outlined,
+              title: '暂无属性',
+              actionLabel: '添加属性',
+              onAction: () => _showAddAttributeDialog(context),
             );
           }
 

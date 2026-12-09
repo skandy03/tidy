@@ -325,7 +325,7 @@ Widget _priceListCard({
                       child: Text(
                         '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',
                         style: AppText.titleMedium(context).copyWith(
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w600,
                             color: Theme.of(context).colorScheme.primary),
                         maxLines: 1,
                       ),
@@ -510,7 +510,7 @@ Widget _gridItemCardBody({
                     priceText,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
+                    style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w600, color: theme.colorScheme.primary),
                   ),
                 ],
               ],

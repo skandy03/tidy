@@ -369,7 +369,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
           children: [
             const Padding(
               padding: EdgeInsets.all(16),
-              child: Text('选择版本', style: TextStyle(fontWeight: FontWeight.bold)),
+              child: Text('选择版本', style: TextStyle(fontWeight: FontWeight.w600)),
             ),
             Flexible(
               child: ListView.separated(

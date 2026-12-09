@@ -24,6 +24,7 @@ import 'pages/profile/server_settings_page.dart';
 import 'utils/app_info.dart';
 import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
+import 'theme/app_spacing.dart';
 import 'theme/app_text.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -453,29 +454,29 @@ class _LoadingPage extends StatelessWidget {
                 width: 150,
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.xl),
             Text('简物 tidy', style: AppText.titleLarge(context)),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               '万物至简，生活 Tidy',
               style: AppText.bodySmall(context).copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 40),
+            const SizedBox(height: AppSpacing.xxl),
             const SizedBox(
               width: 28,
               height: 28,
               child: CircularProgressIndicator(strokeWidth: 2.5),
             ),
             if (stage.isNotEmpty) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               Text(
                 stage,
                 style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ],
-            const SizedBox(height: 60),
+            const SizedBox(height: AppSpacing.xxl + AppSpacing.xl),
           ],
         ),
       ),

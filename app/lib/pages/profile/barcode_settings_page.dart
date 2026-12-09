@@ -179,7 +179,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
           children: [
             const Text(
               'API 提供商',
-              style: TextStyle(fontWeight: FontWeight.bold),
+              style: TextStyle(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
@@ -261,7 +261,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 const SizedBox(width: 8),
                 Text(
                   '${providerInfo['name']} 详情',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -442,7 +442,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 const SizedBox(width: 8),
                 const Text(
                   'API Key',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
                 if (isKeyRequired) ...[
                   const SizedBox(width: 8),
@@ -523,7 +523,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 const SizedBox(width: 8),
                 const Text(
                   'API 凭证',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(width: 8),
                 Container(
@@ -622,7 +622,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 const SizedBox(width: 8),
                 const Text(
                   '连通性测试',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -711,7 +711,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                     size: 20, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 const Text('查书服务（实验）',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
+                    style: TextStyle(fontWeight: FontWeight.w600)),
               ],
             ),
             const SizedBox(height: 8),
@@ -745,7 +745,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             ],
             const Divider(height: 24),
             const Text('启用数据源',
-                style: TextStyle(fontWeight: FontWeight.bold)),
+                style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Text(
               '勾选后按此顺序查找；豆瓣与 OpenLibrary 无 Key。留空的 Key 沿用服务端设置。',

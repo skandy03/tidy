@@ -15,6 +15,7 @@ import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/batch_feedback.dart';
 import '../../widgets/batch_progress.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/empty_state_view.dart';
 
 class TotalValueItemsPage extends StatefulWidget {
   const TotalValueItemsPage({super.key});
@@ -222,18 +223,9 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                     title: const Text('物品总价'),
                   ),
             body: items.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.money_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
-                        const SizedBox(height: 16),
-                        Text(
-                          '暂无已估值的物品',
-                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
+                ? const EmptyStateView(
+                    icon: Icons.money_outlined,
+                    title: '暂无已估值的物品',
                   )
                 : SlidableAutoCloseBehavior(
                     child: ListView.builder(
@@ -308,7 +300,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                       const SizedBox(height: 4),
                       Text(
                         '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',
-                        style: AppText.headlineMedium(context).copyWith(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onPrimaryContainer),
+                        style: AppText.headlineMedium(context).copyWith(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onPrimaryContainer),
                       ),
                     ],
                   ),
@@ -326,7 +318,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                         totalDailyCost > 0
                             ? '¥${totalDailyCost.toStringAsFixed(2)}'
                             : '--',
-                        style: AppText.headlineMedium(context).copyWith(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onPrimaryContainer),
+                        style: AppText.headlineMedium(context).copyWith(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onPrimaryContainer),
                       ),
                     ],
                   ),
@@ -489,7 +481,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                 Flexible(
                   child: Text(
                     '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',
-                    style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                    style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),

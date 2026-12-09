@@ -119,7 +119,7 @@ class _ImageGcPageState extends State<ImageGcPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('孤儿图片',
-                            style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold)),
+                            style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w600)),
                         const SizedBox(height: 8),
                         Text(_error != null
                             ? '预检失败：$_error'
@@ -143,7 +143,7 @@ class _ImageGcPageState extends State<ImageGcPage> {
                 if (shown.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   const Text('预计清理（前 20 条）',
-                      style: TextStyle(fontWeight: FontWeight.bold)),
+                      style: TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
                   ...shown.map((entry) {
                     final map = Map<String, dynamic>.from(entry as Map);

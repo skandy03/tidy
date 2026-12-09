@@ -201,7 +201,7 @@ class _HomeTabState extends State<HomeTab> {
                               Text(
                                 '我的收纳',
                                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                      fontWeight: FontWeight.bold,
+                                      fontWeight: FontWeight.w600,
                                     ),
                               ),
                               Row(
@@ -419,11 +419,14 @@ class _HomeTabState extends State<HomeTab> {
         final value2 = dailyCost > 0 ? '¥${dailyCost.toStringAsFixed(2)}' : '¥--';
         final screenWidth = MediaQuery.of(context).size.width;
         final cardWidth = (screenWidth - 32 - 12) / 2 - 32;
-        // 基准与 headlineMedium 一致（28sp），只向下收缩防溢出，不放大
-        final fontSize = _calculateUniformFontSize(
-          [value1, value2],
-          cardWidth,
-          baseFontSize: 28,
+        // 基准与 headlineMedium 一致（28sp），只向下收缩防溢出，不放大；
+        // 收缩结果量化到字阶（P2-8），不产生 27.3 这类非字阶值
+        final fontSize = _quantizeToStatLadder(
+          _calculateUniformFontSize(
+            [value1, value2],
+            cardWidth,
+            baseFontSize: 28,
+          ),
         );
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -520,14 +523,28 @@ class _HomeTabState extends State<HomeTab> {
     return totalDailyCost;
   }
 
+  /// 统计数值字号阶梯：headlineMedium(28) 起向下 7 级（P2-8）。
+  /// 连续无级收缩会破坏字阶节奏，收缩结果对齐到本阶梯。
+  static const List<double> _statFontLadder = [28, 24, 22, 20, 18, 16, 14];
+
+  double _quantizeToStatLadder(double size) {
+    for (final step in _statFontLadder) {
+      if (size >= step) return step;
+    }
+    return _statFontLadder.last;
+  }
+
   double _calculateUniformFontSize(List<String> values, double maxWidth, {double baseFontSize = 32}) {
     final maxTextWidth = values.map((value) {
       final textPainter = TextPainter(
         text: TextSpan(
           text: value,
-          style: TextStyle(fontSize: baseFontSize, fontWeight: FontWeight.bold),
+          // P2-8：测量带上 textScaler——无障碍大字下真实渲染更宽，
+          // 不带会低估宽度导致溢出。此处裸写仅为离屏测量，不用于渲染。
+          style: TextStyle(fontSize: baseFontSize, fontWeight: FontWeight.w600),
         ),
         textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
       );
       textPainter.layout();
       return textPainter.width;
@@ -586,7 +603,7 @@ class _HomeTabState extends State<HomeTab> {
                     style: AppText.headlineMedium(context).copyWith(
                           color: valueColor,
                           fontSize: fontSize,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w600,
                         ),
                   ),
                 ),
@@ -1022,7 +1039,9 @@ class _HomeTabState extends State<HomeTab> {
           },
           backgroundColor: colorScheme.surfaceContainerLow,
           foregroundColor: colorScheme.onSurfaceVariant,
-          semanticsLabel: '减少数量',
+          // 动态语义：数量 ≤1 时这个动作实际是「移至回收站」（见 onPressed 分支），
+          // 语义标签必须与真实动作一致，不能照抄视觉文案「-1」。
+          semanticsLabel: item.quantity <= 1 ? '移至回收站' : '减少数量',
           label: '-1',
           borderRadius: BorderRadius.circular(12),
         ),
@@ -1580,7 +1599,7 @@ class _HomeTabState extends State<HomeTab> {
                     unreadCount > 99 ? '99+' : '$unreadCount',
                     style: AppText.labelSmall(context).copyWith(
                       color: Theme.of(context).colorScheme.onError,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w600,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -1637,7 +1656,7 @@ class _HomeTabState extends State<HomeTab> {
                   Text(
                     house.name,
                     style: TextStyle(
-                      fontWeight: selected ? FontWeight.bold : null,
+                      fontWeight: selected ? FontWeight.w600 : null,
                     ),
                   ),
                 ],

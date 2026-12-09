@@ -5,6 +5,7 @@ import '../../providers/tag_provider.dart';
 import '../../models/models.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/reorder_item_proxy.dart';
+import '../../widgets/empty_state_view.dart';
 
 class TagManagerPage extends StatefulWidget {
   const TagManagerPage({super.key});
@@ -49,24 +50,11 @@ class _TagManagerPageState extends State<TagManagerPage> {
               final tags = provider.tags;
 
               if (tags.isEmpty) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.label_outline, size: 64, color: Theme.of(context).colorScheme.outline),
-                      const SizedBox(height: 16),
-                      Text(
-                        '暂无标签',
-                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                      ),
-                      const SizedBox(height: 8),
-                      FilledButton.icon(
-                        onPressed: () => _showAddTagDialog(context),
-                        icon: const Icon(Icons.add_outlined),
-                        label: const Text('添加标签'),
-                      ),
-                    ],
-                  ),
+                return EmptyStateView(
+                  icon: Icons.label_outline,
+                  title: '暂无标签',
+                  actionLabel: '添加标签',
+                  onAction: () => _showAddTagDialog(context),
                 );
               }
 

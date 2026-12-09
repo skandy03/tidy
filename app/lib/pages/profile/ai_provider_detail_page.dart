@@ -8,6 +8,7 @@ import '../../providers/ai_provider.dart';
 import 'ai_model_edit_page.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/slidable_action_button.dart';
+import '../../widgets/empty_state_view.dart';
 
 class AiProviderDetailPage extends StatefulWidget {
   final String providerId;
@@ -217,7 +218,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                 const SizedBox(width: 8),
                 const Text(
                   'API 配置',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -503,7 +504,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                 const SizedBox(width: 8),
                 const Text(
                   '提供商信息',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -609,7 +610,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                 const SizedBox(width: 8),
                 const Text(
                   '模型列表',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const Spacer(),
                 Text(
@@ -637,7 +638,13 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
           if (models.isEmpty)
             const Padding(
               padding: EdgeInsets.all(16),
-              child: Text('暂无模型'),
+              child: EmptyStateView(
+                expand: false,
+                compact: true,
+                icon: Icons.smart_toy_outlined,
+                title: '暂无模型',
+                message: '点击下方按钮添加该提供商的模型',
+              ),
             )
           else
             SlidableAutoCloseBehavior(
@@ -732,7 +739,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
           dense: true,
         title: Text(
           model.name,
-          style: AppText.bodySmall(context).copyWith(color: model.isEnabled ? null : Theme.of(context).colorScheme.outline),
+          style: AppText.bodySmall(context).copyWith(color: model.isEnabled ? null : Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,

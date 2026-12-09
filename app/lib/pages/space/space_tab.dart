@@ -1235,7 +1235,8 @@ class _SpaceTabState extends State<SpaceTab> {
         : '$directItemCount 个物品';
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      color: color.withOpacity(0.15),
+      // P3：卡底回正语义色（默认 surfaceContainerLow 承托，颜色信号留给图标），
+      // 不再手调 15% 透明度。
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),

@@ -132,7 +132,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
                 const SizedBox(width: 8),
                 const Text(
                   '默认识图模型',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -330,7 +330,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
                 const SizedBox(width: 8),
                 const Text(
                   '使用提示',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ],
             ),

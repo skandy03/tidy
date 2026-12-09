@@ -779,7 +779,7 @@ class _AiChatPageState extends State<AiChatPage> {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: Text(
                 '选择图片',
-                style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
+                style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
               ),
             ),
             const Divider(height: 1),

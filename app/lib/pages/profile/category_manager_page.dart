@@ -8,6 +8,7 @@ import '../../theme/data_palette.dart';
 import '../../widgets/category_icon.dart';
 import '../../widgets/reorder_item_proxy.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/empty_state_view.dart';
 
 class CategoryManagerPage extends StatefulWidget {
   const CategoryManagerPage({super.key});
@@ -69,24 +70,11 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
               final categories = provider.categories;
 
               if (categories.isEmpty) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.category_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
-                      const SizedBox(height: 16),
-                      Text(
-                        '暂无分类',
-                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                      ),
-                      const SizedBox(height: 8),
-                      FilledButton.icon(
-                        onPressed: () => _showAddCategoryDialog(context),
-                        icon: const Icon(Icons.add_outlined),
-                        label: const Text('添加分类'),
-                      ),
-                    ],
-                  ),
+                return EmptyStateView(
+                  icon: Icons.category_outlined,
+                  title: '暂无分类',
+                  actionLabel: '添加分类',
+                  onAction: () => _showAddCategoryDialog(context),
                 );
               }
 

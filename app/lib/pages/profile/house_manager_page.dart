@@ -8,6 +8,7 @@ import '../../providers/space_provider.dart';
 import '../../providers/tag_provider.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/danger_confirm_dialog.dart';
+import '../../widgets/empty_state_view.dart';
 
 class HouseManagerPage extends StatelessWidget {
   const HouseManagerPage({super.key});
@@ -48,12 +49,11 @@ class HouseManagerPage extends StatelessWidget {
           child: Text(
             '当前家庭',
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w600,
                 ),
           ),
         ),
         Card(
-          elevation: 2,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
@@ -101,7 +101,7 @@ class HouseManagerPage extends StatelessWidget {
                               Text(
                                 currentHouse.name,
                                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                      fontWeight: FontWeight.bold,
+                                      fontWeight: FontWeight.w600,
                                     ),
                               ),
                               const SizedBox(height: 4),
@@ -140,26 +140,18 @@ class HouseManagerPage extends StatelessWidget {
           child: Text(
             '家庭列表',
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w600,
                 ),
           ),
         ),
         if (houses.isEmpty)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Center(
-                child: Column(
-                  children: [
-                    Icon(Icons.inbox_outlined, size: 48, color: Theme.of(context).colorScheme.outline),
-                    const SizedBox(height: 12),
-                    Text(
-                      '暂无家庭，点击下方按钮创建',
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: EmptyStateView(
+              expand: false,
+              icon: Icons.inbox_outlined,
+              title: '暂无家庭',
+              message: '点击下方按钮创建',
             ),
           )
         else
@@ -211,7 +203,7 @@ class HouseManagerPage extends StatelessWidget {
                   children: [
                     Text(
                       house.name,
-                      style: AppText.titleMedium(context).copyWith(fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500),
+                      style: AppText.titleMedium(context).copyWith(fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w500),
                     ),
                     if (isCurrent) ...[
                       const SizedBox(height: 2),
@@ -306,7 +298,7 @@ class HouseManagerPage extends StatelessWidget {
                   Text(
                     house.name,
                     style: TextStyle(
-                      fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                      fontWeight: isCurrent ? FontWeight.w600 : FontWeight.normal,
                     ),
                   ),
                   if (isCurrent) ...[
