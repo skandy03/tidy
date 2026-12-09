@@ -2,7 +2,8 @@
 // part of item_detail_page.dart（同一 library）；方法体逐行搬移，逻辑零变化。
 part of '../item_detail_page.dart';
 
-/// 封面图片：仅详情页使用的区块（含移除/预览）。
+/// 封面缩略图（名片头部用）：有图可点开预览，角标圆钮承载更换/删除。
+/// 替代旧版「100px 小图 + 两个裸文字链接」的草稿式布局。
 mixin ItemDetailCover on State<ItemDetailPage> {
   // ==== 宿主 State 私有成员（同库字段直接满足以下抽象声明）====
   String? get _imagePath;
@@ -10,61 +11,97 @@ mixin ItemDetailCover on State<ItemDetailPage> {
   File? get _localPickedFile;
   set _localPickedFile(File? v);
 
-  Widget _buildCoverSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('封面'),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            InkWell(
-              onTap: _imagePath != null ? () => _showImagePreview() : null,
-              child: Container(
-                width: 100,
-                height: 100,
-                decoration: BoxDecoration(
-                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: _localPickedFile != null
-                    ? ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.file(_localPickedFile!, fit: BoxFit.cover),
-                      )
-                    : _imagePath != null
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: RemoteImage(
-                              imageFile: _imagePath,
-                              tier: ImageTier.medium,
-                              width: 100,
-                              height: 100,
-                            ),
-                          )
-                        : IconButton(
-                        icon: Icon(Icons.add_a_photo_outlined, size: 40, color: Theme.of(context).colorScheme.outline),
-                        onPressed: () => _showImagePicker(),
-                      ),
+  Widget _buildCoverThumb() {
+    final hasImage = _localPickedFile != null ||
+        (_imagePath != null && _imagePath!.isNotEmpty);
+    const radius = BorderRadius.all(Radius.circular(12));
+    return SizedBox(
+      width: 96,
+      height: 96,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          InkWell(
+            onTap: hasImage ? _showImagePreview : _showImagePicker,
+            borderRadius: radius,
+            child: Container(
+              width: 96,
+              height: 96,
+              decoration: BoxDecoration(
+                border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                borderRadius: radius,
+              ),
+              child: _localPickedFile != null
+                  ? ClipRRect(
+                      borderRadius: radius,
+                      child: Image.file(_localPickedFile!, fit: BoxFit.cover),
+                    )
+                  : _imagePath != null && _imagePath!.isNotEmpty
+                      ? ClipRRect(
+                          borderRadius: radius,
+                          child: RemoteImage(
+                            imageFile: _imagePath,
+                            tier: ImageTier.medium,
+                            width: 96,
+                            height: 96,
+                          ),
+                        )
+                      : Icon(
+                          Icons.add_a_photo_outlined,
+                          size: 36,
+                          color: Theme.of(context).colorScheme.outline,
+                        ),
+            ),
+          ),
+          // 右下角：添加/更换封面
+          Positioned(
+            right: -8,
+            bottom: -8,
+            child: _coverBadge(
+              icon: hasImage ? Icons.edit_outlined : Icons.add_a_photo_outlined,
+              tooltip: hasImage ? '更换封面' : '添加封面',
+              onPressed: _showImagePicker,
+            ),
+          ),
+          // 左下角：删除封面（有图才显示）
+          if (hasImage)
+            Positioned(
+              left: -8,
+              bottom: -8,
+              child: _coverBadge(
+                icon: Icons.delete_outline,
+                tooltip: '删除封面',
+                onPressed: _removeImage,
               ),
             ),
-            const SizedBox(width: 16),
-            if (_imagePath != null)
-              Column(
-                children: [
-                  TextButton(
-                    onPressed: () => _showImagePicker(),
-                    child: const Text('更换封面'),
-                  ),
-                  TextButton(
-                    onPressed: () => _removeImage(),
-                    child: const Text('删除封面'),
-                  ),
-                ],
-              ),
-          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _coverBadge({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Theme.of(context).colorScheme.surface,
+        shape: CircleBorder(
+          side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
         ),
-      ],
+        clipBehavior: Clip.antiAlias,
+        elevation: 1,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox(
+            width: 30,
+            height: 30,
+            child: Icon(icon, size: 17, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+        ),
+      ),
     );
   }
 
