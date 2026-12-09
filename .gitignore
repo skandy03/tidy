@@ -9,7 +9,7 @@ server/**/__pycache__/
 app/.dart_tool/
 app/build/
 app/.flutter-plugins*
-app/pubspec.lock
+# pubspec.lock 入库（2026-12-09 CI 加固）：CI 用 --enforce-lockfile 保证构建可复现
 
 # --- 通用 ---
 .DS_Store
