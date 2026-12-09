@@ -4,7 +4,7 @@ services:
     container_name: tidy
     restart: unless-stopped
     ports:
-      - "8630:8000"   # 8630 有意避开 shounabao 的 8620，可并存
+      - "8630:8000"   # 端口可自行修改冒号左侧
     environment:
       - TZ=Asia/Shanghai
       # SECRET_KEY 不用传：entrypoint 首启自动生成并持久化到 /app/data/.secret_key
