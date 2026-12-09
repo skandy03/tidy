@@ -185,3 +185,21 @@ jobs:
         run: |
           docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:${{ needs.build.outputs.version }}"
           echo "promoted: $IMAGE:latest -> $(docker buildx imagetools inspect "$IMAGE:latest" | head -5)"
+
+  # GHCR 不会自动回收旧 manifest：同 tag 重复推送后，旧版失去 tag 变成孤儿，逐次累积
+  # （2026-12-09 实测 22 个孤儿占满 500MB 共享配额，导致 artifact 上传被拒）。
+  # 本 job 只删「无 tag」的孤儿版本——带 tag 的（latest/版本号）永不删除；
+  # 历史镜像如需回拉，可从 git 任意 commit 重新构建，源码仓库才是真身。
+  cleanup:
+    runs-on: ubuntu-latest
+    needs: [build, smoke, promote]
+    timeout-minutes: 5
+    steps:
+      - name: 删除无 tag 的孤儿版本
+        uses: actions/delete-package-versions@v5
+        continue-on-error: true   # 清理失败不拖垮流水线（配额重算/无孤儿时可能报错）
+        with:
+          package-name: tidy       # 包名 = 仓库名，改名时需同步
+          package-type: container
+          delete-only-untagged-versions: true
+          min-versions-to-keep: 0
