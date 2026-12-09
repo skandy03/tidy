@@ -63,6 +63,12 @@ tidy 仓库已设为 Public。GHCR 包可见性**独立于仓库**单独设置�
 
 国内网络拉不动 ghcr 的备选：本地能拉的机器 `docker pull` 后 `docker save -o tidy.tar ghcr.io/skandy03/tidy:latest`，拷到 NAS `docker load -i tidy.tar`。
 
+**`manifest unknown` 排查顺序**（2026-12-09 实战教训）：
+
+1. 先确认不是本地网络：`curl -sS "https://ghcr.io/token?scope=repository:skandy03/tidy:pull" | head -c 60` 能返回 JSON 即链路通
+2. 链路通但仍 `manifest unknown` → 大概率镜像仓库侧断链（如清理 job 误删多架构镜像的子 manifest），到 GitHub 仓库 **Actions → build-image** 看最近一次 run 是否全绿（流水线含清理后 `verify-pullable` 匿名拉取终验，全绿即镜像可拉）
+3. run 红了 → 从触发该 run 的 commit 重新触发 build-image（workflow_dispatch）即可自愈
+
 ## 远程访问（安全建议）
 
 **不要把 8630 端口直接暴露到公网**：JWT 走 HTTP 明文传输，且无防爆破限流。推荐：

@@ -22,7 +22,7 @@
 1. 补 `CHANGELOG.md` 的 `## vX.Y.Z` 段落（**硬门禁**：CI 找不到段落直接红，无兜底文案）
 2. bump `app/pubspec.yaml` `version: X.Y.Z+N`，提交推送
 3. `python scripts/release.py X.Y.Z`（环境变量 `GITHUB_TOKEN`）——自动校验版本一致 → tag → Release → 构建 → 轮询 → 资产核对
-4. 服务端有改动时：NAS 重新拉镜像部署
+4. 服务端有改动时：NAS 重新拉镜像部署（`docker pull` 成功 + `/api/health` 返回 ok 才算发版完成；pull 报 manifest unknown 先查 build-image 最近 run 是否全绿——流水线末端的 verify-pullable 终验即为此设）
 
 ## 历史说明
 
