@@ -190,6 +190,10 @@ jobs:
   # （2026-12-09 实测 22 个孤儿占满 500MB 共享配额，导致 artifact 上传被拒）。
   # 本 job 只删「无 tag」的孤儿版本——带 tag 的（latest/版本号）永不删除；
   # 历史镜像如需回拉，可从 git 任意 commit 重新构建，源码仓库才是真身。
+  # ⚠️ min-versions-to-keep 必须 > 0：多架构镜像的子 manifest 在 GHCR 里是
+  # 「无 tag 版本条目」，min-versions-to-keep: 0 会把自己刚构建镜像的子件
+  # 一并清掉 → index 还在但子件 404，全网 docker pull 报 manifest unknown
+  # （2026-12-09 实测踩坑）。保留最近 10 条 = 当前构建子件 + 少量历史孤儿。
   cleanup:
     runs-on: ubuntu-latest
     needs: [build, smoke, promote]
@@ -202,4 +206,4 @@ jobs:
           package-name: tidy       # 包名 = 仓库名，改名时需同步
           package-type: container
           delete-only-untagged-versions: true
-          min-versions-to-keep: 0
+          min-versions-to-keep: 10
