@@ -1,4 +1,3 @@
-import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -6,7 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/models.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/house_provider.dart';
-import '../../providers/space_provider.dart';
 import '../../providers/attribute_provider.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../widgets/error_state_view.dart';
@@ -286,11 +284,6 @@ class _DeclutterPageState extends State<DeclutterPage> {
   /// 断舍：确认后移入回收站（软删除，可从回收站恢复）。
   Future<void> _declutter(BuildContext context, _Candidate c) async {
     final item = c.item;
-    final spaceProvider = context.read<SpaceProvider>();
-    final space = spaceProvider.spaces
-        .where((s) => s.id == item.spaceId)
-        .toList()
-        .firstOrNull;
     final confirmed = await showActionConfirmDialog(
       context: context,
       title: '断舍离「${item.name}」',
