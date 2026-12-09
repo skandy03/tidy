@@ -30,7 +30,7 @@ docker run -d \
 ```
 
 - `-v` 请用**绝对路径**（不要 `./data`，compose 相对路径挂载点是宿主机 compose 文件目录，容易踩坑）
-- 端口 `8630` 是有意避开同机部署的 shounabao（8620），可自行修改冒号左侧
+- 端口 `8630` 可自行修改冒号左侧
 - 启动后 `docker logs -f tidy` 看到 `migrate` 字样即完成建库；`docker ps` 显示 `healthy` 即就绪
 - 浏览器打开 `http://<NAS_IP>:8630/api/health` 返回 `{"status":"ok"}` 即部署成功
 
