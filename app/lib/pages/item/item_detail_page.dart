@@ -210,7 +210,13 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            _buildBasicInfoSection(),
+            _buildHeaderCard(),
+            const SizedBox(height: 16),
+            _buildOwnershipCard(),
+            const SizedBox(height: 16),
+            _buildQuantityPriceCard(),
+            const SizedBox(height: 16),
+            _buildNoteTagCard(),
             const SizedBox(height: 16),
             _buildExtendedInfoSection(),
             const SizedBox(height: 16),
@@ -288,9 +294,11 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     final label = expired
         ? '已过保${-days}天'
         : (days == 0 ? '今日过保' : '$days天后过保');
+    // P2-10：未过保是常态而非强调，用 onSurfaceVariant；只有已过保才用 error。
+    // （primary 绿留给真正需要突出的语义，避免「未过保」整行变成强调色。）
     final color = expired
         ? Theme.of(context).colorScheme.error
-        : Theme.of(context).colorScheme.primary;
+        : Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Card(
       shape: RoundedRectangleBorder(
@@ -331,7 +339,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     );
   }
 
-  Widget _buildBasicInfoSection() {
+  /// 分组卡统一骨架：标题 + 内容（详情页四张分组卡共用）。
+  Widget _sectionCard(String title, List<Widget> children) {
     return Card(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
@@ -341,34 +350,97 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '基本信息',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 16),
-            _buildCoverSection(),
-            const SizedBox(height: 16),
-            _buildNameField(),
-            const SizedBox(height: 16),
-            _buildLocationSelector(),
-            const SizedBox(height: 16),
-            _buildCategorySelector(),
-            const SizedBox(height: 16),
-            _buildSubcategorySelector(),
-            const SizedBox(height: 16),
-            _buildQuantitySection(),
-            const SizedBox(height: 16),
-            _buildLowStockReminderSection(),
-            const SizedBox(height: 16),
-            _buildPriceSection(),
-            const SizedBox(height: 16),
-            _buildTagSection(),
-            const SizedBox(height: 16),
-            _buildNoteField(),
+            ...children,
           ],
         ),
       ),
     );
+  }
+
+  /// 名片头部：封面（角标圆钮）+ 名称 + 位置/分类摘要行。
+  /// 进页第一眼是「这是什么、在哪、什么分类」。
+  Widget _buildHeaderCard() {
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildCoverThumb(),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                children: [
+                  _buildNameField(),
+                  const SizedBox(height: 12),
+                  _buildSummaryLine(),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 摘要行：位置路径 · 分类（随表单实时更新，只读展示）。
+  Widget _buildSummaryLine() {
+    return Consumer2<SpaceProvider, CategoryProvider>(
+      builder: (context, spaceProvider, categoryProvider, _) {
+        final selectedSpace = _selectedSpaceId != null
+            ? spaceProvider.getSpaceById(_selectedSpaceId)
+            : null;
+        final spacePath = selectedSpace != null
+            ? spaceProvider.getSpacePath(selectedSpace, includeSelf: true)
+            : '未选位置';
+        final categoryName = categoryProvider.categories
+                .firstWhereOrNull((c) => c.id == _selectedCategoryId)
+                ?.name ??
+            _selectedCategory;
+        return Text(
+          '$spacePath · ${categoryName ?? '未选分类'}',
+          style: AppText.bodySmall(context).copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        );
+      },
+    );
+  }
+
+  /// 归属卡：位置选择器 + 分类行式入口（分类/二级分类收弹层）。
+  Widget _buildOwnershipCard() {
+    return _sectionCard('归属', [
+      _buildLocationSelector(),
+      const SizedBox(height: 16),
+      _buildCategoryRow(),
+    ]);
+  }
+
+  /// 数量与价格卡：数量/单位 + 低库存阈值 + 价格。
+  Widget _buildQuantityPriceCard() {
+    return _sectionCard('数量与价格', [
+      _buildQuantitySection(),
+      const SizedBox(height: 16),
+      _buildLowStockReminderSection(),
+      const SizedBox(height: 16),
+      _buildPriceSection(),
+    ]);
+  }
+
+  /// 补充卡：标签 + 备注。
+  Widget _buildNoteTagCard() {
+    return _sectionCard('补充', [
+      _buildTagSection(),
+      const SizedBox(height: 16),
+      _buildNoteField(),
+    ]);
   }
 
   Widget _buildNameField() {
@@ -390,7 +462,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     );
   }
 
-  Widget _buildCategorySelector() {
+  /// 分类行式入口：显示「分类 / 二级分类」，点击弹出选择弹层。
+  /// 详情页改分类是低频操作，chips 常驻占半屏不划算（录入页 chips 保留不动）。
+  Widget _buildCategoryRow() {
     return Consumer2<CategoryProvider, HouseProvider>(
       builder: (context, categoryProvider, houseProvider, _) {
         final currentHouse = houseProvider.currentHouse;
@@ -427,34 +501,49 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
           }
         }
 
+        final catName = categoryProvider.categories
+                .firstWhereOrNull((c) => c.id == _selectedCategoryId)
+                ?.name ??
+            _selectedCategory;
+        final subName = _selectedSubcategoryId != null
+            ? categoryProvider.subcategories
+                .firstWhereOrNull((s) => s.id == _selectedSubcategoryId)
+                ?.name
+            : null;
+        final display = catName != null
+            ? (subName != null ? '$catName / $subName' : catName)
+            : '请选择分类';
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('分类 *', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: categoryProvider.categories.map((category) {
-                final isSelected = _selectedCategory == category.name;
-                return FilterChip(
-                  label: Text(category.name),
-                  selected: isSelected,
-                  showCheckmark: false,
-                  onSelected: (selected) {
-                    setState(() {
-                      if (selected) {
-                        if (category.name != _selectedCategory) {
-                          _selectedSubcategoryId = null;
-                        }
-                        _selectedCategory = category.name;
-                        _selectedCategoryId = category.id;
-                        categoryProvider.loadSubcategories(category.id);
-                      }
-                    });
-                  },
-                );
-              }).toList(),
+            InkWell(
+              onTap: () => _showCategorySheet(categoryProvider),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.label_outline, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        display,
+                        style: TextStyle(
+                          color: catName != null ? null : Theme.of(context).colorScheme.outline,
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.arrow_drop_down_outlined),
+                  ],
+                ),
+              ),
             ),
           ],
         );
@@ -462,103 +551,140 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     );
   }
 
-  Widget _buildSubcategorySelector() {
-    return Consumer2<CategoryProvider, HouseProvider>(
-      builder: (context, categoryProvider, houseProvider, _) {
-        if (_selectedCategoryId == null || _selectedCategoryId!.isEmpty) {
-          if (_selectedSubcategoryId != null && _selectedSubcategoryId!.isNotEmpty) {
-            return FutureBuilder<String>(
-              future: _loadSubcategoryName(_selectedSubcategoryId!),
-              builder: (context, snapshot) {
-              if (snapshot.hasData && snapshot.data!.isNotEmpty) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('二级分类', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
+  /// 分类/二级分类选择弹层：一级分类与二级分类 chips 收拢到这里，
+  /// 选完点「完成」或下滑关闭；表单行入口实时反映选择结果。
+  void _showCategorySheet(CategoryProvider categoryProvider) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (sheetContext, sheetSetState) {
+            return Consumer2<CategoryProvider, HouseProvider>(
+              builder: (context, sheetCategoryProvider, _, __) {
+                final subs = (_selectedCategoryId?.isNotEmpty ?? false)
+                    ? sheetCategoryProvider.getSubcategoriesForCategory(_selectedCategoryId!)
+                    : const [];
+                return SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        FilterChip(
-                          label: Text(snapshot.data!),
-                          selected: true,
-                          showCheckmark: false,
-                          onSelected: (selected) {
-                            setState(() {
-                              _selectedSubcategoryId = null;
-                            });
-                          },
+                        Center(
+                          child: Container(
+                            width: 36,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.outlineVariant,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text('选择分类', style: Theme.of(context).textTheme.titleMedium),
+                        const SizedBox(height: 16),
+                        Flexible(
+                          child: SingleChildScrollView(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('一级分类', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: sheetCategoryProvider.categories.map((category) {
+                                    final isSelected = _selectedCategory == category.name;
+                                    return FilterChip(
+                                      label: Text(category.name),
+                                      selected: isSelected,
+                                      showCheckmark: false,
+                                      onSelected: (selected) {
+                                        if (!selected) return;
+                                        setState(() {
+                                          if (category.name != _selectedCategory) {
+                                            _selectedSubcategoryId = null;
+                                          }
+                                          _selectedCategory = category.name;
+                                          _selectedCategoryId = category.id;
+                                        });
+                                        sheetSetState(() {});
+                                        // 异步加载完成后由 Consumer 自动刷新弹层里的二级分类
+                                        sheetCategoryProvider.loadSubcategories(category.id);
+                                      },
+                                    );
+                                  }).toList(),
+                                ),
+                                if (subs.isNotEmpty) ...[
+                                  const SizedBox(height: 16),
+                                  Row(
+                                    children: [
+                                      Text('二级分类（选填）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                                      const Spacer(),
+                                      TextButton.icon(
+                                        onPressed: () async {
+                                          final newName = await _showAddSubcategoryDialog(sheetContext, sheetCategoryProvider, _.currentHouse);
+                                          if (newName != null && newName.isNotEmpty) {
+                                            final subsAfter = sheetCategoryProvider.getSubcategoriesForCategory(_selectedCategoryId!);
+                                            final newSub = subsAfter.firstWhereOrNull((s) => s.name == newName);
+                                            setState(() {
+                                              _selectedSubcategoryId = newSub?.id;
+                                            });
+                                            sheetSetState(() {});
+                                          }
+                                        },
+                                        icon: const Icon(Icons.add_outlined, size: 16),
+                                        label: const Text('添加'),
+                                        style: TextButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: subs.map((subcategory) {
+                                      final isSelected = _selectedSubcategoryId == subcategory.id;
+                                      return FilterChip(
+                                        label: Text(subcategory.name),
+                                        selected: isSelected,
+                                        showCheckmark: false,
+                                        onSelected: (selected) {
+                                          setState(() {
+                                            _selectedSubcategoryId = selected ? subcategory.id : null;
+                                          });
+                                          sheetSetState(() {});
+                                        },
+                                      );
+                                    }).toList(),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: () => Navigator.pop(sheetContext),
+                            child: const Text('完成'),
+                          ),
                         ),
                       ],
                     ),
-                  ],
-                );
-              }
-              return const SizedBox();
-            },
-            );
-          }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('二级分类（选填）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-              const SizedBox(height: 8),
-              Text('请先选择分类', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-            ],
-          );
-        }
-
-        final subcategories = categoryProvider.getSubcategoriesForCategory(_selectedCategoryId!);
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text('二级分类（选填）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                const Spacer(),
-                TextButton.icon(
-                  onPressed: () async {
-                    final newName = await _showAddSubcategoryDialog(context, categoryProvider, houseProvider.currentHouse);
-                    if (newName != null && newName.isNotEmpty) {
-                      // Auto-select the newly added subcategory
-                      final subs = categoryProvider.getSubcategoriesForCategory(_selectedCategoryId!);
-                      final newSub = subs.firstWhereOrNull((s) => s.name == newName);
-                      setState(() {
-                        _selectedSubcategoryId = newSub?.id;
-                      });
-                    }
-                  },
-                  icon: const Icon(Icons.add_outlined, size: 16),
-                  label: const Text('添加'),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (subcategories.isEmpty)
-              Text('暂无二级分类', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant))
-            else
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: subcategories.map((subcategory) {
-                  final isSelected = _selectedSubcategoryId == subcategory.id;
-                  return FilterChip(
-                    label: Text(subcategory.name),
-                    selected: isSelected,
-                    showCheckmark: false,
-                    onSelected: (selected) {
-                      setState(() {
-                        _selectedSubcategoryId = selected ? subcategory.id : null;
-                      });
-                    },
-                  );
-                }).toList(),
-              ),
-          ],
+                );
+              },
+            );
+          },
         );
       },
     );
@@ -622,19 +748,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
         ],
       ),
     );
-  }
-
-  Future<String> _loadSubcategoryName(String subcategoryId) async {
-    final categoryProvider = context.read<CategoryProvider>();
-    final allSubcategories = categoryProvider.subcategories;
-    final match = allSubcategories.where((s) => s.id == subcategoryId).toList();
-    if (match.isNotEmpty) return match.first.name;
-
-    // 内存缓存未命中时重新加载二级分类
-    await categoryProvider.loadCategories();
-    final refreshed = categoryProvider.subcategories;
-    final rematch = refreshed.where((s) => s.id == subcategoryId).toList();
-    return rematch.isNotEmpty ? rematch.first.name : '';
   }
 
   Widget _buildLocationSelector() {
