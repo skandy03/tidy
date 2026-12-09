@@ -437,9 +437,9 @@ class NotificationService {
       if (!_initialized) await init();
       if (!_initialized) return;
 
-      final now = tz.TZDateTime.now(tz.location);
+      final now = tz.TZDateTime.now(tz.local);
       var scheduled = tz.TZDateTime(
-        tz.location, now.year, now.month, now.day, hour, minute,
+        tz.local, now.year, now.month, now.day, hour, minute,
       );
       if (!scheduled.isAfter(now)) {
         scheduled = scheduled.add(const Duration(days: 1));
