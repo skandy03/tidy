@@ -712,7 +712,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
         endActionPane: ActionPane(
           motion: const ScrollMotion(),
           // 恒定映射（§4.9）：2 个动作固定 0.4
-          extentRatio: 0.4,
+          extentRatio: 0.32,
           children: [
             SlidableActionButton(
               onPressed: (ctx) => _editModel(ctx, model),

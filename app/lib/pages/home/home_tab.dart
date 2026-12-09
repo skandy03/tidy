@@ -1024,7 +1024,7 @@ class _HomeTabState extends State<HomeTab> {
     final colorScheme = Theme.of(context).colorScheme;
     return ActionPane(
       motion: const ScrollMotion(),
-      extentRatio: 0.4,
+      extentRatio: 0.32,
       children: [
         SlidableActionButton(
           onPressed: (ctx) async {
@@ -1065,7 +1065,7 @@ class _HomeTabState extends State<HomeTab> {
     if (isExpired) {
       return ActionPane(
         motion: const ScrollMotion(),
-        extentRatio: 0.4,
+        extentRatio: 0.32,
         children: [
           SlidableActionButton(
             onPressed: (context) => _navigateToRestockPage(context, item),
@@ -1096,7 +1096,7 @@ class _HomeTabState extends State<HomeTab> {
     return ActionPane(
       motion: const ScrollMotion(),
       // 恒定映射（§4.9）：右 = 复制/拆分，2 个动作固定 0.4，不随显示模式变化
-      extentRatio: 0.4,
+      extentRatio: 0.32,
       children: [
         SlidableActionButton(
           onPressed: (context) async {

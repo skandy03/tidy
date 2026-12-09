@@ -222,7 +222,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
     // 扔掉固定右 2 位 + 二次确认。
     return ActionPane(
       motion: const ScrollMotion(),
-      extentRatio: 0.4,
+      extentRatio: 0.32,
       children: [
         SlidableActionButton(
           onPressed: (context) => _navigateToRestockPage(context, item),

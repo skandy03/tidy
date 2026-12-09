@@ -300,7 +300,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
           controller: controller,
           autofocus: true,
           decoration: const InputDecoration(
-            labelText: '书名',
+            hintText: '书名',
             border: OutlineInputBorder(),
           ),
         ),

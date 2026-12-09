@@ -388,7 +388,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     );
   }
 
-  /// 摘要行：位置路径 · 分类（随表单实时更新，只读展示）。
+  /// 摘要行（#152-④）：位置 + 分类两枚弱化 chip（随表单实时更新，只读展示）。
   Widget _buildSummaryLine() {
     return Consumer2<SpaceProvider, CategoryProvider>(
       builder: (context, spaceProvider, categoryProvider, _) {
@@ -402,15 +402,42 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                 .firstWhereOrNull((c) => c.id == _selectedCategoryId)
                 ?.name ??
             _selectedCategory;
-        return Text(
-          '$spacePath · ${categoryName ?? '未选分类'}',
-          style: AppText.bodySmall(context).copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+        return Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            _summaryChip(Icons.place_outlined, spacePath),
+            _summaryChip(Icons.label_outline, categoryName ?? '未选分类'),
+          ],
         );
       },
+    );
+  }
+
+  /// 摘要 chip：图标 + 文案的弱化胶囊（不承载点击，编辑走下方分组卡）。
+  Widget _summaryChip(IconData icon, String label) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: cs.onSurfaceVariant),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.bodySmall(context).copyWith(color: cs.onSurfaceVariant),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -443,16 +470,22 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     ]);
   }
 
+  /// 名片头部名称（#152-④）：无框 18px 大字，点击即编辑——替代旧版
+  /// 「整圈描边输入框 + 骑线浮动标签」的表单感，让头部真正像一张名片。
   Widget _buildNameField() {
     return TextFormField(
       controller: _nameController,
-      decoration: InputDecoration(
-        labelText: '物品名称 *',
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        prefixIcon: const Icon(Icons.inventory_2_outlined),
+      decoration: const InputDecoration(
+        hintText: '物品名称',
+        filled: false,
+        border: InputBorder.none,
+        isCollapsed: true,
+        contentPadding: EdgeInsets.zero,
       ),
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+          ),
       validator: (value) {
         if (value == null || value.isEmpty) {
           return '请输入物品名称';
@@ -704,7 +737,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
         content: TextField(
           controller: controller,
           decoration: const InputDecoration(
-            labelText: '二级分类名称',
             hintText: '请输入二级分类名称',
           ),
           autofocus: true,
@@ -852,7 +884,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
           child: TextFormField(
             controller: _quantityController,
             decoration: InputDecoration(
-              labelText: widget.isSplit ? '拆分数量（最大${maxQuantity}）' : '数量 *',
+              hintText: widget.isSplit ? '拆分数量（最大${maxQuantity}）' : '数量',
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -893,8 +925,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     return TextFormField(
       controller: _lowStockThresholdController,
       decoration: InputDecoration(
-        labelText: '最低库存阈值（选填）',
-        hintText: '数量小于等于该值时提醒',
+        hintText: '最低库存阈值（选填）',
+        helperText: '数量小于等于该值时提醒',
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
         ),
@@ -921,7 +953,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     return DropdownButtonFormField<String>(
       value: isInCommonUnits ? _unitController.text : null,
       decoration: InputDecoration(
-        labelText: '单位',
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
         ),
@@ -972,7 +1003,6 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
         content: TextField(
           controller: controller,
           decoration: const InputDecoration(
-            labelText: '单位',
             hintText: '请输入单位',
           ),
           autofocus: true,

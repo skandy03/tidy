@@ -895,7 +895,7 @@ class _SpaceTabState extends State<SpaceTab> {
       enabled: !_isGridDragging,
       endActionPane: ActionPane(
         motion: const ScrollMotion(),
-        extentRatio: 0.4,
+        extentRatio: 0.32,
         children: [
           SlidableActionButton(
             onPressed: (ctx) => _editSpace(ctx, spaceProvider, space),
@@ -1146,7 +1146,7 @@ class _SpaceTabState extends State<SpaceTab> {
       groupTag: 'tidy_space_cards',
       endActionPane: ActionPane(
         motion: const ScrollMotion(),
-        extentRatio: 0.4,
+        extentRatio: 0.32,
         children: [
           SlidableActionButton(
             onPressed: (context) => _editSpace(context, spaceProvider, space),
@@ -1297,7 +1297,7 @@ class _SpaceTabState extends State<SpaceTab> {
     }
     return ActionPane(
       motion: const ScrollMotion(),
-      extentRatio: 0.4,
+      extentRatio: 0.32,
       children: [
         SlidableActionButton(
           onPressed: (ctx) async {
@@ -1338,7 +1338,7 @@ class _SpaceTabState extends State<SpaceTab> {
       // 扔掉固定右 2 位 + 二次确认。
       return ActionPane(
         motion: const ScrollMotion(),
-        extentRatio: 0.4,
+        extentRatio: 0.32,
         children: [
           SlidableActionButton(
             onPressed: (context) async {
@@ -1379,7 +1379,7 @@ class _SpaceTabState extends State<SpaceTab> {
     return ActionPane(
       motion: const ScrollMotion(),
       // 恒定映射（§4.9）：右 = 复制/拆分，2 个动作固定 0.4
-      extentRatio: 0.4,
+      extentRatio: 0.32,
       children: [
         SlidableActionButton(
           onPressed: (context) async {
@@ -1431,7 +1431,7 @@ class _SpaceTabState extends State<SpaceTab> {
     return ActionPane(
       motion: const ScrollMotion(),
       // 特殊空间（回收站/垃圾桶）：2 个动作固定 0.4（§4.9 几何规则）
-      extentRatio: 0.4,
+      extentRatio: 0.32,
       children: [
         SlidableActionButton(
           onPressed: (context) async {

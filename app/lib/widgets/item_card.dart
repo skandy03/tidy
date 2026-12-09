@@ -164,7 +164,11 @@ Widget itemListCard({
           value: isSelected,
           onChanged: (value) => onToggleSelection(),
         ),
-        title: Text(item.name),
+        title: Text(
+          item.name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
         subtitle: Row(
           children: [
             Flexible(
@@ -198,7 +202,11 @@ Widget itemListCard({
       child: SlideSquish(
         child: ListTile(
           leading: itemCardImage(context, item),
-          title: Text(item.name),
+          title: Text(
+            item.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
           subtitle: Row(
             children: [
               Flexible(
@@ -304,7 +312,7 @@ Widget _priceListCard({
                           item.name,
                           style: AppText.titleMedium(context)
                               .copyWith(fontWeight: FontWeight.w500),
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 4),

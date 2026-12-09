@@ -366,7 +366,7 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
     }
     return ActionPane(
       motion: const ScrollMotion(),
-      extentRatio: 0.4,
+      extentRatio: 0.32,
       children: [
         SlidableActionButton(
           onPressed: (ctx) async {
@@ -408,7 +408,7 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
       // 扔掉固定右 2 位 + 二次确认。
       return ActionPane(
         motion: const ScrollMotion(),
-        extentRatio: 0.4,
+        extentRatio: 0.32,
         children: [
           SlidableActionButton(
             onPressed: (context) {
@@ -446,7 +446,7 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
     return ActionPane(
       motion: const ScrollMotion(),
       // 恒定映射（§4.9）：右 = 复制/拆分，2 个动作固定 0.4
-      extentRatio: 0.4,
+      extentRatio: 0.32,
       children: [
         SlidableActionButton(
           onPressed: (context) {

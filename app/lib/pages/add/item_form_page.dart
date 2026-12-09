@@ -919,7 +919,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
       key: _nameFieldKey,
       controller: _nameController,
       decoration: InputDecoration(
-        labelText: '物品名称 *',
+        hintText: '物品名称',
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
         ),
@@ -1071,7 +1071,6 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
         content: TextField(
           controller: controller,
           decoration: const InputDecoration(
-            labelText: '二级分类名称',
             hintText: '请输入二级分类名称',
           ),
           autofocus: true,
@@ -1238,7 +1237,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
           child: TextFormField(
             controller: _quantityController,
             decoration: InputDecoration(
-              labelText: '数量 *',
+              hintText: '数量',
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -1288,7 +1287,6 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
     return DropdownButtonFormField<String>(
       value: isInCommonUnits ? _unitController.text : null,
       decoration: InputDecoration(
-        labelText: '单位',
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
         ),
@@ -1334,8 +1332,8 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
     return TextFormField(
       controller: _lowStockThresholdController,
       decoration: InputDecoration(
-        labelText: '最低库存阈值（选填）',
-        hintText: '数量小于等于该值时提醒',
+        hintText: '最低库存阈值（选填）',
+        helperText: '数量小于等于该值时提醒',
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
         ),
@@ -1363,7 +1361,6 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
         content: TextField(
           controller: controller,
           decoration: const InputDecoration(
-            labelText: '单位',
             hintText: '请输入单位',
           ),
           autofocus: true,

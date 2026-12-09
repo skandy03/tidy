@@ -365,7 +365,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
       // 原「使用+1」下沉详情页数量流水卡。
       startActionPane: ActionPane(
         motion: const ScrollMotion(),
-        extentRatio: 0.4,
+        extentRatio: 0.32,
         children: [
           SlidableActionButton(
             onPressed: (ctx) async {
@@ -404,7 +404,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
       endActionPane: ActionPane(
         motion: const ScrollMotion(),
         // 恒定映射（§4.9）：2 个动作固定 0.4
-        extentRatio: 0.4,
+        extentRatio: 0.32,
         children: [
           SlidableActionButton(
             onPressed: (ctx) {

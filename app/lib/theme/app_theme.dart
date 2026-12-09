@@ -116,6 +116,34 @@ class AppTheme {
         ),
       ),
       textTheme: base.textTheme.merge(textTheme),
+      // #152-① 输入框降噪：全库统一「浅灰填色底 + 无描边」，聚焦/报错才出细边。
+      // 字段手写的 border 优先于 theme.border，但 enabled/focused/error 边框只在
+      // 主题层定义——字段未写的属性经 applyDefaults 命中主题，视觉由主题统一收口。
+      inputDecorationTheme: InputDecorationThemeData(
+        filled: true,
+        fillColor: scheme.surfaceContainerHighest,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: BorderSide(color: scheme.primary, width: 1),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: BorderSide(color: scheme.error, width: 1),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: BorderSide(color: scheme.error, width: 1.2),
+        ),
+      ),
       // extensions 是 Set 不是 List；三元表达式不能放进 const 字面量。
       extensions: <ThemeExtension<dynamic>>{
         isLight ? AppColors.light : AppColors.dark,

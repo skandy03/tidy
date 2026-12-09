@@ -121,7 +121,6 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
         content: TextField(
           controller: controller,
           decoration: const InputDecoration(
-            labelText: '标签名称',
             hintText: '请输入标签名称',
           ),
           autofocus: true,
@@ -162,7 +161,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
     return TextFormField(
       controller: noteController,
       decoration: InputDecoration(
-        labelText: '备注',
+        hintText: '备注',
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
         ),
@@ -178,7 +177,8 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
         TextFormField(
           controller: priceController,
           decoration: InputDecoration(
-            labelText: '单价（选填，不填则归入等待估值）',
+            hintText: '单价',
+            helperText: '选填，不填则归入等待估值',
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
             ),
@@ -205,7 +205,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
         TextFormField(
           controller: totalPriceController,
           decoration: InputDecoration(
-            labelText: '总价（选填）',
+            hintText: '总价（选填）',
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
             ),
@@ -546,7 +546,6 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
         content: TextField(
           controller: controller,
           decoration: const InputDecoration(
-            labelText: '选项名称',
             hintText: '请输入选项名称',
           ),
           autofocus: true,
