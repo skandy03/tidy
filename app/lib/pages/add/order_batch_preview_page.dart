@@ -1,0 +1,382 @@
+import 'package:flutter/material.dart';
+
+import 'package:provider/provider.dart';
+
+import '../../api/api_client.dart';
+import '../../providers/house_provider.dart';
+import '../../providers/item_provider.dart';
+import '../../providers/space_provider.dart';
+import '../../services/import_export_service.dart';
+import '../../services/order_extract_service.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_text.dart';
+import '../../widgets/duplicate_check.dart';
+
+/// 批量预览确认页（v1.7.15 E5）：双通道汇合点。
+///
+/// 三态行：绿=就绪（完整且未跳过）、红=缺字段（点改，补全才计入确认数）、
+/// 灰=跳过；行内直接编辑品名/数量/单价/日期；同空间同名已有物品时标
+/// 「已有同名」提示；确认走 /api/import 单事务入库。
+/// 定稿决策：字段不全的行不进「确认入库 N 件」总数，补全后才计入。
+class OrderBatchPreviewPage extends StatefulWidget {
+  const OrderBatchPreviewPage({super.key, required this.drafts});
+
+  final List<OrderDraftItem> drafts;
+
+  @override
+  State<OrderBatchPreviewPage> createState() => _OrderBatchPreviewPageState();
+}
+
+enum _RowState { ready, incomplete, skipped }
+
+class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
+  late final List<TextEditingController> _nameC;
+  late final List<TextEditingController> _qtyC;
+  late final List<TextEditingController> _priceC;
+  late final List<TextEditingController> _dateC;
+  late final List<bool> _skip;
+  bool _importing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameC = [for (final d in widget.drafts) TextEditingController(text: d.name)];
+    _qtyC = [
+      for (final d in widget.drafts)
+        TextEditingController(text: d.quantity?.toString() ?? ''),
+    ];
+    _priceC = [
+      for (final d in widget.drafts)
+        TextEditingController(
+            text: d.price == null ? '' : _fmtPrice(d.price!)),
+    ];
+    _dateC = [
+      for (final d in widget.drafts)
+        TextEditingController(text: d.purchaseDate ?? ''),
+    ];
+    _skip = List<bool>.filled(widget.drafts.length, false);
+    // 查重直接用 ItemProvider 现有物品（入口在添加 Tab，HomePage 已统一加载）
+  }
+
+  @override
+  void dispose() {
+    for (final c in [..._nameC, ..._qtyC, ..._priceC, ..._dateC]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  static String _fmtPrice(double p) =>
+      p == p.roundToDouble() ? p.toInt().toString() : p.toString();
+
+  _RowState _rowState(int i) {
+    if (_skip[i]) return _RowState.skipped;
+    final qty = int.tryParse(_qtyC[i].text.trim());
+    if (_nameC[i].text.trim().isEmpty || qty == null || qty <= 0) {
+      return _RowState.incomplete;
+    }
+    return _RowState.ready;
+  }
+
+  int get _readyCount {
+    var n = 0;
+    for (var i = 0; i < widget.drafts.length; i++) {
+      if (_rowState(i) == _RowState.ready) n++;
+    }
+    return n;
+  }
+
+  int get _incompleteCount {
+    var n = 0;
+    for (var i = 0; i < widget.drafts.length; i++) {
+      if (_rowState(i) == _RowState.incomplete) n++;
+    }
+    return n;
+  }
+
+  int get _skippedCount => _skip.where((s) => s).length;
+
+  /// 同空间同名已有物品的行号集合（查重提示，不阻塞入库）。
+  Set<int> _duplicateRows() {
+    final hits = <int>{};
+    final allItems = context.read<ItemProvider>().allItems;
+    if (allItems.isEmpty) return hits;
+    final spaces = context.read<SpaceProvider>().spaces;
+    final pending = spaces.where((s) => s.type == 'pending').toList();
+    final spaceId = pending.isNotEmpty ? pending.first.id : '';
+    for (var i = 0; i < widget.drafts.length; i++) {
+      if (_rowState(i) != _RowState.ready) continue;
+      if (findDuplicateItems(
+        allItems: allItems,
+        spaceId: spaceId,
+        name: _nameC[i].text,
+      ).isNotEmpty) {
+        hits.add(i);
+      }
+    }
+    return hits;
+  }
+
+  /// 缺数量的行按 1 件补全（批量助手：数量为空才填，已有值不动）。
+  void _fillMissingQuantity() {
+    for (var i = 0; i < widget.drafts.length; i++) {
+      if (_skip[i]) continue;
+      final qty = int.tryParse(_qtyC[i].text.trim());
+      if (qty == null && _nameC[i].text.trim().isNotEmpty) {
+        _qtyC[i].text = '1';
+      }
+    }
+    setState(() {});
+  }
+
+  Future<void> _confirm() async {
+    final house = context.read<HouseProvider>().currentHouse;
+    if (house == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('未找到当前家庭，无法入库')));
+      return;
+    }
+    final ready = <OrderDraftItem>[];
+    for (var i = 0; i < widget.drafts.length; i++) {
+      if (_rowState(i) != _RowState.ready) continue;
+      ready.add(OrderDraftItem(
+        name: _nameC[i].text.trim(),
+        quantity: int.tryParse(_qtyC[i].text.trim()),
+        price: double.tryParse(_priceC[i].text.trim().replaceAll(RegExp(r'[^\d.]'), '')),
+        purchaseDate: _dateC[i].text.trim(),
+      ));
+    }
+    if (ready.isEmpty) return;
+
+    setState(() => _importing = true);
+    try {
+      final service = ImportExportService(context.read<ApiClient>());
+      final result = await service.importOrderDrafts(ready, houseId: house.id);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('入库完成'),
+          content: Text(
+            '${result.message}\n\n新物品放在「待整理」空间，可随时编辑归属与分类。',
+            style: AppText.bodyMedium(ctx),
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('好'),
+            ),
+          ],
+        ),
+      );
+      if (mounted) {
+        // 关预览页 + 关订单导入页，回到添加 Tab
+        Navigator.of(context)..pop()..pop();
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _importing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('入库失败：$e')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dupRows = _duplicateRows();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('确认物品清单')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0,
+            ),
+            child: Row(
+              children: [
+                _buildStatChip(
+                    '待入库 $_readyCount', scheme.primary, scheme.primary),
+                const SizedBox(width: AppSpacing.sm),
+                _buildStatChip(
+                    '缺字段 $_incompleteCount', AppColors.of(context).warning, null),
+                const SizedBox(width: AppSpacing.sm),
+                _buildStatChip('跳过 $_skippedCount',
+                    scheme.onSurfaceVariant, null),
+                const Spacer(),
+                if (_incompleteCount > 0)
+                  TextButton(
+                    onPressed: _fillMissingQuantity,
+                    child: const Text('缺数量按 1 件补全'),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              itemCount: widget.drafts.length,
+              itemBuilder: (context, i) => _buildRow(context, i, dupRows),
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed:
+                      (_importing || _readyCount == 0) ? null : _confirm,
+                  icon: _importing
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.inventory_2_outlined),
+                  label: Text(_importing ? '正在入库...' : '确认入库 $_readyCount 件'),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatChip(String label, Color fg, Color? bg) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg?.withValues(alpha: 0.12) ??
+            Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: AppText.labelSmall(context).copyWith(color: fg),
+      ),
+    );
+  }
+
+  Widget _buildRow(BuildContext context, int i, Set<int> dupRows) {
+    final scheme = Theme.of(context).colorScheme;
+    final state = _rowState(i);
+    final barColor = switch (state) {
+      _RowState.ready => scheme.primary,
+      _RowState.incomplete => AppColors.of(context).warning,
+      _RowState.skipped => scheme.outlineVariant,
+    };
+    final dimmed = state == _RowState.skipped;
+
+    return Opacity(
+      opacity: dimmed ? 0.55 : 1,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: AppSpacing.md),
+        decoration: BoxDecoration(
+          borderRadius: const BorderRadius.all(Radius.circular(12)),
+          color: scheme.surfaceContainerLow,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(width: 4, color: barColor),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: _nameC[i],
+                      style: AppText.titleMedium(context),
+                      decoration: const InputDecoration(
+                        hintText: '品名（必填）',
+                        isDense: true,
+                        border: InputBorder.none,
+                        filled: false,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 64,
+                          child: TextField(
+                            controller: _qtyC[i],
+                            keyboardType: TextInputType.number,
+                            style: AppText.bodyMedium(context),
+                            decoration: const InputDecoration(
+                              hintText: '数量',
+                              isDense: true,
+                            ),
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        SizedBox(
+                          width: 84,
+                          child: TextField(
+                            controller: _priceC[i],
+                            keyboardType:
+                                const TextInputType.numberWithOptions(decimal: true),
+                            style: AppText.bodyMedium(context),
+                            decoration: const InputDecoration(
+                              hintText: '单价',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: TextField(
+                            controller: _dateC[i],
+                            keyboardType: TextInputType.datetime,
+                            style: AppText.bodyMedium(context),
+                            decoration: const InputDecoration(
+                              hintText: '日期 yyyy-MM-dd',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (state == _RowState.incomplete) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        '缺品名或数量，补全后才计入确认入库',
+                        style: AppText.labelSmall(context)
+                            .copyWith(color: AppColors.of(context).warning),
+                      ),
+                    ],
+                    if (dupRows.contains(i)) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        '同空间已有同名物品，入库后可合并或保留',
+                        style: AppText.labelSmall(context)
+                            .copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: _skip[i] ? '取消跳过' : '跳过此行',
+              onPressed: () => setState(() => _skip[i] = !_skip[i]),
+              icon: Icon(
+                _skip[i] ? Icons.undo_outlined : Icons.remove_circle_outline,
+                size: 20,
+                color: dimmed ? scheme.onSurfaceVariant : scheme.outline,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

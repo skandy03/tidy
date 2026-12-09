@@ -1,7 +1,18 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
+import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
+
+import '../../providers/ai_provider.dart';
+import '../../services/order_extract_service.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
+import '../profile/ai_settings_page.dart';
+import 'order_batch_preview_page.dart';
 
 /// 订单导入主页（v1.7.15 E2）：双通道入口 + 使用指引。
 ///
@@ -18,6 +29,10 @@ class OrderImportPage extends StatefulWidget {
 }
 
 class _OrderImportPageState extends State<OrderImportPage> {
+  /// 通道 1 批量提取进行中（多选截图逐张跑 AI，进度条 + 状态文案）
+  bool _extracting = false;
+  String _extractProgress = '';
+
   @override
   Widget build(BuildContext context) {
     // 页内彩色 ≤3 契约：截图通道 tertiary（AI 同源），文件通道 primary。
@@ -37,6 +52,8 @@ class _OrderImportPageState extends State<OrderImportPage> {
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
+            if (_extracting) _buildExtractingCard(),
+            if (_extracting) const SizedBox(height: AppSpacing.lg),
             _buildChannelCard(
               icon: Icons.photo_outlined,
               title: '截图 AI 提取',
@@ -125,11 +142,159 @@ class _OrderImportPageState extends State<OrderImportPage> {
     );
   }
 
-  /// 通道 1 入口（E3 施工）：多选截图 → 逐张 AI 提取 → 批量预览页。
-  void _pickScreenshots() {
+  /// 通道 1 提取进度卡。
+  Widget _buildExtractingCard() {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.all(Radius.circular(12)),
+        color: scheme.surfaceContainerLow,
+      ),
+      child: Row(
+        children: [
+          const SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Text(
+              _extractProgress.isEmpty ? 'AI 提取中...' : _extractProgress,
+              style: AppText.bodyMedium(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 通道 1：多选截图 → 逐张压缩 + AI 提取（进度逐张刷新）→ 批量预览页。
+  /// 定稿决策：支持多选批量；单张失败不中断整批，只计失败数；
+  /// 全部失败时留在本页提示，有草稿就进预览页人工确认。
+  Future<void> _pickScreenshots() async {
+    if (_extracting) return;
+
+    final aiProvider = context.read<AiProviderProvider>();
+    if (aiProvider.defaultVisionModelId.isEmpty) {
+      _showNeedAiConfigSnack('请先在"我的 → AI设置"中配置默认识图模型');
+      return;
+    }
+
+    final picked = await ImagePicker()
+        .pickMultiImage(maxWidth: 2400, maxHeight: 2400);
+    if (picked.isEmpty || !mounted) return;
+
+    setState(() {
+      _extracting = true;
+      _extractProgress = '正在压缩图片...';
+    });
+
+    final service = OrderExtractService();
+    final appDir = await getApplicationDocumentsDirectory();
+    final drafts = <OrderDraftItem>[];
+    var failed = 0;
+
+    try {
+      for (var i = 0; i < picked.length; i++) {
+        if (!mounted) return;
+        setState(() => _extractProgress = 'AI 提取中 ${i + 1}/${picked.length}...');
+
+        final targetPath =
+            '${appDir.path}/order_${DateTime.now().millisecondsSinceEpoch}_$i.jpg';
+        final compressed = await _compressImage(picked[i].path, targetPath);
+        try {
+          final items = await service.extractFromImage(
+            imageFile: File(compressed),
+            aiProvider: aiProvider,
+          );
+          drafts.addAll(items);
+        } on OrderExtractException {
+          failed++;
+        } catch (_) {
+          failed++;
+        } finally {
+          // 压缩产物删掉；原图是相册临时文件，交给 image_picker 生命周期管理
+          if (compressed != picked[i].path) {
+            final f = File(compressed);
+            if (await f.exists()) {
+              try {
+                await f.delete();
+              } catch (_) {}
+            }
+          }
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _extracting = false;
+          _extractProgress = '';
+        });
+      }
+    }
+
+    if (!mounted) return;
+    if (drafts.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(failed > 0
+              ? '$failed 张截图均未提取到条目，可换清晰截图重试'
+              : '没有提取到商品条目'),
+        ));
+      return;
+    }
+    if (failed > 0) {
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('$failed 张截图提取失败，其余已进入确认页')));
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => OrderBatchPreviewPage(drafts: drafts),
+      ),
+    );
+  }
+
+  /// 压缩失败时回退原图（路径返回 sourcePath，调用方据此决定清理对象）。
+  Future<String> _compressImage(String sourcePath, String targetPath) async {
+    try {
+      final result = await FlutterImageCompress.compressAndGetFile(
+        sourcePath,
+        targetPath,
+        quality: 70,
+        minWidth: 1200,
+        minHeight: 1200,
+        format: CompressFormat.jpeg,
+      );
+      if (result != null) return result.path;
+    } catch (_) {}
+    return sourcePath;
+  }
+
+  void _showNeedAiConfigSnack(String message) {
     ScaffoldMessenger.of(context)
       ..removeCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('截图提取通道接入中')));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(seconds: 4),
+          action: SnackBarAction(
+            label: '去设置',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const AiSettingsPage(),
+                ),
+              );
+            },
+          ),
+        ),
+      );
   }
 
   /// 通道 2 入口（E4 施工）：选文件 → 列映射 → 批量预览页。

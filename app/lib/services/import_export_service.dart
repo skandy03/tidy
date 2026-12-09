@@ -12,6 +12,7 @@ import '../api/items_api.dart';
 import '../api/meta_api.dart';
 import '../api/spaces_api.dart';
 import '../models/models.dart';
+import 'order_extract_service.dart' show OrderDraftItem;
 
 /// 导入预检结果（JSON/ZIP 来自服务端 dry_run，CSV 由客户端按行统计）。
 class ImportPreview {
@@ -635,6 +636,85 @@ class ImportExportService {
       );
     } finally {
       // 临时 manifest 清理（失败也要清）
+      if (await tmp.exists()) {
+        try {
+          await tmp.delete();
+        } catch (_) {}
+      }
+    }
+  }
+
+  /// 订单草稿批量入库（v1.7.15 订单导入批）：预览确认页的完整行组装
+  /// 最小 manifest（items + 复用 pending 空间），走 /api/import 单事务。
+  /// 不带分类/空间归属（与 CSV 导入同款：默认进 pending 空间，后续可编辑）；
+  /// 购买日期有则随 purchase_date 入库。服务端按 id 幂等。
+  Future<ImportResult> importOrderDrafts(
+    List<OrderDraftItem> drafts, {
+    required String houseId,
+  }) async {
+    if (drafts.isEmpty) throw Exception('没有可入库的条目');
+
+    final spaces = await _spacesApi.list(houseId: houseId);
+    final pendingSpace = spaces.firstWhere(
+      (s) => s.type == 'pending',
+      orElse: () => spaces.isNotEmpty ? spaces.first : Space(
+        id: '', houseId: houseId, name: '', type: 'pending',
+        createdAt: DateTime.now(), updatedAt: DateTime.now(),
+      ),
+    );
+
+    final now = DateTime.now();
+    final iso = now.toIso8601String();
+    const uuid = Uuid();
+
+    final itemsManifest = <Map<String, dynamic>>[];
+    for (final d in drafts) {
+      final qty = d.quantity;
+      if (d.name.trim().isEmpty || qty == null || qty <= 0) continue;
+      DateTime? purchaseDate;
+      if (d.purchaseDate != null && d.purchaseDate!.isNotEmpty) {
+        purchaseDate = DateTime.tryParse(d.purchaseDate!);
+      }
+      itemsManifest.add({
+        'id': uuid.v4(),
+        'house_id': houseId,
+        'space_id': pendingSpace.id,
+        'name': d.name.trim(),
+        'quantity': qty,
+        'unit': '件',
+        'price': d.price,
+        'purchase_date': purchaseDate?.toIso8601String(),
+        'created_at': iso,
+        'updated_at': iso,
+      });
+    }
+    if (itemsManifest.isEmpty) throw Exception('没有可入库的条目');
+
+    final manifest = {
+      'schema_version': 1,
+      'exported_at': iso,
+      'tables': {
+        'items': itemsManifest,
+      },
+    };
+
+    final dir = await getTemporaryDirectory();
+    final tmp = File(p.join(dir.path, 'order_import_${uuid.v4()}.json'));
+    await tmp.writeAsString(jsonEncode(manifest));
+
+    try {
+      final report = await _exportApi.importFile(tmp, dryRun: false);
+      final created = (report['created'] as Map?)?.cast<String, dynamic>() ?? {};
+      final itemCount = (created['items'] as num?)?.toInt() ?? itemsManifest.length;
+      return ImportResult(
+        success: true,
+        houseId: houseId,
+        houseName: '',
+        itemCount: itemCount,
+        spaceCount: 0,
+        message: '成功导入 $itemCount 个物品',
+      );
+    } finally {
       if (await tmp.exists()) {
         try {
           await tmp.delete();
