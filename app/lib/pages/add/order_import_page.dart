@@ -113,7 +113,9 @@ class _OrderImportPageState extends State<OrderImportPage> {
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: 0.12),
+                // v1.7.16 C4：中性底承托身份色图标（彩色只留 icon 本体，
+                // 面积收敛，页内彩色 ≤3 契约更稳），不再手写 12% alpha 派生
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 borderRadius: const BorderRadius.all(Radius.circular(16)),
               ),
               child: Icon(icon, size: 28, color: accentColor),
@@ -154,7 +156,7 @@ class _OrderImportPageState extends State<OrderImportPage> {
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         borderRadius: const BorderRadius.all(Radius.circular(12)),
-        color: scheme.surfaceContainerLow,
+        color: scheme.surface,
       ),
       child: Row(
         children: [
@@ -346,10 +348,12 @@ class _OrderImportPageState extends State<OrderImportPage> {
         ),
       );
     } catch (e) {
+      debugPrint('订单文件解析失败: $e');
       if (mounted) {
         ScaffoldMessenger.of(context)
           ..removeCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text('文件解析失败：$e')));
+          ..showSnackBar(const SnackBar(
+              content: Text('文件无法解析，请确认是有效的 CSV / Excel 导出文件')));
       }
     } finally {
       if (mounted) {

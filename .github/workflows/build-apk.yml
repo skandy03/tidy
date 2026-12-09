@@ -155,6 +155,10 @@ jobs:
           TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
+          # v1.7.16 B2 守卫：仅 release 构建可发版（防止 dispatch 传
+          # build_mode=debug + release_tag 把 debug APK 命名成 release 资产）
+          BUILD_MODE="${{ inputs.build_mode }}"
+          [ "$BUILD_MODE" = "release" ] || { echo "CHECK_FAIL: 仅 release 构建可发布（当前 build_mode=$BUILD_MODE）" >&2; exit 1; }
           # 产物带项目名+版本号，如 tidy-v1.2.3-arm64.apk（版本取自 pubspec.yaml）
           VERSION=$(grep -E '^version:' app/pubspec.yaml | head -1 | awk '{print $2}' | cut -d '+' -f 1)
           NAME="tidy-v${VERSION}-arm64.apk"
@@ -188,18 +192,22 @@ jobs:
           cat "$NOTES"
           echo "-------------------------"
 
-          # 守卫：release 不存在则创建；已存在则**无条件覆盖**说明
-          # （否则改完 CHANGELOG 重发同一个 tag，页面还是旧文案）
+          # v1.7.16 B3 顺序守卫：资产先落地，再改说明——资产上传失败时
+          # 不产生"有文案无 APK"的半成品 Release。
+          # 覆盖语义保留：已存在的 release 先 --clobber 传资产再 edit 刷新说明；
+          # 不存在则先 create（新 release 天然带说明），create 失败整体即失败。
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            for f in out/*.apk; do
+              gh release upload "$TAG" "$f" --clobber --repo "$GITHUB_REPOSITORY"
+            done
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$NOTES"
           else
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
               --title "简物 $TAG" --notes-file "$NOTES" --latest=true
+            for f in out/*.apk; do
+              gh release upload "$TAG" "$f" --clobber --repo "$GITHUB_REPOSITORY"
+            done
           fi
-
-          for f in out/*.apk; do
-            gh release upload "$TAG" "$f" --clobber --repo "$GITHUB_REPOSITORY"
-          done
 
       # 日常迭代产物（7 天保留）。与 Releases 共享 500MB 存储配额，
       # 配额满时 GitHub 会拒绝上传并重算（6-12h）；这里降级为非致命，

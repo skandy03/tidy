@@ -142,7 +142,8 @@ class _DeclutterPageState extends State<DeclutterPage> {
                 icon: Icons.spa_outlined,
                 title: '没有符合条件的项目',
                 message: '没有「购买超过 $_days 天且使用 ≤ $_maxUsage 次」的物品，'
-                    '可调上方阈值再看',
+                    '可调上方阈值再看\n\n'
+                    '提示：使用次数属性已启用但未记值的物品不参与判定，补记后自动纳入',
               )
             else
               ...candidates.map((c) => _buildCandidateCard(context, c)),
@@ -290,7 +291,8 @@ class _DeclutterPageState extends State<DeclutterPage> {
       message: '将移入回收站（可在回收站恢复）。\n'
           '价值 ¥${((item.price ?? 0) * item.quantity).toStringAsFixed(2)}。',
       confirmLabel: '移入回收站',
-      danger: true,
+      // 断舍离是可逆软删（回收站可恢复），不用危险语义，避免读屏谎报"无法撤销"
+      danger: false,
     );
     if (confirmed != true || !context.mounted) return;
     final itemProvider = context.read<ItemProvider>();
@@ -357,6 +359,11 @@ class _DeclutterPageState extends State<DeclutterPage> {
 
       // 无任何参考数据的物品不进清单（避免空跑误伤）
       if (purchaseDate == null && usageCount == null) continue;
+
+      // v1.7.16 B1 口径（宁缺勿误）：使用次数属性已启用但该物品未记值
+      // → 使用维度不可判定，排除候选（防止常用物品因"没记录"被当成 0 次误伤）。
+      // 属性未启用（无数据源）时退化为仅按持有天数单维度判定，行为不变。
+      if (usageAttrId != null && usageCount == null) continue;
 
       final daysOwned = purchaseDate == null
           ? -1

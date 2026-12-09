@@ -11,6 +11,7 @@ import '../../services/order_extract_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
+import '../../utils/app_navigation.dart';
 import '../../widgets/duplicate_check.dart';
 
 /// 批量预览确认页（v1.7.15 E5）：双通道汇合点。
@@ -163,6 +164,14 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
             style: AppText.bodyMedium(ctx),
           ),
           actions: [
+            // v1.7.16 C2：入库成功给落地入口，不只弹窗收尾
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                AppNavigation.goToTab(0);
+              },
+              child: const Text('查看清单'),
+            ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx),
               child: const Text('好'),
@@ -175,10 +184,14 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
         Navigator.of(context)..pop()..pop();
       }
     } catch (e) {
+      debugPrint('订单草稿入库失败: $e');
       if (!mounted) return;
       setState(() => _importing = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('入库失败：$e')),
+        SnackBar(
+          content: const Text('入库失败，请检查网络后重试'),
+          action: SnackBarAction(label: '重试', onPressed: _confirm),
+        ),
       );
     }
   }
@@ -198,8 +211,8 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
             ),
             child: Row(
               children: [
-                _buildStatChip(
-                    '待入库 $_readyCount', scheme.primary, scheme.primary),
+                _buildStatChip('待入库 $_readyCount',
+                    scheme.onPrimaryContainer, scheme.primaryContainer),
                 const SizedBox(width: AppSpacing.sm),
                 _buildStatChip(
                     '缺字段 $_incompleteCount', AppColors.of(context).warning, null),
@@ -247,17 +260,19 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
     );
   }
 
+  /// 状态统计 chip（v1.7.16 C4 收口）：bg 由调用方直接给语义容器色
+  /// （契约：warning 只做文字色，容器用中性底承托），不再手写 alpha 派生；
+  /// 字号 bodySmall（契约禁 labelSmall 用于 Chip）。
   Widget _buildStatChip(String label, Color fg, Color? bg) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: bg?.withValues(alpha: 0.12) ??
-            Theme.of(context).colorScheme.surfaceContainerHighest,
+        color: bg ?? Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         label,
-        style: AppText.labelSmall(context).copyWith(color: fg),
+        style: AppText.bodySmall(context).copyWith(color: fg),
       ),
     );
   }
@@ -272,14 +287,13 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
     };
     final dimmed = state == _RowState.skipped;
 
-    return Opacity(
-      opacity: dimmed ? 0.55 : 1,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: AppSpacing.md),
-        decoration: BoxDecoration(
-          borderRadius: const BorderRadius.all(Radius.circular(12)),
-          color: scheme.surfaceContainerLow,
-        ),
+    // v1.7.16：跳过行不再用 Opacity 造第四级表面，改灰底语义表达
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.all(Radius.circular(12)),
+        color: dimmed ? scheme.surfaceContainerHighest : scheme.surface,
+      ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -376,7 +390,6 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 }

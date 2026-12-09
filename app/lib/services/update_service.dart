@@ -68,9 +68,14 @@ class UpdateService {
     }
 
     try {
-      final resp = await http
-          .get(Uri.parse(_apiUrl), headers: {'Accept': 'application/vnd.github+json'})
-          .timeout(_timeout);
+      final resp = await http.get(
+        Uri.parse(_apiUrl),
+        headers: {
+          'Accept': 'application/vnd.github+json',
+          // GitHub REST 要求非空 UA；显式声明不依赖 dart:io 默认值
+          'User-Agent': 'tidy-app/${AppInfo.version}',
+        },
+      ).timeout(_timeout);
       if (resp.statusCode != 200) {
         return const UpdateCheckResult(
             hasUpdate: false, latestVersion: '', error: '无法检查更新');

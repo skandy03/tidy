@@ -247,7 +247,7 @@ class _OrderCsvMappingPageState extends State<OrderCsvMappingPage> {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         borderRadius: const BorderRadius.all(Radius.circular(12)),
-        color: scheme.surfaceContainerLow,
+        color: scheme.surface,
       ),
       child: Row(
         children: [
