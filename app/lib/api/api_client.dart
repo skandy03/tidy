@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -200,10 +201,11 @@ class ApiClient {
       );
     } catch (e) {
       sw.stop();
+      debugPrint('健康检查失败: ' + e.toString());
       return HealthCheckResult(
         ok: false,
         elapsedMs: sw.elapsedMilliseconds,
-        message: '无法连接服务器：$e',
+        message: '无法连接服务器，请检查地址与网络',
       );
     }
   }

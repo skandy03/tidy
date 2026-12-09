@@ -6,6 +6,12 @@ import 'package:uuid/uuid.dart';
 import '../models/models.dart';
 import '../services/prefs_store.dart';
 
+/// AI 供应商推理请求超时（LLM 生成慢，长于普通 API——与 ApiClient 的家服务端 20s 口径是两回事）。
+const Duration aiInferenceTimeout = Duration(seconds: 60);
+
+/// AI 供应商轻量探测超时（模型列表 / 连接测试）。
+const Duration aiProbeTimeout = Duration(seconds: 30);
+
 class AiProviderProvider extends ChangeNotifier {
   final PrefsStore _prefs;
   static const _uuid = Uuid();
@@ -705,7 +711,7 @@ class AiProviderProvider extends ChangeNotifier {
       } catch (_) {}
     }
 
-    final response = await http.get(url, headers: headers).timeout(const Duration(seconds: 30));
+    final response = await http.get(url, headers: headers).timeout(aiProbeTimeout);
 
     if (response.statusCode != 200) {
       String errorMsg = 'HTTP ${response.statusCode}';
@@ -755,7 +761,7 @@ class AiProviderProvider extends ChangeNotifier {
         'max_tokens': 5,
       });
 
-      final response = await http.post(url, headers: headers, body: body).timeout(const Duration(seconds: 30));
+      final response = await http.post(url, headers: headers, body: body).timeout(aiProbeTimeout);
 
       if (response.statusCode == 200) {
         return (true, '连接成功');
@@ -769,7 +775,8 @@ class AiProviderProvider extends ChangeNotifier {
         return (false, errorMsg);
       }
     } catch (e) {
-      return (false, '连接失败：$e');
+      debugPrint('模型连接测试失败: ' + e.toString());
+      return (false, '连接失败：请检查网络与模型配置');
     }
   }
 }

@@ -103,7 +103,9 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
       result = await ApiClient.instance
           .checkHealthAt(_serverUrlController.text.trim());
     } catch (e) {
-      result = HealthCheckResult(ok: false, elapsedMs: 0, message: '$e');
+      debugPrint('服务端健康检查异常: ' + e.toString());
+      result = HealthCheckResult(
+          ok: false, elapsedMs: 0, message: '连接失败，请检查地址与网络');
     }
     if (!mounted) return;
     setState(() {

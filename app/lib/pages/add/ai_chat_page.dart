@@ -131,9 +131,10 @@ class _AiChatPageState extends State<AiChatPage> {
         }
       });
     } catch (e) {
+      debugPrint('AI 聊天处理失败: ' + e.toString());
       setState(() {
         _isProcessing = false;
-        _addAiMessage('处理失败：$e');
+        _addAiMessage('抱歉，处理时出了点问题，请稍后重试。');
       });
     }
     _scrollToBottom();
@@ -327,7 +328,7 @@ class _AiChatPageState extends State<AiChatPage> {
       });
     }
 
-    final response = await http.post(url, headers: headers, body: body).timeout(const Duration(seconds: 60));
+    final response = await http.post(url, headers: headers, body: body).timeout(aiInferenceTimeout);
 
     if (response.statusCode != 200) {
       String errorMsg = 'HTTP ${response.statusCode}';

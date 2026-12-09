@@ -7,6 +7,7 @@
 """
 import io
 import json
+import logging
 import zipfile
 from datetime import datetime
 
@@ -101,6 +102,7 @@ def _apply_import(
     manifest: dict,
     image_files: dict[str, bytes] | None,
     dry_run: bool = False,
+    user: models.User | None = None,
 ) -> dict:
     """完整导入流程。调用方负责 dry_run 时 rollback / 正常时 commit。
 
@@ -130,10 +132,18 @@ def _apply_import(
                 if existing is not None:
                     reused[name] += 1
                     continue
-            # 清掉不属于表结构的键
+            # 清掉不属于表结构的键；审计字段（创建/修改人）不信任导入数据，
+            # 由服务端统一覆写为当前操作用户——防止导入文件伪造身份
             cols = {c.name for c in model.__table__.columns}
-            payload = {k: v for k, v in row.items() if k in cols}
+            payload = {
+                k: v for k, v in row.items()
+                if k in cols and k not in ("creator_id", "modifier_id")
+            }
             payload = _coerce_dates(model, payload)
+            if user is not None and "creator_id" in cols:
+                payload["creator_id"] = user.id
+                if "modifier_id" in cols:
+                    payload["modifier_id"] = user.id
             db.add(model(**payload))
             created[name] += 1
 
@@ -204,14 +214,19 @@ async def import_data(
         raise HTTPException(status_code=400, detail="manifest.json 缺少 tables 字段")
 
     try:
-        report = _apply_import(db, manifest, image_files, dry_run=dry_run)
+        report = _apply_import(db, manifest, image_files, dry_run=dry_run, user=user)
         if dry_run:
             db.rollback()  # 预览：什么都没写进去
         else:
             db.commit()
-    except Exception as e:
+    except HTTPException:
         db.rollback()
-        raise HTTPException(status_code=400, detail=f"导入失败已回滚：{e}")
+        raise
+    except Exception:
+        db.rollback()
+        # 异常原文只进服务端日志，不回传客户端（防内部信息泄露）
+        logging.exception("import failed, rolled back")
+        raise HTTPException(status_code=400, detail="导入失败已回滚，详情见服务端日志")
 
     fmt = "zip" if image_files is not None else "json"
     return {

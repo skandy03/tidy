@@ -808,7 +808,7 @@ class _StatsTabState extends State<StatsTab> {
                       value: count.toDouble(),
                       title: '$percentage%',
                       radius: 70,
-                      titleStyle: AppText.labelSmall(context).copyWith(fontWeight: FontWeight.bold, color: _pieLabelColor(colors[index])),
+                      titleStyle: AppText.bodySmall(context).copyWith(fontWeight: FontWeight.bold, color: _pieLabelColor(colors[index])),
                     );
                   }).toList(),
                   sectionsSpace: 2,
@@ -930,6 +930,7 @@ class _StatsTabState extends State<StatsTab> {
   /// 深色扇区用白字；不再一律白字（浅色扇区上对比度仅约 1.5–2.3:1）。
   /// 阈值 0.18 是黑白字的 WCAG 对比度交叉点（0.5 会把 orange/cyan 等
   /// 中亮度扇区误判给白字，实测仅 2.2-2.3:1）。
+  /// 深字用纯黑而非 black87：black87 在粉等高亮度扇区上限只有 4.48:1，不达 AA。
   Color _pieLabelColor(Color sector) =>
-      sector.computeLuminance() > 0.18 ? Colors.black87 : Colors.white;
+      sector.computeLuminance() > 0.18 ? Colors.black : Colors.white;
 }

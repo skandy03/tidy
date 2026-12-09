@@ -136,7 +136,8 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
       if (mounted) {
         setState(() {
           _isTesting = false;
-          _testResult = '查询失败：$e';
+          _testResult = '查询失败：请检查网络与 API 配置';
+          debugPrint('条码查询失败: ' + e.toString());
         });
       }
     }
@@ -868,7 +869,8 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
       if (mounted) {
         setState(() {
           _isTestingBookSvc = false;
-          _bookSvcTestResult = '未连接：$e';
+          _bookSvcTestResult = '未连接：请检查主服务地址与登录状态';
+          debugPrint('查书服务连接失败: ' + e.toString());
         });
       }
     }

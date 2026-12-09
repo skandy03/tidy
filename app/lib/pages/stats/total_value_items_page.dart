@@ -377,6 +377,18 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
         children: [
           SlidableActionButton(
             onPressed: (ctx) async {
+              // 数量=1 时 -1 会把物品移入回收站（服务端清零自动回收），
+              // 与首页/其他统计页同构：先确认再执行，避免静默删除
+              if (item.quantity <= 1) {
+                final confirmed = await showActionConfirmDialog(
+                  context: ctx,
+                  title: '移至回收站',
+                  message: '"${item.name}"数量为 1，减少后将移入回收站。',
+                  confirmLabel: '移至回收站',
+                  danger: true,
+                );
+                if (confirmed != true) return;
+              }
               await itemProvider.decrementQuantity(item);
             },
             backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,

@@ -43,10 +43,13 @@ class _AboutAppPageState extends State<AboutAppPage> {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              // 品牌底色版 logo（米色 #F3F4EF + 绿图案），与桌面图标/启动页一致；
-              // 白底版 logo.png 在白卡片上显得"图标是白色的"
+              // 按亮度切换 Logo 底色：浅色用品牌米底版（与桌面图标一致），
+              // 深色用深底版（#1E221E + φ 色对图案）——固定米底版在深色下
+              // 会露出 80dp 刺眼浅色方块（14.58:1）
               child: Image.asset(
-                'assets/logo_brand.png',
+                Theme.of(context).brightness == Brightness.dark
+                    ? 'assets/logo_dark.png'
+                    : 'assets/logo_brand.png',
                 width: 80,
                 height: 80,
                 fit: BoxFit.cover,

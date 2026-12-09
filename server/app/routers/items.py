@@ -4,7 +4,7 @@
 - quantity 原子增减在服务端做（防多端丢失更新）；减至 0 移入垃圾桶并重置为 1（对齐 NestBack）
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
@@ -196,7 +196,13 @@ def change_quantity(
         before = after - body.delta
     else:
         # 仅当 delta<0 且 quantity+delta<=0：重置为 1 并移入垃圾桶
-        before = item.quantity  # 竞态下为近似值，仅流水展示用
+        # before 显式从 DB 取当前值——item.quantity 可能是 ORM 会话缓存的陈旧值，
+        # 并发增减时流水会记错（SQLite 单写者下 SELECT+UPDATE 足够原子）
+        before = db.execute(
+            select(models.Item.quantity).where(models.Item.id == item_id)
+        ).scalar_one_or_none()
+        if before is None:
+            before = item.quantity
         db.execute(
             update(models.Item)
             .where(models.Item.id == item_id)

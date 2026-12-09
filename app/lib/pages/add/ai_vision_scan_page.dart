@@ -527,7 +527,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
         'max_tokens': 500,
       });
 
-      final response = await http.post(url, headers: headers, body: body).timeout(const Duration(seconds: 60));
+      final response = await http.post(url, headers: headers, body: body).timeout(aiInferenceTimeout);
 
       if (response.statusCode != 200) {
         String errorMsg = 'HTTP ${response.statusCode}';
@@ -609,35 +609,30 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
         _statusText = '';
       });
       if (mounted) {
+        // 面向用户的友好文案 + 重试/手动录入出口；原始异常与 AI 原始响应
+        // 只进 debugPrint，默认折叠不直出（普通用户不需要技术细节）
         showDialog(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('AI 响应解析失败'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('异常信息：$e'),
-                  const SizedBox(height: 12),
-                  const Text('AI 原始响应：', style: TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: SelectableText(
-                      content,
-                      style: AppText.bodySmall(context).copyWith(fontFamily: 'monospace'),
-                    ),
-                  ),
-                ],
-              ),
+            title: const Text('没能识别出物品信息'),
+            content: Text(
+              'AI 返回的内容格式有些意外，暂时无法解析。\n\n'
+              '可以重试一次（识别结果每次可能不同），或改用手动录入。',
+              style: AppText.bodyMedium(ctx),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('确定')),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('手动录入'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  // 复用当前已压缩图片重新识别（AI 输出每次可能不同）
+                  _startRecognition();
+                },
+                child: const Text('重试识别'),
+              ),
             ],
           ),
         );

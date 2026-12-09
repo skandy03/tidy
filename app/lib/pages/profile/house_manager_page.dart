@@ -7,6 +7,7 @@ import '../../providers/category_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/tag_provider.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 
 class HouseManagerPage extends StatelessWidget {
   const HouseManagerPage({super.key});
@@ -362,33 +363,22 @@ class HouseManagerPage extends StatelessWidget {
     );
   }
 
-  void _showDeleteConfirmDialog(BuildContext context, HouseProvider houseProvider, House house) {
-    showDialog(
+  Future<void> _showDeleteConfirmDialog(
+      BuildContext context, HouseProvider houseProvider, House house) async {
+    // 收敛到统一确认组件（danger=true）：取消默认焦点 + 「无法撤销」语义标签
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('删除家庭'),
-        content: Text(
-          '确定要删除"${house.name}"吗？\n\n'
+      title: '删除家庭',
+      message: '确定要删除"${house.name}"吗？\n\n'
           '该操作将删除该家庭下的所有空间和物品数据，且不可恢复。',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              houseProvider.deleteHouse(house.id);
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('已删除"${house.name}"')),
-              );
-            },
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
+      confirmLabel: '删除',
+      danger: true,
+    );
+    if (confirmed != true) return;
+    houseProvider.deleteHouse(house.id);
+    messenger.showSnackBar(
+      SnackBar(content: Text('已删除"${house.name}"')),
     );
   }
 
@@ -426,7 +416,7 @@ class HouseManagerPage extends StatelessWidget {
               } catch (e) {
                 messenger.showSnackBar(
                   SnackBar(
-                    content: Text('创建失败：$e'),
+                    content: const Text('创建失败，请稍后重试'),
                     backgroundColor: Theme.of(context).colorScheme.error,
                   ),
                 );

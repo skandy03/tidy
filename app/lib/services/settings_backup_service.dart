@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
@@ -213,7 +214,8 @@ class SettingsBackupService {
 
       return (true, '设置已恢复');
     } catch (e) {
-      return (false, '导入失败：$e');
+      debugPrint('设置备份导入失败: ' + e.toString());
+      return (false, '导入失败：文件格式或内容不符合要求');
     }
   }
 }

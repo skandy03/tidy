@@ -42,6 +42,12 @@ def api(method, path, payload=None, token=None, tries=8):
                 body = r.read()
             return json.loads(body) if body else {}
         except urllib.error.HTTPError as e:
+            # 限流/服务端瞬时错误重试；4xx 客户端错误直接返回（重试无意义）
+            if e.code in (429, 500, 502, 503, 504) and a < tries - 1:
+                last = e
+                print(f'  retry {a + 1}: HTTP {e.code}', flush=True)
+                time.sleep(5 * (a + 1))
+                continue
             return {'_status': e.code, '_body': e.read().decode('utf-8', 'replace')}
         except Exception as e:
             last = e
@@ -107,8 +113,10 @@ def main():
     }, token=token)
     print('dispatched release build, polling ...')
 
-    # 5. 轮询
+    # 5. 轮询：只认本次 dispatch 产生的 run（event + head_sha + 创建时间三重过滤）
+    dispatched_at = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
     final = None
+    run_id = None
     for i in range(args.timeout_min * 2):
         time.sleep(30)
         try:
@@ -117,22 +125,81 @@ def main():
         except Exception as e:
             print(f'  poll retry: {e}')
             continue
-        new = [x for x in runs if x['id'] not in known]
-        if not new:
+        mine = [x for x in runs
+                if x['event'] == 'workflow_dispatch'
+                and x['head_sha'] == sha
+                and x['created_at'] >= dispatched_at
+                and x['id'] not in known]
+        if not mine:
             continue
-        run = new[0]
+        run = mine[0]
+        run_id = run['id']
         print(f"  run {run['id']} status={run['status']} conclusion={run['conclusion']}")
         if run['status'] == 'completed':
             final = run['conclusion']
             break
 
-    # 6. 资产与说明核对
+    # 6. 资产与说明核对（假绿守卫：任何一项不达标都以非零退出）
     r = api('GET', f'/releases/tags/{tag}', token=token)
     assets = r.get('assets', []) if isinstance(r, dict) else []
     print('assets: ' + (', '.join(f"{a['name']}({a['size'] // 1048576}MB)" for a in assets) or 'none'))
     body = (r.get('body') or '').lstrip()
-    print(f'body intact: {body.startswith(notes.lstrip()[:20])}')
-    print('RELEASE_DONE' if final == 'success' else 'RELEASE_NOT_SUCCESS')
+    body_ok = body.startswith(notes.lstrip()[:20])
+    print(f'body intact: {body_ok}')
+
+    problems = []
+    if final != 'success':
+        problems.append(f'构建结论={final or "超时"}')
+    if not assets:
+        problems.append('Release 无资产')
+    apk = [a for a in assets if a['name'].endswith('.apk')]
+    if apk and apk[0]['size'] < 10 * 1024 * 1024:
+        problems.append(f'APK 体积异常({apk[0]["size"] // 1048576}MB < 10MB)')
+    if not body_ok:
+        problems.append('Release 说明与 CHANGELOG 不一致')
+    if problems:
+        for p in problems:
+            print(f'CHECK_FAIL: {p}', file=sys.stderr)
+        sys.exit(1)
+
+    # 7. 台账自动回写（本地 docs/RELEASE_STATE.md 插入一行，提交推送由操作者完成）
+    _update_ledger(args.version, sha, run_id, apk[0] if apk else None, assets)
+    print('RELEASE_DONE')
+
+
+def _update_ledger(version, sha, run_id, apk, assets):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'docs', 'RELEASE_STATE.md')
+    if not os.path.exists(path):
+        print(f'ledger skip: {path} 不存在')
+        return
+    with open(path, encoding='utf-8') as f:
+        content = f.read()
+    if f'| v{version} ' in content:
+        print(f'ledger skip: v{version} 已有记录')
+        return
+    asset_desc = f'{apk["name"]} ({apk["size"] // 1048576}MB)' if apk else \
+        ', '.join(a['name'] for a in assets) or '（待补）'
+    row = (f'| v{version} | {time.strftime("%Y-%m-%d")} | {sha[:10]} | {run_id or "—"} '
+           f'| {asset_desc} | （release.py 自动回写，备注请手动补充） |')
+    lines = content.splitlines()
+    out = []
+    inserted = False
+    for line in lines:
+        if not inserted and line.startswith('| v') and '|' in line[2:]:
+            out.append(row)
+            inserted = True
+        out.append(line)
+    if not inserted:
+        # 找不到表格行就在「## 发版流程」前插入
+        for i, line in enumerate(out):
+            if line.startswith('## '):
+                out.insert(i, row)
+                inserted = True
+                break
+    with open(path, 'w', encoding='utf-8', newline='') as f:
+        f.write('\n'.join(out) + '\n')
+    print(f'ledger updated: {os.path.normpath(path)}')
+    print('提醒: 台账改动需 commit + push（不自动推送）')
 
 
 def _extract_section(changelog: str, tag: str) -> str:

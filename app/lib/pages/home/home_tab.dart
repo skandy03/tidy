@@ -605,9 +605,12 @@ class _HomeTabState extends State<HomeTab> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Container(
-        // §4.4：L1 底 + 1dp outline 边框，深色下不再是白条也不手写透明度
+        // §4.4：搜索框底色按亮度取 L1 层级（浅色页面底是 surfaceContainerLow，
+        // 同色会隐形；深色页面底是 surface，需用 surfaceContainerLow 提亮）
         decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerLow,
+          color: Theme.of(context).brightness == Brightness.light
+              ? colorScheme.surface
+              : colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(AppRadius.pill),
           border: Border.all(color: colorScheme.outline, width: 1),
         ),

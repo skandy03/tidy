@@ -14,6 +14,7 @@ import '../../providers/tag_provider.dart';
 import '../../providers/attribute_provider.dart';
 import '../../services/import_export_service.dart';
 import '../../services/backup_reminder_service.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 import 'backup_guide_page.dart';
 
 class ImportExportPage extends StatefulWidget {
@@ -371,8 +372,9 @@ class _ImportExportPageState extends State<ImportExportPage> {
             : '成功导出 ${targetFormat.toUpperCase()} 文件';
       });
     } catch (e) {
+      debugPrint('导出失败: ' + e.toString());
       setState(() {
-        _statusMessage = '导出失败：$e';
+        _statusMessage = '导出失败，请重试；若持续失败请检查存储权限';
       });
     } finally {
       setState(() => _isProcessing = false);
@@ -459,9 +461,10 @@ class _ImportExportPageState extends State<ImportExportPage> {
           : await service.previewImportFile(filePath);
     } catch (e) {
       if (!mounted) return;
+      debugPrint('导入预检失败: ' + e.toString());
       setState(() {
         _isProcessing = false;
-        _statusMessage = '预检失败：$e';
+        _statusMessage = '预检失败：文件可能不完整或已损坏';
       });
       return;
     }
@@ -521,8 +524,9 @@ class _ImportExportPageState extends State<ImportExportPage> {
         _statusMessage = importResult.message;
       });
     } catch (e) {
+      debugPrint('导入失败: ' + e.toString());
       setState(() {
-        _statusMessage = '导入失败：$e';
+        _statusMessage = '导入失败：数据已回滚，请重试';
       });
     } finally {
       setState(() => _isProcessing = false);
@@ -547,22 +551,12 @@ class _ImportExportPageState extends State<ImportExportPage> {
   }
 
   Future<bool?> _showConfirmDialog(String title, String message) {
-    return showDialog<bool>(
+    // 收敛到统一确认组件（§4.8）：样式/焦点/语义标签全站一致
+    return showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('确认'),
-          ),
-        ],
-      ),
+      title: title,
+      message: message,
+      confirmLabel: '确认',
     );
   }
 

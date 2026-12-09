@@ -349,8 +349,9 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
       if (mounted) setState(() => _isRetryingBook = false);
       _showBookSnack('查书服务未连接');
     } catch (e) {
+      debugPrint('重查失败: ' + e.toString());
       if (mounted) setState(() => _isRetryingBook = false);
-      _showBookSnack('重查失败：$e');
+      _showBookSnack('重查失败，请稍后重试');
     }
   }
 

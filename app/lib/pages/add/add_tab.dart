@@ -172,7 +172,7 @@ class _AddTabState extends State<AddTab> {
           Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
-              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              color: Theme.of(context).colorScheme.surface,
             ),
             padding: const EdgeInsets.all(AppSpacing.xl),
             child: Row(
@@ -257,7 +257,7 @@ class _AddTabState extends State<AddTab> {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
-          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          color: Theme.of(context).colorScheme.surface,
         ),
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Row(
