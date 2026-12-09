@@ -252,7 +252,7 @@ class _StatsTabState extends State<StatsTab> {
                   context,
                   '物品总价',
                   '¥${totalValue >= 10000 ? totalValue.toInt() : totalValue.toStringAsFixed(2)}',
-                  Icons.attach_money_outlined,
+                  Icons.money_outlined,
                   Theme.of(context).colorScheme.primary,
                 ),
               ),

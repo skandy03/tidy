@@ -233,7 +233,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.attach_money_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
+                  Icon(Icons.money_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
                   const SizedBox(height: 16),
                   Text(
                     '暂无等待估值的物品',

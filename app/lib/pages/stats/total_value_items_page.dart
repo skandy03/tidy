@@ -226,7 +226,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.attach_money_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
+                        Icon(Icons.money_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
                         const SizedBox(height: 16),
                         Text(
                           '暂无已估值的物品',

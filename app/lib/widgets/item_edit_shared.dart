@@ -182,7 +182,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
             ),
-            prefixIcon: const Icon(Icons.attach_money_outlined),
+            prefixIcon: const Icon(Icons.money_outlined),
             prefixText: '¥ ',
           ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
