@@ -199,7 +199,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                               ),
                               TextButton.icon(
                                 onPressed: () => _showAddSubcategoryDialog(),
-                                icon: const Icon(Icons.add),
+                                icon: const Icon(Icons.add_outlined),
                                 label: const Text('添加'),
                               ),
                             ],
@@ -241,7 +241,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                                     title: Text(subcategory.name),
                                     leading: ReorderableDragStartListener(
                                       index: index,
-                                      child: const Icon(Icons.drag_handle),
+                                      child: const Icon(Icons.drag_handle_outlined),
                                     ),
                                     trailing: Row(
                                       mainAxisSize: MainAxisSize.min,
@@ -344,7 +344,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                     width: double.infinity,
                     child: FilledButton.icon(
                       onPressed: _saveChanges,
-                      icon: const Icon(Icons.save),
+                      icon: const Icon(Icons.save_outlined),
                       label: const Text('保存修改'),
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
@@ -362,14 +362,14 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
 
   Widget _buildAttributeIcon(String type) {
     final icons = {
-      'text': Icons.text_fields,
-      'number': Icons.numbers,
-      'date': Icons.calendar_today,
+      'text': Icons.text_fields_outlined,
+      'number': Icons.numbers_outlined,
+      'date': Icons.calendar_today_outlined,
       'select': Icons.radio_button_checked,
       'multi_select': Icons.check_box,
-      'duration': Icons.timer,
+      'duration': Icons.timer_outlined,
     };
-    final iconData = icons[type] ?? Icons.settings;
+    final iconData = icons[type] ?? Icons.settings_outlined;
     final iconColor =
         AppDataPalette.attributeType[type] ?? AppDataPalette.attributeTypeFallback;
 

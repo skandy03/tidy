@@ -185,7 +185,7 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
                           const SizedBox(width: 12),
                           OutlinedButton.icon(
                             onPressed: _logout,
-                            icon: const Icon(Icons.logout, size: 18),
+                            icon: const Icon(Icons.logout_outlined, size: 18),
                             label: const Text('退出登录'),
                           ),
                         ],
@@ -228,7 +228,7 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
                           MaterialPageRoute(
                               builder: (_) => const BackupGuidePage()),
                         ),
-                        icon: const Icon(Icons.menu_book),
+                        icon: const Icon(Icons.menu_book_outlined),
                         label: const Text('查看服务器备份指引'),
                       ),
                     ],
@@ -303,7 +303,7 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
                                     height: 16,
                                     child: CircularProgressIndicator(strokeWidth: 2),
                                   )
-                                : const Icon(Icons.upload_file, size: 18),
+                                : const Icon(Icons.upload_file_outlined, size: 18),
                             label: const Text('导出设置'),
                           ),
                           const SizedBox(width: 12),
@@ -315,7 +315,7 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
                                     height: 16,
                                     child: CircularProgressIndicator(strokeWidth: 2),
                                   )
-                                : const Icon(Icons.download, size: 18),
+                                : const Icon(Icons.download_outlined, size: 18),
                             label: const Text('恢复设置'),
                           ),
                         ],

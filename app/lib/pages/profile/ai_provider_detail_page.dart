@@ -210,7 +210,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
             Row(
               children: [
                 Icon(
-                  Icons.api,
+                  Icons.api_outlined,
                   size: 20,
                   color: Theme.of(context).colorScheme.primary,
                 ),
@@ -266,12 +266,12 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: Icon(_obscureApiKey ? Icons.visibility_off : Icons.visibility, size: 20),
+                      icon: Icon(_obscureApiKey ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
                       onPressed: () => setState(() => _obscureApiKey = !_obscureApiKey),
                     ),
                     if (_apiKeyController.text.isNotEmpty)
                       IconButton(
-                        icon: const Icon(Icons.clear, size: 20),
+                        icon: const Icon(Icons.clear_outlined, size: 20),
                         onPressed: () {
                           _apiKeyController.clear();
                           aiProvider.updateProviderApiKey(provider.id, '');
@@ -330,7 +330,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
             const Spacer(),
             TextButton.icon(
               onPressed: () => _addHeader(context, aiProvider, provider, headers),
-              icon: const Icon(Icons.add, size: 16),
+              icon: const Icon(Icons.add_outlined, size: 16),
               label: Text('添加', style: AppText.bodySmall(context)),
             ),
           ],
@@ -371,7 +371,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                   constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, size: 16),
+                  icon: const Icon(Icons.close_outlined, size: 16),
                   onPressed: () {
                     final newHeaders = Map<String, String>.from(headers);
                     newHeaders.remove(entry.key);
@@ -570,7 +570,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
         child: Row(
           children: [
             Icon(
-              Icons.open_in_new,
+              Icons.open_in_new_outlined,
               size: 18,
               color: Theme.of(context).colorScheme.primary,
             ),
@@ -582,7 +582,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
               ),
             ),
             Icon(
-              Icons.arrow_forward_ios,
+              Icons.arrow_forward_ios_outlined,
               size: 14,
               color: Theme.of(context).colorScheme.primary,
             ),
@@ -602,7 +602,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
             child: Row(
               children: [
                 Icon(
-                  Icons.model_training,
+                  Icons.model_training_outlined,
                   size: 20,
                   color: Theme.of(context).colorScheme.primary,
                 ),
@@ -676,7 +676,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
               width: double.infinity,
               child: OutlinedButton.icon(
                 onPressed: () => _addModel(context, provider.id),
-                icon: const Icon(Icons.add),
+                icon: const Icon(Icons.add_outlined),
                 label: const Text('添加模型'),
               ),
             ),
@@ -758,7 +758,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
             ),
             ReorderableDragStartListener(
               index: index,
-              child: Icon(Icons.drag_handle, size: 18, color: Theme.of(context).colorScheme.outline),
+              child: Icon(Icons.drag_handle_outlined, size: 18, color: Theme.of(context).colorScheme.outline),
             ),
           ],
         ),

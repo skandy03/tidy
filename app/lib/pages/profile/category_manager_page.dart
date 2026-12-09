@@ -82,7 +82,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
                       const SizedBox(height: 8),
                       FilledButton.icon(
                         onPressed: () => _showAddCategoryDialog(context),
-                        icon: const Icon(Icons.add),
+                        icon: const Icon(Icons.add_outlined),
                         label: const Text('添加分类'),
                       ),
                     ],
@@ -108,7 +108,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showAddCategoryDialog(context),
-        child: const Icon(Icons.add),
+        child: const Icon(Icons.add_outlined),
       ),
     );
   }
@@ -135,7 +135,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
-              icon: const Icon(Icons.edit),
+              icon: const Icon(Icons.edit_outlined),
               onPressed: () {
                 Navigator.push(
                   context,
@@ -149,7 +149,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
             if (!isOther)
               IconButton(
                 icon: Icon(
-                  Icons.delete,
+                  Icons.delete_outlined,
                   color: (_categoryUsageCache[category.id] ?? false) ? Theme.of(context).colorScheme.outline : Theme.of(context).colorScheme.error,
                 ),
                 onPressed: (_categoryUsageCache[category.id] ?? false)
@@ -173,20 +173,20 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
 
   Widget _buildCategoryIcon(String? categoryName, [String? categoryIcon]) {
     final icons = {
-      '食品': Icons.local_dining,
-      '药品': Icons.medication,
-      '日用品': Icons.cleaning_services,
-      '数码': Icons.devices,
-      '美妆': Icons.spa,
-      '书籍': Icons.menu_book,
-      '衣物鞋包': Icons.checkroom,
-      '玩具文具': Icons.toys,
-      '家居工具': Icons.handyman,
-      '户外出行': Icons.hiking,
-      '证件票据': Icons.receipt_long,
-      '其他': Icons.inventory_2,
+      '食品': Icons.local_dining_outlined,
+      '药品': Icons.medication_outlined,
+      '日用品': Icons.cleaning_services_outlined,
+      '数码': Icons.devices_outlined,
+      '美妆': Icons.spa_outlined,
+      '书籍': Icons.menu_book_outlined,
+      '衣物鞋包': Icons.checkroom_outlined,
+      '玩具文具': Icons.toys_outlined,
+      '家居工具': Icons.handyman_outlined,
+      '户外出行': Icons.hiking_outlined,
+      '证件票据': Icons.receipt_long_outlined,
+      '其他': Icons.inventory_2_outlined,
     };
-    final iconData = icons[categoryName] ?? Icons.category;
+    final iconData = icons[categoryName] ?? Icons.category_outlined;
     final iconColor = AppDataPalette.category[categoryName] ??
         AppDataPalette.categoryFallback;
 

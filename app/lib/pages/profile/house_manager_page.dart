@@ -31,7 +31,7 @@ class HouseManagerPage extends StatelessWidget {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showCreateHouseDialog(context),
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.add_outlined),
         label: const Text('创建家庭'),
       ),
     );
@@ -87,7 +87,7 @@ class HouseManagerPage extends StatelessWidget {
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Icon(
-                            Icons.home,
+                            Icons.home_outlined,
                             size: 32,
                             color: Theme.of(context).colorScheme.primary,
                           ),
@@ -114,7 +114,7 @@ class HouseManagerPage extends StatelessWidget {
                           ),
                         ),
                         Icon(
-                          Icons.swap_horiz,
+                          Icons.swap_horiz_outlined,
                           color: Theme.of(context).colorScheme.primary,
                         ),
                       ],
@@ -150,7 +150,7 @@ class HouseManagerPage extends StatelessWidget {
               child: Center(
                 child: Column(
                   children: [
-                    Icon(Icons.inbox, size: 48, color: Theme.of(context).colorScheme.outline),
+                    Icon(Icons.inbox_outlined, size: 48, color: Theme.of(context).colorScheme.outline),
                     const SizedBox(height: 12),
                     Text(
                       '暂无家庭，点击下方按钮创建',

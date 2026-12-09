@@ -11,7 +11,7 @@ mixin ItemDetailMoveActions on State<ItemDetailPage> {
       width: double.infinity,
       child: FilledButton.icon(
         onPressed: () => _restoreToOriginal(context),
-        icon: const Icon(Icons.restore),
+        icon: const Icon(Icons.restore_outlined),
         label: const Text('恢复到原位置'),
         style: FilledButton.styleFrom(
           shape: RoundedRectangleBorder(
@@ -57,7 +57,7 @@ mixin ItemDetailMoveActions on State<ItemDetailPage> {
       width: double.infinity,
       child: OutlinedButton.icon(
         onPressed: () => _moveToSpace(context),
-        icon: const Icon(Icons.drive_file_move),
+        icon: const Icon(Icons.drive_file_move_outlined),
         label: const Text('移动到其他空间'),
         style: OutlinedButton.styleFrom(
           shape: RoundedRectangleBorder(
@@ -150,7 +150,7 @@ mixin ItemDetailMoveActions on State<ItemDetailPage> {
                   Text('选择目标家庭', style: AppText.titleLarge(context)),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(Icons.close_outlined),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],

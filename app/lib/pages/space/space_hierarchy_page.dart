@@ -188,8 +188,8 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                           ? IconButton(
                               icon: Icon(
                                 _isExpanded(space.id) 
-                                    ? Icons.expand_more 
-                                    : Icons.chevron_right,
+                                    ? Icons.expand_more_outlined 
+                                    : Icons.chevron_right_outlined,
                                 size: 18,
                               ),
                               onPressed: () => _toggleExpand(space.id),
@@ -283,7 +283,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
           appBar: AppBar(
             title: const Text('空间层级管理'),
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
+              icon: const Icon(Icons.arrow_back_outlined),
               onPressed: () => Navigator.pop(context),
             ),
           ),

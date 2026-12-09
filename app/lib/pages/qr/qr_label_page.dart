@@ -81,7 +81,7 @@ class _QrLabelPageState extends State<QrLabelPage> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.ios_share),
+                : const Icon(Icons.ios_share_outlined),
             tooltip: '分享标签图',
             onPressed: _shareLabel,
           ),
@@ -183,7 +183,7 @@ class _QrLabelPageState extends State<QrLabelPage> {
               width: double.infinity,
               child: FilledButton.icon(
                 onPressed: _shareLabel,
-                icon: const Icon(Icons.ios_share),
+                icon: const Icon(Icons.ios_share_outlined),
                 label: const Text('分享 / 保存标签图'),
               ),
             ),

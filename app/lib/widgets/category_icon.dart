@@ -3,22 +3,22 @@ import 'package:flutter/material.dart';
 import '../theme/data_palette.dart';
 
 /// 各列表页共用的分类图标/配色；fallback 默认 inventory_2，
-/// 低库存/待估价等页面可自行传入 Icons.category 覆盖。
+/// 低库存/待估价等页面可自行传入 Icons.category_outlined 覆盖。
 IconData categoryIconData(String? category) {
   const icons = <String, IconData>{
-    '食品': Icons.local_dining,
-    '药品': Icons.medication,
-    '日用品': Icons.cleaning_services,
-    '数码': Icons.devices,
-    '美妆': Icons.spa,
-    '书籍': Icons.menu_book,
-    '衣物鞋包': Icons.checkroom,
-    '玩具文具': Icons.toys,
-    '家居工具': Icons.handyman,
-    '户外出行': Icons.hiking,
-    '证件票据': Icons.receipt_long,
+    '食品': Icons.local_dining_outlined,
+    '药品': Icons.medication_outlined,
+    '日用品': Icons.cleaning_services_outlined,
+    '数码': Icons.devices_outlined,
+    '美妆': Icons.spa_outlined,
+    '书籍': Icons.menu_book_outlined,
+    '衣物鞋包': Icons.checkroom_outlined,
+    '玩具文具': Icons.toys_outlined,
+    '家居工具': Icons.handyman_outlined,
+    '户外出行': Icons.hiking_outlined,
+    '证件票据': Icons.receipt_long_outlined,
   };
-  return icons[category] ?? Icons.inventory_2;
+  return icons[category] ?? Icons.inventory_2_outlined;
 }
 
 /// 分类身份色（数据色板，非主题 role）。
@@ -43,10 +43,10 @@ class CategoryIcon extends StatelessWidget {
 
   /// 组合分类定义：分类名 → (主体图标, 角标图标)
   static const Map<String, (IconData, IconData)> _composite = {
-    '家居工具': (Icons.bed, Icons.handyman),
-    '衣物鞋包': (Icons.checkroom, Icons.shopping_bag),
-    '玩具文具': (Icons.toys, Icons.edit),
-    '户外出行': (Icons.directions_bike, Icons.beach_access),
+    '家居工具': (Icons.bed_outlined, Icons.handyman_outlined),
+    '衣物鞋包': (Icons.checkroom_outlined, Icons.shopping_bag_outlined),
+    '玩具文具': (Icons.toys_outlined, Icons.edit_outlined),
+    '户外出行': (Icons.directions_bike_outlined, Icons.beach_access_outlined),
   };
 
   const CategoryIcon({
@@ -61,7 +61,7 @@ class CategoryIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final composite = _composite[category];
     if (composite == null) {
-      return Icon(fallback ?? Icons.inventory_2, size: size, color: color);
+      return Icon(fallback ?? Icons.inventory_2_outlined, size: size, color: color);
     }
     final main = composite.$1;
     final badge = composite.$2;

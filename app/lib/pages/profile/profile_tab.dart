@@ -78,7 +78,7 @@ class ProfileTab extends StatelessWidget {
                         child: hasAvatar
                             ? null
                             : Icon(
-                                Icons.person,
+                                Icons.person_outlined,
                                 size: 32,
                                 color: Theme.of(context)
                                     .colorScheme
@@ -100,7 +100,7 @@ class ProfileTab extends StatelessWidget {
                             ),
                           ),
                           child: Icon(
-                            Icons.photo_camera,
+                            Icons.photo_camera_outlined,
                             size: 12,
                             color: Theme.of(context).colorScheme.onPrimary,
                           ),
@@ -218,10 +218,10 @@ class ProfileTab extends StatelessWidget {
               return Column(
                 children: [
                   ListTile(
-                    leading: const Icon(Icons.home),
+                    leading: const Icon(Icons.home_outlined),
                     title: const Text('当前家庭'),
                     subtitle: Text(houseProvider.currentHouse?.name ?? '未选择'),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const Icon(Icons.chevron_right_outlined),
                     onTap: () => _showHouseManager(context),
                   ),
                   // 成员管理 / 邀请成员 / 加入家庭为 coming-soon 死胡同入口，
@@ -253,31 +253,31 @@ class ProfileTab extends StatelessWidget {
               return Column(
                 children: [
                   ListTile(
-                    leading: const Icon(Icons.category),
+                    leading: const Icon(Icons.category_outlined),
                     title: const Text('分类管理'),
                     subtitle: Text('${categoryProvider.categories.length} 个分类'),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const Icon(Icons.chevron_right_outlined),
                     onTap: () => _showCategoryManager(context),
                   ),
                   ListTile(
-                    leading: const Icon(Icons.tune),
+                    leading: const Icon(Icons.tune_outlined),
                     title: const Text('属性管理'),
                     subtitle: const Text('管理动态扩展属性'),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const Icon(Icons.chevron_right_outlined),
                     onTap: () => _showAttributeManager(context),
                   ),
                   ListTile(
-                    leading: const Icon(Icons.label),
+                    leading: const Icon(Icons.label_outlined),
                     title: const Text('标签管理'),
                     subtitle: const Text('管理物品标签'),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const Icon(Icons.chevron_right_outlined),
                     onTap: () => _showTagManager(context),
                   ),
                   ListTile(
-                    leading: const Icon(Icons.notifications),
+                    leading: const Icon(Icons.notifications_outlined),
                     title: const Text('提醒设置'),
                     subtitle: Text('即将过期${settingsProvider.expiringThresholdDays}天'),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const Icon(Icons.chevron_right_outlined),
                     onTap: () => _showSettingsManager(context),
                   ),
                 ],
@@ -307,7 +307,7 @@ class ProfileTab extends StatelessWidget {
                 builder: (context, serverProvider, _) {
                   return _buildSettingTile(
                     context,
-                    icon: Icons.backup,
+                    icon: Icons.backup_outlined,
                     title: '服务器与备份',
                     subtitle: '自托管服务器 / 设置备份',
                     configured: serverProvider.isConfigured,
@@ -320,7 +320,7 @@ class ProfileTab extends StatelessWidget {
                 builder: (context, settingsProvider, aiProvider, _) {
                   return _buildSettingTile(
                     context,
-                    icon: Icons.smart_toy,
+                    icon: Icons.smart_toy_outlined,
                     title: 'AI 设置',
                     subtitle: 'LLM API 配置',
                     configured: aiProvider.isAiConfigured,
@@ -333,7 +333,7 @@ class ProfileTab extends StatelessWidget {
                 builder: (context, settingsProvider, _) {
                   return _buildSettingTile(
                     context,
-                    icon: Icons.qr_code,
+                    icon: Icons.qr_code_outlined,
                     title: '扫码设置',
                     subtitle: '商品 API 配置',
                     configured: settingsProvider.isBarcodeConfigured,
@@ -347,7 +347,7 @@ class ProfileTab extends StatelessWidget {
               Consumer<SettingsProvider>(
                 builder: (context, settingsProvider, _) {
                   return SwitchListTile(
-                    secondary: const Icon(Icons.data_saver_on),
+                    secondary: const Icon(Icons.data_saver_on_outlined),
                     title: const Text('省流量模式'),
                     subtitle: const Text('详情页只加载缩略图，节省流量'),
                     value: settingsProvider.dataSaverMode,
@@ -357,17 +357,17 @@ class ProfileTab extends StatelessWidget {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.import_export),
+                leading: const Icon(Icons.import_export_outlined),
                 title: const Text('导入导出'),
                 subtitle: const Text('CSV/JSON/ZIP 数据格式，支持导入预览'),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const Icon(Icons.chevron_right_outlined),
                 onTap: () => _showImportExportPage(context),
               ),
               ListTile(
                 leading: const Icon(Icons.cleaning_services_outlined),
                 title: const Text('图片清理'),
                 subtitle: const Text('预览并手动删除无引用的孤儿图片'),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const Icon(Icons.chevron_right_outlined),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const ImageGcPage()),
@@ -434,7 +434,7 @@ class ProfileTab extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          const Icon(Icons.chevron_right),
+          const Icon(Icons.chevron_right_outlined),
         ],
       ),
       onTap: onTap,
@@ -457,7 +457,7 @@ class ProfileTab extends StatelessWidget {
             leading: const Icon(Icons.info_outline),
             title: const Text('关于应用'),
             subtitle: Text('版本 ${AppInfo.version}'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(Icons.chevron_right_outlined),
             onTap: () => _showAboutAppPage(context),
           ),
         ],

@@ -163,7 +163,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                       labelText: '服务器地址',
                       hintText: 'http://192.168.1.10:8630',
                       border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.link),
+                      prefixIcon: Icon(Icons.link_outlined),
                     ),
                     validator: _validateServerUrl,
                     keyboardType: TextInputType.url,
@@ -183,7 +183,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                               height: 16,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(Icons.network_check, size: 18),
+                          : const Icon(Icons.network_check_outlined, size: 18),
                       label: Text(_isTesting ? '测试中…' : '测试连接'),
                     ),
                   ),

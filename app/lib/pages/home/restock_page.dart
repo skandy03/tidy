@@ -372,7 +372,7 @@ class _RestockPageState extends State<RestockPage> {
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        prefixIcon: const Icon(Icons.label),
+                        prefixIcon: const Icon(Icons.label_outlined),
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
@@ -390,7 +390,7 @@ class _RestockPageState extends State<RestockPage> {
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        prefixIcon: const Icon(Icons.numbers),
+                        prefixIcon: const Icon(Icons.numbers_outlined),
                       ),
                       keyboardType: TextInputType.number,
                       validator: (value) {
@@ -456,7 +456,7 @@ class _RestockPageState extends State<RestockPage> {
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            prefixIcon: const Icon(Icons.location_on),
+                            prefixIcon: const Icon(Icons.location_on_outlined),
                           ),
                           items: spaces.map((space) => DropdownMenuItem<String>(
                             value: space.id,
@@ -479,7 +479,7 @@ class _RestockPageState extends State<RestockPage> {
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        prefixIcon: const Icon(Icons.attach_money),
+                        prefixIcon: const Icon(Icons.attach_money_outlined),
                         prefixText: '¥ ',
                       ),
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -494,7 +494,7 @@ class _RestockPageState extends State<RestockPage> {
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        prefixIcon: const Icon(Icons.money),
+                        prefixIcon: const Icon(Icons.money_outlined),
                         prefixText: '¥ ',
                       ),
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -524,7 +524,7 @@ class _RestockPageState extends State<RestockPage> {
                                     : Theme.of(context).colorScheme.outline,
                               ),
                             ),
-                            const Icon(Icons.calendar_today),
+                            const Icon(Icons.calendar_today_outlined),
                           ],
                         ),
                       ),
@@ -602,7 +602,7 @@ class _RestockPageState extends State<RestockPage> {
                                     : Theme.of(context).colorScheme.outline,
                               ),
                             ),
-                            const Icon(Icons.calendar_today),
+                            const Icon(Icons.calendar_today_outlined),
                           ],
                         ),
                       ),
@@ -621,7 +621,7 @@ class _RestockPageState extends State<RestockPage> {
           width: double.infinity,
           child: FilledButton.icon(
             onPressed: _submitForm,
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.add_outlined),
             label: const Text('确认补货'),
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),

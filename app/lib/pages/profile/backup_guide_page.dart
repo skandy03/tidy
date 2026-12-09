@@ -26,7 +26,7 @@ class BackupGuidePage extends StatelessWidget {
             _buildGuiCard(
               context,
               brand: '群晖 DSM',
-              icon: Icons.storage,
+              icon: Icons.storage_outlined,
               precheck: 'Container Manager → 容器 → 点开 tidy → 查看「卷」里挂载的宿主机路径，记下来。',
               steps: const [
                 '停容器：Container Manager → 容器 → 选中 tidy → 操作 → 停止',
@@ -278,7 +278,7 @@ class BackupGuidePage extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.warning_amber,
+                Icon(Icons.warning_amber_outlined,
                     color: Theme.of(context).colorScheme.error),
                 const SizedBox(width: 8),
                 Text(
@@ -306,7 +306,7 @@ class BackupGuidePage extends StatelessWidget {
         'docker start tidy';
     return Card(
       child: ExpansionTile(
-        leading: const Icon(Icons.terminal),
+        leading: const Icon(Icons.terminal_outlined),
         title: const Text('高级：命令行备份 / 定时脚本'),
         subtitle: const Text('适合已有 SSH 或想设置定时任务的用户'),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -356,7 +356,7 @@ class _CodeBlock extends StatelessWidget {
             top: 0,
             right: 0,
             child: IconButton(
-              icon: Icon(Icons.copy, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              icon: Icon(Icons.copy_outlined, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
               tooltip: '复制命令',
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: command));

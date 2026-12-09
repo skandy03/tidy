@@ -165,23 +165,23 @@ class _HomeTabState extends State<HomeTab> {
                 appBar: _isSelectionMode
                     ? AppBar(
                       leading: IconButton(
-                        icon: const Icon(Icons.close),
+                        icon: const Icon(Icons.close_outlined),
                         onPressed: _toggleSelectionMode,
                       ),
                       title: Text('已选择 ${_selectedItemIds.length} 个物品'),
                       actions: [
                         IconButton(
-                          icon: const Icon(Icons.select_all),
+                          icon: const Icon(Icons.select_all_outlined),
                           onPressed: () => _selectAll(itemProvider.items),
                           tooltip: '全选',
                         ),
                         IconButton(
-                          icon: const Icon(Icons.drive_file_move),
+                          icon: const Icon(Icons.drive_file_move_outlined),
                           onPressed: _selectedItemIds.isEmpty ? null : () => _batchMoveItems(context, itemProvider, spaceProvider),
                           tooltip: '移动',
                         ),
                         IconButton(
-                          icon: const Icon(Icons.delete),
+                          icon: const Icon(Icons.delete_outlined),
                           onPressed: _selectedItemIds.isEmpty ? null : () => _showBatchDeleteDialog(context, itemProvider, spaceProvider),
                           tooltip: '删除',
                         ),
@@ -310,7 +310,7 @@ class _HomeTabState extends State<HomeTab> {
       'price': '最高价格',
     };
     return PopupMenuButton<String>(
-      icon: const Icon(Icons.sort),
+      icon: const Icon(Icons.sort_outlined),
       tooltip: '排序: ${sortOptions[_sortBy] ?? _sortBy}',
       onSelected: (value) {
         setState(() {
@@ -621,11 +621,11 @@ class _HomeTabState extends State<HomeTab> {
                 ),
             prefixIcon: Padding(
               padding: const EdgeInsets.only(left: 16, right: 8),
-              child: Icon(Icons.search, color: colorScheme.onSurfaceVariant),
+              child: Icon(Icons.search_outlined, color: colorScheme.onSurfaceVariant),
             ),
             suffixIcon: _searchController.text.isNotEmpty
                 ? IconButton(
-                    icon: Icon(Icons.clear,
+                    icon: Icon(Icons.clear_outlined,
                         color: colorScheme.onSurfaceVariant),
                     onPressed: () {
                       _searchDebounce?.cancel();
@@ -1050,7 +1050,7 @@ class _HomeTabState extends State<HomeTab> {
             backgroundColor: colorScheme.primaryContainer,
             foregroundColor: colorScheme.onPrimaryContainer,
             semanticsLabel: '补货',
-            icon: Icons.refresh,
+            icon: Icons.refresh_outlined,
             label: '补货',
             borderRadius: BorderRadius.circular(12),
           ),
@@ -1063,7 +1063,7 @@ class _HomeTabState extends State<HomeTab> {
             backgroundColor: colorScheme.error,
             foregroundColor: colorScheme.onError,
             semanticsLabel: '扔掉，移至垃圾桶，可在垃圾桶找回',
-            icon: Icons.delete,
+            icon: Icons.delete_outlined,
             label: '扔掉',
             borderRadius: BorderRadius.circular(12),
           ),
@@ -1096,7 +1096,7 @@ class _HomeTabState extends State<HomeTab> {
           backgroundColor: colorScheme.surfaceContainerLow,
           foregroundColor: colorScheme.tertiary,
           semanticsLabel: '复制物品',
-          icon: Icons.copy,
+          icon: Icons.copy_outlined,
           label: '复制',
           borderRadius: BorderRadius.circular(12),
         ),
@@ -1120,7 +1120,7 @@ class _HomeTabState extends State<HomeTab> {
           backgroundColor: colorScheme.surfaceContainerLow,
           foregroundColor: colorScheme.tertiary,
           semanticsLabel: '拆分物品',
-          icon: Icons.cut,
+          icon: Icons.cut_outlined,
           label: '拆分',
           borderRadius: BorderRadius.circular(12),
         ),
@@ -1544,7 +1544,7 @@ class _HomeTabState extends State<HomeTab> {
           children: [
             IconButton(
               icon: Icon(
-                unreadCount > 0 ? Icons.notifications : Icons.notifications_none,
+                unreadCount > 0 ? Icons.notifications_outlined : Icons.notifications_none_outlined,
                 size: 24,
               ),
               // U5：onPressed 接跳转（读屏可达），外层 GestureDetector 只保留
@@ -1600,7 +1600,7 @@ class _HomeTabState extends State<HomeTab> {
         shape: BoxShape.circle,
       ),
       child: PopupMenuButton<String>(
-        icon: const Icon(Icons.home, size: 24),
+        icon: const Icon(Icons.home_outlined, size: 24),
         padding: const EdgeInsets.all(12),
         constraints: const BoxConstraints(),
         // 当前选中的家庭排在最上面（其余保持原有顺序）
@@ -1624,7 +1624,7 @@ class _HomeTabState extends State<HomeTab> {
               child: Row(
                 children: [
                   Icon(
-                    Icons.home,
+                    Icons.home_outlined,
                     size: 18,
                     color: selected
                         ? Theme.of(context).colorScheme.primary

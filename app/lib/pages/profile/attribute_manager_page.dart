@@ -41,7 +41,7 @@ class AttributeManagerPage extends StatelessWidget {
                   const SizedBox(height: 8),
                   FilledButton.icon(
                     onPressed: () => _showAddAttributeDialog(context),
-                    icon: const Icon(Icons.add),
+                    icon: const Icon(Icons.add_outlined),
                     label: const Text('添加属性'),
                   ),
                 ],
@@ -65,7 +65,7 @@ class AttributeManagerPage extends StatelessWidget {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showAddAttributeDialog(context),
-        child: const Icon(Icons.add),
+        child: const Icon(Icons.add_outlined),
       ),
     );
   }
@@ -93,12 +93,12 @@ class AttributeManagerPage extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
-              icon: const Icon(Icons.edit),
+              icon: const Icon(Icons.edit_outlined),
               onPressed: () => _showEditAttributeDialog(context, provider, attribute),
               tooltip: '编辑',
             ),
             IconButton(
-              icon: Icon(Icons.delete, color: Theme.of(context).colorScheme.error),
+              icon: Icon(Icons.delete_outlined, color: Theme.of(context).colorScheme.error),
               onPressed: () => _confirmDeleteAttribute(context, provider, attribute),
               tooltip: '删除',
             ),
@@ -110,14 +110,14 @@ class AttributeManagerPage extends StatelessWidget {
 
   Widget _buildAttributeIcon(String type) {
     final icons = {
-      'text': Icons.text_fields,
-      'number': Icons.numbers,
-      'date': Icons.calendar_today,
+      'text': Icons.text_fields_outlined,
+      'number': Icons.numbers_outlined,
+      'date': Icons.calendar_today_outlined,
       'select': Icons.radio_button_checked,
       'multi_select': Icons.check_box,
-      'duration': Icons.timer,
+      'duration': Icons.timer_outlined,
     };
-    final iconData = icons[type] ?? Icons.settings;
+    final iconData = icons[type] ?? Icons.settings_outlined;
     final iconColor =
         AppDataPalette.attributeType[type] ?? AppDataPalette.attributeTypeFallback;
 
@@ -211,7 +211,7 @@ class AttributeManagerPage extends StatelessWidget {
                   controller.clear();
                 }
               },
-              icon: const Icon(Icons.add),
+              icon: const Icon(Icons.add_outlined),
             ),
           ],
         ),

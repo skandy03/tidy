@@ -140,6 +140,8 @@ class _HomePageState extends State<HomePage> {
             _currentIndex = index;
           });
         },
+        // 图标族统一 outlined（P2-5 / redesign-vision.md §3.3）的唯一例外：
+        // bottom-nav selectedIcon 保留 filled，用「线稿→实心」表达选中态。
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),

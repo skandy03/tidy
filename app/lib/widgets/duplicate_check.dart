@@ -104,13 +104,15 @@ Future<DuplicateDecision> guardDuplicateAdd(
       actions: [
         TextButton(
           onPressed: () =>
-              Navigator.pop(dialogContext, DuplicateDecision.viewExisting),
-          child: const Text('查看已有'),
-        ),
-        FilledButton(
-          onPressed: () =>
               Navigator.pop(dialogContext, DuplicateDecision.proceed),
           child: const Text('仍要添加'),
+        ),
+        // P3-5：查重场景首选动作是「查看已有」（引导用户复用而非重复建档），
+        // 因此升为主按钮（Filled），「仍要添加」降为次要出口。
+        FilledButton(
+          onPressed: () =>
+              Navigator.pop(dialogContext, DuplicateDecision.viewExisting),
+          child: const Text('查看已有'),
         ),
       ],
     ),

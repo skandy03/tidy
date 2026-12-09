@@ -228,7 +228,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
           backgroundColor: Theme.of(context).colorScheme.primaryContainer,
 
           foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
-          icon: Icons.refresh,
+          icon: Icons.refresh_outlined,
           label: '补货',
           semanticsLabel: '补货',
           borderRadius: BorderRadius.circular(12),
@@ -238,7 +238,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
           backgroundColor: Theme.of(context).colorScheme.error,
 
           foregroundColor: Theme.of(context).colorScheme.onError,
-          icon: Icons.delete,
+          icon: Icons.delete_outlined,
           label: '扔掉',
           semanticsLabel: '扔掉，移至垃圾桶，可在垃圾桶找回',
           borderRadius: BorderRadius.circular(12),
@@ -446,25 +446,25 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
             appBar: _isSelectionMode
                 ? AppBar(
                     leading: IconButton(
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(Icons.close_outlined),
                       onPressed: _toggleSelectionMode,
                     ),
                     title: Text('已选择 ${_selectedItemIds.length} 个物品'),
                     actions: [
                       IconButton(
-                        icon: const Icon(Icons.select_all),
+                        icon: const Icon(Icons.select_all_outlined),
                         onPressed: () => _selectAll(items),
                         tooltip: '全选',
                       ),
                       IconButton(
-                        icon: const Icon(Icons.drive_file_move),
+                        icon: const Icon(Icons.drive_file_move_outlined),
                         onPressed: _selectedItemIds.isEmpty
                             ? null
                             : () => _batchMoveItems(context, itemProvider, spaceProvider),
                         tooltip: '移动',
                       ),
                       IconButton(
-                        icon: const Icon(Icons.delete),
+                        icon: const Icon(Icons.delete_outlined),
                         onPressed: _selectedItemIds.isEmpty
                             ? null
                             : () => _batchDeleteItems(context, itemProvider, spaceProvider),

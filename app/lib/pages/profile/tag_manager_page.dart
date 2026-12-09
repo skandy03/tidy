@@ -62,7 +62,7 @@ class _TagManagerPageState extends State<TagManagerPage> {
                       const SizedBox(height: 8),
                       FilledButton.icon(
                         onPressed: () => _showAddTagDialog(context),
-                        icon: const Icon(Icons.add),
+                        icon: const Icon(Icons.add_outlined),
                         label: const Text('添加标签'),
                       ),
                     ],
@@ -88,7 +88,7 @@ class _TagManagerPageState extends State<TagManagerPage> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showAddTagDialog(context),
-        child: const Icon(Icons.add),
+        child: const Icon(Icons.add_outlined),
       ),
     );
   }
@@ -108,12 +108,12 @@ class _TagManagerPageState extends State<TagManagerPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
-              icon: const Icon(Icons.edit),
+              icon: const Icon(Icons.edit_outlined),
               onPressed: () => _showEditTagDialog(context, provider, tag),
               tooltip: '编辑',
             ),
             IconButton(
-              icon: Icon(Icons.delete, color: Theme.of(context).colorScheme.error),
+              icon: Icon(Icons.delete_outlined, color: Theme.of(context).colorScheme.error),
               onPressed: () => _confirmDeleteTag(context, provider, tag),
               tooltip: '删除',
             ),
@@ -127,7 +127,7 @@ class _TagManagerPageState extends State<TagManagerPage> {
     return CircleAvatar(
       backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.15),
       child: Icon(
-        Icons.label,
+        Icons.label_outlined,
         color: Theme.of(context).colorScheme.primary,
       ),
     );

@@ -434,12 +434,12 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.camera_alt),
+              leading: const Icon(Icons.camera_alt_outlined),
               title: const Text('拍照'),
               onTap: () => Navigator.pop(context, ImageSource.camera),
             ),
             ListTile(
-              leading: const Icon(Icons.photo_library),
+              leading: const Icon(Icons.photo_library_outlined),
               title: const Text('从相册选择'),
               onTap: () => Navigator.pop(context, ImageSource.gallery),
             ),
@@ -734,7 +734,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
             onPressed: () => _navigateToAiVision(context),
           ),
           IconButton(
-            icon: const Icon(Icons.qr_code_scanner),
+            icon: const Icon(Icons.qr_code_scanner_outlined),
             tooltip: '扫码录入',
             onPressed: () => _navigateToScanner(context),
           ),
@@ -804,7 +804,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
                   style: AppText.bodyMedium(context).copyWith(color: scheme.onErrorContainer, fontWeight: FontWeight.w500),
                 ),
               ),
-              Icon(Icons.arrow_upward, size: 18, color: scheme.onErrorContainer),
+              Icon(Icons.arrow_upward_outlined, size: 18, color: scheme.onErrorContainer),
             ],
           ),
         ),
@@ -919,7 +919,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
         ),
-        prefixIcon: const Icon(Icons.inventory_2),
+        prefixIcon: const Icon(Icons.inventory_2_outlined),
         errorText: _fieldErrors['name'],
         // 契约 §6.1：错误文本 error 色 ≥14sp
         errorStyle: AppText.bodyMedium(context),
@@ -1019,7 +1019,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
                       });
                     }
                   },
-                  icon: const Icon(Icons.add, size: 16),
+                  icon: const Icon(Icons.add_outlined, size: 16),
                   label: const Text('添加'),
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
@@ -1175,7 +1175,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.place, size: 20),
+                    const Icon(Icons.place_outlined, size: 20),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -1185,7 +1185,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
                         ),
                       ),
                     ),
-                    const Icon(Icons.arrow_drop_down),
+                    const Icon(Icons.arrow_drop_down_outlined),
                   ],
                 ),
               ),
@@ -1238,7 +1238,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
-              prefixIcon: const Icon(Icons.numbers),
+              prefixIcon: const Icon(Icons.numbers_outlined),
               errorText: _fieldErrors['quantity'],
               errorStyle: AppText.bodyMedium(context),
             ),
@@ -1335,7 +1335,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
         ),
-        prefixIcon: const Icon(Icons.notifications_none),
+        prefixIcon: const Icon(Icons.notifications_none_outlined),
       ),
       keyboardType: TextInputType.number,
       validator: (value) {
@@ -1568,7 +1568,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
           Expanded(
             child: OutlinedButton.icon(
               onPressed: _isSubmitting ? null : () => _submitForm(stayOnPage: false),
-              icon: const Icon(Icons.save),
+              icon: const Icon(Icons.save_outlined),
               label: const Text('保存返回'),
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 16),
@@ -1588,7 +1588,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.save),
+                  : const Icon(Icons.save_outlined),
               label: const Text('保存继续'),
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 16),

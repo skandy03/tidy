@@ -163,7 +163,7 @@ class _StatsTabState extends State<StatsTab> {
         shape: BoxShape.circle,
       ),
       child: PopupMenuButton<String>(
-        icon: const Icon(Icons.home, size: 24),
+        icon: const Icon(Icons.home_outlined, size: 24),
         padding: const EdgeInsets.all(12),
         constraints: const BoxConstraints(),
         // 当前选中的家庭排在最上面（其余保持原有顺序）
@@ -187,7 +187,7 @@ class _StatsTabState extends State<StatsTab> {
                 child: Row(
                   children: [
                     Icon(
-                      Icons.home,
+                      Icons.home_outlined,
                       size: 18,
                       color: selected
                           ? Theme.of(context).colorScheme.primary
@@ -232,7 +232,7 @@ class _StatsTabState extends State<StatsTab> {
                 context,
                 '物品总数',
                 '${totalItems}件',
-                Icons.inventory_2,
+                Icons.inventory_2_outlined,
                 Theme.of(context).colorScheme.primary,
               ),
             ),
@@ -252,7 +252,7 @@ class _StatsTabState extends State<StatsTab> {
                   context,
                   '物品总价',
                   '¥${totalValue >= 10000 ? totalValue.toInt() : totalValue.toStringAsFixed(2)}',
-                  Icons.attach_money,
+                  Icons.attach_money_outlined,
                   Theme.of(context).colorScheme.primary,
                 ),
               ),
@@ -277,7 +277,7 @@ class _StatsTabState extends State<StatsTab> {
                   context,
                   '已经过期',
                   '${expiredCount}件',
-                  Icons.warning,
+                  Icons.warning_outlined,
                   Theme.of(context).colorScheme.error,
                 ),
               ),
@@ -298,7 +298,7 @@ class _StatsTabState extends State<StatsTab> {
                   context,
                   '即将过期',
                   '${expiringCount}件',
-                  Icons.schedule,
+                  Icons.schedule_outlined,
                   AppColors.of(context).warning,
                 ),
               ),
@@ -784,7 +784,7 @@ class _StatsTabState extends State<StatsTab> {
                 ),
                 const Spacer(),
                 IconButton(
-                  icon: const Icon(Icons.close, size: 20),
+                  icon: const Icon(Icons.close_outlined, size: 20),
                   onPressed: () {
                     setState(() {
                       _selectedPrimaryValue = null;

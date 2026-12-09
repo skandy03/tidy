@@ -74,7 +74,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                 const Spacer(),
                 TextButton.icon(
                   onPressed: () => showAddTagDialog(tagProvider, currentHouse),
-                  icon: const Icon(Icons.add, size: 16),
+                  icon: const Icon(Icons.add_outlined, size: 16),
                   label: const Text('添加'),
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
@@ -166,7 +166,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
         ),
-        prefixIcon: const Icon(Icons.note),
+        prefixIcon: const Icon(Icons.note_outlined),
       ),
       maxLines: 2,
     );
@@ -182,7 +182,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
             ),
-            prefixIcon: const Icon(Icons.attach_money),
+            prefixIcon: const Icon(Icons.attach_money_outlined),
             prefixText: '¥ ',
           ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -209,7 +209,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
             ),
-            prefixIcon: const Icon(Icons.money),
+            prefixIcon: const Icon(Icons.money_outlined),
             prefixText: '¥ ',
           ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -293,7 +293,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         IconButton(
-                          icon: const Icon(Icons.edit, size: 18),
+                          icon: const Icon(Icons.edit_outlined, size: 18),
                           tooltip: '编辑分类',
                           onPressed: () {
                             final categoryProvider = context.read<CategoryProvider>();
@@ -404,7 +404,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                   currentValue.isNotEmpty ? currentValue : '请选择',
                   style: TextStyle(color: currentValue.isNotEmpty ? null : Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
-                const Icon(Icons.calendar_today),
+                const Icon(Icons.calendar_today_outlined),
               ],
             ),
           ),
@@ -437,7 +437,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
             const SizedBox(height: 4),
             TextButton.icon(
               onPressed: () => showAddAttributeOptionDialog(attribute),
-              icon: const Icon(Icons.add, size: 16),
+              icon: const Icon(Icons.add_outlined, size: 16),
               label: const Text('添加选项'),
               style: TextButton.styleFrom(
                 visualDensity: VisualDensity.compact,
@@ -479,7 +479,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
             const SizedBox(height: 4),
             TextButton.icon(
               onPressed: () => showAddAttributeOptionDialog(attribute),
-              icon: const Icon(Icons.add, size: 16),
+              icon: const Icon(Icons.add_outlined, size: 16),
               label: const Text('添加选项'),
               style: TextButton.styleFrom(
                 visualDensity: VisualDensity.compact,
@@ -494,12 +494,12 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
             ),
-            prefixIcon: const Icon(Icons.link),
+            prefixIcon: const Icon(Icons.link_outlined),
             hintText: '请输入链接地址',
             // G3：详情页有「打开链接」入口；表单页传 null 保持原样（maxLines: 1）
             suffixIcon: onOpenTextLink != null && currentValue.isNotEmpty
                 ? IconButton(
-                    icon: const Icon(Icons.open_in_new),
+                    icon: const Icon(Icons.open_in_new_outlined),
                     tooltip: '打开链接',
                     onPressed: () => onOpenTextLink!(currentValue),
                   )
@@ -633,7 +633,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                   Text('选择位置', style: AppText.titleLarge(sheetContext)),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(Icons.close_outlined),
                     onPressed: () => Navigator.pop(sheetContext),
                   ),
                 ],
@@ -659,7 +659,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                           fontWeight: selectedSpaceId == pendingSpace.id ? FontWeight.bold : FontWeight.normal,
                         ),
                       ),
-                      trailing: Icon(Icons.inbox, size: 18, color: Theme.of(context).colorScheme.outline),
+                      trailing: Icon(Icons.inbox_outlined, size: 18, color: Theme.of(context).colorScheme.outline),
                       onTap: () async {
                         // G3：选择处理（含各页确认/清错/联动）由宿主 onSpacePicked 承担
                         await onSpacePicked(pendingSpace);
@@ -698,7 +698,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
               ),
             ),
             trailing: subChildren.isNotEmpty
-                ? Icon(Icons.folder, size: 18, color: Theme.of(sheetContext).colorScheme.outline)
+                ? Icon(Icons.folder_outlined, size: 18, color: Theme.of(sheetContext).colorScheme.outline)
                 : null,
             onTap: () async {
               await onSpacePicked(space);

@@ -117,7 +117,7 @@ class _SpaceTabState extends State<SpaceTab> {
             ),
             FilledButton.icon(
               onPressed: () => Navigator.pop(dialogContext, 'restore'),
-              icon: const Icon(Icons.restore),
+              icon: const Icon(Icons.restore_outlined),
               label: const Text('恢复到原位置'),
             ),
           ],
@@ -555,23 +555,23 @@ class _SpaceTabState extends State<SpaceTab> {
             appBar: _isSelectionMode
                 ? AppBar(
                     leading: IconButton(
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(Icons.close_outlined),
                       onPressed: _toggleSelectionMode,
                     ),
                     title: Text('已选择 ${_selectedItemIds.length} 个物品'),
                     actions: [
                       IconButton(
-                        icon: const Icon(Icons.select_all),
+                        icon: const Icon(Icons.select_all_outlined),
                         onPressed: () => _selectAll(currentSpaceItems),
                         tooltip: '全选',
                       ),
                       IconButton(
-                        icon: const Icon(Icons.drive_file_move),
+                        icon: const Icon(Icons.drive_file_move_outlined),
                         onPressed: _selectedItemIds.isEmpty ? null : () => _batchMoveItems(context, itemProvider, spaceProvider),
                         tooltip: '移动',
                       ),
                       IconButton(
-                        icon: const Icon(Icons.delete),
+                        icon: const Icon(Icons.delete_outlined),
                         onPressed: _selectedItemIds.isEmpty ? null : () => _showBatchDeleteDialog(context, itemProvider, spaceProvider),
                         tooltip: '删除',
                       ),
@@ -581,7 +581,7 @@ class _SpaceTabState extends State<SpaceTab> {
                     title: const Text('空间管理'),
                     leading: breadcrumb.isNotEmpty
                         ? IconButton(
-                            icon: const Icon(Icons.arrow_back),
+                            icon: const Icon(Icons.arrow_back_outlined),
                             onPressed: () async {
                               if (currentSpace?.parentId != null) {
                                 await spaceProvider.loadCurrentLevel(
@@ -619,7 +619,7 @@ class _SpaceTabState extends State<SpaceTab> {
             ),
             floatingActionButton: FloatingActionButton(
               onPressed: () => _showAddSpaceDialog(context, spaceProvider, currentHouse.id, currentSpace?.id),
-              child: const Icon(Icons.add),
+              child: const Icon(Icons.add_outlined),
             ),
           ),
         );
@@ -649,7 +649,7 @@ class _SpaceTabState extends State<SpaceTab> {
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                 child: Row(
                   children: [
-                    Icon(Icons.home, size: 22, color: Theme.of(context).colorScheme.primary),
+                    Icon(Icons.home_outlined, size: 22, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 6),
                     Text(
                       houseName,
@@ -663,7 +663,7 @@ class _SpaceTabState extends State<SpaceTab> {
               final space = entry.value;
               return Row(
                 children: [
-                  Icon(Icons.chevron_right, size: 16, color: Theme.of(context).colorScheme.outline),
+                  Icon(Icons.chevron_right_outlined, size: 16, color: Theme.of(context).colorScheme.outline),
                   InkWell(
                     onTap: () async {
                       final spaceProvider = context.read<SpaceProvider>();
@@ -709,7 +709,7 @@ class _SpaceTabState extends State<SpaceTab> {
       final pendingChildCount = spaceProvider.getChildSpaces(pendingSpace.id).length;
       final pendingTotalCount = pendingDirectCount + _getChildItemsCount(spaceProvider, allItems, pendingSpace.id);
       topItems.add(_buildSpecialSpaceCard(
-        context, pendingSpace, Icons.pending_actions, '待整理', AppColors.of(context).warning,
+        context, pendingSpace, Icons.pending_actions_outlined, '待整理', AppColors.of(context).warning,
         pendingDirectCount, pendingChildCount, pendingTotalCount,
       ));
     }
@@ -835,7 +835,7 @@ class _SpaceTabState extends State<SpaceTab> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.folder_open, size: 64, color: Theme.of(context).colorScheme.outline),
+          Icon(Icons.folder_open_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
           const SizedBox(height: 16),
           Text('暂无空间', style: AppText.titleMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 8),
@@ -902,7 +902,7 @@ class _SpaceTabState extends State<SpaceTab> {
             backgroundColor: Theme.of(context).colorScheme.primary,
 
             foregroundColor: Theme.of(context).colorScheme.onPrimary,
-            icon: Icons.edit,
+            icon: Icons.edit_outlined,
             label: '编辑',
             borderRadius: BorderRadius.circular(12),
           ),
@@ -911,7 +911,7 @@ class _SpaceTabState extends State<SpaceTab> {
             backgroundColor: Theme.of(context).colorScheme.error,
 
             foregroundColor: Theme.of(context).colorScheme.onError,
-            icon: Icons.delete,
+            icon: Icons.delete_outlined,
             label: '删除',
             borderRadius: BorderRadius.circular(12),
           ),
@@ -1047,7 +1047,7 @@ class _SpaceTabState extends State<SpaceTab> {
         onTap: () {}, // 吞掉轻点，避免误触发整卡进入子空间
         child: const Padding(
           padding: EdgeInsets.all(4),
-          child: Icon(Icons.drag_handle, size: 24),
+          child: Icon(Icons.drag_handle_outlined, size: 24),
         ),
       ),
     );
@@ -1153,7 +1153,7 @@ class _SpaceTabState extends State<SpaceTab> {
             backgroundColor: Theme.of(context).colorScheme.primary,
 
             foregroundColor: Theme.of(context).colorScheme.onPrimary,
-            icon: Icons.edit,
+            icon: Icons.edit_outlined,
             label: '编辑',
             borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(12),
@@ -1168,7 +1168,7 @@ class _SpaceTabState extends State<SpaceTab> {
             backgroundColor: Theme.of(context).colorScheme.error,
 
             foregroundColor: Theme.of(context).colorScheme.onError,
-            icon: Icons.delete,
+            icon: Icons.delete_outlined,
             label: '删除',
             borderRadius: const BorderRadius.only(
               topRight: Radius.circular(12),
@@ -1216,7 +1216,7 @@ class _SpaceTabState extends State<SpaceTab> {
                 ReorderableDragStartListener(
                   index: spaceProvider.currentSpaces.indexOf(space),
                   child: Icon(
-                    Icons.drag_handle,
+                    Icons.drag_handle_outlined,
                     color: Theme.of(context).colorScheme.outline,
                   ),
                 ),
@@ -1353,7 +1353,7 @@ class _SpaceTabState extends State<SpaceTab> {
             },
             backgroundColor: Theme.of(context).colorScheme.primaryContainer,
             foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
-            icon: Icons.refresh,
+            icon: Icons.refresh_outlined,
             label: '补货',
             semanticsLabel: '补货',
             borderRadius: BorderRadius.circular(12),
@@ -1367,7 +1367,7 @@ class _SpaceTabState extends State<SpaceTab> {
             },
             backgroundColor: Theme.of(context).colorScheme.error,
             foregroundColor: Theme.of(context).colorScheme.onError,
-            icon: Icons.delete,
+            icon: Icons.delete_outlined,
             label: '扔掉',
             semanticsLabel: '扔掉，移至垃圾桶，可在垃圾桶找回',
             borderRadius: BorderRadius.circular(12),
@@ -1396,7 +1396,7 @@ class _SpaceTabState extends State<SpaceTab> {
           backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
 
           foregroundColor: Theme.of(context).colorScheme.tertiary,
-          icon: Icons.copy,
+          icon: Icons.copy_outlined,
           label: '复制',
           semanticsLabel: '复制物品',
           borderRadius: BorderRadius.circular(12),
@@ -1417,7 +1417,7 @@ class _SpaceTabState extends State<SpaceTab> {
           backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
 
           foregroundColor: Theme.of(context).colorScheme.tertiary,
-          icon: Icons.cut,
+          icon: Icons.cut_outlined,
           label: '拆分',
           semanticsLabel: '拆分物品',
           borderRadius: BorderRadius.circular(12),
@@ -1448,7 +1448,7 @@ class _SpaceTabState extends State<SpaceTab> {
           backgroundColor: Theme.of(context).colorScheme.primaryContainer,
 
           foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
-          icon: Icons.refresh,
+          icon: Icons.refresh_outlined,
           label: '补货',
           borderRadius: BorderRadius.circular(12),
         ),
@@ -1475,7 +1475,7 @@ class _SpaceTabState extends State<SpaceTab> {
           backgroundColor: Theme.of(context).colorScheme.error,
 
           foregroundColor: Theme.of(context).colorScheme.onError,
-          icon: Icons.delete_forever,
+          icon: Icons.delete_forever_outlined,
           label: '删除',
           // U7：真正不可逆的彻底删除才标「无法撤销」。
           semanticsLabel: '彻底删除，无法撤销',

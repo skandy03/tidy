@@ -356,7 +356,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
           children: [
             IconButton(
               onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close, color: Colors.white, size: 28),
+              icon: const Icon(Icons.close_outlined, color: Colors.white, size: 28),
             ),
             const Expanded(
               child: Text(
@@ -395,15 +395,15 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   _buildActionButton(
-                    icon: Icons.flash_off,
-                    activeIcon: Icons.flash_on,
+                    icon: Icons.flash_off_outlined,
+                    activeIcon: Icons.flash_on_outlined,
                     label: '闪光灯',
                     isActive: false,
                     onTap: () => _controller.toggleTorch(),
                   ),
                   _buildActionButton(
-                    icon: Icons.camera_rear,
-                    activeIcon: Icons.camera_front,
+                    icon: Icons.camera_rear_outlined,
+                    activeIcon: Icons.camera_front_outlined,
                     label: '翻转',
                     isActive: false,
                     onTap: () => _controller.switchCamera(),

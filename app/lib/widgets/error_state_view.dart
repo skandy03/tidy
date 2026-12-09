@@ -91,7 +91,7 @@ class ErrorStateView extends StatelessWidget {
                   if (onRetry != null)
                     FilledButton.icon(
                       onPressed: onRetry,
-                      icon: const Icon(Icons.refresh, size: 18),
+                      icon: const Icon(Icons.refresh_outlined, size: 18),
                       label: Text(retryLabel),
                     ),
                   if (secondaryLabel != null && onSecondary != null)

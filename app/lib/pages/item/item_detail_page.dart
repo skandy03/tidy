@@ -194,7 +194,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
         actions: [
           if (!widget.isCopy && !widget.isSplit) ...[
             IconButton(
-              icon: const Icon(Icons.qr_code_2),
+              icon: const Icon(Icons.qr_code_2_outlined),
               tooltip: '二维码标签',
               onPressed: () => _showQrLabel(context),
             ),
@@ -379,7 +379,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
         ),
-        prefixIcon: const Icon(Icons.inventory_2),
+        prefixIcon: const Icon(Icons.inventory_2_outlined),
       ),
       validator: (value) {
         if (value == null || value.isEmpty) {
@@ -529,7 +529,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                       });
                     }
                   },
-                  icon: const Icon(Icons.add, size: 16),
+                  icon: const Icon(Icons.add_outlined, size: 16),
                   label: const Text('添加'),
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
@@ -667,7 +667,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.place, size: 20),
+                    const Icon(Icons.place_outlined, size: 20),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -677,7 +677,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                         ),
                       ),
                     ),
-                    const Icon(Icons.arrow_drop_down),
+                    const Icon(Icons.arrow_drop_down_outlined),
                   ],
                 ),
               ),
@@ -743,7 +743,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
-              prefixIcon: const Icon(Icons.numbers),
+              prefixIcon: const Icon(Icons.numbers_outlined),
             ),
             keyboardType: TextInputType.number,
             validator: (value) {
@@ -785,7 +785,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
         ),
-        prefixIcon: const Icon(Icons.notifications_none),
+        prefixIcon: const Icon(Icons.notifications_none_outlined),
       ),
       keyboardType: TextInputType.number,
       validator: (value) {
@@ -1079,7 +1079,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
         width: double.infinity,
         child: FilledButton.icon(
           onPressed: _saveChanges,
-          icon: const Icon(Icons.save),
+          icon: const Icon(Icons.save_outlined),
           label: Text(buttonText),
           style: FilledButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 16),

@@ -43,7 +43,7 @@ mixin ItemDetailCover on State<ItemDetailPage> {
                             ),
                           )
                         : IconButton(
-                        icon: Icon(Icons.add_a_photo, size: 40, color: Theme.of(context).colorScheme.outline),
+                        icon: Icon(Icons.add_a_photo_outlined, size: 40, color: Theme.of(context).colorScheme.outline),
                         onPressed: () => _showImagePicker(),
                       ),
               ),

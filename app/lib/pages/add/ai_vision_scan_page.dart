@@ -216,7 +216,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
                     _statusText = '';
                   });
                 },
-                icon: const Icon(Icons.close),
+                icon: const Icon(Icons.close_outlined),
                 style: IconButton.styleFrom(
                   backgroundColor: Colors.black54,
                   foregroundColor: Colors.white,
@@ -233,7 +233,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            Icon(Icons.add_a_photo, size: 64, color: Theme.of(context).colorScheme.outline),
+            Icon(Icons.add_a_photo_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
             const SizedBox(height: 16),
             Text(
               '拍照或从相册选择物品图片',
@@ -245,7 +245,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
                 Expanded(
                   child: FilledButton.icon(
                     onPressed: () => _pickImage(ImageSource.camera),
-                    icon: const Icon(Icons.camera_alt),
+                    icon: const Icon(Icons.camera_alt_outlined),
                     label: const Text('拍照'),
                   ),
                 ),
@@ -253,7 +253,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => _pickImage(ImageSource.gallery),
-                    icon: const Icon(Icons.photo_library),
+                    icon: const Icon(Icons.photo_library_outlined),
                     label: const Text('相册'),
                   ),
                 ),
@@ -271,7 +271,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
       Expanded(
         child: OutlinedButton.icon(
           onPressed: _isProcessing ? null : () => _pickImage(ImageSource.camera),
-          icon: const Icon(Icons.camera_alt),
+          icon: const Icon(Icons.camera_alt_outlined),
           label: const Text('重拍'),
         ),
       ),
@@ -279,7 +279,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
       Expanded(
         child: OutlinedButton.icon(
           onPressed: _isProcessing ? null : () => _pickImage(ImageSource.gallery),
-          icon: const Icon(Icons.photo_library),
+          icon: const Icon(Icons.photo_library_outlined),
           label: const Text('重选'),
         ),
       ),

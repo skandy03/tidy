@@ -783,7 +783,7 @@ class _AiChatPageState extends State<AiChatPage> {
             ),
             const Divider(height: 1),
             ListTile(
-              leading: Icon(Icons.camera_alt, color: Theme.of(context).colorScheme.primary),
+              leading: Icon(Icons.camera_alt_outlined, color: Theme.of(context).colorScheme.primary),
               title: const Text('拍照'),
               onTap: () {
                 Navigator.pop(context);
@@ -791,7 +791,7 @@ class _AiChatPageState extends State<AiChatPage> {
               },
             ),
             ListTile(
-              leading: Icon(Icons.photo_library, color: Theme.of(context).colorScheme.primary),
+              leading: Icon(Icons.photo_library_outlined, color: Theme.of(context).colorScheme.primary),
               title: const Text('从相册选择'),
               onTap: () {
                 Navigator.pop(context);
@@ -1110,7 +1110,7 @@ class _AiChatPageState extends State<AiChatPage> {
                   Text('选择聊天模型', style: AppText.titleLarge(context)),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(Icons.close_outlined),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
@@ -1341,7 +1341,7 @@ class _AiChatPageState extends State<AiChatPage> {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: _navigateToForm,
-                    icon: const Icon(Icons.edit, size: 18),
+                    icon: const Icon(Icons.edit_outlined, size: 18),
                     label: const Text('修改'),
                     style: OutlinedButton.styleFrom(
                       visualDensity: VisualDensity.compact,
@@ -1353,7 +1353,7 @@ class _AiChatPageState extends State<AiChatPage> {
                 Expanded(
                   child: TextButton.icon(
                     onPressed: _discardResult,
-                    icon: const Icon(Icons.close, size: 18),
+                    icon: const Icon(Icons.close_outlined, size: 18),
                     label: const Text('放弃'),
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
@@ -1409,7 +1409,7 @@ class _AiChatPageState extends State<AiChatPage> {
                           color: Colors.black54,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.close, size: 14, color: Colors.white),
+                        child: const Icon(Icons.close_outlined, size: 14, color: Colors.white),
                       ),
                     ),
                   ],
@@ -1430,7 +1430,7 @@ class _AiChatPageState extends State<AiChatPage> {
                   child: IconButton(
                     onPressed: _isProcessing ? null : _showImageSourcePicker,
                     icon: Icon(
-                      hasImage ? Icons.image : Icons.image_outlined,
+                      hasImage ? Icons.image_outlined : Icons.image_outlined,
                       size: 22,
                       color: hasImage
                           ? Theme.of(context).colorScheme.primary
@@ -1471,7 +1471,7 @@ class _AiChatPageState extends State<AiChatPage> {
                   ),
                   child: IconButton(
                     onPressed: _isProcessing ? null : _sendMessage,
-                    icon: Icon(Icons.send, size: 20, color: Theme.of(context).colorScheme.onPrimary),
+                    icon: Icon(Icons.send_outlined, size: 20, color: Theme.of(context).colorScheme.onPrimary),
                     padding: EdgeInsets.zero,
                   ),
                 ),

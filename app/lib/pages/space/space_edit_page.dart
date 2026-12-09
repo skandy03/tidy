@@ -43,18 +43,18 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
   String? _selectedDefaultCategoryId;
 
   final List<Map<String, dynamic>> _iconOptions = [
-    {'name': '文件夹', 'icon': Icons.folder},
-    {'name': '房间', 'icon': Icons.meeting_room},
-    {'name': '容器', 'icon': Icons.inventory_2},
-    {'name': '箱子', 'icon': Icons.luggage},
-    {'name': '书架', 'icon': Icons.book},
-    {'name': '抽屉', 'icon': Icons.view_agenda},
-    {'name': '柜子', 'icon': Icons.store},
-    {'name': '盒子', 'icon': Icons.inbox},
-    {'name': '沙发', 'icon': Icons.weekend},
-    {'name': '床', 'icon': Icons.bed},
-    {'name': '餐具', 'icon': Icons.restaurant},
-    {'name': '马桶', 'icon': Icons.wc},
+    {'name': '文件夹', 'icon': Icons.folder_outlined},
+    {'name': '房间', 'icon': Icons.meeting_room_outlined},
+    {'name': '容器', 'icon': Icons.inventory_2_outlined},
+    {'name': '箱子', 'icon': Icons.luggage_outlined},
+    {'name': '书架', 'icon': Icons.book_outlined},
+    {'name': '抽屉', 'icon': Icons.view_agenda_outlined},
+    {'name': '柜子', 'icon': Icons.store_outlined},
+    {'name': '盒子', 'icon': Icons.inbox_outlined},
+    {'name': '沙发', 'icon': Icons.weekend_outlined},
+    {'name': '床', 'icon': Icons.bed_outlined},
+    {'name': '餐具', 'icon': Icons.restaurant_outlined},
+    {'name': '马桶', 'icon': Icons.wc_outlined},
   ];
 
   @override
@@ -100,7 +100,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
         actions: [
           if (!widget.isAdd && widget.space != null)
             IconButton(
-              icon: const Icon(Icons.qr_code_2),
+              icon: const Icon(Icons.qr_code_2_outlined),
               tooltip: '二维码标签',
               onPressed: () {
                 final space = widget.space!;
@@ -233,7 +233,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                       ),
                     )
                   : IconButton(
-                  icon: Icon(Icons.add_a_photo, color: Theme.of(context).colorScheme.outline),
+                  icon: Icon(Icons.add_a_photo_outlined, color: Theme.of(context).colorScheme.outline),
                   onPressed: _pickImage,
                 ),
         ),
@@ -378,7 +378,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                   children: [
                     ListTile(
                       title: Text('顶层空间（${currentHouse.name}）'),
-                      leading: const Icon(Icons.home),
+                      leading: const Icon(Icons.home_outlined),
                       selected: _selectedParentId == null,
                       onTap: () {
                         setState(() => _selectedParentId = null);
@@ -396,7 +396,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              Icon(Icons.location_on, color: Theme.of(context).colorScheme.outline),
+              Icon(Icons.location_on_outlined, color: Theme.of(context).colorScheme.outline),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -405,7 +405,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                       : '顶层空间（${currentHouse.name}）',
                 ),
               ),
-              Icon(Icons.arrow_drop_down, color: Theme.of(context).colorScheme.outline),
+              Icon(Icons.arrow_drop_down_outlined, color: Theme.of(context).colorScheme.outline),
             ],
           ),
         ),
@@ -423,7 +423,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
           ListTile(
             contentPadding: EdgeInsets.only(left: 16.0 * level + 16, right: 16),
             title: Text(space.name),
-            leading: const Icon(Icons.folder),
+            leading: const Icon(Icons.folder_outlined),
             selected: _selectedParentId == space.id,
             enabled: excludeId == null || space.id != excludeId,
             onTap: () {
@@ -462,7 +462,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                       children: [
                         ListTile(
                           title: const Text('不选择'),
-                          leading: const Icon(Icons.block),
+                          leading: const Icon(Icons.block_outlined),
                           selected: _selectedDefaultCategoryId == null,
                           onTap: () {
                             setState(() => _selectedDefaultCategoryId = null);
@@ -488,12 +488,12 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
               padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
-                  Icon(Icons.category, color: Theme.of(context).colorScheme.outline),
+                  Icon(Icons.category_outlined, color: Theme.of(context).colorScheme.outline),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(selectedCategory?.name ?? '不选择'),
                   ),
-                  Icon(Icons.arrow_drop_down, color: Theme.of(context).colorScheme.outline),
+                  Icon(Icons.arrow_drop_down_outlined, color: Theme.of(context).colorScheme.outline),
                 ],
               ),
             ),
@@ -505,20 +505,20 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
 
   IconData _getCategoryIcon(String categoryName) {
     const icons = {
-      '食品': Icons.local_dining,
-      '药品': Icons.medication,
-      '日用品': Icons.cleaning_services,
-      '数码': Icons.devices,
-      '美妆': Icons.spa,
-      '书籍': Icons.menu_book,
-      '衣物鞋包': Icons.checkroom,
-      '玩具文具': Icons.toys,
-      '家居工具': Icons.handyman,
-      '户外出行': Icons.hiking,
-      '证件票据': Icons.receipt_long,
-      '其他': Icons.inventory_2,
+      '食品': Icons.local_dining_outlined,
+      '药品': Icons.medication_outlined,
+      '日用品': Icons.cleaning_services_outlined,
+      '数码': Icons.devices_outlined,
+      '美妆': Icons.spa_outlined,
+      '书籍': Icons.menu_book_outlined,
+      '衣物鞋包': Icons.checkroom_outlined,
+      '玩具文具': Icons.toys_outlined,
+      '家居工具': Icons.handyman_outlined,
+      '户外出行': Icons.hiking_outlined,
+      '证件票据': Icons.receipt_long_outlined,
+      '其他': Icons.inventory_2_outlined,
     };
-    return icons[categoryName] ?? Icons.category;
+    return icons[categoryName] ?? Icons.category_outlined;
   }
 
   Future<void> _save() async {

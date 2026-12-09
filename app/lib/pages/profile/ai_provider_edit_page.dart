@@ -107,7 +107,7 @@ class _AiProviderEditPageState extends State<AiProviderEditPage> {
                         hintText: '可选，稍后配置',
                         border: OutlineInputBorder(),
                         suffixIcon: IconButton(
-                          icon: Icon(_obscureApiKey ? Icons.visibility_off : Icons.visibility, size: 20),
+                          icon: Icon(_obscureApiKey ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
                           onPressed: () => setState(() => _obscureApiKey = !_obscureApiKey),
                         ),
                       ),

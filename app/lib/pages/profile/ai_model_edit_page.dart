@@ -163,7 +163,7 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
           children: [
             Row(
               children: [
-                Icon(Icons.cloud_download, size: 20, color: Theme.of(context).colorScheme.primary),
+                Icon(Icons.cloud_download_outlined, size: 20, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 const Text(
                   '从 API 获取模型',
@@ -181,7 +181,7 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
               width: double.infinity,
               child: FilledButton.icon(
                 onPressed: () => _fetchAndShowModels(context),
-                icon: const Icon(Icons.download, size: 18),
+                icon: const Icon(Icons.download_outlined, size: 18),
                 label: const Text('获取模型列表'),
               ),
             ),
@@ -279,7 +279,7 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
                   TextField(
                     decoration: InputDecoration(
                       hintText: '搜索模型...',
-                      prefixIcon: const Icon(Icons.search, size: 20),
+                      prefixIcon: const Icon(Icons.search_outlined, size: 20),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
                       ),

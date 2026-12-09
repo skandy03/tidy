@@ -85,18 +85,18 @@ class _AboutAppPageState extends State<AboutAppPage> {
       child: Column(
         children: [
           ListTile(
-            leading: const Icon(Icons.code),
+            leading: const Icon(Icons.code_outlined),
             title: const Text('开源代码'),
             subtitle: const Text('查看 GitHub 仓库'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(Icons.chevron_right_outlined),
             onTap: () => _launchUrl('https://github.com/skandy03/tidy'),
           ),
           const Divider(),
           ListTile(
-            leading: const Icon(Icons.share),
+            leading: const Icon(Icons.share_outlined),
             title: const Text('分享应用'),
             subtitle: const Text('推荐给朋友'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(Icons.chevron_right_outlined),
             onTap: _shareApp,
           ),
         ],

@@ -304,7 +304,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
         child: Row(
           children: [
             Icon(
-              Icons.open_in_new,
+              Icons.open_in_new_outlined,
               size: 18,
               color: Theme.of(context).colorScheme.primary,
             ),
@@ -316,7 +316,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               ),
             ),
             Icon(
-              Icons.arrow_forward_ios,
+              Icons.arrow_forward_ios_outlined,
               size: 14,
               color: Theme.of(context).colorScheme.primary,
             ),
@@ -434,7 +434,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             Row(
               children: [
                 Icon(
-                  Icons.key,
+                  Icons.key_outlined,
                   size: 20,
                   color: Theme.of(context).colorScheme.primary,
                 ),
@@ -470,12 +470,12 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: Icon(_obscureApiKey ? Icons.visibility_off : Icons.visibility, size: 20),
+                      icon: Icon(_obscureApiKey ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
                       onPressed: () => setState(() => _obscureApiKey = !_obscureApiKey),
                     ),
                     if (_apiKeyController.text.isNotEmpty)
                       IconButton(
-                        icon: const Icon(Icons.clear, size: 20),
+                        icon: const Icon(Icons.clear_outlined, size: 20),
                         onPressed: () {
                           _apiKeyController.clear();
                           settingsProvider.setBarcodeApiKey(settingsProvider.barcodeApiProvider, '');
@@ -515,7 +515,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             Row(
               children: [
                 Icon(
-                  Icons.key,
+                  Icons.key_outlined,
                   size: 20,
                   color: Theme.of(context).colorScheme.primary,
                 ),
@@ -544,10 +544,10 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               decoration: InputDecoration(
                 hintText: '输入 App ID',
                 border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.badge, size: 20),
+                prefixIcon: const Icon(Icons.badge_outlined, size: 20),
                 suffixIcon: _rollapiAppIdController.text.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.clear, size: 20),
+                        icon: const Icon(Icons.clear_outlined, size: 20),
                         onPressed: () {
                           _rollapiAppIdController.clear();
                           settingsProvider.setBarcodeApiKey('rollapi', _getRollapiCombinedKey());
@@ -568,17 +568,17 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               decoration: InputDecoration(
                 hintText: '输入 App Secret',
                 border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.lock, size: 20),
+                prefixIcon: const Icon(Icons.lock_outlined, size: 20),
                 suffixIcon: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: Icon(_obscureAppSecret ? Icons.visibility_off : Icons.visibility, size: 20),
+                      icon: Icon(_obscureAppSecret ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
                       onPressed: () => setState(() => _obscureAppSecret = !_obscureAppSecret),
                     ),
                     if (_rollapiAppSecretController.text.isNotEmpty)
                       IconButton(
-                        icon: const Icon(Icons.clear, size: 20),
+                        icon: const Icon(Icons.clear_outlined, size: 20),
                         onPressed: () {
                           _rollapiAppSecretController.clear();
                           settingsProvider.setBarcodeApiKey('rollapi', _getRollapiCombinedKey());
@@ -614,7 +614,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             Row(
               children: [
                 Icon(
-                  Icons.science,
+                  Icons.science_outlined,
                   size: 20,
                   color: Theme.of(context).colorScheme.primary,
                 ),
@@ -648,7 +648,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                           color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
-                    : const Icon(Icons.play_arrow),
+                    : const Icon(Icons.play_arrow_outlined),
                 label: Text(_isTesting ? '测试中...' : '测试查询'),
               ),
             ),
@@ -671,7 +671,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                       _testResult!.startsWith('查询成功')
                           ? Icons.check_circle
                           : _testResult!.startsWith('查询完成')
-                              ? Icons.info
+                              ? Icons.info_outlined
                               : Icons.error,
                       size: 20,
                       color: _testResult!.startsWith('查询成功')
@@ -731,7 +731,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.play_arrow),
+                    : const Icon(Icons.play_arrow_outlined),
                 label: Text(_isTestingBookSvc ? '测试中...' : '测试连接'),
               ),
             ),

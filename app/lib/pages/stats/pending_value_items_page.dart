@@ -171,14 +171,14 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
           title: Text(_isSelectionMode ? '已选择 ${_selectedItemIds.length} 个物品' : '等待估值'),
           leading: _isSelectionMode
               ? IconButton(
-                  icon: const Icon(Icons.close),
+                  icon: const Icon(Icons.close_outlined),
                   onPressed: _toggleSelectionMode,
                 )
               : null,
           actions: _isSelectionMode
               ? [
                   IconButton(
-                    icon: const Icon(Icons.select_all),
+                    icon: const Icon(Icons.select_all_outlined),
                     onPressed: () {
                       final itemProvider = Provider.of<ItemProvider>(context, listen: false);
                       final houseProvider = Provider.of<HouseProvider>(context, listen: false);
@@ -192,7 +192,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
                     tooltip: '全选',
                   ),
                   IconButton(
-                    icon: const Icon(Icons.drive_file_move),
+                    icon: const Icon(Icons.drive_file_move_outlined),
                     onPressed: () {
                       final itemProvider = Provider.of<ItemProvider>(context, listen: false);
                       final spaceProvider = Provider.of<SpaceProvider>(context, listen: false);
@@ -201,7 +201,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
                     tooltip: '移动',
                   ),
                   IconButton(
-                    icon: const Icon(Icons.delete),
+                    icon: const Icon(Icons.delete_outlined),
                     onPressed: () {
                       final itemProvider = Provider.of<ItemProvider>(context, listen: false);
                       final spaceProvider = Provider.of<SpaceProvider>(context, listen: false);
@@ -373,7 +373,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
             backgroundColor: Theme.of(context).colorScheme.primaryContainer,
 
             foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
-            icon: Icons.refresh,
+            icon: Icons.refresh_outlined,
             label: '补货',
             semanticsLabel: '补货',
             borderRadius: BorderRadius.circular(12),
@@ -386,7 +386,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
             backgroundColor: Theme.of(context).colorScheme.error,
 
             foregroundColor: Theme.of(context).colorScheme.onError,
-            icon: Icons.delete,
+            icon: Icons.delete_outlined,
             label: '扔掉',
             semanticsLabel: '扔掉，移至垃圾桶，可在垃圾桶找回',
             borderRadius: BorderRadius.circular(12),
@@ -411,7 +411,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
           backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
 
           foregroundColor: Theme.of(context).colorScheme.tertiary,
-          icon: Icons.copy,
+          icon: Icons.copy_outlined,
           label: '复制',
           semanticsLabel: '复制物品',
           borderRadius: BorderRadius.circular(12),
@@ -428,7 +428,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
           backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
 
           foregroundColor: Theme.of(context).colorScheme.tertiary,
-          icon: Icons.cut,
+          icon: Icons.cut_outlined,
           label: '拆分',
           semanticsLabel: '拆分物品',
           borderRadius: BorderRadius.circular(12),
@@ -511,7 +511,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
     return ItemThumbnail(
       imagePath: item.imagePath,
       category: item.category,
-      fallback: Icons.category,
+      fallback: Icons.category_outlined,
       onTap: hasImage ? () => showPhotoPreview(context, item.imagePath!) : null,
     );
   }

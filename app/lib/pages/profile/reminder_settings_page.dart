@@ -173,7 +173,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                             ),
                           const Spacer(),
                           IconButton(
-                            icon: const Icon(Icons.remove),
+                            icon: const Icon(Icons.remove_outlined),
                             onPressed: () {
                               if (settingsProvider.expiringThresholdDays > 1) {
                                 settingsProvider.setExpiringThresholdDays(settingsProvider.expiringThresholdDays - 1);
@@ -187,7 +187,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.add),
+                            icon: const Icon(Icons.add_outlined),
                             onPressed: () {
                               settingsProvider.setExpiringThresholdDays(settingsProvider.expiringThresholdDays + 1);
                             },
@@ -261,7 +261,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                               '${settingsProvider.expireNotificationTime.hour.toString().padLeft(2, '0')}:${settingsProvider.expireNotificationTime.minute.toString().padLeft(2, '0')}',
                               style: AppText.titleMedium(context),
                             ),
-                            const Icon(Icons.access_time),
+                            const Icon(Icons.access_time_outlined),
                           ],
                         ),
                       ),

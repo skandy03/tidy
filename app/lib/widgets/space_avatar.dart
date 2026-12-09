@@ -7,45 +7,45 @@ import 'remote_image.dart';
 IconData spaceIcon(String? iconName, String type) {
   switch (iconName) {
     case '文件夹':
-      return Icons.folder;
+      return Icons.folder_outlined;
     case '房间':
-      return Icons.meeting_room;
+      return Icons.meeting_room_outlined;
     case '容器':
-      return Icons.inventory_2;
+      return Icons.inventory_2_outlined;
     case '箱子':
-      return Icons.luggage;
+      return Icons.luggage_outlined;
     case '书架':
-      return Icons.book;
+      return Icons.book_outlined;
     case '抽屉':
-      return Icons.view_agenda;
+      return Icons.view_agenda_outlined;
     case '柜子':
-      return Icons.store;
+      return Icons.store_outlined;
     case '盒子':
-      return Icons.inbox;
+      return Icons.inbox_outlined;
     case '沙发':
-      return Icons.weekend;
+      return Icons.weekend_outlined;
     case '床':
-      return Icons.bed;
+      return Icons.bed_outlined;
     case '餐具':
-      return Icons.restaurant;
+      return Icons.restaurant_outlined;
     case '马桶':
-      return Icons.wc;
+      return Icons.wc_outlined;
   }
   switch (type) {
     case 'room':
-      return Icons.meeting_room;
+      return Icons.meeting_room_outlined;
     case 'container':
-      return Icons.inventory_2;
+      return Icons.inventory_2_outlined;
     case 'sub_container':
-      return Icons.luggage;
+      return Icons.luggage_outlined;
     case 'pending':
-      return Icons.pending_actions;
+      return Icons.pending_actions_outlined;
     case 'trash':
-      return Icons.delete;
+      return Icons.delete_outlined;
     case 'recycle':
       return Icons.delete_outline;
     default:
-      return Icons.folder;
+      return Icons.folder_outlined;
   }
 }
 

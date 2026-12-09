@@ -89,7 +89,7 @@ class _ImportExportPageState extends State<ImportExportPage> {
                 MaterialPageRoute(
                     builder: (_) => const BackupGuidePage()),
               ),
-              icon: const Icon(Icons.menu_book),
+              icon: const Icon(Icons.menu_book_outlined),
               label: const Text('查看服务器备份指引'),
             ),
           ],
@@ -107,7 +107,7 @@ class _ImportExportPageState extends State<ImportExportPage> {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                Icon(Icons.upload_file,
+                Icon(Icons.upload_file_outlined,
                     color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 12),
                 Expanded(
@@ -129,17 +129,17 @@ class _ImportExportPageState extends State<ImportExportPage> {
           ),
           const Divider(height: 1),
           ListTile(
-            leading: const Icon(Icons.code),
+            leading: const Icon(Icons.code_outlined),
             title: const Text('导出为 JSON（推荐）'),
             subtitle: const Text('完整数据，不含图片，适合日常备份'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(Icons.chevron_right_outlined),
             onTap: _isProcessing ? null : () => _handleExport('json'),
           ),
           ListTile(
-            leading: const Icon(Icons.table_chart),
+            leading: const Icon(Icons.table_chart_outlined),
             title: const Text('导出为 CSV'),
             subtitle: const Text('物品列表，可用 Excel 打开查看'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(Icons.chevron_right_outlined),
             onTap: _isProcessing ? null : () => _handleExport('csv'),
           ),
         ],
@@ -156,7 +156,7 @@ class _ImportExportPageState extends State<ImportExportPage> {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                Icon(Icons.download,
+                Icon(Icons.download_outlined,
                     color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 12),
                 Expanded(
@@ -178,17 +178,17 @@ class _ImportExportPageState extends State<ImportExportPage> {
           ),
           const Divider(height: 1),
           ListTile(
-            leading: const Icon(Icons.code),
+            leading: const Icon(Icons.code_outlined),
             title: const Text('导入 JSON'),
             subtitle: const Text('全量恢复：按文件内容重建所有家庭/空间/物品，已存在的按 id 复用'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(Icons.chevron_right_outlined),
             onTap: _isProcessing ? null : () => _handleImport('json'),
           ),
           ListTile(
-            leading: const Icon(Icons.table_chart),
+            leading: const Icon(Icons.table_chart_outlined),
             title: const Text('导入 CSV'),
             subtitle: const Text('在当前家庭下新增物品（单事务，失败自动回滚不留半截数据）'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(Icons.chevron_right_outlined),
             onTap: _isProcessing ? null : () => _handleImport('csv'),
           ),
         ],
@@ -199,7 +199,7 @@ class _ImportExportPageState extends State<ImportExportPage> {
   Widget _buildAdvancedZipSection(BuildContext context) {
     return Card(
       child: ExpansionTile(
-        leading: const Icon(Icons.folder_zip),
+        leading: const Icon(Icons.folder_zip_outlined),
         title: const Text('高级：含图片 ZIP 备份 / 恢复'),
         subtitle: const Text('少量图片、换设备迁移用；图片多请用服务器备份'),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -226,7 +226,7 @@ class _ImportExportPageState extends State<ImportExportPage> {
                     MaterialPageRoute(
                         builder: (_) => const BackupGuidePage()),
                   ),
-                  icon: const Icon(Icons.menu_book, size: 18),
+                  icon: const Icon(Icons.menu_book_outlined, size: 18),
                   label: const Text('查看服务器备份指引'),
                 ),
               ],
@@ -234,13 +234,13 @@ class _ImportExportPageState extends State<ImportExportPage> {
           ),
           const SizedBox(height: 8),
           ListTile(
-            leading: const Icon(Icons.upload_file),
+            leading: const Icon(Icons.upload_file_outlined),
             title: const Text('导出 ZIP（含图片）'),
             subtitle: const Text('打包数据库 + 原图，导出前会提示风险'),
             onTap: _isProcessing ? null : () => _handleExport('zip'),
           ),
           ListTile(
-            leading: const Icon(Icons.download),
+            leading: const Icon(Icons.download_outlined),
             title: const Text('导入 ZIP（含图片）'),
             subtitle: const Text('从 ZIP 恢复数据及图片'),
             onTap: _isProcessing ? null : () => _handleImport('zip'),

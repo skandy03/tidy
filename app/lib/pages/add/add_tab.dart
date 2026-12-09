@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/data_palette.dart';
 import 'package:provider/provider.dart';
 import 'item_form_page.dart';
 import 'barcode_scanner_page.dart';
@@ -14,6 +13,7 @@ import '../../widgets/error_state_view.dart';
 import '../profile/ai_settings_page.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
 
 class AddTab extends StatefulWidget {
   const AddTab({super.key});
@@ -90,6 +90,9 @@ class _AddTabState extends State<AddTab> {
               p.defaultChatModelId.isNotEmpty,
             ));
 
+    // P2-4 录入页配色收敛：页内彩色种类 ≤3（契约 §0/P1）。
+    // AI 两入口共用 tertiary，扫码用 primary，手动录入走中性色，
+    // 四个高饱和身份色（data_palette.entryMode）不再整屏并排。
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -106,37 +109,37 @@ class _AddTabState extends State<AddTab> {
                 child: ListView(
                   children: [
                     _buildAIInputCard(
-                      Icons.camera_alt,
+                      Icons.camera_alt_outlined,
                       'AI识图录入',
                       '拍照或从相册选图，AI自动识别物品信息',
-                      AppDataPalette.entryMode['vision']!,
+                      Theme.of(context).colorScheme.tertiary,
                       () => _navigateToAiVision(context),
                       isConfigured: visionConfigured,
                     ),
                     const SizedBox(height: 16),
                     _buildAIInputCard(
-                      Icons.message,
+                      Icons.message_outlined,
                       'AI聊天录入',
                       '用自然语言描述，AI帮你整理录入',
-                      AppDataPalette.entryMode['chat']!,
+                      Theme.of(context).colorScheme.tertiary,
                       () => _navigateToAiChat(context),
                       isConfigured: chatConfigured,
                     ),
                     const SizedBox(height: 16),
                     _buildInputCard(
-                      Icons.qr_code_scanner,
+                      Icons.qr_code_scanner_outlined,
                       '扫码录入',
                       // U11：入口文案补齐标签直达能力，与扫码页实际功能一致。
                       '扫商品条码自动填充信息，扫简物标签直达物品或空间',
-                      AppDataPalette.entryMode['scan']!,
+                      Theme.of(context).colorScheme.primary,
                       () => _navigateToScanner(context),
                     ),
                     const SizedBox(height: 16),
                     _buildInputCard(
-                      Icons.edit_note,
+                      Icons.edit_note_outlined,
                       '手动录入',
                       '手动填写名称、分类、位置等信息',
-                      AppDataPalette.entryMode['manual']!,
+                      Theme.of(context).colorScheme.onSurfaceVariant,
                       () => _navigateToItemForm(context),
                     ),
                   ],
@@ -163,15 +166,15 @@ class _AddTabState extends State<AddTab> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
       child: Stack(
         children: [
           Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
               color: Theme.of(context).colorScheme.surfaceContainerLow,
             ),
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(AppSpacing.xl),
             child: Row(
               children: [
                 Container(
@@ -190,8 +193,7 @@ class _AddTabState extends State<AddTab> {
                     children: [
                       Text(
                         title,
-                        style: AppText.titleMedium(context)
-                            .copyWith(fontWeight: FontWeight.bold),
+                        style: AppText.titleMedium(context),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -204,7 +206,7 @@ class _AddTabState extends State<AddTab> {
                     ],
                   ),
                 ),
-                Icon(Icons.arrow_forward_ios,
+                Icon(Icons.arrow_forward_ios_outlined,
                     color: Theme.of(context).colorScheme.onSurfaceVariant),
               ],
             ),
@@ -251,13 +253,13 @@ class _AddTabState extends State<AddTab> {
   ) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
           color: Theme.of(context).colorScheme.surfaceContainerLow,
         ),
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Row(
           children: [
             Container(
@@ -276,7 +278,7 @@ class _AddTabState extends State<AddTab> {
                 children: [
                   Text(
                     title,
-                    style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.bold),
+                    style: AppText.titleMedium(context),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -286,7 +288,7 @@ class _AddTabState extends State<AddTab> {
                 ],
               ),
             ),
-            Icon(Icons.arrow_forward_ios, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            Icon(Icons.arrow_forward_ios_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ],
         ),
       ),

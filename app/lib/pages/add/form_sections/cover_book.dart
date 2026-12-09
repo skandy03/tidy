@@ -49,7 +49,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
                       ),
                     )
                   : IconButton(
-                  icon: Icon(Icons.add_a_photo, size: 40, color: Theme.of(context).colorScheme.outline),
+                  icon: Icon(Icons.add_a_photo_outlined, size: 40, color: Theme.of(context).colorScheme.outline),
                   onPressed: () => _showImagePicker(),
                 ),
         ),
@@ -259,7 +259,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
               children: [
                 TextButton.icon(
                   onPressed: _isRetryingBook ? null : _retryBookByTitle,
-                  icon: const Icon(Icons.search),
+                  icon: const Icon(Icons.search_outlined),
                   label: const Text('按书名重查'),
                 ),
                 const SizedBox(width: 8),
@@ -386,10 +386,10 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
                             height: 50,
                             fit: BoxFit.cover,
                             cacheManager: AppImageCacheManager.instance,
-                            placeholder: (_, __) => const Icon(Icons.book),
-                            errorWidget: (_, __, ___) => const Icon(Icons.book),
+                            placeholder: (_, __) => const Icon(Icons.book_outlined),
+                            errorWidget: (_, __, ___) => const Icon(Icons.book_outlined),
                           )
-                        : const Icon(Icons.book),
+                        : const Icon(Icons.book_outlined),
                     title: Text(candidate.title),
                     subtitle: Text(candidate.subtitle),
                     onTap: () async {

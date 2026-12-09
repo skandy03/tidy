@@ -145,7 +145,7 @@ class AiSettingsPage extends StatelessWidget {
             child: Row(
               children: [
                 Icon(
-                  Icons.dns,
+                  Icons.dns_outlined,
                   size: 20,
                   color: Theme.of(context).colorScheme.primary,
                 ),
@@ -193,7 +193,7 @@ class AiSettingsPage extends StatelessWidget {
                 return ListTile(
                   key: ValueKey(provider.id),
                   leading: Icon(
-                    provider.isEnabled ? Icons.cloud : Icons.cloud_off,
+                    provider.isEnabled ? Icons.cloud_outlined : Icons.cloud_off_outlined,
                     color: provider.isEnabled ? null : Theme.of(context).colorScheme.outline,
                   ),
                   title: Text(provider.name),
@@ -226,7 +226,7 @@ class AiSettingsPage extends StatelessWidget {
                       const SizedBox(width: 8),
                       ReorderableDragStartListener(
                         index: index,
-                        child: Icon(Icons.drag_handle, color: Theme.of(context).colorScheme.outline),
+                        child: Icon(Icons.drag_handle_outlined, color: Theme.of(context).colorScheme.outline),
                       ),
                     ],
                   ),
@@ -240,7 +240,7 @@ class AiSettingsPage extends StatelessWidget {
               width: double.infinity,
               child: OutlinedButton.icon(
                 onPressed: () => _addCustomProvider(context),
-                icon: const Icon(Icons.add),
+                icon: const Icon(Icons.add_outlined),
                 label: const Text('添加自定义提供商'),
               ),
             ),

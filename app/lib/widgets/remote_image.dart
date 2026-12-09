@@ -62,7 +62,7 @@ class RemoteImage extends StatelessWidget {
             width: width,
             height: height,
             color: Theme.of(context).colorScheme.surfaceContainerLow,
-            child: Icon(Icons.inventory_2, color: Theme.of(context).colorScheme.outline),
+            child: Icon(Icons.inventory_2_outlined, color: Theme.of(context).colorScheme.outline),
           );
     }
 
