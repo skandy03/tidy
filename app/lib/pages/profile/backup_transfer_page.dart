@@ -595,17 +595,20 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
           ),
         ),
         actions: [
+          // v1.7.16 C3：风险弹窗主次对调——安全项（改用 JSON）做主按钮，
+          // 风险动作降为文字按钮；取消设默认焦点，回车/确认键先落安全侧。
           TextButton(
+            autofocus: true,
             onPressed: () => Navigator.pop(context),
             child: const Text('取消'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context, 'json'),
-            child: const Text('改用 JSON'),
+            onPressed: () => Navigator.pop(context, 'zip'),
+            child: const Text('仍要导出 ZIP'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, 'zip'),
-            child: const Text('仍要导出'),
+            onPressed: () => Navigator.pop(context, 'json'),
+            child: const Text('改用 JSON'),
           ),
         ],
       ),

@@ -41,6 +41,13 @@ class EmptyStateView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    // v1.7.16 C1 规格对齐 §4.5（对齐 home_tab 空态样板）：
+    // 页面级 96dp 圆（primaryContainer 底）+ 64dp 图标 + titleLarge + 实心按钮；
+    // compact（区块内/弹层内）保持 48dp 小规格，避免小空间被大圆撑爆。
+    final circleSize = compact ? 48.0 : 96.0;
+    final iconSize = compact ? 24.0 : 64.0;
+    final circleColor = compact ? colorScheme.surface : colorScheme.primaryContainer;
+    final iconColor = compact ? colorScheme.outline : colorScheme.onPrimaryContainer;
     final card = Card(
       color: colorScheme.surfaceContainerLow,
       elevation: 0,
@@ -55,24 +62,22 @@ class EmptyStateView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // 24dp 图标置于 48dp 圆：图标用 outline（语义上的静默色），
-            // 圆底 surface 保证任何模式下 ≥3:1 图形对比度。
+            // 图标语义：页面级 primaryContainer（主动引导），compact outline（静默）
             Container(
-              width: 48,
-              height: 48,
+              width: circleSize,
+              height: circleSize,
               decoration: BoxDecoration(
-                color: colorScheme.surface,
+                color: circleColor,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 24, color: colorScheme.outline),
+              child: Icon(icon, size: iconSize, color: iconColor),
             ),
-            SizedBox(height: compact ? AppSpacing.sm : AppSpacing.md),
+            SizedBox(height: compact ? AppSpacing.sm : AppSpacing.xl),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: AppText.titleMedium(context).copyWith(
-                    color: colorScheme.onSurface,
-                  ),
+              style: (compact ? AppText.titleMedium(context) : AppText.titleLarge(context))
+                  .copyWith(color: colorScheme.onSurface),
             ),
             if (message != null && message!.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.sm - AppSpacing.xs),
@@ -85,12 +90,19 @@ class EmptyStateView extends StatelessWidget {
               ),
             ],
             if (actionLabel != null && onAction != null) ...[
-              SizedBox(height: compact ? AppSpacing.md : AppSpacing.lg),
-              FilledButton.tonalIcon(
-                onPressed: onAction,
-                icon: const Icon(Icons.arrow_forward_outlined, size: 18),
-                label: Text(actionLabel!),
-              ),
+              SizedBox(height: compact ? AppSpacing.md : AppSpacing.xl),
+              if (compact)
+                FilledButton.tonalIcon(
+                  onPressed: onAction,
+                  icon: const Icon(Icons.arrow_forward_outlined, size: 18),
+                  label: Text(actionLabel!),
+                )
+              else
+                FilledButton.icon(
+                  onPressed: onAction,
+                  icon: const Icon(Icons.arrow_forward_outlined, size: 18),
+                  label: Text(actionLabel!),
+                ),
             ],
           ],
         ),
