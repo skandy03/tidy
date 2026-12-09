@@ -3,9 +3,11 @@
 # NAS 上部署：docker run -d --name tidy --restart unless-stopped -p 8630:8000 \
 #   -v /你的目录:/app/data ghcr.io/skandy03/tidy:latest
 #
-# 结构参考 skandy03/shounabao 的 build-image.yml：
-# build：多架构（amd64+arm64）推 GHCR，群晖/威联通/飞牛常见机型都覆盖
-# smoke：真把镜像跑起来，验 healthy、注册、建数据、上传图片、回读
+# tag-first 流水线（2026-12-09 CI 加固）：
+#   build  → 只推版本 tag（latest 还不存在，外网拉不到半成品）
+#   smoke  → 从 GHCR 拉刚推的版本 tag 起真容器冒烟（验证的就是用户会拉到的东西）
+#   promote→ 冒烟通过后用 imagetools create 把版本 tag 拷贝成 latest（多架构 manifest 直拷，无需重建）
+# latest 永远指向冒烟通过版；smoke 失败时版本 tag 保留、latest 不动。
 
 name: build-image
 
@@ -34,8 +36,19 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+
+      # 版本号从 server/app/main.py 的 version="x.y.z" 提取，镜像 tag 跟服务端版本走
+      - name: 提取服务端版本
+        id: ver
+        run: |
+          VERSION=$(grep -oP '(?<=version=")[^"]+' server/app/main.py | head -1)
+          [ -n "$VERSION" ] || { echo "未能从 server/app/main.py 提取版本号" >&2; exit 1; }
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "镜像版本 tag: $VERSION"
 
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
@@ -46,15 +59,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: 构建并推送
+      # 只推版本 tag，不推 latest——latest 由 promote 在冒烟通过后单独挂
+      - name: 构建并推送版本 tag
         uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ${{ env.IMAGE }}:latest
-            ${{ env.IMAGE }}:0.1.0
+            ${{ env.IMAGE }}:${{ steps.ver.outputs.version }}
           labels: |
             org.opencontainers.image.title=tidy
             org.opencontainers.image.description=tidy 家庭收纳自托管服务端（FastAPI+SQLite，数据全在 /app/data）
@@ -64,30 +77,23 @@ jobs:
           provenance: false
 
       - name: 核对清单
-        run: docker buildx imagetools inspect "$IMAGE:latest"
+        run: docker buildx imagetools inspect "$IMAGE:${{ steps.ver.outputs.version }}"
 
   smoke:
     runs-on: ubuntu-latest
     needs: build
     timeout-minutes: 45
+    env:
+      VER: ${{ needs.build.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-
-      - name: 本地构建 amd64 并 load（不推，只为能 run）
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          platforms: linux/amd64
-          load: true
-          tags: tidy:smoke
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: 从 GHCR 拉刚推的版本镜像起真容器（冒烟对象 = 用户会拉到的东西）
+        run: docker pull "$IMAGE:$VER"
 
       - name: 一条命令启动（不传 SECRET_KEY，验证自动生成；图书子服务离线模式）
         run: |
           mkdir -p "$PWD/_data"
           docker run -d --name tidy -p 8630:8000 -v "$PWD/_data:/app/data" \
-            -e BOOKSVC_OFFLINE=1 tidy:smoke
+            -e BOOKSVC_OFFLINE=1 "$IMAGE:$VER"
           sleep 3; docker logs tidy || true
 
       - name: 等 healthy
@@ -128,7 +134,7 @@ jobs:
             -H 'Content-Type: application/json' \
             -d "{\"house_id\":\"$hid\",\"space_id\":\"$sid\",\"name\":\"ci-item\"}" -o /dev/null -w '✓ item %{http_code}\n'
           # 4) 借容器自带 Pillow 生成测试图（runner 不装 Pillow），上传并回读三档
-          docker run --rm -v /tmp:/out --entrypoint python tidy:smoke \
+          docker run --rm -v /tmp:/out --entrypoint python "$IMAGE:$VER" \
             -c "from PIL import Image; Image.new('RGB',(800,400),(20,120,200)).save('/out/t.jpg')"
           resp=$(curl -fsS -X POST "$B/api/images/upload" \
             -H "Authorization: Bearer $tok" -F "file=@/tmp/t.jpg")
@@ -161,3 +167,21 @@ jobs:
       - name: 清理
         if: always()
         run: docker rm -f tidy || true
+
+  # 冒烟通过才把版本 tag 拷贝成 latest（多架构 manifest 直拷，不重建、内容一致）。
+  # 挂在最后：smoke 红灯时本 job 不跑，版本 tag 保留、latest 保持上一个通过版。
+  promote:
+    runs-on: ubuntu-latest
+    needs: [build, smoke]
+    timeout-minutes: 10
+    steps:
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 版本 tag → latest（manifest 直拷）
+        run: |
+          docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:${{ needs.build.outputs.version }}"
+          echo "promoted: $IMAGE:latest -> $(docker buildx imagetools inspect "$IMAGE:latest" | head -5)"
