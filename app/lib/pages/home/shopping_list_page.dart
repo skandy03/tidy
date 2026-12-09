@@ -1,0 +1,388 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../models/models.dart';
+import '../../providers/item_provider.dart';
+import '../../providers/house_provider.dart';
+import '../../widgets/empty_state_view.dart';
+import '../../widgets/error_state_view.dart';
+import '../../theme/app_text.dart';
+
+/// 购物清单聚合页（A 项 / v1.7.14）：
+/// 把低库存物品汇成一张可勾选的出门清单，按分类分组。
+/// - 勾买即入库（默认）：勾选时把「待购数」补进物品数量，物品自然离开清单
+/// - 只记不入库（可切换）：勾选仅做标记并持久化，数量不变
+/// - 手动添加条目：与物品无关的临时清单行，勾选即移除
+class ShoppingListPage extends StatefulWidget {
+  const ShoppingListPage({super.key});
+
+  @override
+  State<ShoppingListPage> createState() => _ShoppingListPageState();
+}
+
+class _ShoppingListPageState extends State<ShoppingListPage> {
+  static const String _keyManualItems = 'shopping_list_manual_items';
+  static const String _keyRestockMode = 'shopping_list_restock_mode';
+  static const String _keyCheckedOnlyIds = 'shopping_list_checked_only_ids';
+
+  // Future 必须缓存：写 build 里会每次重建都重新发 N+1 请求
+  Future<List<Item>>? _lowStockFuture;
+  String? _lowStockHouseId;
+
+  // 阈值缓存：加载低库存时顺带记录
+  final Map<String, int> _thresholds = {};
+
+  // 待购数（itemId -> count），默认 = 阈值 - 现有数量 + 1
+  Map<String, int> _buyCounts = {};
+
+  // 只记不入库模式下已勾选（本会话内隐藏 + 持久化）
+  final Set<String> _checkedOnly = {};
+
+  bool _restockMode = true;
+  List<Map<String, dynamic>> _manualItems = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPrefs();
+  }
+
+  Future<void> _loadPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    List<Map<String, dynamic>> manual = [];
+    final manualRaw = prefs.getString(_keyManualItems);
+    if (manualRaw != null && manualRaw.isNotEmpty) {
+      try {
+        manual = (jsonDecode(manualRaw) as List)
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      _restockMode = prefs.getBool(_keyRestockMode) ?? true;
+      _manualItems = manual;
+      _checkedOnly.addAll(prefs.getStringList(_keyCheckedOnlyIds) ?? []);
+    });
+  }
+
+  Future<void> _persistManual() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyManualItems, jsonEncode(_manualItems));
+  }
+
+  Future<void> _persistCheckedOnly() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_keyCheckedOnlyIds, _checkedOnly.toList());
+  }
+
+  Future<void> _toggleRestockMode(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyRestockMode, value);
+    // 切换模式 = 开启新一轮清单：清空「只记」标记，避免勾买模式下
+    // 旧标记把物品永久过滤掉
+    _checkedOnly.clear();
+    await prefs.remove(_keyCheckedOnlyIds);
+    if (!mounted) return;
+    setState(() {
+      _restockMode = value;
+      _lowStockFuture = null; // 重新按当前模式过滤加载
+    });
+  }
+
+  int _defaultBuyCount(Item item, int threshold) {
+    final need = threshold - item.quantity + 1;
+    return need > 1 ? need : 1;
+  }
+
+  int _buyCountFor(Item item, int threshold) {
+    return _buyCounts[item.id] ?? _defaultBuyCount(item, threshold);
+  }
+
+  /// 勾买即入库：把待购数补进数量，成功后刷新清单。
+  Future<void> _checkItem(Item item, int threshold) async {
+    final buyCount = _buyCountFor(item, threshold);
+    final itemProvider = context.read<ItemProvider>();
+    try {
+      await itemProvider.restockItem(item, buyCount);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已入库 ${item.name} ×$buyCount')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('入库失败，请检查网络后重试')),
+      );
+      return; // 失败保持行不变
+    }
+    _refreshList();
+  }
+
+  /// 只记不入库：本地标记并持久化（行隐藏，刷新后也不再出现）。
+  Future<void> _checkItemOnly(Item item) async {
+    _checkedOnly.add(item.id);
+    await _persistCheckedOnly();
+    if (mounted) setState(() {});
+  }
+
+  void _refreshList() {
+    setState(() {
+      _lowStockFuture = null;
+      _buyCounts = {};
+    });
+  }
+
+  Future<void> _showAddManualDialog() async {
+    final nameController = TextEditingController();
+    final qtyController = TextEditingController(text: '1');
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('手动添加清单项'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameController,
+              autofocus: true,
+              decoration: const InputDecoration(hintText: '名称'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: qtyController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(hintText: '数量'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('添加'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final name = nameController.text.trim();
+    final qty = int.tryParse(qtyController.text) ?? 1;
+    if (name.isEmpty) return;
+    setState(() {
+      _manualItems.add({'name': name, 'qty': qty > 0 ? qty : 1});
+    });
+    await _persistManual();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currentHouse = context.read<HouseProvider>().currentHouse;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('购物清单'),
+        actions: [
+          IconButton(
+            icon: Icon(
+              _restockMode
+                  ? Icons.checklist_outlined
+                  : Icons.inventory_2_outlined,
+            ),
+            tooltip: _restockMode ? '当前：勾买即入库' : '当前：只记不入库',
+            onPressed: () => _toggleRestockMode(!_restockMode),
+          ),
+          IconButton(
+            icon: const Icon(Icons.add_outlined),
+            tooltip: '手动添加',
+            onPressed: _showAddManualDialog,
+          ),
+        ],
+      ),
+      body: currentHouse == null
+          ? const EmptyStateView(
+              icon: Icons.home_outlined,
+              title: '未选择家庭',
+              message: '请先在「我的」中选择家庭',
+            )
+          : _buildBody(context, currentHouse.id),
+    );
+  }
+
+  Widget _buildBody(BuildContext context, String houseId) {
+    final itemProvider = context.read<ItemProvider>();
+    if (_lowStockHouseId != houseId) {
+      _lowStockHouseId = houseId;
+      _lowStockFuture = null;
+    }
+    _lowStockFuture ??= _loadLowStock(itemProvider, houseId);
+
+    return FutureBuilder<List<Item>>(
+      future: _lowStockFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return ErrorStateView(
+            message: '未能加载低库存物品',
+            detail: snapshot.error.toString(),
+            onRetry: () => setState(() {
+              _lowStockFuture = null;
+            }),
+          );
+        }
+        final items = (snapshot.data ?? [])
+            .where((it) => !_checkedOnly.contains(it.id))
+            .toList();
+        if (items.isEmpty && _manualItems.isEmpty) {
+          return const EmptyStateView(
+            icon: Icons.shopping_cart_outlined,
+            title: '清单是空的',
+            message: '没有低库存物品待购；点右上角 + 可手动添加',
+          );
+        }
+
+        // 按分类分组（Item.category 直存，无需查表）
+        final groups = <String, List<Item>>{};
+        for (final item in items) {
+          groups.putIfAbsent(item.category ?? '未分类', () => []).add(item);
+        }
+        final sortedKeys = groups.keys.toList()..sort();
+
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            for (final key in sortedKeys) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8, left: 4),
+                child: Text(key, style: AppText.titleMedium(context)),
+              ),
+              Card(
+                child: Column(
+                  children: [
+                    for (final item in groups[key]!) _buildItemRow(item),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (_manualItems.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8, left: 4),
+                child: Text('手动添加', style: AppText.titleMedium(context)),
+              ),
+              Card(
+                child: Column(
+                  children: [
+                    for (final entry in _manualItems)
+                      _buildManualRow(entry),
+                  ],
+                ),
+              ),
+            ],
+            if (items.isNotEmpty || _manualItems.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                _restockMode ? '勾选后按「待购数」直接入库' : '只记不入库：勾选仅做标记',
+                textAlign: TextAlign.center,
+                style: AppText.bodySmall(context).copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildItemRow(Item item) {
+    final threshold = _thresholds[item.id] ?? 0;
+    final buyCount = _buyCountFor(item, threshold);
+    return ListTile(
+      leading: Checkbox(
+        value: false,
+        onChanged: (_) => _restockMode
+            ? _checkItem(item, threshold)
+            : _checkItemOnly(item),
+      ),
+      title: Text(
+        item.name,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text('现有 ${item.quantity}${item.unit} · 阈值 $threshold'),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.remove_circle_outline, size: 20),
+            onPressed: () {
+              setState(() {
+                final cur = _buyCountFor(item, threshold);
+                _buyCounts[item.id] = cur > 1 ? cur - 1 : 1;
+              });
+            },
+          ),
+          SizedBox(
+            width: 28,
+            child: Center(child: Text('$buyCount', style: AppText.titleMedium(context))),
+          ),
+          IconButton(
+            icon: const Icon(Icons.add_circle_outline, size: 20),
+            onPressed: () {
+              setState(() {
+                _buyCounts[item.id] = buyCount + 1;
+              });
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildManualRow(Map<String, dynamic> entry) {
+    final name = (entry['name'] ?? '').toString();
+    final qty = entry['qty'] ?? 1;
+    return ListTile(
+      leading: const Icon(Icons.label_outline, size: 20),
+      title: Text(name),
+      subtitle: Text('待购 ×$qty'),
+      trailing: IconButton(
+        icon: const Icon(Icons.check_outlined),
+        tooltip: '买到了（移除）',
+        onPressed: () async {
+          setState(() => _manualItems.remove(entry));
+          await _persistManual();
+        },
+      ),
+    );
+  }
+
+  Future<List<Item>> _loadLowStock(
+      ItemProvider itemProvider, String houseId) async {
+    final items =
+        itemProvider.items.where((item) => item.houseId == houseId).toList();
+    final lowStock = <Item>[];
+    _thresholds.clear();
+    for (final item in items) {
+      final attrs = await itemProvider.getItemAttributes(item.id);
+      final thresholdStr = attrs['_low_stock_threshold'];
+      if (thresholdStr != null && thresholdStr.isNotEmpty) {
+        final threshold = int.tryParse(thresholdStr);
+        if (threshold != null && item.quantity <= threshold) {
+          _thresholds[item.id] = threshold;
+          lowStock.add(item);
+        }
+      }
+    }
+    // 只记不入库模式：已勾选过的不再出现（刷新后同样生效）
+    return lowStock.where((it) => !_checkedOnly.contains(it.id)).toList();
+  }
+}

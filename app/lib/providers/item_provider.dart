@@ -434,6 +434,14 @@ class ItemProvider extends ChangeNotifier {
     await loadItems(item.houseId);
   }
 
+  /// A 项（v1.7.14）：按任意增量补货（购物清单勾买即入库用）。
+  /// 增量必须为正；成功后刷新本家庭物品缓存。
+  Future<void> restockItem(Item item, int delta) async {
+    if (delta <= 0) return;
+    await _itemsApi.changeQuantity(item.id, delta);
+    await loadItems(item.houseId);
+  }
+
   Future<void> decrementQuantity(Item item) async {
     // 服务端原子增减：减至 0 自动移入垃圾桶并重置为 1
     await _itemsApi.changeQuantity(item.id, -1);

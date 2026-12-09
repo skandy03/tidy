@@ -25,6 +25,7 @@ import '../../widgets/slidable_action_button.dart';
 import '../../widgets/item_card.dart';
 import '../../widgets/list_layout_toggle.dart';
 import '../../widgets/error_state_view.dart';
+import 'shopping_list_page.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../utils/app_navigation.dart';
@@ -52,6 +53,10 @@ class _HomeTabState extends State<HomeTab> {
   String _sortBy = 'createdAt';
   String _displayMode = 'default'; // default, expire, price
   String? _lastHouseId;
+
+  // A 项：购物清单待购数（低库存计数按家庭缓存，避免每次重建 N+1）
+  Future<int>? _shoppingCountFuture;
+  String? _shoppingCountHouseId;
   int _lastSpaceCount = 0;
   bool _isSelectionMode = false;
   final Set<String> _selectedItemIds = {};
@@ -400,12 +405,83 @@ class _HomeTabState extends State<HomeTab> {
             ],
           ),
         ),
+        _buildShoppingListCard(context),
         if (_displayMode == 'price')
           _buildPriceStatCards(context, items),
       ],
         );
         },
       );
+  }
+
+  /// A 项：购物清单入口卡——待购数为低库存计数（按家庭缓存，避免每次重建 N+1）。
+  /// 从清单页返回时刷新计数（勾买入库后物品离开低库存集合）。
+  Widget _buildShoppingListCard(BuildContext context) {
+    return Consumer2<HouseProvider, ItemProvider>(
+      builder: (context, houseProvider, itemProvider, _) {
+        final house = houseProvider.currentHouse;
+        if (house != null && _shoppingCountHouseId != house.id) {
+          _shoppingCountHouseId = house.id;
+          _shoppingCountFuture = null;
+        }
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Card(
+            margin: EdgeInsets.zero,
+            child: ListTile(
+              leading: Icon(
+                Icons.shopping_cart_outlined,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              title: const Text('购物清单'),
+              subtitle: const Text('低库存物品汇总，出门前勾一勾'),
+              trailing: house == null
+                  ? const Icon(Icons.chevron_right_outlined)
+                  : FutureBuilder<int>(
+                      future: _shoppingCountFuture ??=
+                          itemProvider.getLowStockItemsCount(house.id),
+                      builder: (context, snap) {
+                        final n = snap.data ?? 0;
+                        if (n <= 0) {
+                          return const Icon(Icons.chevron_right_outlined);
+                        }
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '$n 件待购',
+                            style: AppText.bodySmall(context).copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onPrimaryContainer,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+              onTap: house == null
+                  ? null
+                  : () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const ShoppingListPage(),
+                        ),
+                      );
+                      // 返回后刷新待购数（可能有勾买入库）
+                      setState(() {
+                        _shoppingCountFuture = null;
+                      });
+                    },
+            ),
+          ),
+        );
+      },
+    );
   }
 
   /// price 模式的遗留两张卡：语义色底 + 自适应数值，避免长价格溢出。

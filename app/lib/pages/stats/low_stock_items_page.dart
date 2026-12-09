@@ -16,6 +16,7 @@ import '../../widgets/slidable_action_button.dart';
 import '../../widgets/batch_feedback.dart';
 import '../../widgets/batch_progress.dart';
 import '../../providers/settings_provider.dart';
+import '../home/shopping_list_page.dart';
 import '../../domain/expiry_semantics.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/empty_state_view.dart';
@@ -212,7 +213,19 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
                     tooltip: '删除',
                   ),
                 ]
-              : null,
+              : [
+                  // A 项：联动入口——看到缺货名单直接去购物清单
+                  IconButton(
+                    icon: const Icon(Icons.shopping_cart_outlined),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const ShoppingListPage(),
+                      ),
+                    ),
+                    tooltip: '去购物清单',
+                  ),
+                ],
         ),
         body: Consumer3<HouseProvider, ItemProvider, SpaceProvider>(
         builder: (context, houseProvider, itemProvider, spaceProvider, _) {
