@@ -402,11 +402,13 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                 .firstWhereOrNull((c) => c.id == _selectedCategoryId)
                 ?.name ??
             _selectedCategory;
-        return Wrap(
-          spacing: 8,
-          runSpacing: 4,
+        // 真机反馈：位置/分类两枚 chip 各占一行（原 Wrap 挤在一行，
+        // 长位置路径与分类并排显得局促），左缘与标题自然对齐。
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _summaryChip(Icons.place_outlined, spacePath),
+            const SizedBox(height: 6),
             _summaryChip(Icons.label_outline, categoryName ?? '未选分类'),
           ],
         );
@@ -475,6 +477,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
   Widget _buildNameField() {
     return TextFormField(
       controller: _nameController,
+      // 真机反馈：长标题单行截断看不到全名，放开到 3 行自动换行展示完整。
+      maxLines: 3,
       decoration: const InputDecoration(
         hintText: '物品名称',
         filled: false,

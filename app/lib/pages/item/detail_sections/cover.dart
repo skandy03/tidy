@@ -17,7 +17,7 @@ mixin ItemDetailCover on State<ItemDetailPage> {
     const radius = BorderRadius.all(Radius.circular(12));
     return SizedBox(
       width: 96,
-      height: 96,
+      height: 124,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -26,7 +26,7 @@ mixin ItemDetailCover on State<ItemDetailPage> {
             borderRadius: radius,
             child: Container(
               width: 96,
-              height: 96,
+              height: 124,
               decoration: BoxDecoration(
                 border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                 borderRadius: radius,
@@ -43,7 +43,7 @@ mixin ItemDetailCover on State<ItemDetailPage> {
                             imageFile: _imagePath,
                             tier: ImageTier.medium,
                             width: 96,
-                            height: 96,
+                            height: 124,
                           ),
                         )
                       : Icon(

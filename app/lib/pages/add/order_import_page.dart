@@ -129,7 +129,8 @@ class _OrderImportPageState extends State<OrderImportPage> {
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     description,
-                    maxLines: 1,
+                    // 真机反馈：说明小字单行省略截掉了关键信息，放开到两行完整展示。
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.bodyMedium(context).copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,

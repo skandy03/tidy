@@ -280,7 +280,8 @@ class _StatsTabState extends State<StatsTab> {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        // 真机反馈:指标区行距同步收紧 12→8
+        const SizedBox(height: 8),
         Row(
           children: [
             Expanded(
@@ -437,8 +438,9 @@ class _StatsTabState extends State<StatsTab> {
 
   Widget _buildStatCard(BuildContext context, String title, String value,
       IconData icon, Color color) {    return Card(
+      // 真机反馈:指标区 6 卡占位过多挤压下方图表,收紧行内留白
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -448,7 +450,7 @@ class _StatsTabState extends State<StatsTab> {
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Text(
               value,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(

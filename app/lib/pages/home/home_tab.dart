@@ -715,6 +715,10 @@ class _HomeTabState extends State<HomeTab> {
             hintStyle: AppText.bodyMedium(context).copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),
+            // 外层 Container 已自画底色+描边；必须显式关掉全局
+            // inputDecorationTheme 的 filled 填色，否则主题底色在 pill
+            // 圆角外溢出（真机可见底纹超出搜索框）。
+            filled: false,
             prefixIcon: Padding(
               padding: const EdgeInsets.only(left: 16, right: 8),
               child: Icon(Icons.search_outlined, color: colorScheme.onSurfaceVariant),
@@ -745,13 +749,13 @@ class _HomeTabState extends State<HomeTab> {
     return Consumer2<CategoryProvider, ItemProvider>(
       builder: (context, categoryProvider, itemProvider, _) {
     return SizedBox(
-      height: 48,
+      height: 44,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         children: [
           Padding(
-            padding: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsets.only(right: 8),
             child: _buildCategoryChip(
               '全部',
               itemProvider.selectedCategory == null,
@@ -761,7 +765,7 @@ class _HomeTabState extends State<HomeTab> {
           ),
           ...categoryProvider.categories.map((category) {
             return Padding(
-              padding: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.only(right: 8),
               child: _buildCategoryChip(
                 category.name,
                 itemProvider.selectedCategory == category.name,
@@ -793,8 +797,9 @@ class _HomeTabState extends State<HomeTab> {
         onTap: onTap,
         child: Container(
           alignment: Alignment.center,
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          // 真机反馈：分类/标签 chip 外框收小（48→36 高、水平 16→12）。
+          constraints: const BoxConstraints(minHeight: 36),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: selected ? colorScheme.primaryContainer : colorScheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -825,13 +830,13 @@ class _HomeTabState extends State<HomeTab> {
     }
 
     return SizedBox(
-      height: 48,
+      height: 44,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         children: [
           Padding(
-            padding: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsets.only(right: 8),
             child: _buildCategoryChip(
               '全部',
               itemProvider.selectedTag == null,
@@ -841,7 +846,7 @@ class _HomeTabState extends State<HomeTab> {
           ),
           ...tagProvider.tags.map((tag) {
             return Padding(
-              padding: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.only(right: 8),
               child: _buildCategoryChip(
                 tag.name,
                 itemProvider.selectedTag == tag.name,
