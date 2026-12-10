@@ -53,6 +53,7 @@ class _HomeTabState extends State<HomeTab> {
   @override
   void initState() {
     super.initState();
+    _loadDisplayMode();
     _loadSearchHistory();
     // S2：历史面板依赖「聚焦 + 输入框为空」两个状态，任一变化都要刷新面板显隐。
     _searchFocus.addListener(_onSearchUiChanged);
@@ -158,12 +159,6 @@ class _HomeTabState extends State<HomeTab> {
     setState(() {
       _selectedItemIds.clear();
     });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _loadDisplayMode();
   }
 
   Future<void> _loadDisplayMode() async {
