@@ -26,6 +26,9 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   final _rollapiAppIdController = TextEditingController();
   final _rollapiAppSecretController = TextEditingController();
   final _testBarcodeController = TextEditingController(text: '6921168509256');
+  // #148 P9：图书测试卡与商品连通性测试同款形式——ISBN 输入框预填样书号，
+  // 不输也能一键探活，替换成自己的书号可验证数据源对具体书的覆盖。
+  final _testIsbnController = TextEditingController(text: '9787536692930');
   bool _isTesting = false;
   String? _testResult;
   bool _isTestingBookSvc = false;
@@ -71,6 +74,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     _rollapiAppIdController.dispose();
     _rollapiAppSecretController.dispose();
     _testBarcodeController.dispose();
+    _testIsbnController.dispose();
     for (final controller in _sourceKeyControllers.values) {
       controller.dispose();
     }
@@ -158,9 +162,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               // 页面早有图书能力（ISBN 走主服务器 + 豆瓣/OpenLibrary 源），
               // 此前平铺无分组，商品与图书边界不清。
               _sectionTitle('商品扫码'),
-              _buildProviderSelector(settingsProvider),
-              const SizedBox(height: 16),
-              _buildProviderInfoCard(settingsProvider),
+              _buildProviderCard(settingsProvider),
               const SizedBox(height: 16),
               _buildApiKeyCard(settingsProvider),
               const SizedBox(height: 16),
@@ -183,7 +185,10 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     );
   }
 
-  Widget _buildProviderSelector(SettingsProvider settingsProvider) {
+  /// v1.7.20 P8a：「选择服务商」与「服务商信息」合并一卡（两块强绑定——
+  /// 选完服务商紧接着看申请地址与额度；换服务商下方密钥/信息联动不变）。
+  Widget _buildProviderCard(SettingsProvider settingsProvider) {
+    final providerInfo = _getProviderInfo(settingsProvider.barcodeApiProvider);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -227,43 +232,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 setState(() => _testResult = null);
               },
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _saveCurrentKey(SettingsProvider settingsProvider) {
-    final currentProvider = settingsProvider.barcodeApiProvider;
-    if (currentProvider == 'rollapi') {
-      settingsProvider.setBarcodeApiKey(currentProvider, _getRollapiCombinedKey());
-    } else {
-      settingsProvider.setBarcodeApiKey(currentProvider, _apiKeyController.text.trim());
-    }
-  }
-
-  void _loadProviderKey(SettingsProvider settingsProvider, String provider) {
-    final key = settingsProvider.getBarcodeApiKey(provider);
-    if (provider == 'rollapi') {
-      _apiKeyController.clear();
-      _loadRollapiKeys(key);
-    } else {
-      _apiKeyController.text = key;
-      _rollapiAppIdController.clear();
-      _rollapiAppSecretController.clear();
-    }
-  }
-
-  Widget _buildProviderInfoCard(SettingsProvider settingsProvider) {
-    final provider = settingsProvider.barcodeApiProvider;
-    final providerInfo = _getProviderInfo(provider);
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+            const SizedBox(height: 16),
             Row(
               children: [
                 Icon(
@@ -291,11 +260,32 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             const SizedBox(height: 8),
             _buildInfoRow('支持条码', providerInfo['barcode']!),
             const SizedBox(height: 12),
-            _buildApplyUrlRow(provider),
+            _buildApplyUrlRow(settingsProvider.barcodeApiProvider),
           ],
         ),
       ),
     );
+  }
+
+  void _saveCurrentKey(SettingsProvider settingsProvider) {
+    final currentProvider = settingsProvider.barcodeApiProvider;
+    if (currentProvider == 'rollapi') {
+      settingsProvider.setBarcodeApiKey(currentProvider, _getRollapiCombinedKey());
+    } else {
+      settingsProvider.setBarcodeApiKey(currentProvider, _apiKeyController.text.trim());
+    }
+  }
+
+  void _loadProviderKey(SettingsProvider settingsProvider, String provider) {
+    final key = settingsProvider.getBarcodeApiKey(provider);
+    if (provider == 'rollapi') {
+      _apiKeyController.clear();
+      _loadRollapiKeys(key);
+    } else {
+      _apiKeyController.text = key;
+      _rollapiAppIdController.clear();
+      _rollapiAppSecretController.clear();
+    }
   }
 
   Widget _buildApplyUrlRow(String provider) {
@@ -618,6 +608,49 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     );
   }
 
+  /// #148 P9：测试结果横幅（商品连通性测试与图书扫码测试共用）。
+  /// 分级着色：成功=primary / 部分成功=warning / 失败=error。
+  Widget _buildTestResultBanner(
+    String result, {
+    required bool isSuccess,
+    required bool isWarning,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = isSuccess
+        ? scheme.primary
+        : isWarning
+            ? AppColors.of(context).warning
+            : scheme.error;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            isSuccess
+                ? Icons.check_circle
+                : isWarning
+                    ? Icons.info_outlined
+                    : Icons.error,
+            size: 20,
+            color: color,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              result,
+              style: AppText.bodySmall(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTestCard(SettingsProvider settingsProvider) {
     return Card(
       child: Padding(
@@ -668,41 +701,10 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             ),
             if (_testResult != null) ...[
               const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: _testResult!.startsWith('查询成功')
-                      ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1)
-                      : _testResult!.startsWith('查询完成')
-                          ? AppColors.of(context).warning.withValues(alpha: 0.1)
-                          : Theme.of(context).colorScheme.error.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      _testResult!.startsWith('查询成功')
-                          ? Icons.check_circle
-                          : _testResult!.startsWith('查询完成')
-                              ? Icons.info_outlined
-                              : Icons.error,
-                      size: 20,
-                      color: _testResult!.startsWith('查询成功')
-                          ? Theme.of(context).colorScheme.primary
-                          : _testResult!.startsWith('查询完成')
-                              ? AppColors.of(context).warning
-                              : Theme.of(context).colorScheme.error,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _testResult!,
-                        style: AppText.bodySmall(context),
-                      ),
-                    ),
-                  ],
-                ),
+              _buildTestResultBanner(
+                _testResult!,
+                isSuccess: _testResult!.startsWith('查询成功'),
+                isWarning: _testResult!.startsWith('查询完成'),
               ),
             ],
           ],
@@ -723,15 +725,31 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 Icon(Icons.menu_book_outlined,
                     size: 20, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
-                // v1.7.19 P2：区块已标「图书扫码」，卡标题简化去掉（实验）。
-                const Text('数据源配置',
+                // v1.7.20 P8b：卡标题明确「图书」归属。
+                const Text('图书数据源配置',
                     style: TextStyle(fontWeight: FontWeight.w600)),
               ],
             ),
             const SizedBox(height: 8),
+            // v1.7.20 P8b：去「图书查询已并入主服务」突兀前半句，直说行为。
             Text(
-              '图书查询已并入主服务：扫到 ISBN 时自动通过主服务器查询（需已登录）。',
+              '扫到图书 ISBN 时自动通过主服务器查询（需已登录）。',
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 12),
+            // #148 P9：与商品连通性测试同款——ISBN 输入框预填样书号，
+            // 替换成自己的书号可验证数据源对具体书的覆盖。
+            TextField(
+              controller: _testIsbnController,
+              decoration: const InputDecoration(
+                hintText: '输入 ISBN（10 或 13 位）',
+                border: OutlineInputBorder(),
+              ),
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(13),
+              ],
             ),
             const SizedBox(height: 12),
             SizedBox(
@@ -752,9 +770,11 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             ),
             if (_bookSvcTestResult != null) ...[
               const SizedBox(height: 12),
-              Text(
+              // #148 P9：结果横幅与商品连通性测试同款（分级着色+图标）。
+              _buildTestResultBanner(
                 _bookSvcTestResult!,
-                style: AppText.bodySmall(context),
+                isSuccess: _bookSvcTestResult!.startsWith('已连接：'),
+                isWarning: _bookSvcTestResult!.startsWith('已连接'),
               ),
             ],
             const Divider(height: 24),
@@ -854,13 +874,17 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
       setState(() => _bookSvcTestResult = '请先配置并登录主服务');
       return;
     }
+    // #148 P9：用输入的 ISBN 查书（空值回退样书号），可验证数据源对具体书的覆盖。
+    final isbn = _testIsbnController.text.trim();
+    final probeIsbn =
+        (isbn.length == 10 || isbn.length == 13) ? isbn : '9787536692930';
     setState(() {
       _isTestingBookSvc = true;
       _bookSvcTestResult = null;
     });
     try {
       final api = BooksApi(const BookMainTransport(), sourceConfig: config);
-      final result = await api.lookup('9787536692930');
+      final result = await api.lookup(probeIsbn);
       if (!mounted) return;
       setState(() {
         _isTestingBookSvc = false;

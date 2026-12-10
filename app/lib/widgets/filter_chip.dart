@@ -6,7 +6,8 @@ import '../theme/app_text.dart';
 /// 全库统一的筛选 Chip（v1.7.18 P5：从首页 _buildCategoryChip 抽出共享）。
 ///
 /// 首页分类/标签行与统计页饼图维度切换共用，保证：
-/// - 36dp pill 命中区、12 水平内边距
+/// - 32dp pill 命中区（#148 P6：36→32 只收竖直，水平 12 不动）
+/// - 12 水平内边距
 /// - 未选 surfaceContainerLow + outlineVariant 描边，选中 primaryContainer + primary
 /// - bodySmall w500，无对钩（区别于 M3 ChoiceChip 默认样式）
 class AppFilterChip extends StatelessWidget {
@@ -32,7 +33,7 @@ class AppFilterChip extends StatelessWidget {
         onTap: onTap,
         child: Container(
           alignment: Alignment.center,
-          constraints: const BoxConstraints(minHeight: 36),
+          constraints: const BoxConstraints(minHeight: 32),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: selected

@@ -374,10 +374,13 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
             _buildCoverThumb(),
             const SizedBox(width: 16),
             Expanded(
+              // #148 P1：左对齐（漏写默认 center，chips 比标题窄被居中显右缩进），
+              // 标题-chips 间距 12→8 贴近标题。
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildNameField(),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   _buildSummaryLine(),
                 ],
               ),
@@ -402,6 +405,16 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                 .firstWhereOrNull((c) => c.id == _selectedCategoryId)
                 ?.name ??
             _selectedCategory;
+        // #148 P5：摘要分类 chip 展示二级分类（对齐归属卡分类行模式）——
+        // 有则「一级 / 二级」，无则只显示一级。
+        final subName = _selectedSubcategoryId != null
+            ? categoryProvider.subcategories
+                .firstWhereOrNull((s) => s.id == _selectedSubcategoryId)
+                ?.name
+            : null;
+        final chipCategoryText = categoryName != null && subName != null
+            ? '$categoryName / $subName'
+            : categoryName;
         // 真机反馈：位置/分类两枚 chip 各占一行（原 Wrap 挤在一行，
         // 长位置路径与分类并排显得局促），左缘与标题自然对齐。
         return Column(
@@ -409,7 +422,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
           children: [
             _summaryChip(Icons.place_outlined, spacePath),
             const SizedBox(height: 6),
-            _summaryChip(Icons.label_outline, categoryName ?? '未选分类'),
+            _summaryChip(Icons.label_outline, chipCategoryText ?? '未选分类'),
           ],
         );
       },
@@ -913,7 +926,23 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
               }
               return null;
             },
-            onChanged: (value) => setState(() {}),
+            onChanged: (value) {
+              // #148 P3：数量改动实时重算总价（此前只 setState 不重算，
+              // 总价要等保存后才正确）；单价/总价互算沿用 mixin 同款防重入 guard。
+              if (_isCalculating) return;
+              _isCalculating = true;
+              setState(() {
+                final price = double.tryParse(_priceController.text);
+                final quantity = int.tryParse(value) ?? 0;
+                if (price != null && quantity > 0) {
+                  _totalPriceController.text =
+                      (price * quantity).toStringAsFixed(2);
+                } else {
+                  _totalPriceController.clear();
+                }
+              });
+              _isCalculating = false;
+            },
           ),
         ),
         const SizedBox(width: 12),

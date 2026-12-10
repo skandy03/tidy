@@ -19,7 +19,6 @@ mixin ItemDetailCover on State<ItemDetailPage> {
       width: 96,
       height: 124,
       child: Stack(
-        clipBehavior: Clip.none,
         children: [
           InkWell(
             onTap: hasImage ? _showImagePreview : _showImagePicker,
@@ -53,10 +52,10 @@ mixin ItemDetailCover on State<ItemDetailPage> {
                         ),
             ),
           ),
-          // 右下角：添加/更换封面
+          // 右下角：添加/更换封面（#148 P2：内嵌图内，半透明 scrim 不遮画面）
           Positioned(
-            right: -8,
-            bottom: -8,
+            right: 6,
+            bottom: 6,
             child: _coverBadge(
               icon: hasImage ? Icons.edit_outlined : Icons.add_a_photo_outlined,
               tooltip: hasImage ? '更换封面' : '添加封面',
@@ -66,8 +65,8 @@ mixin ItemDetailCover on State<ItemDetailPage> {
           // 左下角：删除封面（有图才显示）
           if (hasImage)
             Positioned(
-              left: -8,
-              bottom: -8,
+              left: 6,
+              bottom: 6,
               child: _coverBadge(
                 icon: Icons.delete_outline,
                 tooltip: '删除封面',
@@ -79,6 +78,8 @@ mixin ItemDetailCover on State<ItemDetailPage> {
     );
   }
 
+  /// #148 P2a：角标改为 24×24 半透明黑纱底 + 白色小图标，
+  /// 「印在图上」不遮挡画面（原 30×30 不透明白底圆钮悬出图外）。
   Widget _coverBadge({
     required IconData icon,
     required String tooltip,
@@ -87,18 +88,15 @@ mixin ItemDetailCover on State<ItemDetailPage> {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Theme.of(context).colorScheme.surface,
-        shape: CircleBorder(
-          side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-        ),
+        color: Colors.black38,
+        shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
-        elevation: 1,
         child: InkWell(
           onTap: onPressed,
           child: SizedBox(
-            width: 30,
-            height: 30,
-            child: Icon(icon, size: 17, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            width: 24,
+            height: 24,
+            child: Icon(icon, size: 14, color: Colors.white),
           ),
         ),
       ),
@@ -192,7 +190,29 @@ mixin ItemDetailCover on State<ItemDetailPage> {
     }
   }
 
-  void _removeImage() {
+  /// #148 P2b（用户拍板 2026-12-10 11:11）：删除封面加二次确认。
+  Future<void> _removeImage() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('删除封面图片？'),
+        content: const Text('删除后物品将显示为默认占位图。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
     setState(() {
       _imagePath = null;
       _localPickedFile = null;

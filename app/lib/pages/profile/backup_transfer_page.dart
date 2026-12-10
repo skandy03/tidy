@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -20,11 +19,11 @@ import '../../services/settings_backup_service.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import 'backup_guide_page.dart';
 
-/// 备份与迁移（原「导入导出」页升级，F 项 / v1.7.14）：
-/// - 物品数据：JSON/CSV 导出导入、含图片 ZIP 高级选项
-/// - 备份提醒：上次完整备份时间 + 提醒间隔（自「服务器与备份」页迁入）
-/// - 本机设置备份与恢复：扫码/AI 配置导出导入 JSON（自「服务器与备份」页迁入）
-/// 按用户心智「带走一切的操作在一页看全」归并。
+/// 备份与恢复（v1.7.20 P7：页内分「服务器数据 / 物品数据 / 本机设置」三块）：
+/// - 服务器数据：服务器备份指引（数据库+图片打包）
+/// - 物品数据：JSON/CSV 导出导入
+/// - 本机设置：扫码/AI 配置导出导入 JSON
+/// 备份提醒卡已迁「提醒设置」页（v1.7.20 P7f）；含图 ZIP 入口已删（服务端能力保留）。
 class BackupTransferPage extends StatefulWidget {
   const BackupTransferPage({super.key});
 
@@ -41,47 +40,25 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
   bool _isExportingSettings = false;
   bool _isImportingSettings = false;
 
-  // 备份提醒（迁自 BackupSettingsPage）
-  int _reminderDays = 30;
-  DateTime? _lastBackupAt;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadBackupInfo();
-  }
-
-  Future<void> _loadBackupInfo() async {
-    final service = BackupReminderService();
-    final days = await service.getIntervalDays();
-    final last = await service.lastBackupAt();
-    if (!mounted) return;
-    setState(() {
-      _reminderDays = days;
-      _lastBackupAt = last;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('备份与迁移'),
+        title: const Text('备份与恢复'),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _sectionTitle(context, '服务器数据'),
           _buildBackupHint(context),
-          const SizedBox(height: 16),
+          const SizedBox(height: 24),
+          _sectionTitle(context, '物品数据'),
           _buildExportSection(context),
-          const SizedBox(height: 24),
-          _buildImportSection(context),
           const SizedBox(height: 16),
-          _buildAdvancedZipSection(context),
+          _buildImportSection(context),
           const SizedBox(height: 24),
+          _sectionTitle(context, '本机设置'),
           _buildSettingsBackupSection(context),
-          const SizedBox(height: 24),
-          _buildBackupReminderSection(context),
           if (_isProcessing) ...[
             const SizedBox(height: 24),
             _buildProgressIndicator(),
@@ -91,6 +68,17 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
             _buildStatusMessage(),
           ],
         ],
+      ),
+    );
+  }
+
+  /// v1.7.20 P7d：区块标题（titleMedium，与扫码设置页/系统设置页同款视觉）。
+  Widget _sectionTitle(BuildContext context, String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8, left: 4),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.titleMedium,
       ),
     );
   }
@@ -117,7 +105,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
             const SizedBox(height: 8),
             Text(
               '照片都存放在服务器上。照片较多时，推荐直接备份服务器数据目录'
-              '（一次打包数据库 + 图片，不受 200MB 限制），而不是用下方的 ZIP 导出。',
+              '（一次打包数据库 + 图片，不受 200MB 限制）。',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 8),
@@ -205,7 +193,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
                           style: Theme.of(context).textTheme.titleMedium),
                       const SizedBox(height: 4),
                       Text(
-                        'JSON/ZIP 为全量恢复（含所有家庭）；CSV 在当前家庭下新增物品',
+                        'JSON 为全量恢复（含所有家庭）；CSV 在当前家庭下新增物品',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
@@ -234,110 +222,8 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
     );
   }
 
-  Widget _buildAdvancedZipSection(BuildContext context) {
-    return Card(
-      child: ExpansionTile(
-        leading: const Icon(Icons.folder_zip_outlined),
-        title: const Text('高级：含图片 ZIP 备份 / 恢复'),
-        subtitle: const Text('少量图片、换设备迁移用；图片多请用服务器备份'),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  '适合少量图片的完整迁移：换手机、换服务器时整体搬迁。'
-                  '照片较多时请改用服务器备份——本方式受 200MB 上限和 20 秒超时限制，'
-                  '图片多容易失败。',
-                ),
-                const SizedBox(height: 4),
-                TextButton.icon(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const BackupGuidePage()),
-                  ),
-                  icon: const Icon(Icons.menu_book_outlined, size: 18),
-                  label: const Text('查看服务器备份指引'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          ListTile(
-            leading: const Icon(Icons.upload_file_outlined),
-            title: const Text('导出 ZIP（含图片）'),
-            subtitle: const Text('打包数据库 + 原图，导出前会提示风险'),
-            onTap: _isProcessing ? null : () => _handleExport('zip'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.download_outlined),
-            title: const Text('导入 ZIP（含图片）'),
-            subtitle: const Text('从 ZIP 恢复数据及图片'),
-            onTap: _isProcessing ? null : () => _handleImport('zip'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 备份提醒（迁自 BackupSettingsPage）：上次完整备份时间 + 间隔设置。
-  Widget _buildBackupReminderSection(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('备份提醒', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
-            Text(
-              '上次完整备份：${_lastBackupAt == null ? '从未' : DateFormat('yyyy-MM-dd HH:mm').format(_lastBackupAt!)}',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '提醒针对全量数据：所有家庭/空间/物品的 JSON 导出，或含图片的'
-              ' ZIP 导出，都计入完整备份；CSV 只导物品、不算。'
-              '本机设置（扫码/AI 配置）体量小、可随时重配，不纳入此提醒。',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Text('提醒间隔',
-                    style: Theme.of(context).textTheme.bodyMedium),
-                const SizedBox(width: 16),
-                DropdownButton<int>(
-                  value: _reminderDays,
-                  items: const [
-                    DropdownMenuItem(value: 0, child: Text('关闭')),
-                    DropdownMenuItem(value: 7, child: Text('7 天')),
-                    DropdownMenuItem(value: 30, child: Text('30 天')),
-                    DropdownMenuItem(value: 90, child: Text('90 天')),
-                  ],
-                  onChanged: (value) async {
-                    if (value == null) return;
-                    await BackupReminderService().setIntervalDays(value);
-                    await _loadBackupInfo();
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   /// 本地设置备份（迁自 BackupSettingsPage）：仅扫码/AI 配置，不含物品数据。
+  /// v1.7.20 P7e：标题加分割号与功能图标；副标题明示商品/图书两类扫码配置。
   Widget _buildSettingsBackupSection(BuildContext context) {
     return Card(
       child: Padding(
@@ -345,11 +231,18 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('本机设置备份与恢复',
-                style: Theme.of(context).textTheme.titleMedium),
+            Row(
+              children: [
+                Icon(Icons.settings_backup_restore,
+                    size: 20, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
+                Text('本机设置 · 备份与恢复',
+                    style: Theme.of(context).textTheme.titleMedium),
+              ],
+            ),
             const SizedBox(height: 6),
             Text(
-              '仅导出/恢复本机设置：扫码 API 配置、AI 提供商与模型配置。'
+              '仅导出/恢复本机设置：扫码 API 配置（商品/图书）、AI 提供商与大模型配置。'
               '不含物品数据（物品数据请用上方「导出」或服务器备份）。',
               style: Theme.of(context).textTheme.bodySmall,
             ),
@@ -503,15 +396,9 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
       return;
     }
 
-    // 含图片的大包先做风险告知；用户可以直接改用 JSON。
-    // v1.7.18 P8：CSV 支持勾选多个家庭一起导出（JSON/ZIP 本就是服务端全量）。
+    // v1.7.18 P8：CSV 支持勾选多个家庭一起导出（JSON 本就是服务端全量）。
     List<House>? pickedHouses;
-    String targetFormat = format;
-    if (format == 'zip') {
-      final choice = await _showZipRiskDialog();
-      if (choice == null) return;
-      if (choice == 'json') targetFormat = 'json';
-    } else if (format == 'csv') {
+    if (format == 'csv') {
       pickedHouses = await _showCsvFamilyDialog();
       if (pickedHouses == null) return;
     } else {
@@ -535,15 +422,12 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
 
       setState(() => _progress = 0.3);
 
-      switch (targetFormat) {
+      switch (format) {
         case 'json':
           filePath = await service.exportToJson(house.id);
           break;
         case 'csv':
           filePath = await service.exportToCsv(pickedHouses!);
-          break;
-        case 'zip':
-          filePath = await service.exportToZip(house.id);
           break;
         default:
           throw Exception('不支持的格式');
@@ -553,9 +437,6 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
 
       final file = File(filePath);
       final exists = await file.exists();
-      final oversized = targetFormat == 'zip' &&
-          exists &&
-          await file.length() > 200 * 1024 * 1024;
       if (exists) {
         await SharePlus.instance.share(
           ShareParams(
@@ -565,15 +446,12 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         );
       }
 
-      // CSV 只含物品列表；超 200MB 的 ZIP 导不回去，两者都不算有效备份。
-      if (targetFormat != 'csv' && !oversized) {
+      // CSV 只含物品列表，不算有效备份；JSON 计入。
+      if (format != 'csv') {
         await BackupReminderService().markBackedUp();
       }
       setState(() {
-        _statusMessage = oversized
-            ? '成功导出 ZIP，但文件超过 200MB，可能无法导入恢复。'
-                '建议改用 JSON 备份数据，图片由服务器自身备份。'
-            : '成功导出 ${targetFormat.toUpperCase()} 文件';
+        _statusMessage = '成功导出 ${format.toUpperCase()} 文件';
       });
     } catch (e) {
       debugPrint('导出失败: ' + e.toString());
@@ -585,7 +463,6 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
     }
   }
 
-  /// 含图 ZIP 的风险告知。返回 null=取消，'json'=改用 JSON，'zip'=仍要导出。
   /// v1.7.18 P8：CSV 导出家庭复选对话框。
   /// 默认勾选当前家庭，至少勾 1 个才能导出；取消返回 null。
   Future<List<House>?> _showCsvFamilyDialog() async {
@@ -642,42 +519,6 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
     );
   }
 
-  Future<String?> _showZipRiskDialog() {
-    return showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('含图片导出提醒'),
-        content: SingleChildScrollView(
-          child: Text(
-            '将服务器全部数据（包含所有家庭）导出为含图 ZIP：\n\n'
-            'ZIP 会把原图、中图、缩略图全部打包，体积约为照片原件的 1.3～1.5 倍。\n\n'
-            '• 超过 200MB 的文件无法导入恢复\n'
-            '• 下载需在 20 秒内完成，图片多时容易超时失败\n'
-            '• 图片已存在服务器磁盘上，日常备份用 JSON 即可\n\n'
-            '建议改用 JSON（不含图片）。仍要导出含图 ZIP 吗？',
-          ),
-        ),
-        actions: [
-          // v1.7.16 C3：风险弹窗主次对调——安全项（改用 JSON）做主按钮，
-          // 风险动作降为文字按钮；取消设默认焦点，回车/确认键先落安全侧。
-          TextButton(
-            autofocus: true,
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'zip'),
-            child: const Text('仍要导出 ZIP'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, 'json'),
-            child: const Text('改用 JSON'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _handleImport(String format) async {
     List<String> allowedExtensions;
     switch (format) {
@@ -686,9 +527,6 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         break;
       case 'csv':
         allowedExtensions = ['csv'];
-        break;
-      case 'zip':
-        allowedExtensions = ['zip'];
         break;
       default:
         return;
@@ -752,7 +590,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         : '导入 ${format.toUpperCase()} 文件？\n\n'
             '新增 ${preview.createdItems} 件 · 复用 ${preview.reusedItems} 件 · '
             '跳过 ${preview.skippedItems} 件 · 图片 ${preview.images} 张\n\n'
-            '注意：JSON/ZIP 是全量恢复——按文件内容重建所有家庭/空间/物品，'
+            '注意：JSON 是全量恢复——按文件内容重建所有家庭/空间/物品，'
             '与当前所选家庭无关；已存在的记录按 id 复用，不会重复创建。'
             '预检不修改数据，以实际导入结果为准。';
     final confirmed = await _showConfirmDialog('确认导入', confirmMessage);
@@ -776,9 +614,6 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
           break;
         case 'csv':
           importResult = await service.importFromCsv(filePath, house.id);
-          break;
-        case 'zip':
-          importResult = await service.importFromZip(filePath, house.id);
           break;
         default:
           throw Exception('不支持的格式');

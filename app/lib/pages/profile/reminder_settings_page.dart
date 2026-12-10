@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../api/api_client.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/notification_service.dart';
+import '../../services/backup_reminder_service.dart';
 import '../../utils/alarm_settings.dart';
 import '../../theme/app_text.dart';
 
@@ -22,10 +24,26 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
   bool _notificationPermissionGranted = false;
   bool _exactAlarmPermissionGranted = false;
 
+  // 备份提醒（v1.7.20 P7f：自备份与恢复页迁入，提醒类设置集中一处）
+  int _reminderDays = 30;
+  DateTime? _lastBackupAt;
+
   @override
   void initState() {
     super.initState();
     _checkPermissions();
+    _loadBackupInfo();
+  }
+
+  Future<void> _loadBackupInfo() async {
+    final service = BackupReminderService();
+    final days = await service.getIntervalDays();
+    final last = await service.lastBackupAt();
+    if (!mounted) return;
+    setState(() {
+      _reminderDays = days;
+      _lastBackupAt = last;
+    });
   }
 
   Future<void> _checkPermissions() async {
@@ -387,9 +405,62 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                   ),
                 ),
               ),
+              const SizedBox(height: 16),
+              // v1.7.20 P7f：备份提醒卡自「备份与恢复」页迁入——
+              // 提醒类设置集中一处，备份页分块后三块均为纯数据。
+              _buildBackupReminderSection(context),
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// 备份提醒：上次完整备份时间 + 间隔设置（迁自备份与恢复页，文案去 ZIP）。
+  Widget _buildBackupReminderSection(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('备份提醒', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            Text(
+              '上次完整备份：${_lastBackupAt == null ? '从未' : DateFormat('yyyy-MM-dd HH:mm').format(_lastBackupAt!)}',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '提醒针对全量数据：所有家庭/空间/物品的 JSON 导出计入完整备份；'
+              'CSV 只导物品、不算。'
+              '本机设置（扫码/AI 配置）体量小、可随时重配，不纳入此提醒。',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Text('提醒间隔',
+                    style: Theme.of(context).textTheme.bodyMedium),
+                const SizedBox(width: 16),
+                DropdownButton<int>(
+                  value: _reminderDays,
+                  items: const [
+                    DropdownMenuItem(value: 0, child: Text('关闭')),
+                    DropdownMenuItem(value: 7, child: Text('7 天')),
+                    DropdownMenuItem(value: 30, child: Text('30 天')),
+                    DropdownMenuItem(value: 90, child: Text('90 天')),
+                  ],
+                  onChanged: (value) async {
+                    if (value == null) return;
+                    await BackupReminderService().setIntervalDays(value);
+                    await _loadBackupInfo();
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
