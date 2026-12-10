@@ -18,7 +18,7 @@ import '../../theme/app_text.dart';
 import '../../widgets/batch_progress.dart';
 import '../../widgets/filter_chip.dart';
 import '../../widgets/qr_label_card.dart';
-import 'qr_label_page.dart' show todayStamp;
+import 'qr_label_page.dart';
 
 /// 标签打印中心（v1.7.22 B3）：范围（全家庭/空间子树/多选）× 标签类型
 /// （空间/物品/全部）筛选，纸张四档排版，逐张绑码渲染出 PDF 打印。
@@ -159,7 +159,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
     final spaceProv = context.read<SpaceProvider>();
     final spaceById = {for (final s in spaceProv.spaces) s.id: s};
     final (spaceIds, items) = _targets;
-    final today = todayStamp();
+    final today = QrLabelPage.todayStamp();
     final specs = <_LabelSpec>[];
 
     for (final id in spaceIds) {
