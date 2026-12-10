@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
-import '../../services/update_service.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
 import '../../utils/app_info.dart';
@@ -14,19 +13,6 @@ class AboutAppPage extends StatefulWidget {
 }
 
 class _AboutAppPageState extends State<AboutAppPage> {
-  bool _isChecking = false;
-  bool _hasUpdate = false;
-  String? _latestVersion;
-
-  @override
-  void initState() {
-    super.initState();
-    // 读缓存结论（不打网络）：有已知新版时在入口上挂红点。
-    UpdateService.cachedHasUpdate().then((v) {
-      if (mounted && v) setState(() => _hasUpdate = true);
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -100,29 +86,8 @@ class _AboutAppPageState extends State<AboutAppPage> {
     return Card(
       child: Column(
         children: [
-          // D 项：检查更新——自动检查发现新版时这里挂红点；
-          // 手动点击不受 24h 缓存限制，直接打网络。
-          ListTile(
-            leading: const Icon(Icons.system_update_outlined),
-            title: const Text('检查更新'),
-            subtitle: Text(
-              _hasUpdate && _latestVersion != null
-                  ? '发现新版本 $_latestVersion（当前 ${AppInfo.version}）'
-                  : '当前版本 ${AppInfo.version}',
-            ),
-            trailing: _hasUpdate && !_isChecking
-                ? Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary,
-                      shape: BoxShape.circle,
-                    ),
-                  )
-                : const Icon(Icons.chevron_right_outlined),
-            onTap: _isChecking ? null : _checkForUpdates,
-          ),
-          const Divider(),
+          // v1.7.19 P5：「检查更新」已移除——仓库私有时匿名 releases API 404，
+          // 该入口永远显示「无法检查更新」；版本升级随发版公告/群通知触达。
           ListTile(
             leading: const Icon(Icons.code_outlined),
             title: const Text('开源代码'),
@@ -137,56 +102,6 @@ class _AboutAppPageState extends State<AboutAppPage> {
             subtitle: const Text('推荐给朋友'),
             trailing: const Icon(Icons.chevron_right_outlined),
             onTap: _shareApp,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _checkForUpdates() async {
-    setState(() => _isChecking = true);
-    UpdateCheckResult r;
-    try {
-      r = await UpdateService.checkManual();
-    } finally {
-      if (mounted) setState(() => _isChecking = false);
-    }
-    if (!mounted) return;
-    if (!r.ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('无法检查更新，请稍后再试')),
-      );
-      return;
-    }
-    setState(() {
-      _hasUpdate = r.hasUpdate;
-      _latestVersion = r.latestVersion;
-    });
-    if (!r.hasUpdate) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('已是最新版本（${AppInfo.version}）')),
-      );
-      return;
-    }
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('发现新版本 ${r.latestVersion}'),
-        content: Text(
-          '当前版本 ${AppInfo.version}。\n\n'
-          '更新前建议先在「备份与迁移」中导出数据备份。',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('稍后再说'),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              _launchUrl('https://github.com/skandy03/tidy/releases/latest');
-            },
-            child: const Text('前往下载'),
           ),
         ],
       ),

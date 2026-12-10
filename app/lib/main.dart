@@ -23,7 +23,6 @@ import 'pages/notification/notification_page.dart';
 import 'pages/profile/server_settings_page.dart';
 import 'utils/app_info.dart';
 import 'services/notification_service.dart';
-import 'services/update_service.dart';
 import 'theme/app_theme.dart';
 import 'theme/app_spacing.dart';
 import 'theme/app_text.dart';
@@ -331,23 +330,8 @@ class _BootFlowState extends State<_BootFlow> {
       debugPrint('Daily summary schedule error: $e');
     }));
 
-    // D 项：更新自动检查——fire-and-forget，不阻塞进入主界面。
-    // 24h 缓存内不打网络；发现新版写一条应用内通知（type=update），
-    // 与过期提醒同一通道；网络失败由 UpdateService 静默吞掉。
-    unawaited(() async {
-      try {
-        final r = await UpdateService.checkAuto();
-        if (r.ok && r.hasUpdate) {
-          await notificationProvider.addNotification(
-            title: '发现新版本 ${r.latestVersion}',
-            body: '当前版本 ${AppInfo.version}，可前往「我的 → 关于 → 检查更新」获取',
-            type: 'update',
-          );
-        }
-      } catch (e) {
-        debugPrint('Update check error: $e');
-      }
-    }());
+    // D 项（v1.7.19 P5 移除）：更新自动检查已删除——仓库私有时匿名
+    // releases API 404，检查永远失败；版本升级改由发版公告触达。
 
     return NestBackApp(
       api: api,
