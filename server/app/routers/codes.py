@@ -1,0 +1,143 @@
+"""扫码短码路由（v5）：bind-code 发码/绑码 + resolve-code 扫码解析。
+
+短码规则（计划 v1.7.22 D-1/D-7 拍板）：
+- 4 位 Crockford Base32（字符集去 0/O/1/I/L/U，防人眼混淆），31⁴≈92 万组合
+- 唯一性按家庭隔离：(house_id, short_code) 联合唯一索引，跨家庭允许同码
+- bind-code 不传 code = 服务端随机发码并直接绑定（打印空白标签一步到位）
+- resolve-code 未绑定/格式不对返回 {"type": null}（不 404，扫码页统一处理）
+"""
+import secrets
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from .. import models, schemas
+from ..deps import get_current_user, get_db
+
+router = APIRouter(prefix="/api", tags=["codes"])
+
+# Crockford Base32 变体：数字 2-9 + 大写字母 A-Z 去 I/L/O/U（连同 0/1 共剔 6 个易混字符）
+CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
+CODE_LEN = 4
+_GEN_RETRIES = 5
+
+
+def _gen_code() -> str:
+    return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LEN))
+
+
+def _validate_code(code: str) -> str:
+    """规范化并校验用户传入的码：小写转大写 + 字符集/长度校验。"""
+    code = code.strip().upper()
+    if len(code) != CODE_LEN or any(c not in CODE_ALPHABET for c in code):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="短码格式非法（4 位，字符集不含 0/O/1/I/L/U）",
+        )
+    return code
+
+
+def _code_taken(db: Session, house_id: str, code: str, exclude_id: str | None) -> bool:
+    """码在本家庭内是否被其他对象占用（spaces/items 两表各查一次，排除自己）。"""
+    space = (
+        db.query(models.Space)
+        .filter(
+            models.Space.house_id == house_id,
+            models.Space.short_code == code,
+            models.Space.id != exclude_id,
+        )
+        .first()
+    )
+    if space:
+        return True
+    item = (
+        db.query(models.Item)
+        .filter(
+            models.Item.house_id == house_id,
+            models.Item.short_code == code,
+            models.Item.id != exclude_id,
+        )
+        .first()
+    )
+    return item is not None
+
+
+def _bind_code(db: Session, house_id: str, kind: str, obj_id: str, wanted: str | None) -> str:
+    """绑定短码：wanted 非空走用户指定（冲突 400），空则随机发码（冲突重试）。"""
+    if wanted is not None:
+        code = _validate_code(wanted)
+        if _code_taken(db, house_id, code, obj_id):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail="短码已被占用"
+            )
+        return code
+    for _ in range(_GEN_RETRIES):
+        code = _gen_code()
+        if not _code_taken(db, house_id, code, obj_id):
+            return code
+    raise HTTPException(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="短码生成失败，请重试"
+    )
+
+
+@router.post("/spaces/{space_id}/bind-code", response_model=schemas.BindCodeOut)
+def bind_space_code(
+    space_id: str,
+    body: schemas.BindCodeIn | None = None,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    space = db.get(models.Space, space_id)
+    if not space:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="空间不存在")
+    wanted = body.code if body else None
+    # 幂等：已有码且与请求码一致时直接返回（重打标签场景）
+    if space.short_code and (wanted is None or wanted.strip().upper() == space.short_code):
+        return schemas.BindCodeOut(code=space.short_code)
+    space.short_code = _bind_code(db, space.house_id, "space", space.id, wanted)
+    db.commit()
+    return schemas.BindCodeOut(code=space.short_code)
+
+
+@router.post("/items/{item_id}/bind-code", response_model=schemas.BindCodeOut)
+def bind_item_code(
+    item_id: str,
+    body: schemas.BindCodeIn | None = None,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    item = db.get(models.Item, item_id)
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="物品不存在")
+    wanted = body.code if body else None
+    if item.short_code and (wanted is None or wanted.strip().upper() == item.short_code):
+        return schemas.BindCodeOut(code=item.short_code)
+    item.short_code = _bind_code(db, item.house_id, "item", item.id, wanted)
+    db.commit()
+    return schemas.BindCodeOut(code=item.short_code)
+
+
+@router.get("/resolve-code/{code}", response_model=schemas.ResolveCodeOut)
+def resolve_code(
+    code: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """按短码查对象：spaces/items 两表各查一次；未找到返回 type=null（不 404）。"""
+    normalized = code.strip().upper()
+    if len(normalized) == CODE_LEN and all(c in CODE_ALPHABET for c in normalized):
+        space = (
+            db.query(models.Space)
+            .filter(models.Space.short_code == normalized)
+            .first()
+        )
+        if space:
+            return schemas.ResolveCodeOut(type="space", id=space.id, house_id=space.house_id)
+        item = (
+            db.query(models.Item)
+            .filter(models.Item.short_code == normalized)
+            .first()
+        )
+        if item:
+            return schemas.ResolveCodeOut(type="item", id=item.id, house_id=item.house_id)
+    return schemas.ResolveCodeOut()

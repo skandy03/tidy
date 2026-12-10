@@ -12,7 +12,7 @@ from datetime import datetime
 from .database import DB_PATH, Base, engine
 from . import models  # noqa: F401  确保模型已注册到 Base.metadata
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 _BACKUP_KEEP = 3
 
 
@@ -41,6 +41,7 @@ def _migrations():
         2: [_v2_category_description],
         3: [_v3_item_original_location],
         4: [_v4_quantity_logs],
+        5: [_v5_short_codes],
     }
 
 
@@ -81,6 +82,22 @@ def _v4_quantity_logs(conn) -> None:
     )
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_qty_logs_created ON quantity_logs (created_at)"
+    )
+
+
+def _v5_short_codes(conn) -> None:
+    """v5: spaces/items 增加 short_code 列 + (house_id, short_code) 联合唯一索引。"""
+    for table in ("spaces", "items"):
+        cols = {row[1] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        if "short_code" not in cols:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN short_code VARCHAR(8)")
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_spaces_house_short_code "
+        "ON spaces (house_id, short_code)"
+    )
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_items_house_short_code "
+        "ON items (house_id, short_code)"
     )
 
 

@@ -39,6 +39,7 @@ from .routers import (
     auth,
     books,
     categories,
+    codes,
     export,
     houses,
     images,
@@ -91,6 +92,7 @@ app.include_router(auth.router)
 app.include_router(houses.router)
 app.include_router(spaces.router)
 app.include_router(items.router)
+app.include_router(codes.router)
 app.include_router(stats.router)
 app.include_router(categories.router)
 app.include_router(categories.sub_router)

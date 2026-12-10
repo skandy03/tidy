@@ -69,6 +69,8 @@ class Space(Base):
     __table_args__ = (
         Index("idx_spaces_house", "house_id"),
         Index("idx_spaces_parent", "parent_id"),
+        # v5 扫码短码：同家庭唯一（NULL 互不冲突，SQLite 唯一索引视 NULL 为相异）
+        Index("uq_spaces_house_short_code", "house_id", "short_code", unique=True),
     )
 
     # 特殊空间类型：pending(待整理) / trash(垃圾桶) / recycle(回收站)，不可删除
@@ -83,6 +85,8 @@ class Space(Base):
     type: Mapped[str] = mapped_column(String(20))  # room/container/sub_container/pending/trash/recycle
     position: Mapped[str | None] = mapped_column(String(200), nullable=True)
     default_category_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # v5 扫码短码：4 位 Crockford Base32，服务端 bind-code 发码（客户端只读）
+    short_code: Mapped[str | None] = mapped_column(String(8), nullable=True)
     owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(default=_now)
     updated_at: Mapped[datetime] = mapped_column(default=_now, onupdate=_now)
@@ -95,6 +99,7 @@ class Item(Base):
     __table_args__ = (
         Index("idx_items_house", "house_id"),
         Index("idx_items_space", "space_id"),
+        Index("uq_items_house_short_code", "house_id", "short_code", unique=True),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
@@ -125,6 +130,8 @@ class Item(Base):
     opened_date: Mapped[datetime | None] = mapped_column(nullable=True)
     purchase_date: Mapped[datetime | None] = mapped_column(nullable=True)
     warranty_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # v5 扫码短码：4 位 Crockford Base32，服务端 bind-code 发码（客户端只读）
+    short_code: Mapped[str | None] = mapped_column(String(8), nullable=True)
     creator_id: Mapped[str] = mapped_column(String(36))
     modifier_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True)

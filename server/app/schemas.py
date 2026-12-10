@@ -69,6 +69,7 @@ class SpaceOut(ORMModel):
     type: str
     position: Optional[str] = None
     default_category_id: Optional[str] = None
+    short_code: Optional[str] = None  # v5 扫码短码（服务端 bind-code 管理，客户端只读）
     created_at: datetime
     updated_at: datetime
 
@@ -135,6 +136,7 @@ class ItemOut(ORMModel):
     opened_date: Optional[datetime] = None
     purchase_date: Optional[datetime] = None
     warranty_months: Optional[int] = None
+    short_code: Optional[str] = None  # v5 扫码短码（服务端 bind-code 管理，客户端只读）
     creator_id: str
     modifier_id: Optional[str] = None
     created_at: datetime
@@ -174,6 +176,22 @@ class MoveHouseIn(BaseModel):
 class MoveHouseOut(BaseModel):
     spaces: int
     items: int
+
+
+class BindCodeIn(BaseModel):
+    """v5 扫码短码绑定：code 可空——不传即服务端随机发码（打印空白标签场景）。"""
+
+    code: Optional[str] = None
+
+
+class BindCodeOut(BaseModel):
+    code: str
+
+
+class ResolveCodeOut(BaseModel):
+    type: Optional[str] = None  # 'space' / 'item' / None（未绑定或格式不对）
+    id: Optional[str] = None
+    house_id: Optional[str] = None
 
 
 class ItemAttributeIn(BaseModel):
