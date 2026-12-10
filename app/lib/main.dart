@@ -138,6 +138,20 @@ class _BootFlowState extends State<_BootFlow> {
     setState(() => _stage = s);
   }
 
+  /// v1.7.18 P7：401 → 根状态机切换，不再往导航栈压登录页。
+  /// 卸载整棵旧主界面树（连同导航栈与旧 token 时代加载的数据），
+  /// root 落到既有登录页分支；登录成功 → onConfigured(_bootstrap)
+  /// 重建主界面并全量重载数据——闭环成立，不存在栈回不去的问题。
+  void _handleUnauthorized() {
+    if (!mounted) return;
+    setState(() {
+      _app = null;
+      _loading = false;
+      _bootError = null;
+      _bootAuthError = false;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -337,6 +351,7 @@ class _BootFlowState extends State<_BootFlow> {
 
     return NestBackApp(
       api: api,
+      onUnauthorized: _handleUnauthorized,
       serverProvider: serverProvider,
       houseProvider: houseProvider,
       attributeProvider: attributeProvider,
@@ -524,6 +539,7 @@ class NestBackApp extends StatelessWidget {
   final SettingsProvider settingsProvider;
   final NotificationProvider notificationProvider;
   final AiProviderProvider aiProviderProvider;
+  final VoidCallback onUnauthorized;
 
   const NestBackApp({
     super.key,
@@ -538,6 +554,7 @@ class NestBackApp extends StatelessWidget {
     required this.settingsProvider,
     required this.notificationProvider,
     required this.aiProviderProvider,
+    required this.onUnauthorized,
   });
 
   @override
@@ -557,19 +574,8 @@ class NestBackApp extends StatelessWidget {
         ChangeNotifierProvider.value(value: aiProviderProvider),
       ],
       child: _AuthGate(
-        onUnauthorized: () {
-          // v1.7.18 P7：401 → 根状态机切换，不再往导航栈压登录页。
-          // 卸载整棵旧主界面树（连同导航栈与旧 token 时代加载的数据），
-          // root 落到既有登录页分支；登录成功 → onConfigured(_bootstrap)
-          // 重建主界面并全量重载数据——闭环成立，不存在栈回不去的问题。
-          if (!mounted) return;
-          setState(() {
-            _app = null;
-            _loading = false;
-            _bootError = null;
-            _bootAuthError = false;
-          });
-        },
+        // v1.7.18 P7：401 处理回调由根状态机（_BootFlowState）传入。
+        onUnauthorized: onUnauthorized,
         child: MaterialApp(
           navigatorKey: navigatorKey,
           title: '简物-收纳提醒',
