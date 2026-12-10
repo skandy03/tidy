@@ -49,6 +49,15 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
   /// 位置选中处理：表单 = 联动+清错+撤固定条；详情 = 移动确认
   Future<void> Function(models.Space space) get onSpacePicked;
 
+  /// H1 跨家庭转移：位置弹层是否允许切换家庭并选其他家庭的空间。
+  /// 详情页 override 为 true；录入页默认 false（家庭条只读展示当前家庭名）。
+  bool get allowCrossHousePick => false;
+
+  /// H1 跨家庭转移确认后的宿主处理（详情页：moveItem(targetHouseId) 后退出）。
+  /// null 时弹层禁用跨家庭选择（录入页新建物品无归属争议）。
+  Future<void> Function(models.Space space, models.House targetHouse)?
+      get onCrossHouseSpacePicked => null;
+
   // ==== 扩展属性加载缓存（仅共享区块使用）====
   Future<List<models.Attribute>>? extAttributesFuture;
   String? extAttributesCategoryId;
@@ -609,8 +618,15 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
   }
 
   void showSpacePickerBottomSheet(SpaceProvider spaceProvider, String houseId) {
-    final allSpaces = spaceProvider.getAllSpacesExceptSpecial(houseId);
-    final pendingSpace = spaceProvider.getPendingSpace(houseId);
+    // H1 跨家庭转移：详情页（allowCrossHousePick=true）可切换家庭选空间，
+    // 选其他家庭空间后底部出确认条防误触，确认走 onCrossHouseSpacePicked；
+    // 录入页默认 false——家庭条只读展示当前家庭名，行为与原版完全一致。
+    final houseProvider = context.read<HouseProvider>();
+    final allHouses = houseProvider.houses;
+    final currentHouseName = allHouses
+            .firstWhereOrNull((h) => h.id == houseId)
+            ?.name ??
+        '当前家庭';
 
     showModalBottomSheet(
       context: context,
@@ -618,64 +634,195 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (dialogContext) => DraggableScrollableSheet(
-        initialChildSize: 0.5,
-        minChildSize: 0.3,
-        maxChildSize: 0.8,
-        expand: false,
-        builder: (sheetContext, scrollController) => Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Row(
+      builder: (dialogContext) {
+        String browseHouseId = houseId;
+        models.Space? crossPickSpace;
+        models.House? crossPickHouse;
+        return StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            final browseSpaces =
+                spaceProvider.getAllSpacesExceptSpecial(browseHouseId);
+            final pendingSpace = browseHouseId == houseId
+                ? spaceProvider.getPendingSpace(houseId)
+                : null;
+            return DraggableScrollableSheet(
+              initialChildSize: 0.5,
+              minChildSize: 0.3,
+              maxChildSize: 0.8,
+              expand: false,
+              builder: (innerContext, scrollController) => Column(
                 children: [
-                  Text('选择位置', style: AppText.titleLarge(sheetContext)),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.close_outlined),
-                    onPressed: () => Navigator.pop(sheetContext),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: Row(
+                      children: [
+                        Text('选择位置', style: AppText.titleLarge(sheetContext)),
+                        const Spacer(),
+                        IconButton(
+                          icon: const Icon(Icons.close_outlined),
+                          onPressed: () => Navigator.pop(sheetContext),
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: ListView(
-                controller: scrollController,
-                padding: const EdgeInsets.all(8),
-                children: [
-                  if (pendingSpace != null)
-                    ListTile(
-                      dense: true,
-                      contentPadding: const EdgeInsets.only(left: 16, right: 16),
-                      leading: Icon(
-                        selectedSpaceId == pendingSpace.id ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                        color: selectedSpaceId == pendingSpace.id ? Theme.of(sheetContext).colorScheme.primary : Theme.of(sheetContext).colorScheme.outline,
+                  if (allowCrossHousePick && allHouses.length > 1)
+                    // H1 家庭切换条：当前家庭 + 其他家庭横滑 chips
+                    SizedBox(
+                      height: 40,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        children: [
+                          for (final h in allHouses)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(h.name),
+                                selected: browseHouseId == h.id,
+                                onSelected: (_) => setSheetState(() {
+                                  browseHouseId = h.id;
+                                  crossPickSpace = null;
+                                  crossPickHouse = null;
+                                }),
+                              ),
+                            ),
+                        ],
                       ),
-                      title: Text(
-                        '待整理',
-                        style: TextStyle(
-                          fontWeight: selectedSpaceId == pendingSpace.id ? FontWeight.w600 : FontWeight.normal,
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Row(
+                        children: [
+                          Icon(Icons.home_outlined,
+                              size: 16,
+                              color:
+                                  Theme.of(sheetContext).colorScheme.outline),
+                          const SizedBox(width: 4),
+                          Text(
+                            currentHouseName,
+                            style: AppText.bodySmall(sheetContext).copyWith(
+                              color: Theme.of(sheetContext)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: ListView(
+                      controller: scrollController,
+                      padding: const EdgeInsets.all(8),
+                      children: [
+                        if (pendingSpace != null)
+                          ListTile(
+                            dense: true,
+                            contentPadding:
+                                const EdgeInsets.only(left: 16, right: 16),
+                            leading: Icon(
+                              selectedSpaceId == pendingSpace.id
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_unchecked,
+                              color: selectedSpaceId == pendingSpace.id
+                                  ? Theme.of(sheetContext).colorScheme.primary
+                                  : Theme.of(sheetContext).colorScheme.outline,
+                            ),
+                            title: Text(
+                              '待整理',
+                              style: TextStyle(
+                                fontWeight: selectedSpaceId == pendingSpace.id
+                                    ? FontWeight.w600
+                                    : FontWeight.normal,
+                              ),
+                            ),
+                            trailing: Icon(Icons.inbox_outlined,
+                                size: 18,
+                                color:
+                                    Theme.of(context).colorScheme.outline),
+                            onTap: () async {
+                              // G3：选择处理（含各页确认/清错/联动）由宿主 onSpacePicked 承担
+                              await onSpacePicked(pendingSpace);
+                              if (sheetContext.mounted) {
+                                Navigator.pop(sheetContext);
+                              }
+                            },
+                          ),
+                        ...buildSpaceTreeItems(
+                          browseSpaces,
+                          null,
+                          spaceProvider,
+                          0,
+                          sheetContext,
+                          browseHouseId: browseHouseId,
+                          currentHouseId: houseId,
+                          onCrossHouseTap: (space) => setSheetState(() {
+                            crossPickSpace = space;
+                            crossPickHouse = allHouses.firstWhereOrNull(
+                                (h) => h.id == browseHouseId);
+                          }),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // H1 跨家庭确认条：选中其他家庭空间后出现（防误触，一眼看到是跨家庭）
+                  if (crossPickSpace != null && crossPickHouse != null)
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                      decoration: BoxDecoration(
+                        color: Theme.of(sheetContext)
+                            .colorScheme
+                            .surfaceContainerHighest,
+                        border: Border(
+                          top: BorderSide(
+                              color: Theme.of(sheetContext).dividerColor),
                         ),
                       ),
-                      trailing: Icon(Icons.inbox_outlined, size: 18, color: Theme.of(context).colorScheme.outline),
-                      onTap: () async {
-                        // G3：选择处理（含各页确认/清错/联动）由宿主 onSpacePicked 承担
-                        await onSpacePicked(pendingSpace);
-                        if (sheetContext.mounted) Navigator.pop(sheetContext);
-                      },
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '将移至「${crossPickHouse!.name}」· '
+                              '${spaceProvider.getSpacePath(crossPickSpace!, includeSelf: true)}',
+                              style: AppText.bodySmall(sheetContext),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton(
+                            onPressed: () async {
+                              final space = crossPickSpace!;
+                              final house = crossPickHouse!;
+                              Navigator.pop(sheetContext);
+                              await onCrossHouseSpacePicked
+                                  ?.call(space, house);
+                            },
+                            child: const Text('确认转移'),
+                          ),
+                        ],
+                      ),
                     ),
-                  ...buildSpaceTreeItems(allSpaces, null, spaceProvider, 0, context),
                 ],
               ),
-            ),
-          ],
-        ),
-      ),
+            );
+          },
+        );
+      },
     );
   }
 
-  List<Widget> buildSpaceTreeItems(List<models.Space> allSpaces, String? parentId, SpaceProvider spaceProvider, int level, BuildContext sheetContext) {
+  List<Widget> buildSpaceTreeItems(
+    List<models.Space> allSpaces,
+    String? parentId,
+    SpaceProvider spaceProvider,
+    int level,
+    BuildContext sheetContext, {
+    String? browseHouseId,
+    String currentHouseId = '',
+    void Function(models.Space space)? onCrossHouseTap,
+  }) {
     final children = allSpaces.where((s) => s.parentId == parentId).toList();
     return children.map((space) {
       final subChildren = allSpaces.where((s) => s.parentId == space.id).toList();
@@ -700,11 +847,25 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                 ? Icon(Icons.folder_outlined, size: 18, color: Theme.of(sheetContext).colorScheme.outline)
                 : null,
             onTap: () async {
+              // H1：浏览其他家庭时不直接落位，置入底部确认条等用户确认
+              if (onCrossHouseTap != null && browseHouseId != currentHouseId) {
+                onCrossHouseTap(space);
+                return;
+              }
               await onSpacePicked(space);
               if (sheetContext.mounted) Navigator.pop(sheetContext);
             },
           ),
-          ...buildSpaceTreeItems(allSpaces, space.id, spaceProvider, level + 1, sheetContext),
+          ...buildSpaceTreeItems(
+            allSpaces,
+            space.id,
+            spaceProvider,
+            level + 1,
+            sheetContext,
+            browseHouseId: browseHouseId,
+            currentHouseId: currentHouseId,
+            onCrossHouseTap: onCrossHouseTap,
+          ),
         ],
       );
     }).toList();

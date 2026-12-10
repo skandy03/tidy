@@ -220,8 +220,7 @@ class SpaceProvider extends ChangeNotifier {
     return type == 'pending' || type == 'trash' || type == 'recycle';
   }
 
-  Future<void> moveSpace(String spaceId, String? newParentId) async {
-    final space = _spaces.firstWhere((s) => s.id == spaceId);
+  Future<void> moveSpace(String spaceId, String? newParentId) async {    final space = _spaces.firstWhere((s) => s.id == spaceId);
 
     // 计算新位置的 position
     final siblings = newParentId == null
@@ -252,6 +251,37 @@ class SpaceProvider extends ChangeNotifier {
     );
     await loadSpaces(space.houseId);
     await loadCurrentLevel(space.houseId, parentId: space.parentId);
+  }
+
+  /// H2 空间（含整棵子树）跨家庭转移：服务端 move-house 整树改写 house_id，
+  /// 返回 (迁移空间数, 迁移物品数)；旧家庭与目标家庭的空间列表都刷新。
+  Future<(int, int)> moveHouseToHouse(String spaceId, String targetHouseId) async {
+    final space = _spaces.firstWhere((s) => s.id == spaceId);
+    final stats = await _spacesApi.moveHouse(spaceId, targetHouseId);
+    // 后加载目标家庭：_spaces 最终与当前浏览家庭一致
+    await loadSpaces(space.houseId);
+    await loadSpaces(targetHouseId);
+    return stats;
+  }
+
+  /// H2 确认弹层统计用：收集 spaceId 的全部后代空间 id（含自身），
+  /// 仅在已加载的空间列表内递归（特殊空间不参与跨家庭转移）。
+  List<String> collectSubtreeIds(String spaceId) {
+    final result = <String>[spaceId];
+    var frontier = <String>[spaceId];
+    while (frontier.isNotEmpty) {
+      final next = <String>[];
+      for (final pid in frontier) {
+        for (final child in _spaces.where((s) => s.parentId == pid)) {
+          if (!result.contains(child.id)) {
+            result.add(child.id);
+            next.add(child.id);
+          }
+        }
+      }
+      frontier = next;
+    }
+    return result;
   }
 
   List<Space> getAllSpacesExceptSpecial(String houseId) {

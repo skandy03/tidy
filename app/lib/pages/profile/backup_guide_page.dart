@@ -63,6 +63,8 @@ class BackupGuidePage extends StatelessWidget {
   }
 
   Widget _buildIntro(BuildContext context) {
+    // G1b：顶部说明扩为「三问速览」——备份什么 / 怎么备 / 怎么恢复，
+    // 下方各卡片保留完整细节（WAL、绝对路径、.secret_key 等），顶部只做概括。
     return Card(
       color: Theme.of(context).colorScheme.primaryContainer,
       child: Padding(
@@ -72,14 +74,33 @@ class BackupGuidePage extends StatelessWidget {
           children: [
             Text(
               '你的所有数据（包括照片）都存放在自托管服务器的「数据目录」里，'
-              '而不是手机上。完整备份 = 打包整个数据目录；App 里的 JSON/ZIP '
-              '导出只含数据库内容，不是完整备份。照片较多时，请按下面的图形界面步骤备份。',
+              '而不是手机上。完整备份 = 打包整个数据目录；App 里的 JSON '
+              '导出只含数据库内容，不是完整备份。',
               // 样板迁移：行高收口到 textTheme token，不再手写 height
               style: AppText.bodyMedium(context).copyWith(
                     color: Theme.of(context).colorScheme.onPrimaryContainer,
                   ),
             ),
             const SizedBox(height: 12),
+            _quickSummaryRow(
+              context,
+              icon: Icons.inventory_2_outlined,
+              label: '备份什么',
+              text: 'tidy.db + .secret_key + images/ 三样必备（medium/thumbs 可不备）',
+            ),
+            _quickSummaryRow(
+              context,
+              icon: Icons.backup_outlined,
+              label: '怎么备',
+              text: '先停容器再打包整个数据目录——图形界面步骤见下方群晖 / 飞牛两卡，SSH 用户直接用下方脚本',
+            ),
+            _quickSummaryRow(
+              context,
+              icon: Icons.restore_outlined,
+              label: '怎么恢复',
+              text: '备份包解压覆盖回数据目录 → 启动容器；迁移到新 NAS 只需拷贝整个目录',
+            ),
+            const SizedBox(height: 4),
             // 样板迁移：warning 只做图标色，容器用 surfaceContainerLow 承托；
             // 同时验证 AppColors.of(context) 在主应用里确实注册可取。
             Row(
@@ -105,6 +126,40 @@ class BackupGuidePage extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// G1b 三问速览行：图标 + 标签 + 一句话概括
+  Widget _quickSummaryRow(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required String text,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: Theme.of(context).colorScheme.onPrimaryContainer),
+          const SizedBox(width: 8),
+          Text(
+            '$label：',
+            style: AppText.bodySmall(context).copyWith(
+              color: Theme.of(context).colorScheme.onPrimaryContainer,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Expanded(
+            child: Text(
+              text,
+              style: AppText.bodySmall(context).copyWith(
+                color: Theme.of(context).colorScheme.onPrimaryContainer,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -301,8 +356,12 @@ class BackupGuidePage extends StatelessWidget {
   }
 
   Widget _buildAdvancedCli(BuildContext context) {
-    const cmd = 'docker stop tidy\n'
+    // G1c：命令按品牌拆两块，路径各自写死（与 checklist 卡口径一致），不再含糊替换
+    const synologyCmd = 'docker stop tidy\n'
         'tar czf tidy-backup-\$(date +%F).tar.gz /volume1/docker/tidy\n'
+        'docker start tidy';
+    const fnosCmd = 'docker stop tidy\n'
+        'tar czf tidy-backup-\$(date +%F).tar.gz /vol1/1000/docker/tidy\n'
         'docker start tidy';
     return Card(
       child: ExpansionTile(
@@ -312,16 +371,30 @@ class BackupGuidePage extends StatelessWidget {
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
           Text(
-            '1. 执行下面三条命令；先停容器再打包，避免 SQLite 处于写入状态。',
+            '先停容器再打包，避免 SQLite 处于写入状态。按你的 NAS 品牌执行对应三条命令：',
             style: Theme.of(context).textTheme.bodyMedium!,
           ),
           const SizedBox(height: 12),
-          _CodeBlock(command: cmd),
+          Text(
+            '群晖 DSM（数据目录 /volume1/docker/tidy）',
+            style: Theme.of(context).textTheme.titleSmall!,
+          ),
+          const SizedBox(height: 8),
+          _CodeBlock(command: synologyCmd),
           const SizedBox(height: 12),
           Text(
-            '2. 把生成的 tar.gz 复制到另一块硬盘或云端（别只留在 NAS 上）。\n'
-            '3. 建议在 NAS 的定时任务里设置每周自动执行，并保留最近 4 份。\n'
-            '命令里的 /volume1/docker/tidy 请按实际路径替换。',
+            '飞牛 OS（数据目录 /vol1/1000/docker/tidy）',
+            style: Theme.of(context).textTheme.titleSmall!,
+          ),
+          const SizedBox(height: 8),
+          _CodeBlock(command: fnosCmd),
+          const SizedBox(height: 12),
+          Text(
+            // G1d：轮转口径对齐 v1.7.19 备份脚本的 KEEP=14，并补脚本指引
+            '把生成的 tar.gz 复制到另一块硬盘或云端（别只留在 NAS 上）。'
+            '定时任务建议每周执行一次，并保留最近 14 份轮转。\n\n'
+            '项目已自带 scripts/backup.sh（停止 → 打包 → 启动 → 14 份轮转），'
+            'SSH 用户一条脚本即可替代上面的三条命令。',
             style: Theme.of(context).textTheme.bodyMedium!,
           ),
         ],

@@ -66,4 +66,15 @@ class SpacesApi {
   Future<void> delete(String id) async {
     await client.delete('/api/spaces/$id');
   }
+
+  /// H2 空间（含整棵子树）跨家庭转移：POST /api/spaces/{id}/move-house。
+  /// 返回 (迁移空间数, 迁移物品数)。
+  Future<(int, int)> moveHouse(String id, String targetHouseId) async {
+    final data = await client
+        .post('/api/spaces/$id/move-house', {'house_id': targetHouseId});
+    return (
+      (data['spaces'] as num?)?.toInt() ?? 0,
+      (data['items'] as num?)?.toInt() ?? 0,
+    );
+  }
 }

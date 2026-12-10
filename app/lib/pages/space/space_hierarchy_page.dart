@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/models.dart';
+import '../../providers/item_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../widgets/space_avatar.dart';
@@ -215,6 +216,21 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                         ],
                       ),
                     ),
+                    // H2 空间跨家庭转移入口（多家庭时显示）
+                    Builder(
+                      builder: (rowContext) {
+                        final houseCount =
+                            Provider.of<HouseProvider>(rowContext, listen: false)
+                                .houses
+                                .length;
+                        if (houseCount <= 1) return const SizedBox.shrink();
+                        return IconButton(
+                          icon: const Icon(Icons.drive_file_move_outlined, size: 20),
+                          tooltip: '移到其他家庭',
+                          onPressed: () => _showMoveHouseDialog(context, space),
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -223,6 +239,87 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
         );
       },
     );
+  }
+
+  /// H2 空间（含子树）跨家庭转移：先选目标家庭，再确认代价（子空间数/物品数），
+  /// 确认后走 move-house 端点；完成后两家庭空间列表刷新，当前位置跳到目标家庭。
+  Future<void> _showMoveHouseDialog(BuildContext context, Space space) async {
+    final spaceProvider = Provider.of<SpaceProvider>(context, listen: false);
+    final houseProvider = Provider.of<HouseProvider>(context, listen: false);
+    final itemProvider = Provider.of<ItemProvider>(context, listen: false);
+    final otherHouses = houseProvider.houses
+        .where((h) => h.id != houseProvider.currentHouse?.id)
+        .toList();
+    if (otherHouses.isEmpty) return;
+
+    final targetHouse = await showDialog<House>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text('将「${space.name}」移到哪个家庭？'),
+        children: [
+          for (final h in otherHouses)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, h),
+              child: Row(
+                children: [
+                  const Icon(Icons.home_outlined, size: 20),
+                  const SizedBox(width: 8),
+                  Text(h.name),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (targetHouse == null || !context.mounted) return;
+
+    // 代价统计：子树空间数（不含自身）+ 子树内物品数（当前家庭已加载列表）
+    final subtreeIds = spaceProvider.collectSubtreeIds(space.id);
+    final subSpaceCount = subtreeIds.length - 1;
+    final itemCount =
+        itemProvider.items.where((i) => subtreeIds.contains(i.spaceId)).length;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('确认跨家庭转移'),
+        content: Text(
+          '「${space.name}」及其 $subSpaceCount 个子空间、$itemCount 件物品'
+          '将转移到「${targetHouse.name}」，子空间与物品的位置保持不变。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('确认转移'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      final (spacesMoved, itemsMoved) =
+          await spaceProvider.moveHouseToHouse(space.id, targetHouse.id);
+      // 当前位置自动跳到目标家庭，直接看到转移结果
+      await houseProvider.switchHouse(targetHouse);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '已转移到「${targetHouse.name}」：$spacesMoved 个空间、$itemsMoved 件物品',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('转移失败：$e')),
+      );
+    }
   }
 
   void _handleDrop(BuildContext context, Space draggedSpace, Space targetSpace) async {

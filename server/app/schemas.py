@@ -167,6 +167,15 @@ class MoveIn(BaseModel):
     house_id: Optional[str] = None
 
 
+class MoveHouseIn(BaseModel):
+    house_id: str
+
+
+class MoveHouseOut(BaseModel):
+    spaces: int
+    items: int
+
+
 class ItemAttributeIn(BaseModel):
     attribute_id: str
     value: Optional[str] = None

@@ -15,17 +15,21 @@ mixin ItemDetailCover on State<ItemDetailPage> {
     final hasImage = _localPickedFile != null ||
         (_imagePath != null && _imagePath!.isNotEmpty);
     const radius = BorderRadius.all(Radius.circular(12));
+    // G2c：封面放大 96×124 → 128×192（1:1.5 书籍装帧/海报标准比例），
+    // 图源 tier 维持 medium 不升级（加载成本不变），圆角 12 与 24dp 角标位置不变。
+    const coverWidth = 128.0;
+    const coverHeight = 192.0;
     return SizedBox(
-      width: 96,
-      height: 124,
+      width: coverWidth,
+      height: coverHeight,
       child: Stack(
         children: [
           InkWell(
             onTap: hasImage ? _showImagePreview : _showImagePicker,
             borderRadius: radius,
             child: Container(
-              width: 96,
-              height: 124,
+              width: coverWidth,
+              height: coverHeight,
               decoration: BoxDecoration(
                 border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                 borderRadius: radius,
@@ -41,8 +45,8 @@ mixin ItemDetailCover on State<ItemDetailPage> {
                           child: RemoteImage(
                             imageFile: _imagePath,
                             tier: ImageTier.medium,
-                            width: 96,
-                            height: 124,
+                            width: coverWidth,
+                            height: coverHeight,
                           ),
                         )
                       : Icon(

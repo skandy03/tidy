@@ -143,6 +143,13 @@ def update_item(
     ):
         setattr(item, field, getattr(body, field))
     if body.space_id:
+        # H0 堵洞：PUT 全量编辑不允许把物品挪到别家庭的空间（跨家庭只走 /move 端点）
+        target_space = db.get(models.Space, body.space_id)
+        if not target_space or target_space.house_id != item.house_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="目标空间不属于该物品所在家庭，跨家庭请使用移动接口",
+            )
         item.space_id = body.space_id
     item.modifier_id = user.id
     db.commit()

@@ -247,8 +247,10 @@ class ProfileTab extends StatelessWidget {
             ),
           ),
           // G1 收窄：tagProvider 未在本区使用，移出监听（标签增删不再重建本卡）
-          Consumer2<CategoryProvider, SettingsProvider>(
-            builder: (context, categoryProvider, settingsProvider, _) {
+          // H4：提醒设置 tile 迁入「通用设置」卡（扫码设置之后），
+          // SettingsProvider 在本卡不再被使用 → 降级为单 Consumer
+          Consumer<CategoryProvider>(
+            builder: (context, categoryProvider, _) {
               return Column(
                 children: [
                   ListTile(
@@ -271,13 +273,6 @@ class ProfileTab extends StatelessWidget {
                     subtitle: const Text('管理物品标签'),
                     trailing: const Icon(Icons.chevron_right_outlined),
                     onTap: () => _showTagManager(context),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.notifications_outlined),
-                    title: const Text('提醒设置'),
-                    subtitle: Text('即将过期${settingsProvider.expiringThresholdDays}天'),
-                    trailing: const Icon(Icons.chevron_right_outlined),
-                    onTap: () => _showSettingsManager(context),
                   ),
                 ],
               );
@@ -325,18 +320,31 @@ class ProfileTab extends StatelessWidget {
                   );
                 },
               ),
+              // H4：扫码设置与提醒设置共用一个 Consumer<SettingsProvider>，
+              // 提醒设置入口从「物品管理」卡迁入，落位在扫码设置之后、备份与恢复之前
               Consumer<SettingsProvider>(
                 builder: (context, settingsProvider, _) {
-                  return _buildSettingTile(
-                    context,
-                    icon: Icons.qr_code_outlined,
-                    title: '扫码设置',
-                    subtitle: '商品 API 配置 · 图书数据源',
-                    configured: settingsProvider.isBarcodeConfigured,
-                    statusText: settingsProvider.isBarcodeConfigured
-                        ? settingsProvider.barcodeApiProvider
-                        : null,
-                    onTap: () => _showBarcodeSettings(context),
+                  return Column(
+                    children: [
+                      _buildSettingTile(
+                        context,
+                        icon: Icons.qr_code_outlined,
+                        title: '扫码设置',
+                        subtitle: '商品 API 配置 · 图书数据源',
+                        configured: settingsProvider.isBarcodeConfigured,
+                        statusText: settingsProvider.isBarcodeConfigured
+                            ? settingsProvider.barcodeApiProvider
+                            : null,
+                        onTap: () => _showBarcodeSettings(context),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.notifications_outlined),
+                        title: const Text('提醒设置'),
+                        subtitle: Text('即将过期${settingsProvider.expiringThresholdDays}天'),
+                        trailing: const Icon(Icons.chevron_right_outlined),
+                        onTap: () => _showSettingsManager(context),
+                      ),
+                    ],
                   );
                 },
               ),

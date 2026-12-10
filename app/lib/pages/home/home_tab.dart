@@ -245,6 +245,11 @@ class _HomeTabState extends State<HomeTab> {
                           tooltip: '移动',
                         ),
                         IconButton(
+                          icon: const Icon(Icons.home_work_outlined),
+                          onPressed: _selectedItemIds.isEmpty ? null : () => _batchMoveToHouse(context, itemProvider, spaceProvider, houseProvider),
+                          tooltip: '移到其他家庭',
+                        ),
+                        IconButton(
                           icon: const Icon(Icons.delete_outlined),
                           onPressed: _selectedItemIds.isEmpty ? null : () => _showBatchDeleteDialog(context, itemProvider, spaceProvider),
                           tooltip: '删除',
@@ -1738,6 +1743,140 @@ class _HomeTabState extends State<HomeTab> {
     final failCount = movedFail + deletedFail;
     if (failCount > 0) msg.write('，$failCount 个失败');
     if (cancelled) msg.write('（已取消剩余部分）');
+    messenger.showSnackBar(SnackBar(content: Text(msg.toString())));
+  }
+
+  /// H3 批量物品跨家庭：多选 → 过滤回收站物品 → 选目标家庭 → 选目标空间 →
+  /// 确认（N 件 → 家庭·路径）→ 带进度逐条走 /move（服务端 house_id 跟目标空间走）。
+  Future<void> _batchMoveToHouse(
+    BuildContext context,
+    ItemProvider itemProvider,
+    SpaceProvider spaceProvider,
+    HouseProvider houseProvider,
+  ) async {
+    final pageContext = context;
+    final selectedItems = itemProvider.allItems
+        .where((item) => _selectedItemIds.contains(item.id))
+        .toList();
+    if (selectedItems.isEmpty) return;
+
+    // 边界：回收站物品不支持跨家庭转移，过滤并提示
+    final houseId = selectedItems.first.houseId;
+    final recycleSpace = spaceProvider.getRecycleBinSpace(houseId);
+    final movable = recycleSpace == null
+        ? selectedItems
+        : selectedItems.where((i) => i.spaceId != recycleSpace.id).toList();
+    final skipped = selectedItems.length - movable.length;
+    if (movable.isEmpty) {
+      ScaffoldMessenger.of(pageContext).showSnackBar(
+        const SnackBar(content: Text('选中的物品都在回收站，不支持跨家庭转移')),
+      );
+      return;
+    }
+    final otherHouses = houseProvider.houses
+        .where((h) => h.id != houseId)
+        .toList();
+    if (otherHouses.isEmpty) {
+      ScaffoldMessenger.of(pageContext).showSnackBar(
+        const SnackBar(content: Text('当前只有一个家庭，无需转移')),
+      );
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(pageContext);
+
+    // 第一步：选目标家庭
+    final targetHouse = await showDialog<House>(
+      context: pageContext,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text('将 ${movable.length} 件物品移到哪个家庭？'),
+        children: [
+          for (final h in otherHouses)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, h),
+              child: Row(
+                children: [
+                  const Icon(Icons.home_outlined, size: 20),
+                  const SizedBox(width: 8),
+                  Text(h.name),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || targetHouse == null) return;
+
+    // 第二步：选目标空间（先加载目标家庭空间列表，取消时恢复当前家庭列表）
+    await spaceProvider.loadSpaces(targetHouse.id);
+    if (!mounted) return;
+    final targetSpaces = spaceProvider
+        .getAllSpacesExceptSpecial(targetHouse.id);
+    String? targetSpaceId;
+    try {
+      targetSpaceId = await showDialog<String>(
+        context: pageContext,
+        builder: (dialogContext) => SimpleDialog(
+          title: Text('选择「${targetHouse.name}」中的位置'),
+          children: [
+            for (final s in targetSpaces)
+              SimpleDialogOption(
+                onPressed: () =>
+                    Navigator.pop(dialogContext, s.id),
+                child: Text(
+                  spaceProvider.getSpacePath(s, includeSelf: true),
+                ),
+              ),
+          ],
+        ),
+      );
+    } finally {
+      if (targetSpaceId == null && mounted) {
+        await spaceProvider.loadSpaces(houseId);
+      }
+    }
+    if (!mounted || targetSpaceId == null) return;
+
+    // 第三步：确认（N 件物品 → 家庭·路径）
+    final targetSpace = spaceProvider.spaces
+        .firstWhere((s) => s.id == targetSpaceId, orElse: () => targetSpaces.first);
+    final confirmMessage = StringBuffer(
+      '${movable.length} 件物品将转移到「${targetHouse.name}」· '
+      '${spaceProvider.getSpacePath(targetSpace, includeSelf: true)}',
+    );
+    if (skipped > 0) {
+      confirmMessage.write('\n\n另有 $skipped 件在回收站，将保持不动。');
+    }
+    final ok = await showActionConfirmDialog(
+      context: pageContext,
+      title: '移到其他家庭',
+      message: confirmMessage.toString(),
+      confirmLabel: '确认转移',
+    );
+    if (!mounted || ok != true) {
+      // 用户取消：把空间列表恢复回当前家庭（之前为选位置临时加载过目标家庭）
+      await spaceProvider.loadSpaces(houseId);
+      return;
+    }
+
+    // 第四步：带进度执行（复用 moveItems：逐条 /move，含进度与可中断）
+    final progress = showBatchProgress(pageContext, label: '转移中', total: movable.length);
+    final (okCount, failed) = await itemProvider.moveItems(
+      movable,
+      targetSpaceId,
+      onProgress: (done, _) => progress.update(done),
+      shouldContinue: progress.shouldContinue,
+    );
+    progress.dismiss();
+    // 两家庭的物品列表都刷新，当前位置跳到目标家庭
+    await itemProvider.loadItems(targetHouse.id);
+    await spaceProvider.loadSpaces(targetHouse.id);
+    await houseProvider.switchHouse(targetHouse);
+    _clearSelection();
+    _toggleSelectionMode();
+    final msg = StringBuffer('已转移到「${targetHouse.name}」$okCount 件');
+    if (failed > 0) msg.write('，$failed 件失败');
+    if (progress.isCancelled) msg.write('（已取消剩余部分）');
     messenger.showSnackBar(SnackBar(content: Text(msg.toString())));
   }
 

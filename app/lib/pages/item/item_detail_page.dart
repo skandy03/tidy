@@ -107,6 +107,23 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     }
   };
 
+  @override
+  bool get allowCrossHousePick => true;
+
+  @override
+  Future<void> Function(models.Space space, models.House targetHouse)?
+      get onCrossHouseSpacePicked => (space, targetHouse) async {
+    // H1 跨家庭转移：确认条已防误触，这里直接走 move 端点（服务端 house_id 跟目标空间走）
+    final itemProvider = context.read<ItemProvider>();
+    await itemProvider.moveItem(widget.item, space.id, targetHouseId: targetHouse.id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('已转移到「${targetHouse.name}」· ${space.name}')),
+    );
+    // 物品已不属于当前家庭，退出详情页回列表
+    Navigator.of(context).pop();
+  };
+
   // 薄包装器：宿主 build 内调用点保持不变
   Widget _buildTagSection() => buildTagSection();
   Widget _buildNoteField() => buildNoteField();
@@ -417,15 +434,130 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
             : categoryName;
         // 真机反馈：位置/分类两枚 chip 各占一行（原 Wrap 挤在一行，
         // 长位置路径与分类并排显得局促），左缘与标题自然对齐。
+        // G2a 摘要上移：标签 / 备注 / 扩展属性三条「有内容才显示」，
+        // 全部来自宿主 state 缓存（initState 已加载），零额外请求。
+        final summaryNote = _noteController.text.trim();
+        final attributeProvider =
+            context.read<AttributeProvider>();
+        final summaryAttrs = <(String, String)>[];
+        for (final entry in _customAttributes.entries) {
+          // 过滤规则：内部键（下划线开头，如 _low_stock_threshold）与空值不上移
+          if (entry.key.startsWith('_')) continue;
+          final value = entry.value.trim();
+          if (value.isEmpty) continue;
+          final name = attributeProvider.attributes
+                  .firstWhereOrNull((a) => a.id == entry.key)
+                  ?.name ??
+              entry.key;
+          summaryAttrs.add((name, value));
+        }
+        summaryAttrs.sort((a, b) => a.$1.compareTo(b.$1));
+        const maxAttrLines = 4;
+        final attrOverflow =
+            summaryAttrs.length > maxAttrLines
+                ? summaryAttrs.length - maxAttrLines
+                : 0;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _summaryChip(Icons.place_outlined, spacePath),
             const SizedBox(height: 6),
             _summaryChip(Icons.label_outline, chipCategoryText ?? '未选分类'),
+            // G2a-1 标签 pills：非空才渲染
+            if (_selectedTags.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children:
+                    _selectedTags.map((t) => _summaryTagPill(t)).toList(),
+              ),
+            ],
+            // G2a-2 备注：非空才渲染，2 行截断
+            if (summaryNote.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.note_outlined,
+                      size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      summaryNote,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.bodySmall(context).copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            // G2a-3 扩展属性：只上有值项，上限 4 行，超出「…等 N 项」
+            if (summaryAttrs.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              for (final (name, value) in summaryAttrs.take(maxAttrLines))
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: RichText(
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    text: TextSpan(
+                      style: AppText.bodySmall(context).copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      children: [
+                        TextSpan(
+                          text: '$name: ',
+                          style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontWeight: FontWeight.w600),
+                        ),
+                        TextSpan(text: value),
+                      ],
+                    ),
+                  ),
+                ),
+              if (attrOverflow > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    '…等 $attrOverflow 项',
+                    style: AppText.bodySmall(context).copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+                ),
+            ],
           ],
         );
       },
+    );
+  }
+
+  /// G2a-1 标签胶囊：比 _summaryChip 更小一号的弱化胶囊（带 tag 图标）。
+  Widget _summaryTagPill(String label) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.sell_outlined, size: 12, color: cs.onSurfaceVariant),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.bodySmall(context).copyWith(color: cs.onSurfaceVariant),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

@@ -111,6 +111,67 @@ def update_space(
     return space
 
 
+@router.post("/{space_id}/move-house", response_model=schemas.MoveHouseOut)
+def move_space_house(
+    space_id: str,
+    body: schemas.MoveHouseIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """空间（含整棵子树）跨家庭转移：子树空间与物品的 house_id 一并改写。
+
+    - 特殊空间（pending/trash/recycle）本身、其子树及祖先链上的空间均不可转移
+    - 子树内物品 space_id 不变（空间 id 跟着走），只改 house_id
+    - default_category_id 不清洗：v17 起分类全局唯一不按家庭隔离，迁移后依然有效
+    """
+    space = _get_space_or_404(db, space_id)
+    if space.type in models.Space.SPECIAL_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="特殊空间不支持跨家庭转移"
+        )
+    if body.house_id == space.house_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="目标家庭与当前家庭相同"
+        )
+    if not db.get(models.House, body.house_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="目标家庭不存在")
+    subtree = _descendant_ids(db, space_id)
+    special = (
+        db.query(models.Space)
+        .filter(
+            models.Space.id.in_(subtree),
+            models.Space.type.in_(models.Space.SPECIAL_TYPES),
+        )
+        .first()
+    )
+    if special:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="子树内含特殊空间（待整理/垃圾桶/回收站），不支持跨家庭转移",
+        )
+    cur = space.parent_id
+    while cur:
+        parent = db.get(models.Space, cur)
+        if parent and parent.type in models.Space.SPECIAL_TYPES:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="该空间挂载在特殊空间下，不支持跨家庭转移",
+            )
+        cur = parent.parent_id if parent else None
+    items_count = (
+        db.query(models.Item)
+        .filter(models.Item.space_id.in_(subtree))
+        .update({models.Item.house_id: body.house_id}, synchronize_session=False)
+    )
+    spaces_count = (
+        db.query(models.Space)
+        .filter(models.Space.id.in_(subtree))
+        .update({models.Space.house_id: body.house_id}, synchronize_session=False)
+    )
+    db.commit()
+    return schemas.MoveHouseOut(spaces=spaces_count, items=items_count)
+
+
 def _descendant_ids(db: Session, root_id: str) -> set[str]:
     """收集 root 的全部后代空间 id（含 root）。"""
     all_spaces = db.query(models.Space).all()
