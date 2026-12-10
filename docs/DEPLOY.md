@@ -106,6 +106,13 @@ tar czf tidy-backup-$(date +%F).tar.gz /volume1/docker/tidy
 docker start tidy
 ```
 
+**一键备份脚本（推荐）**：上述流程已工具化为 `scripts/backup.sh`——停容器 → 打包 → 起容器 → 自动轮转只留最近 14 份，可直接挂 cron：
+
+```bash
+sh scripts/backup.sh /volume1/docker/tidy 14        # 手动跑一次
+# cron：30 3 * * * sh /volume1/docker/tidy-scripts/backup.sh /volume1/docker/tidy 14
+```
+
 运行中直接拷 SQLite 文件有损坏风险。若必须不停机热备，用 SQLite 在线备份 API（写入挂载卷，宿主可直接取回）：
 
 ```bash
@@ -142,7 +149,54 @@ tidy 仓库已设为 Public；GHCR 包可见性**独立于仓库**单独设置�
    docker pull ghcr.io/skandy03/tidy:latest
    ```
 
-国内网络拉不动 ghcr 的备选：找一台能拉的机器 `docker pull` 后 `docker save -o tidy.tar ghcr.io/skandy03/tidy:latest`，拷到 NAS `docker load -i tidy.tar`。
+国内网络拉不动 ghcr 的备选见下方「镜像拉不动时」节。
+
+## 镜像拉不动时（离线兜底）
+
+国内网络直连 ghcr.io 经常超时/403，按顺序试：
+
+1. **代理拉取**：能科学上网的机器 `docker pull ghcr.io/skandy03/tidy:latest`；
+2. **离线导入**：该机器导出镜像拷到 NAS 加载：
+
+   ```bash
+   # 能拉的机器上
+   docker pull ghcr.io/skandy03/tidy:latest
+   docker save -o tidy.tar ghcr.io/skandy03/tidy:latest
+   # 拷 tidy.tar 到 NAS 后
+   docker load -i /tmp/tidy.tar
+   docker compose up -d   # 或原 docker run 命令重建
+   ```
+
+3. **版本回退**：GHCR 保留历史 tag（如 `ghcr.io/skandy03/tidy:v1.7.18`），latest 出问题时可 pin 到上一个可用版本。
+
+## 常用运维速查（scripts/deploy.sh）
+
+```bash
+sh scripts/deploy.sh status    # 容器状态 + 健康自检结果 + 数据目录占用
+sh scripts/deploy.sh logs      # 跟踪日志
+sh scripts/deploy.sh restart   # 重启
+sh scripts/deploy.sh upgrade   # 拉新镜像 + compose 重建（数据在卷里不丢）
+```
+
+## AI 部署助手提示词
+
+把下面整段复制给任意 AI（Claude/ChatGPT 等），它即可引导你完成部署或排障：
+
+```
+你是家庭自托管应用「Tidy（简物）」的部署助手。该应用是 Flutter App + FastAPI 服务端 +
+SQLite（/app/data 数据目录，含 tidy.db 与三档图片目录），镜像 ghcr.io/skandy03/tidy:latest，
+容器端口 8000，宿主建议映射 8630。完整文档见仓库 docs/DEPLOY.md。
+请按以下规则协助：
+1. 部署优先用 docker compose（仓库根有 docker-compose.yml，含 healthcheck），
+   数据目录必须用绝对路径挂载到 /app/data（群晖 /volume1/... 威联通 /share/... 飞牛 /vol1/...）；
+2. 首个用户通过 App 内「注册首个用户」流程创建，SECRET_KEY 无需手动设置（首启自动生成到
+   /app/data/.secret_key，丢了这个文件全员需重新登录）；
+3. 排障顺序：docker logs → 检查 /api/health（python urllib 自检，镜像无 curl）→
+   检查数据目录权限与磁盘空间；
+4. 备份用 scripts/backup.sh（停容器打包轮转 14 份），不停机热备用 SQLite backup API；
+5. 镜像拉不动按 DEPLOY.md「镜像拉不动时」节处理（save/load 离线导入）。
+用户的环境信息我会补充：NAS 型号、数据目录路径、当前报错。
+```
 
 ## 常见问题排查
 
