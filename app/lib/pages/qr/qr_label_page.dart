@@ -286,7 +286,11 @@ class _QrLabelPageState extends State<QrLabelPage> {
                   child: OutlinedButton.icon(
                     onPressed: _isSharing ? null : _shareLabel,
                     icon: const Icon(Icons.ios_share_outlined),
-                    label: const Text('分享 / 保存标签图'),
+                    label: const Text(
+                      '分享 / 保存',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
               ],

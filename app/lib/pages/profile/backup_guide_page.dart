@@ -397,6 +397,37 @@ class BackupGuidePage extends StatelessWidget {
             'SSH 用户一条脚本即可替代上面的三条命令。',
             style: Theme.of(context).textTheme.bodyMedium!,
           ),
+          const SizedBox(height: 12),
+          Text(
+            'backup.sh 脚本用法',
+            style: Theme.of(context).textTheme.titleSmall!,
+          ),
+          const SizedBox(height: 8),
+          _CodeBlock(
+            command:
+                'scp scripts/backup.sh user@nas:/volume1/docker/tidy/\n'
+                '# 飞牛 OS 路径改为 /vol1/1000/docker/tidy/',
+          ),
+          const SizedBox(height: 8),
+          _CodeBlock(
+            command:
+                'chmod +x /volume1/docker/tidy/backup.sh\n'
+                '/volume1/docker/tidy/backup.sh   # 首次手动跑一次验证',
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '定时执行：群晖在「控制面板 → 任务计划 → 新增 → 计划的任务 → '
+            '用户定义的脚本」填命令并设每周一次；飞牛 OS 用 SSH 执行 '
+            'crontab -e 添加一行：',
+            style: Theme.of(context).textTheme.bodyMedium!,
+          ),
+          const SizedBox(height: 8),
+          _CodeBlock(command: '0 3 * * 1 /volume1/docker/tidy/backup.sh'),
+          const SizedBox(height: 12),
+          Text(
+            '脚本自动保留最近 14 份 tar.gz 轮转；异地备份仍需自行复制。',
+            style: Theme.of(context).textTheme.bodyMedium!,
+          ),
         ],
       ),
     );

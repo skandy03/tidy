@@ -842,7 +842,7 @@ class _HomeTabState extends State<HomeTab> {
                   )
                 : null,
             border: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+            contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
           ),
           onChanged: _applySearchDebounced,
         ),
@@ -937,7 +937,7 @@ class _HomeTabState extends State<HomeTab> {
       height: 40,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         children: [
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -986,7 +986,7 @@ class _HomeTabState extends State<HomeTab> {
       height: 40,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         children: [
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -1361,7 +1361,7 @@ class _HomeTabState extends State<HomeTab> {
               await _decrementQuantityWithoutPop(item, itemProvider);
             }
           },
-          backgroundColor: colorScheme.surfaceContainerLow,
+          backgroundColor: colorScheme.surfaceContainerHighest,
           foregroundColor: colorScheme.onSurfaceVariant,
           // 动态语义：数量 ≤1 时这个动作实际是「移至回收站」（见 onPressed 分支），
           // 语义标签必须与真实动作一致，不能照抄视觉文案「-1」。
@@ -1439,7 +1439,7 @@ class _HomeTabState extends State<HomeTab> {
               }
             }
           },
-          backgroundColor: colorScheme.surfaceContainerLow,
+          backgroundColor: colorScheme.surfaceContainerHighest,
           foregroundColor: colorScheme.tertiary,
           semanticsLabel: '复制物品',
           icon: Icons.copy_outlined,
@@ -1463,7 +1463,7 @@ class _HomeTabState extends State<HomeTab> {
               }
             }
           },
-          backgroundColor: colorScheme.surfaceContainerLow,
+          backgroundColor: colorScheme.surfaceContainerHighest,
           foregroundColor: colorScheme.tertiary,
           semanticsLabel: '拆分物品',
           icon: Icons.cut_outlined,

@@ -602,6 +602,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     return TextFormField(
       controller: _nameController,
       // 真机反馈：长标题单行截断看不到全名，放开到 3 行自动换行展示完整。
+      // F10：只设 maxLines 会固定 3 行高（单行名下方 ~44px 空白）——
+      // minLines:1 让单行紧凑、长名照旧最多 3 行。
+      minLines: 1,
       maxLines: 3,
       decoration: const InputDecoration(
         hintText: '物品名称',

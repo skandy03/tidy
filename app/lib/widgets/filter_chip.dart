@@ -32,8 +32,9 @@ class AppFilterChip extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          alignment: Alignment.center,
-          constraints: const BoxConstraints(minHeight: 32),
+          // 不用 alignment（有界约束下 Container 会撑满可用宽——打印中心 Wrap 曾竖排成一列，F7）；
+          // Row(mainAxisSize.min) 收缩到内容宽，高度由 constraints 锁死并垂直居中。
+          constraints: const BoxConstraints(minHeight: 32, maxHeight: 32),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: selected
@@ -45,14 +46,19 @@ class AppFilterChip extends StatelessWidget {
               width: 1,
             ),
           ),
-          child: Text(
-            label,
-            style: AppText.bodySmall(context).copyWith(
-                  color: selected
-                      ? colorScheme.onPrimaryContainer
-                      : colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w500,
-                ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: AppText.bodySmall(context).copyWith(
+                      color: selected
+                          ? colorScheme.onPrimaryContainer
+                          : colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w500,
+                    ),
+              ),
+            ],
           ),
         ),
       ),

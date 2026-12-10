@@ -341,8 +341,13 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // F7：组标题——chip 竖排修复后补层次感（与「纸张」行同款灰字）
+            Text('范围', style: AppText.bodySmall(context)),
+            const SizedBox(height: 8),
             _buildRangeRow(),
             if (_range != _RangeMode.multi) ...[
+              const SizedBox(height: 16),
+              Text('标签类型', style: AppText.bodySmall(context)),
               const SizedBox(height: 8),
               _buildTagTypeRow(),
             ],

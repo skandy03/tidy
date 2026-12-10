@@ -1142,47 +1142,49 @@ class _SpaceTabState extends State<SpaceTab> {
         ? '$directCount ($totalCount) 个物品'
         : '$directCount 个物品';
 
-    return Slidable(
-      key: ValueKey(space.id),
-      groupTag: 'tidy_space_cards',
-      endActionPane: ActionPane(
-        motion: const ScrollMotion(),
-        extentRatio: 0.32,
-        children: [
-          SlidableActionButton(
-            onPressed: (context) => _editSpace(context, spaceProvider, space),
-            backgroundColor: Theme.of(context).colorScheme.primary,
+    // F2：① key 只留外层 ReorderableDelayedDragStartListener——内层 Slidable
+    // 再挂同一个 ValueKey 会在列表 diff 时 element 复用错乱（滑动时文字消失）；
+    // ② Card margin 移出 Slidable（外层 Padding 承担）——margin 在 child 内时
+    // ActionPane 高度=Slidable 高度 > Card 高度，按钮上下溢出；
+    // ③ 按钮圆角成对：首按钮左圆、末按钮右圆。
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Slidable(
+        groupTag: 'tidy_space_cards',
+        endActionPane: ActionPane(
+          motion: const ScrollMotion(),
+          extentRatio: 0.32,
+          children: [
+            SlidableActionButton(
+              onPressed: (context) => _editSpace(context, spaceProvider, space),
+              backgroundColor: Theme.of(context).colorScheme.primary,
 
-            foregroundColor: Theme.of(context).colorScheme.onPrimary,
-            icon: Icons.edit_outlined,
-            label: '编辑',
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(12),
-              bottomLeft: Radius.circular(12),
-              topRight: Radius.circular(12),
-              bottomRight: Radius.circular(12),
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
+              icon: Icons.edit_outlined,
+              label: '编辑',
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(12),
+                bottomLeft: Radius.circular(12),
+              ),
+              flex: 1,
             ),
-            flex: 1,
-          ),
-          SlidableActionButton(
-            onPressed: (context) => _deleteSpace(context, spaceProvider, space),
-            backgroundColor: Theme.of(context).colorScheme.error,
+            SlidableActionButton(
+              onPressed: (context) => _deleteSpace(context, spaceProvider, space),
+              backgroundColor: Theme.of(context).colorScheme.error,
 
-            foregroundColor: Theme.of(context).colorScheme.onError,
-            icon: Icons.delete_outlined,
-            label: '删除',
-            borderRadius: const BorderRadius.only(
-              topRight: Radius.circular(12),
-              bottomRight: Radius.circular(12),
-              topLeft: Radius.circular(12),
-              bottomLeft: Radius.circular(12),
+              foregroundColor: Theme.of(context).colorScheme.onError,
+              icon: Icons.delete_outlined,
+              label: '删除',
+              borderRadius: const BorderRadius.only(
+                topRight: Radius.circular(12),
+                bottomRight: Radius.circular(12),
+              ),
+              flex: 1,
             ),
-            flex: 1,
-          ),
-        ],
-      ),
-      child: Card(
-        margin: const EdgeInsets.only(bottom: 12),
+          ],
+        ),
+        child: Card(
+          margin: EdgeInsets.zero,
         elevation: 0,
         child: InkWell(
           onTap: () => _navigateToSpace(context, space),
@@ -1222,8 +1224,9 @@ class _SpaceTabState extends State<SpaceTab> {
             ),
           ),
         ),
-      ),
-    );
+          ),
+        ),
+      );
   }
 
   Widget _buildSpecialSpaceCard(BuildContext context, dynamic space,

@@ -194,13 +194,15 @@ Widget itemListCard({
     );
   }
 
-  return Card(
-    margin: const EdgeInsets.only(bottom: 12),
-    child: Slidable(
-      groupTag: 'tidy_item_cards',
-      startActionPane: startActionPane,
-      endActionPane: endActionPane,
-      child: SlideSquish(
+  return Slidable(
+    groupTag: 'tidy_item_cards',
+    startActionPane: startActionPane,
+    endActionPane: endActionPane,
+    // F1：Card 白底放进 SlideSquish 内一起压缩——白底留在 Slidable 直接子层时
+    // 按钮区会被全宽白底遮住（贴着看像按钮浮在内容上、宽度变宽）。
+    child: SlideSquish(
+      child: Card(
+        margin: const EdgeInsets.only(bottom: 12),
         child: ListTile(
           leading: itemCardImage(context, item),
           title: Text(
@@ -280,13 +282,14 @@ Widget _priceListCard({
             .add('¥${item.price?.toStringAsFixed(2) ?? "0.00"} × ${item.quantity}件');
       }
 
-      return Card(
-        margin: const EdgeInsets.only(bottom: 12),
-        child: Slidable(
-          groupTag: 'tidy_item_cards',
-          startActionPane: startActionPane,
-          endActionPane: endActionPane,
-          child: SlideSquish(
+      return Slidable(
+        groupTag: 'tidy_item_cards',
+        startActionPane: startActionPane,
+        endActionPane: endActionPane,
+        // F1：Card 白底放进 SlideSquish 内一起压缩（理由同上）。
+        child: SlideSquish(
+          child: Card(
+            margin: const EdgeInsets.only(bottom: 12),
             child: InkWell(
             onTap: () async {
               await Navigator.push(
@@ -343,7 +346,7 @@ Widget _priceListCard({
                 ],
               ),
             ),
-          ),
+            ),
           ),
         ),
       );
@@ -475,15 +478,21 @@ Widget _gridItemCardBody({
                 SizedBox(
                   height: 100,
                   child: Center(
-                    child: ItemThumbnail(
-                      imagePath: item.imagePath,
-                      category: item.category,
-                      size: 96,
-                      tier: ImageTier.medium,
-                      radius: 12,
-                      onTap: (isSelectionMode || !hasImage)
-                          ? null
-                          : () => showPhotoPreview(context, item.imagePath!),
+                    // F6（D-4 A）：图片宽随卡宽 80% 自适应（下限 72 上限 120）——
+                    // 固定 96 在宽卡两侧各空 ~32dp，观感松散。
+                    child: LayoutBuilder(
+                      builder: (context, thumbConstraints) => ItemThumbnail(
+                        imagePath: item.imagePath,
+                        category: item.category,
+                        size: (thumbConstraints.maxWidth * 0.8)
+                            .clamp(72.0, 120.0)
+                            .toDouble(),
+                        tier: ImageTier.medium,
+                        radius: 12,
+                        onTap: (isSelectionMode || !hasImage)
+                            ? null
+                            : () => showPhotoPreview(context, item.imagePath!),
+                      ),
                     ),
                   ),
                 ),
