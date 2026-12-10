@@ -1,21 +1,35 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// 二维码标签页：物品码 / 空间码共用。
+import '../../api/api_client.dart';
+import '../../api/codes_api.dart';
+import '../../models/models.dart';
+import '../../providers/house_provider.dart';
+import '../../providers/space_provider.dart';
+import '../../widgets/qr_label_card.dart';
+
+/// 二维码标签页：物品码 / 空间码共用（v1.7.22 D-7 Y 重构）。
 ///
-/// 标签卡固定白底（保证扫码对比度），可渲染为 PNG 后分享/保存。
+/// 入参改为对象引用（QrLabelPage.item / QrLabelPage.space），打开时自动绑短码
+/// （无码则 POST bind-code 一次写操作），payload 统一 tidy://bind/{4位码}；
+/// 绑码失败降级 UUID 深链（底部显示 payload 全串）。可渲染 PNG 分享/保存或直接打印。
 class QrLabelPage extends StatefulWidget {
   final String title; // AppBar 标题，如「物品标签」
-  final String payload; // tidy://item/{id} 或 tidy://space/{id}
+  final String payload; // tidy://bind/{code} 或降级 tidy://item|space/{id}
   final String name; // 物品名 / 空间名
-  final String? subtitle; // 位置 / 家庭等说明行
-  final String footer; // 扫码后的行为说明，如「扫码直达物品详情」
+  final String? subtitle; // 家庭名 · 位置 等说明行
+  final String footer; // 扫码后的行为说明，如「扫码直达物品详情 · 2026-12-10」
+  final String? shortCode; // 短码（绑码成功后填充）
 
   const QrLabelPage({
     super.key,
@@ -24,7 +38,78 @@ class QrLabelPage extends StatefulWidget {
     required this.name,
     required this.footer,
     this.subtitle,
+    this.shortCode,
   });
+
+  /// 物品标签：副标题 = `家庭名 · 位置：完整路径`；无空间降级 `家庭名 · 品牌 · 分类`。
+  factory QrLabelPage.item(BuildContext context, Item item) {
+    final houseName = houseNameOf(context, item.houseId);
+    final subtitle = itemSubtitleOf(context, item, houseName);
+    return QrLabelPage(
+      title: '物品标签',
+      payload: 'tidy://item/${item.id}',
+      name: item.name,
+      subtitle: subtitle,
+      footer: '扫码直达物品详情 · ${todayStamp()}',
+    );
+  }
+
+  /// 空间标签：副标题 = `家庭名 · 父链：客厅 / 电视柜`（根空间只显家庭名）。
+  factory QrLabelPage.space(BuildContext context, Space space) {
+    final houseName = houseNameOf(context, space.houseId);
+    final parentPath = context
+        .read<SpaceProvider>()
+        .getSpacePath(space, includeSelf: false);
+    final bits = <String>[
+      if (houseName != null && houseName.isNotEmpty) houseName,
+      if (parentPath.isNotEmpty) '父链：$parentPath',
+    ];
+    return QrLabelPage(
+      title: '空间标签',
+      payload: 'tidy://space/${space.id}',
+      name: space.name,
+      subtitle: bits.isEmpty ? null : bits.join(' · '),
+      footer: '扫码直达该空间 · ${todayStamp()}',
+    );
+  }
+
+  static String todayStamp() {
+    final now = DateTime.now();
+    final m = now.month.toString().padLeft(2, '0');
+    final d = now.day.toString().padLeft(2, '0');
+    return '${now.year}-$m-$d';
+  }
+
+  static String? houseNameOf(BuildContext context, String houseId) {
+    final houses = context.read<HouseProvider>().houses;
+    for (final house in houses) {
+      if (house.id == houseId) return house.name;
+    }
+    return null;
+  }
+
+  static String? itemSubtitleOf(BuildContext context, Item item, String? houseName) {
+    final space = context
+        .read<SpaceProvider>()
+        .spaces
+        .firstWhereOrNull((s) => s.id == item.spaceId);
+    final String? location;
+    if (space != null) {
+      final path = context
+          .read<SpaceProvider>()
+          .getSpacePath(space, includeSelf: true);
+      location = '位置：$path';
+    } else {
+      // 无空间降级：品牌/分类（保留现行为），家庭名前置
+      final bits = <String>[
+        if (item.brand != null && item.brand!.isNotEmpty) item.brand!,
+        if (item.category != null && item.category!.isNotEmpty) item.category!,
+      ];
+      location = bits.isEmpty ? null : bits.join(' · ');
+    }
+    if (location == null) return houseName; // 家庭查不到时退回现行为
+    return houseName == null ? location : '$houseName · $location';
+  }
 
   @override
   State<QrLabelPage> createState() => _QrLabelPageState();
@@ -33,25 +118,61 @@ class QrLabelPage extends StatefulWidget {
 class _QrLabelPageState extends State<QrLabelPage> {
   final GlobalKey _labelKey = GlobalKey();
   bool _isSharing = false;
+  bool _isPrinting = false;
+  bool _binding = false;
+  late String _payload;
+  String? _shortCode;
+
+  @override
+  void initState() {
+    super.initState();
+    _payload = widget.payload;
+    _shortCode = widget.shortCode;
+    _bindCodeIfNeeded();
+  }
+
+  /// D-7 Y：打开时对象无码则自动绑码（服务端随机发码）；失败降级 UUID 深链。
+  Future<void> _bindCodeIfNeeded() async {
+    if (_shortCode != null && _shortCode!.isNotEmpty) return;
+    if (_binding) return;
+    final payload = widget.payload;
+    final isItem = payload.startsWith('tidy://item/');
+    final isSpace = payload.startsWith('tidy://space/');
+    if (!isItem && !isSpace) return; // 已是 bind 码或未知格式：不绑
+    setState(() => _binding = true);
+    try {
+      final codesApi = CodesApi(ApiClient.instance);
+      final objectId = payload.split('/').last;
+      final code = isItem
+          ? await codesApi.bindItemCode(objectId)
+          : await codesApi.bindSpaceCode(objectId);
+      if (!mounted) return;
+      setState(() {
+        _payload = 'tidy://bind/$code';
+        _shortCode = code;
+      });
+    } catch (_) {
+      // 降级：维持 UUID 深链，shortCode 置空（底部显示 payload 全串）
+    } finally {
+      if (mounted) setState(() => _binding = false);
+    }
+  }
 
   Future<void> _shareLabel() async {
     if (_isSharing) return;
     setState(() => _isSharing = true);
     try {
-      final boundary = _labelKey.currentContext?.findRenderObject();
-      if (boundary is! RenderRepaintBoundary) return;
-      final image = await boundary.toImage(pixelRatio: 3);
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (data == null) return;
+      final bytes = await _renderPng();
+      if (bytes == null) return;
       final dir = await getTemporaryDirectory();
       final safeName = widget.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
       final file = File(
           '${dir.path}/tidy_label_${safeName}_${DateTime.now().millisecondsSinceEpoch}.png');
-      await file.writeAsBytes(data.buffer.asUint8List());
-      await Share.shareXFiles(
-        [XFile(file.path)],
+      await file.writeAsBytes(bytes);
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile(file.path)],
         text: '${widget.name} — ${widget.footer}',
-      );
+      ));
       if (mounted) {
         ScaffoldMessenger.of(context)
           ..removeCurrentSnackBar()
@@ -68,12 +189,60 @@ class _QrLabelPageState extends State<QrLabelPage> {
     }
   }
 
+  /// 渲染标签为 PNG（分享 pixelRatio 3；打印 4 更清晰）。
+  Future<Uint8List?> _renderPng({double pixelRatio = 3}) async {
+    final boundary = _labelKey.currentContext?.findRenderObject();
+    if (boundary is! RenderRepaintBoundary) return null;
+    final image = await boundary.toImage(pixelRatio: pixelRatio);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (data == null) return null;
+    return data.buffer.asUint8List();
+  }
+
+  /// 打印：单页 60×50mm 标签纸，位图嵌入保视觉一致。
+  Future<void> _printLabel() async {
+    if (_isPrinting) return;
+    setState(() => _isPrinting = true);
+    try {
+      final bytes = await _renderPng(pixelRatio: 4);
+      if (bytes == null) return;
+      final doc = pw.Document();
+      doc.addPage(pw.Page(
+        pageFormat: const PdfPageFormat(60 * PdfPageFormat.mm, 50 * PdfPageFormat.mm),
+        build: (ctx) => pw.Center(
+          child: pw.Image(pw.MemoryImage(bytes),
+              width: 60 * PdfPageFormat.mm, height: 50 * PdfPageFormat.mm),
+        ),
+      ));
+      await Printing.layoutPdf(onLayout: (_) => doc.save());
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..removeCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('打印失败，请重试')));
+      }
+    } finally {
+      if (mounted) setState(() => _isPrinting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title),
         actions: [
+          IconButton(
+            icon: _isPrinting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.print_outlined),
+            tooltip: '打印标签',
+            onPressed: _printLabel,
+          ),
           IconButton(
             icon: _isSharing
                 ? const SizedBox(
@@ -93,103 +262,39 @@ class _QrLabelPageState extends State<QrLabelPage> {
           children: [
             RepaintBoundary(
               key: _labelKey,
-              child: Container(
-                // 固定白底：二维码需要高对比度，深色模式下也不能反色
-                color: Colors.white,
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.inventory_2_outlined,
-                            size: 18, color: Color(0xFF3B6E5A)),
-                        SizedBox(width: 6),
-                        Text(
-                          '简物 · 收纳标签',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF3B6E5A),
-                            letterSpacing: 2,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    QrImageView(
-                      data: widget.payload,
-                      version: QrVersions.auto,
-                      size: 220,
-                      backgroundColor: Colors.white,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      widget.name,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF1F2A25),
-                      ),
-                    ),
-                    if (widget.subtitle != null &&
-                        widget.subtitle!.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        widget.subtitle!,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF5C615A),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEFF3F0),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        widget.footer,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFF3B6E5A),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      widget.payload,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        color: Color(0xFF9AA39D),
-                      ),
-                    ),
-                  ],
-                ),
+              child: QrLabelCard(
+                name: widget.name,
+                payload: _payload,
+                subtitle: widget.subtitle,
+                footer: widget.footer,
+                shortCode: _shortCode,
               ),
             ),
             const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _shareLabel,
-                icon: const Icon(Icons.ios_share_outlined),
-                label: const Text('分享 / 保存标签图'),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _isPrinting ? null : _printLabel,
+                    icon: const Icon(Icons.print_outlined),
+                    label: const Text('打印'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _isSharing ? null : _shareLabel,
+                    icon: const Icon(Icons.ios_share_outlined),
+                    label: const Text('分享 / 保存标签图'),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             Text(
-              '打印后贴在实物或收纳箱外侧，App 内扫码即可直达',
+              _shortCode == null
+                  ? '打印后贴在实物或收纳箱外侧，App 内扫码即可直达'
+                  : '短码 $_shortCode 可手动输入查找；重打标签会沿用同一短码',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),

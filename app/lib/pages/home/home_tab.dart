@@ -17,6 +17,7 @@ import '../../domain/expiry_semantics.dart';
 import '../item/item_detail_page.dart';
 import '../notification/notification_page.dart';
 import '../stats/total_value_items_page.dart';
+import '../qr/qr_print_center_page.dart';
 import 'expired_items_page.dart';
 import 'restock_page.dart';
 import '../../widgets/space_target_selector.dart';
@@ -253,6 +254,36 @@ class _HomeTabState extends State<HomeTab> {
                           icon: const Icon(Icons.delete_outlined),
                           onPressed: _selectedItemIds.isEmpty ? null : () => _showBatchDeleteDialog(context, itemProvider, spaceProvider),
                           tooltip: '删除',
+                        ),
+                        PopupMenuButton<String>(
+                          icon: const Icon(Icons.more_vert_outlined),
+                          tooltip: '更多',
+                          onSelected: (value) {
+                            if (value == 'print_labels' && _selectedItemIds.isNotEmpty) {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => QrPrintCenterPage(
+                                    initialSelection: {
+                                      for (final id in _selectedItemIds) 'i:$id',
+                                    },
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                          itemBuilder: (context) => [
+                            const PopupMenuItem<String>(
+                              value: 'print_labels',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.print_outlined, size: 18),
+                                  SizedBox(width: 8),
+                                  Text('打印选中标签'),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     )

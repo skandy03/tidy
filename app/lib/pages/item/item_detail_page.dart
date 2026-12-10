@@ -269,30 +269,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => QrLabelPage(
-          title: '物品标签',
-          payload: 'tidy://item/${widget.item.id}',
-          name: widget.item.name,
-          subtitle: _itemSubtitle(),
-          footer: '扫码直达物品详情',
-        ),
+        builder: (_) => QrLabelPage.item(context, widget.item),
       ),
     );
-  }
-
-  String? _itemSubtitle() {
-    final space = context
-        .read<SpaceProvider>()
-        .spaces
-        .firstWhereOrNull((s) => s.id == widget.item.spaceId);
-    if (space != null) return '位置：${space.name}';
-    final bits = <String>[
-      if (widget.item.brand != null && widget.item.brand!.isNotEmpty)
-        widget.item.brand!,
-      if (widget.item.category != null && widget.item.category!.isNotEmpty)
-        widget.item.category!,
-    ];
-    return bits.isEmpty ? null : bits.join(' · ');
   }
 
   /// 保修状态卡：仅当物品是保修类型（customAttributes == 'warranty'）且有到期日时显示。

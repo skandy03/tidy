@@ -103,20 +103,10 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
               icon: const Icon(Icons.qr_code_2_outlined),
               tooltip: '二维码标签',
               onPressed: () {
-                final space = widget.space!;
-                final houseName =
-                    context.read<HouseProvider>().currentHouse?.name;
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => QrLabelPage(
-                      title: '空间标签',
-                      payload: 'tidy://space/${space.id}',
-                      name: space.name,
-                      subtitle:
-                          houseName == null ? null : '家庭：$houseName',
-                      footer: '扫码直达该空间',
-                    ),
+                    builder: (_) => QrLabelPage.space(context, widget.space!),
                   ),
                 );
               },

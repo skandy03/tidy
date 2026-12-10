@@ -104,6 +104,7 @@ class Space {
   final String type;
   final String? position;
   final String? defaultCategoryId;
+  final String? shortCode; // v5 扫码短码（服务端 bind-code 管理，客户端只读）
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -117,6 +118,7 @@ class Space {
     required this.type,
     this.position,
     this.defaultCategoryId,
+    this.shortCode,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -131,6 +133,7 @@ class Space {
         type: _parseString(json['type']),
         position: _parseStringOrNull(json['position']),
         defaultCategoryId: _parseStringOrNull(json['default_category_id']),
+        shortCode: _parseStringOrNull(json['short_code']),
         createdAt: _parseDate(json['created_at']),
         updatedAt: _parseDate(json['updated_at']),
       );
@@ -159,6 +162,7 @@ class Space {
     String? type,
     String? position,
     String? defaultCategoryId,
+    String? shortCode,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) =>
@@ -172,6 +176,7 @@ class Space {
         type: type ?? this.type,
         position: position ?? this.position,
         defaultCategoryId: defaultCategoryId ?? this.defaultCategoryId,
+        shortCode: shortCode ?? this.shortCode,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
       );
@@ -206,6 +211,7 @@ class Item {
   final DateTime? openedDate;
   final DateTime? purchaseDate;
   final int? warrantyMonths;
+  final String? shortCode; // v5 扫码短码（服务端 bind-code 管理，客户端只读）
   final String creatorId;
   final String modifierId;
   final DateTime createdAt;
@@ -239,6 +245,7 @@ class Item {
     this.openedDate,
     this.purchaseDate,
     this.warrantyMonths,
+    this.shortCode,
     required this.creatorId,
     required this.modifierId,
     required this.createdAt,
@@ -273,6 +280,7 @@ class Item {
         openedDate: _parseDateOrNull(json['opened_date']),
         purchaseDate: _parseDateOrNull(json['purchase_date']),
         warrantyMonths: _parseIntOrNull(json['warranty_months']),
+        shortCode: _parseStringOrNull(json['short_code']),
         creatorId: _parseString(json['creator_id']),
         modifierId: _parseString(json['modifier_id']),
         createdAt: _parseDate(json['created_at']),
@@ -341,6 +349,7 @@ class Item {
     DateTime? openedDate,
     DateTime? purchaseDate,
     int? warrantyMonths,
+    String? shortCode,
     String? creatorId,
     String? modifierId,
     DateTime? createdAt,
@@ -374,6 +383,7 @@ class Item {
         openedDate: openedDate ?? this.openedDate,
         purchaseDate: purchaseDate ?? this.purchaseDate,
         warrantyMonths: warrantyMonths ?? this.warrantyMonths,
+        shortCode: shortCode ?? this.shortCode,
         creatorId: creatorId ?? this.creatorId,
         modifierId: modifierId ?? this.modifierId,
         createdAt: createdAt ?? this.createdAt,

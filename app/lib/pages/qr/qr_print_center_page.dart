@@ -1,0 +1,588 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+import 'package:provider/provider.dart';
+
+import '../../api/api_client.dart';
+import '../../api/codes_api.dart';
+import '../../models/models.dart';
+import '../../providers/house_provider.dart';
+import '../../providers/item_provider.dart';
+import '../../providers/space_provider.dart';
+import '../../theme/app_text.dart';
+import '../../widgets/batch_progress.dart';
+import '../../widgets/filter_chip.dart';
+import '../../widgets/qr_label_card.dart';
+import 'qr_label_page.dart' show todayStamp;
+
+/// 标签打印中心（v1.7.22 B3）：范围（全家庭/空间子树/多选）× 标签类型
+/// （空间/物品/全部）筛选，纸张四档排版，逐张绑码渲染出 PDF 打印。
+class QrPrintCenterPage extends StatefulWidget {
+  final String? initialHouseId; // 层级页进来预选全家庭
+  final Set<String>? initialSelection; // 首页多选带 s:/i: 前缀集合，自动切多选档
+
+  const QrPrintCenterPage({super.key, this.initialHouseId, this.initialSelection});
+
+  @override
+  State<QrPrintCenterPage> createState() => _QrPrintCenterPageState();
+}
+
+enum _RangeMode { all, subtree, multi }
+
+enum _TagType { spacesOnly, itemsOnly, all }
+
+/// 一张待打印标签的完整描述。
+class _LabelSpec {
+  final String name;
+  final String payload;
+  final String? subtitle;
+  final String footer;
+  final String? shortCode;
+
+  const _LabelSpec({
+    required this.name,
+    required this.payload,
+    required this.footer,
+    this.subtitle,
+    this.shortCode,
+  });
+}
+
+class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
+  _RangeMode _range = _RangeMode.all;
+  _TagType _tagType = _TagType.all;
+  String? _subtreeRootId; // 空间子树档选中的根空间
+  final Set<String> _multiSelected = {}; // s:/i: 前缀
+  String _paper = 'A4'; // A4 / 60x50 / 50x30 / custom
+  final _customWController = TextEditingController(text: '60');
+  final _customHController = TextEditingController(text: '50');
+  final GlobalKey _previewKey = GlobalKey();
+  _LabelSpec? _previewSpec; // 预览/生成期间当前渲染的标签
+  bool _isPrinting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialHouseId != null) {
+      _range = _RangeMode.all;
+    }
+    if (widget.initialSelection != null && widget.initialSelection!.isNotEmpty) {
+      _multiSelected.addAll(widget.initialSelection!);
+      _range = _RangeMode.multi;
+    }
+  }
+
+  @override
+  void dispose() {
+    _customWController.dispose();
+    _customHController.dispose();
+    super.dispose();
+  }
+
+  // ---------- 数据收集 ----------
+
+  String? get _currentHouseId => context.read<HouseProvider>().currentHouse?.id;
+
+  List<Space> get _nonSpecialSpaces {
+    final houseId = _currentHouseId;
+    if (houseId == null) return const [];
+    return context.read<SpaceProvider>().getAllSpacesExceptSpecial(houseId);
+  }
+
+  List<Item> get _houseItems {
+    final houseId = _currentHouseId;
+    if (houseId == null) return const [];
+    final spaces = context.read<SpaceProvider>().spaces;
+    final specialIds = spaces
+        .where((s) => s.type == 'pending' || s.type == 'trash' || s.type == 'recycle')
+        .map((s) => s.id)
+        .toSet();
+    return context
+        .read<ItemProvider>()
+        .allItems
+        .where((it) => it.houseId == houseId && !specialIds.contains(it.spaceId))
+        .toList();
+  }
+
+  Set<String> _descendantIds(String rootId) {
+    final spaces = context.read<SpaceProvider>().spaces;
+    final result = <String>{rootId};
+    var grew = true;
+    while (grew) {
+      grew = false;
+      for (final s in spaces) {
+        if (s.parentId != null && result.contains(s.parentId) && !result.contains(s.id)) {
+          result.add(s.id);
+          grew = true;
+        }
+      }
+    }
+    return result;
+  }
+
+  /// 当前选择对应的待打印对象（空间 id 集 / 物品集）。
+  (Set<String>, List<Item>) get _targets {
+    final spaces = _nonSpecialSpaces;
+    final items = _houseItems;
+    switch (_range) {
+      case _RangeMode.all:
+        return (_tagType == _TagType.itemsOnly ? <String>{} : spaces.map((s) => s.id).toSet(),
+            _tagType == _TagType.spacesOnly ? <Item>[] : items);
+      case _RangeMode.subtree:
+        final ids = _subtreeRootId == null ? <String>{} : _descendantIds(_subtreeRootId!);
+        return (
+          _tagType == _TagType.itemsOnly
+              ? <String>{}
+              : spaces.where((s) => ids.contains(s.id)).map((s) => s.id).toSet(),
+          _tagType == _TagType.spacesOnly
+              ? <Item>[]
+              : items.where((it) => ids.contains(it.spaceId)).toList(),
+        );
+      case _RangeMode.multi:
+        final spaceIds = _multiSelected.where((e) => e.startsWith('s:')).map((e) => e.substring(2)).toSet();
+        final itemIds = _multiSelected.where((e) => e.startsWith('i:')).map((e) => e.substring(2)).toSet();
+        return (
+          spaces.where((s) => spaceIds.contains(s.id)).map((s) => s.id).toSet(),
+          items.where((it) => itemIds.contains(it.id)).toList(),
+        );
+    }
+  }
+
+  // ---------- 标签构造（与 QrLabelPage 同口径） ----------
+
+  List<_LabelSpec> _buildSpecs() {
+    final houseProv = context.read<HouseProvider>();
+    final spaceProv = context.read<SpaceProvider>();
+    final spaceById = {for (final s in spaceProv.spaces) s.id: s};
+    final (spaceIds, items) = _targets;
+    final today = todayStamp();
+    final specs = <_LabelSpec>[];
+
+    for (final id in spaceIds) {
+      final space = spaceById[id];
+      if (space == null) continue;
+      final houseName = QrLabelPage.houseNameOf(context, space.houseId);
+      final parentPath = spaceProv.getSpacePath(space, includeSelf: false);
+      final bits = <String>[
+        if (houseName != null && houseName.isNotEmpty) houseName,
+        if (parentPath.isNotEmpty) '父链：$parentPath',
+      ];
+      specs.add(_LabelSpec(
+        name: space.name,
+        payload: 'tidy://space/${space.id}',
+        subtitle: bits.isEmpty ? null : bits.join(' · '),
+        footer: '扫码直达该空间 · $today',
+        shortCode: space.shortCode,
+      ));
+    }
+    for (final item in items) {
+      final houseName = QrLabelPage.houseNameOf(context, item.houseId);
+      final subtitle = QrLabelPage.itemSubtitleOf(context, item, houseName);
+      specs.add(_LabelSpec(
+        name: item.name,
+        payload: 'tidy://item/${item.id}',
+        subtitle: subtitle,
+        footer: '扫码直达物品详情 · $today',
+        shortCode: item.shortCode,
+      ));
+    }
+    return specs;
+  }
+
+  // ---------- 打印主流程 ----------
+
+  /// 打印：逐张确保短码（未绑则服务端发码）→ 预览区渲染 → 位图 → PDF。
+  Future<void> _print() async {
+    if (_isPrinting) return;
+    var specs = _buildSpecs();
+    if (specs.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('请先选择要打印的对象')));
+      return;
+    }
+    setState(() => _isPrinting = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final progress = showBatchProgress(context, label: '打印标签', total: specs.length);
+    try {
+      final codesApi = CodesApi(ApiClient.instance);
+      final rendered = <Uint8List>[];
+      for (var i = 0; i < specs.length; i++) {
+        if (progress.isCancelled) break;
+        var spec = specs[i];
+        // T4：未绑码对象先发码绑定（打印即绑定）
+        if (spec.shortCode == null || spec.shortCode!.isEmpty) {
+          final isItem = spec.payload.startsWith('tidy://item/');
+          final objectId = spec.payload.split('/').last;
+          try {
+            final code = isItem
+                ? await codesApi.bindItemCode(objectId)
+                : await codesApi.bindSpaceCode(objectId);
+            spec = _LabelSpec(
+              name: spec.name,
+              payload: 'tidy://bind/$code',
+              subtitle: spec.subtitle,
+              footer: spec.footer,
+              shortCode: code,
+            );
+          } catch (_) {
+            // 绑码失败降级：维持 UUID 深链出标签（仍可扫）
+          }
+        }
+        specs[i] = spec;
+        // 预览区渲染当前标签 → 截位图
+        setState(() => _previewSpec = spec);
+        await WidgetsBinding.instance.endOfFrame;
+        final bytes = await _capturePreview();
+        if (bytes != null) rendered.add(bytes);
+        progress.update(i + 1);
+      }
+      progress.dismiss();
+      if (rendered.isEmpty) {
+        messenger.showSnackBar(const SnackBar(content: Text('没有生成任何标签')));
+        return;
+      }
+      final doc = await _buildPdf(rendered);
+      await Printing.layoutPdf(onLayout: (_) => doc.save());
+    } catch (_) {
+      progress.dismiss();
+      messenger.showSnackBar(const SnackBar(content: Text('打印失败，请重试')));
+    } finally {
+      if (mounted) setState(() => _isPrinting = false);
+    }
+  }
+
+  Future<Uint8List?> _capturePreview() async {
+    final boundary = _previewKey.currentContext?.findRenderObject();
+    if (boundary is! RenderRepaintBoundary) return null;
+    final image = await boundary.toImage(pixelRatio: 4);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    return data?.buffer.asUint8List();
+  }
+
+  (double, double) get _paperSizeMm {
+    switch (_paper) {
+      case 'A4':
+        return (210, 297);
+      case '60x50':
+        return (60, 50);
+      case '50x30':
+        return (50, 30);
+      default:
+        final w = double.tryParse(_customWController.text) ?? 60;
+        final h = double.tryParse(_customHController.text) ?? 50;
+        return (w, h);
+    }
+  }
+
+  /// A4：60×50 标签网格 + 四周 5mm 边距；其他纸张：单张铺满（gap=0 共享裁剪线）。
+  Future<pw.Document> _buildPdf(List<Uint8List> images) async {
+    final (paperW, paperH) = _paperSizeMm;
+    final doc = pw.Document();
+    if (_paper == 'A4') {
+      const margin = 5.0;
+      const labelW = 60.0;
+      const labelH = 50.0;
+      final cols = ((paperW - 2 * margin) / labelW).floor();
+      final rows = ((paperH - 2 * margin) / labelH).floor();
+      final perPage = (cols * rows).clamp(1, images.length + 1);
+      for (var start = 0; start < images.length; start += perPage) {
+        final chunk = images.sublist(start, (start + perPage).clamp(0, images.length));
+        doc.addPage(pw.Page(
+          pageFormat: PdfPageFormat(paperW * PdfPageFormat.mm, paperH * PdfPageFormat.mm),
+          margin: PdfPageFormat.all(margin * PdfPageFormat.mm),
+          build: (ctx) => pw.Wrap(
+            spacing: 0,
+            runSpacing: 0,
+            children: [
+              for (final bytes in chunk)
+                pw.Image(pw.MemoryImage(bytes),
+                    width: labelW * PdfPageFormat.mm, height: labelH * PdfPageFormat.mm),
+            ],
+          ),
+        ));
+      }
+    } else {
+      for (final bytes in images) {
+        doc.addPage(pw.Page(
+          pageFormat: PdfPageFormat(paperW * PdfPageFormat.mm, paperH * PdfPageFormat.mm),
+          build: (ctx) => pw.Center(
+            child: pw.Image(pw.MemoryImage(bytes),
+                width: paperW * PdfPageFormat.mm, height: paperH * PdfPageFormat.mm),
+          ),
+        ));
+      }
+    }
+    return doc;
+  }
+
+  // ---------- UI ----------
+
+  @override
+  Widget build(BuildContext context) {
+    final (spaceIds, items) = _targets;
+    final count = spaceIds.length + items.length;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('打印标签'),
+        actions: [
+          TextButton(
+            onPressed: _isPrinting ? null : _print,
+            child: Text(_isPrinting ? '生成中…' : '打印'),
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildRangeRow(),
+            if (_range != _RangeMode.multi) ...[
+              const SizedBox(height: 8),
+              _buildTagTypeRow(),
+            ],
+            if (_range == _RangeMode.subtree) _buildSubtreePicker(),
+            if (_range == _RangeMode.multi) _buildMultiList(),
+            const SizedBox(height: 16),
+            _buildPaperRow(),
+            const SizedBox(height: 16),
+            Text('已选 $count 张', style: AppText.bodySmall(context)),
+            const SizedBox(height: 16),
+            // 预览区：平时展示第一张标签，生成期间逐张翻（兼做截图载体）
+            Center(
+              child: RepaintBoundary(
+                key: _previewKey,
+                child: _previewSpec != null
+                    ? QrLabelCard(
+                        name: _previewSpec!.name,
+                        payload: _previewSpec!.payload,
+                        subtitle: _previewSpec!.subtitle,
+                        footer: _previewSpec!.footer,
+                        shortCode: _previewSpec!.shortCode,
+                      )
+                    : _buildInitialPreview(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '打印后贴在实物或收纳箱外侧，App 内扫码即可直达',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInitialPreview() {
+    final specs = _buildSpecs();
+    if (specs.isEmpty) {
+      return Container(
+        width: 260,
+        height: 200,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Text('暂无标签',
+            style: TextStyle(fontSize: 13, color: Color(0xFF5C615A))),
+      );
+    }
+    final s = specs.first;
+    return QrLabelCard(
+      name: s.name,
+      payload: s.payload,
+      subtitle: s.subtitle,
+      footer: s.footer,
+      shortCode: s.shortCode,
+    );
+  }
+
+  Widget _buildRangeRow() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        AppFilterChip(
+          label: '全家庭',
+          selected: _range == _RangeMode.all,
+          onTap: () => setState(() => _range = _RangeMode.all),
+        ),
+        AppFilterChip(
+          label: '空间子树',
+          selected: _range == _RangeMode.subtree,
+          onTap: () => setState(() => _range = _RangeMode.subtree),
+        ),
+        AppFilterChip(
+          label: '多选',
+          selected: _range == _RangeMode.multi,
+          onTap: () => setState(() => _range = _RangeMode.multi),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTagTypeRow() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        AppFilterChip(
+          label: '仅空间',
+          selected: _tagType == _TagType.spacesOnly,
+          onTap: () => setState(() => _tagType = _TagType.spacesOnly),
+        ),
+        AppFilterChip(
+          label: '仅物品',
+          selected: _tagType == _TagType.itemsOnly,
+          onTap: () => setState(() => _tagType = _TagType.itemsOnly),
+        ),
+        AppFilterChip(
+          label: '全部',
+          selected: _tagType == _TagType.all,
+          onTap: () => setState(() => _tagType = _TagType.all),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSubtreePicker() {
+    final spaces = _nonSpecialSpaces;
+    final root = _subtreeRootId == null
+        ? null
+        : context.read<SpaceProvider>().getSpaceById(_subtreeRootId!);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: InkWell(
+        onTap: () => _pickSubtreeRoot(spaces),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.account_tree_outlined,
+                  color: Theme.of(context).colorScheme.outline),
+              const SizedBox(width: 8),
+              Expanded(child: Text(root?.name ?? '选择子树根空间')),
+              Icon(Icons.arrow_drop_down_outlined,
+                  color: Theme.of(context).colorScheme.outline),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickSubtreeRoot(List<Space> spaces) async {
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('选择子树根空间'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final s in spaces)
+                ListTile(
+                  title: Text(s.name),
+                  leading: const Icon(Icons.folder_outlined),
+                  onTap: () => Navigator.pop(ctx, s.id),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked != null) setState(() => _subtreeRootId = picked);
+  }
+
+  Widget _buildMultiList() {
+    final spaces = _nonSpecialSpaces;
+    final items = _houseItems;
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      constraints: const BoxConstraints(maxHeight: 320),
+      decoration: BoxDecoration(
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          const ListTile(title: Text('空间', style: TextStyle(fontWeight: FontWeight.w600))),
+          for (final s in spaces)
+            CheckboxListTile(
+              dense: true,
+              value: _multiSelected.contains('s:${s.id}'),
+              onChanged: (v) => setState(() => v == true
+                  ? _multiSelected.add('s:${s.id}')
+                  : _multiSelected.remove('s:${s.id}')),
+              title: Text(s.name),
+            ),
+          const ListTile(title: Text('物品', style: TextStyle(fontWeight: FontWeight.w600))),
+          for (final it in items)
+            CheckboxListTile(
+              dense: true,
+              value: _multiSelected.contains('i:${it.id}'),
+              onChanged: (v) => setState(() => v == true
+                  ? _multiSelected.add('i:${it.id}')
+                  : _multiSelected.remove('i:${it.id}')),
+              title: Text(it.name),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPaperRow() {
+    return Row(
+      children: [
+        Text('纸张', style: AppText.bodySmall(context)),
+        const SizedBox(width: 12),
+        DropdownButton<String>(
+          value: _paper,
+          items: const [
+            DropdownMenuItem(value: 'A4', child: Text('A4（60×50 排 15 张）')),
+            DropdownMenuItem(value: '60x50', child: Text('60×50')),
+            DropdownMenuItem(value: '50x30', child: Text('50×30')),
+            DropdownMenuItem(value: 'custom', child: Text('自定义')),
+          ],
+          onChanged: (v) => setState(() => _paper = v ?? 'A4'),
+        ),
+        if (_paper == 'custom') ...[
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 64,
+            child: TextField(
+              controller: _customWController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: '宽 mm'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 64,
+            child: TextField(
+              controller: _customHController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: '高 mm'),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}

@@ -8,6 +8,7 @@ import '../../widgets/space_avatar.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
+import '../qr/qr_print_center_page.dart';
 
 class SpaceHierarchyPage extends StatefulWidget {
   const SpaceHierarchyPage({super.key});
@@ -383,6 +384,20 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
               icon: const Icon(Icons.arrow_back_outlined),
               onPressed: () => Navigator.pop(context),
             ),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.print_outlined),
+                tooltip: '打印标签',
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => QrPrintCenterPage(initialHouseId: currentHouse.id),
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
           body: Padding(
             padding: const EdgeInsets.all(16),
