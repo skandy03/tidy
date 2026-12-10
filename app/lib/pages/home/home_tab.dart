@@ -42,13 +42,74 @@ class HomeTab extends StatefulWidget {
 
 class _HomeTabState extends State<HomeTab> {
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
   Timer? _searchDebounce;
+
+  // v1.7.19 S2：搜索历史——最近 10 条，去重最新在前，SharedPreferences 持久化。
+  static const String _kSearchHistoryPref = 'home_search_history';
+  static const int _kSearchHistoryMax = 10;
+  List<String> _searchHistory = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSearchHistory();
+    // S2：历史面板依赖「聚焦 + 输入框为空」两个状态，任一变化都要刷新面板显隐。
+    _searchFocus.addListener(_onSearchUiChanged);
+    _searchController.addListener(_onSearchUiChanged);
+  }
+
+  void _onSearchUiChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadSearchHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _searchHistory = prefs.getStringList(_kSearchHistoryPref) ?? [];
+    });
+  }
+
+  Future<void> _addSearchHistory(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) return;
+    _searchHistory
+      ..remove(q)
+      ..insert(0, q);
+    while (_searchHistory.length > _kSearchHistoryMax) {
+      _searchHistory.removeLast();
+    }
+    if (!mounted) return;
+    setState(() {});
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_kSearchHistoryPref, _searchHistory);
+  }
+
+  Future<void> _clearSearchHistory() async {
+    setState(() => _searchHistory = []);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_kSearchHistoryPref);
+  }
+
+  /// 点历史词条：回填 + 立即执行搜索（不走防抖）+ 收起键盘与面板。
+  void _applyHistoryQuery(String q) {
+    _searchDebounce?.cancel();
+    _searchController.text = q;
+    _addSearchHistory(q);
+    if (!mounted) return;
+    context.read<ItemProvider>().setSearchQuery(q);
+    _searchFocus.unfocus();
+  }
 
   /// 连续输入时只在停顿 250ms 后过滤，避免每敲一个字符重建整列表+图片卡片。
   void _applySearchDebounced(String value) {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 250), () {
-      if (mounted) context.read<ItemProvider>().setSearchQuery(value);
+      if (!mounted) return;
+      context.read<ItemProvider>().setSearchQuery(value);
+      // S2：防抖落定即记一条历史（空词不计）。
+      _addSearchHistory(value);
     });
   }
   String _sortBy = 'createdAt';
@@ -123,6 +184,8 @@ class _HomeTabState extends State<HomeTab> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _searchFocus.dispose();
+    _searchController.removeListener(_onSearchUiChanged);
     _searchController.dispose();
     super.dispose();
   }
@@ -698,20 +761,27 @@ class _HomeTabState extends State<HomeTab> {
     return Consumer<ItemProvider>(
       builder: (context, itemProvider, _) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Container(
-        // §4.4：搜索框底色按亮度取 L1 层级（浅色页面底是 surfaceContainerLow，
-        // 同色会隐形；深色页面底是 surface，需用 surfaceContainerLow 提亮）
-        decoration: BoxDecoration(
-          color: Theme.of(context).brightness == Brightness.light
-              ? colorScheme.surface
-              : colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: Border.all(color: colorScheme.outline, width: 1),
-        ),
-        child: TextField(
-          controller: _searchController,
+    // v1.7.19 S2：聚焦且无输入词时下拉展示历史。
+    final showHistory = _searchFocus.hasFocus &&
+        _searchController.text.isEmpty &&
+        _searchHistory.isNotEmpty;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Container(
+            // §4.4：搜索框底色按亮度取 L1 层级（浅色页面底是 surfaceContainerLow，
+            // 同色会隐形；深色页面底是 surface，需用 surfaceContainerLow 提亮）
+            decoration: BoxDecoration(
+              color: Theme.of(context).brightness == Brightness.light
+                  ? colorScheme.surface
+                  : colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(color: colorScheme.outline, width: 1),
+            ),
+            child: TextField(
+              controller: _searchController,
+              focusNode: _searchFocus,
           style: AppText.bodyMedium(context).copyWith(color: colorScheme.onSurface),
           decoration: InputDecoration(
             hintText: '搜索名称、分类、位置、标签、备注、品牌等...',
@@ -746,9 +816,87 @@ class _HomeTabState extends State<HomeTab> {
           onChanged: _applySearchDebounced,
         ),
       ),
+        ),
+        if (showHistory) _buildSearchHistory(context),
+      ],
         );
         },
       );
+  }
+
+  /// v1.7.19 S2：搜索历史面板——聚焦且输入框为空时展示，点词条回填即搜。
+  Widget _buildSearchHistory(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(left: 16, right: 16, top: 8),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: colorScheme.outlineVariant, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Text('搜索历史',
+                  style: AppText.bodySmall(context)
+                      .copyWith(fontWeight: FontWeight.w500)),
+              const Spacer(),
+              InkWell(
+                onTap: _clearSearchHistory,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.delete_outline_outlined,
+                          size: 14, color: colorScheme.onSurfaceVariant),
+                      const SizedBox(width: 4),
+                      Text('清空',
+                          style: AppText.bodySmall(context)
+                              .copyWith(color: colorScheme.onSurfaceVariant)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final q in _searchHistory)
+                InkWell(
+                  onTap: () => _applyHistoryQuery(q),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      border: Border.all(
+                          color: colorScheme.outlineVariant, width: 1),
+                    ),
+                    child: Text(
+                      q,
+                      style: AppText.bodySmall(context)
+                          .copyWith(color: colorScheme.onSurface),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildCategoryFilter(BuildContext context) {
@@ -842,10 +990,18 @@ class _HomeTabState extends State<HomeTab> {
     return Consumer2<ItemProvider, SpaceProvider>(
       builder: (context, itemProvider, spaceProvider, _) {
     final items = itemProvider.items;
-    if (items.isEmpty) return _buildEmptyState(context, itemProvider);
+    // v1.7.19 S1：搜索词非空时空间也进结果（按名称匹配），
+    // 命中则在物品列表上方出「空间」分组卡；两组独立计数互不挤占。
+    final query = _searchController.text.trim().toLowerCase();
+    final spaceMatches =
+        query.isEmpty ? <Space>[] : _matchingSpaces(query, spaceProvider);
+    if (items.isEmpty && spaceMatches.isEmpty) {
+      return _buildEmptyState(context, itemProvider);
+    }
 
+    Widget listWidget;
     if (context.select<SettingsProvider, bool>((s) => s.isGridView)) {
-      return SlidableAutoCloseBehavior(
+      listWidget = SlidableAutoCloseBehavior(
         child: GridView.builder(
           padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16, top: 4),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -860,18 +1016,100 @@ class _HomeTabState extends State<HomeTab> {
               _buildGridItemCard(context, items[index], itemProvider, spaceProvider),
         ),
       );
+    } else {
+      listWidget = SlidableAutoCloseBehavior(
+        child: ListView.builder(
+          padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16, top: 4),
+          itemCount: items.length,
+          itemBuilder: (context, index) =>
+              _buildItemCard(context, items[index], itemProvider, spaceProvider),
+        ),
+      );
     }
-
-    return SlidableAutoCloseBehavior(
-      child: ListView.builder(
-        padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16, top: 4),
-        itemCount: items.length,
-        itemBuilder: (context, index) =>
-            _buildItemCard(context, items[index], itemProvider, spaceProvider),
-      ),
+    if (spaceMatches.isEmpty) return listWidget;
+    return Column(
+      children: [
+        _buildSpaceResults(context, spaceMatches),
+        Expanded(child: listWidget),
+      ],
     );
         },
       );
+  }
+
+  /// S1：按名称匹配空间（currentSpaces 已排除回收站/垃圾桶等特殊空间）。
+  List<Space> _matchingSpaces(String query, SpaceProvider spaceProvider) {
+    final q = query.toLowerCase();
+    return spaceProvider.currentSpaces
+        .where((s) => s.name.toLowerCase().contains(q))
+        .toList();
+  }
+
+  /// S1：空间层级路径（如 客厅 > 电视柜）；父级不在列表则尽力展示已有链。
+  String _spacePathFor(Space space, List<Space> all) {
+    final parts = <String>[space.name];
+    var current = space;
+    var guard = 0;
+    while (current.parentId != null && guard++ < 8) {
+      Space? parent;
+      for (final s in all) {
+        if (s.id == current.parentId) {
+          parent = s;
+          break;
+        }
+      }
+      if (parent == null) break;
+      parts.insert(0, parent.name);
+      current = parent;
+    }
+    return parts.join(' > ');
+  }
+
+  /// v1.7.19 S1：空间结果分组卡——点词条直达空间页。
+  Widget _buildSpaceResults(BuildContext context, List<Space> matches) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
+      child: Card(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Text(
+                '空间 ${matches.length}',
+                style: AppText.bodySmall(context).copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w500,
+                    ),
+              ),
+            ),
+            for (final space in matches)
+              Builder(
+                builder: (context) {
+                  final all = context
+                      .read<SpaceProvider>()
+                      .currentSpaces;
+                  final path = _spacePathFor(space, all);
+                  return ListTile(
+                    dense: true,
+                    leading: Icon(Icons.folder_outlined,
+                        color: colorScheme.onSurfaceVariant),
+                    title: Text(space.name),
+                    subtitle:
+                        path != space.name ? Text(path, maxLines: 1) : null,
+                    trailing: const Icon(Icons.chevron_right_outlined),
+                    onTap: () {
+                      _searchFocus.unfocus();
+                      AppNavigation.goToSpace(space.id);
+                    },
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// 先判状态再渲染（§3.1）：范围内有物品但筛选结果为 0 → 空态 B；
