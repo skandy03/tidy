@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/server_settings_provider.dart';
+import '../../providers/settings_provider.dart';
+import 'image_gc_page.dart';
 import 'server_settings_page.dart';
 
 /// 服务器设置页（原「服务器与备份」瘦身，F 项 / v1.7.14）：
@@ -80,7 +82,8 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('服务器设置'),
+        // v1.7.19 P3：服务器设置 → 系统设置（收编省流量/图片清理）。
+        title: const Text('系统设置'),
       ),
       body: Consumer<ServerSettingsProvider>(
         builder: (context, server, _) {
@@ -131,6 +134,37 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                       ),
                     ],
                   ),
+                ),
+              ),
+              // v1.7.19 P3：「通用」区块——省流量/图片清理自「我的」页收编于此。
+              _sectionTitle('通用'),
+              Card(
+                child: Column(
+                  children: [
+                    Consumer<SettingsProvider>(
+                      builder: (context, settingsProvider, _) {
+                        return SwitchListTile(
+                          secondary: const Icon(Icons.data_saver_on_outlined),
+                          title: const Text('省流量模式'),
+                          subtitle: const Text('详情页只加载缩略图，节省流量'),
+                          value: settingsProvider.dataSaverMode,
+                          onChanged: (value) =>
+                              settingsProvider.toggleDataSaverMode(value),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.cleaning_services_outlined),
+                      title: const Text('图片清理'),
+                      subtitle: const Text('预览并手动删除无引用的孤儿图片'),
+                      trailing: const Icon(Icons.chevron_right_outlined),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const ImageGcPage()),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

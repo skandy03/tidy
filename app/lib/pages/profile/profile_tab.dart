@@ -20,7 +20,6 @@ import 'about_app_page.dart';
 import 'house_manager_page.dart';
 import 'barcode_settings_page.dart';
 import 'backup_transfer_page.dart';
-import 'image_gc_page.dart';
 import 'server_connection_page.dart';
 import 'ai_settings_page.dart';
 
@@ -297,24 +296,21 @@ class ProfileTab extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
-              '数据管理',
+              // v1.7.19 P4：用户拍板「通用设置」——与系统设置 tile 错开不撞名。
+              '通用设置',
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
           Column(
             children: [
-              Consumer<ServerSettingsProvider>(
-                builder: (context, serverProvider, _) {
-                  return _buildSettingTile(
-                    context,
-                    icon: Icons.backup_outlined,
-                    title: '服务器设置',
-                    subtitle: '自托管服务器连接',
-                    configured: serverProvider.isConfigured,
-                    statusText: serverProvider.isConfigured ? '已配置' : null,
-                    onTap: () => _showServerConnection(context),
-                  );
-                },
+              // v1.7.19 P3：改普通 tile——不再带「已配置」徽章（连接状态进页内看），
+              // 省流量/图片清理已收编进「系统设置」页，副标题同步提示。
+              ListTile(
+                leading: const Icon(Icons.dns_outlined),
+                title: const Text('系统设置'),
+                subtitle: const Text('服务器连接 · 省流量 · 图片清理'),
+                trailing: const Icon(Icons.chevron_right_outlined),
+                onTap: () => _showServerConnection(context),
               ),
               Consumer2<SettingsProvider, AiProviderProvider>(
                 builder: (context, settingsProvider, aiProvider, _) {
@@ -335,24 +331,12 @@ class ProfileTab extends StatelessWidget {
                     context,
                     icon: Icons.qr_code_outlined,
                     title: '扫码设置',
-                    subtitle: '商品 API 配置',
+                    subtitle: '商品 API 配置 · 图书数据源',
                     configured: settingsProvider.isBarcodeConfigured,
                     statusText: settingsProvider.isBarcodeConfigured
                         ? settingsProvider.barcodeApiProvider
                         : null,
                     onTap: () => _showBarcodeSettings(context),
-                  );
-                },
-              ),
-              Consumer<SettingsProvider>(
-                builder: (context, settingsProvider, _) {
-                  return SwitchListTile(
-                    secondary: const Icon(Icons.data_saver_on_outlined),
-                    title: const Text('省流量模式'),
-                    subtitle: const Text('详情页只加载缩略图，节省流量'),
-                    value: settingsProvider.dataSaverMode,
-                    onChanged: (value) =>
-                        settingsProvider.toggleDataSaverMode(value),
                   );
                 },
               ),
@@ -363,16 +347,8 @@ class ProfileTab extends StatelessWidget {
                 trailing: const Icon(Icons.chevron_right_outlined),
                 onTap: () => _showBackupTransfer(context),
               ),
-              ListTile(
-                leading: const Icon(Icons.cleaning_services_outlined),
-                title: const Text('图片清理'),
-                subtitle: const Text('预览并手动删除无引用的孤儿图片'),
-                trailing: const Icon(Icons.chevron_right_outlined),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const ImageGcPage()),
-                ),
-              ),
+              // v1.7.19 P3：省流量模式与图片清理迁入「系统设置」页（服务器连接），
+              // 此处不再重复入口。
             ],
           ),
         ],

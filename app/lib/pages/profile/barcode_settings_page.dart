@@ -154,6 +154,10 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              // v1.7.19 P2：分「商品扫码 / 图书扫码」两大块——
+              // 页面早有图书能力（ISBN 走主服务器 + 豆瓣/OpenLibrary 源），
+              // 此前平铺无分组，商品与图书边界不清。
+              _sectionTitle('商品扫码'),
               _buildProviderSelector(settingsProvider),
               const SizedBox(height: 16),
               _buildProviderInfoCard(settingsProvider),
@@ -161,12 +165,21 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               _buildApiKeyCard(settingsProvider),
               const SizedBox(height: 16),
               _buildTestCard(settingsProvider),
-              const SizedBox(height: 16),
+              const SizedBox(height: 24),
+              _sectionTitle('图书扫码'),
               _buildBookSvcCard(settingsProvider),
             ],
           );
         },
       ),
+    );
+  }
+
+  /// v1.7.19 P2：区块标题（titleMedium，与备份页/系统设置页同款视觉）。
+  Widget _sectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8, left: 4),
+      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
     );
   }
 
@@ -710,7 +723,8 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 Icon(Icons.menu_book_outlined,
                     size: 20, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
-                const Text('查书服务（实验）',
+                // v1.7.19 P2：区块已标「图书扫码」，卡标题简化去掉（实验）。
+                const Text('数据源配置',
                     style: TextStyle(fontWeight: FontWeight.w600)),
               ],
             ),
