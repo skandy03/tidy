@@ -289,42 +289,51 @@ class _HomeTabState extends State<HomeTab> {
                     )
                   : null,
                 body: SafeArea(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      if (!_isSelectionMode)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: <Widget>[
-                              Text(
-                                '我的收纳',
-                                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                              ),
-                              Row(
-                                children: <Widget>[
-                                  _buildNotificationButton(context),
-                                  const SizedBox(width: 8),
-                                  _buildHouseSelector(context, houseProvider, currentHouse),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      _buildStatisticsBanner(context, currentHouse.id),
-                      _buildSearchBar(context),
-                      const SizedBox(height: 8),
-                      _buildCategoryFilter(context),
-                      const SizedBox(height: 8),
-                      _buildTagFilter(context),
-                      _buildSortAndPropertyBar(context),
-                      Expanded(
-                        child: _buildItemList(context),
+                  // F4（D-2 A）：NestedScrollView——统计 banner 放 outer header
+                  // 随滚动收起；标题行/搜索/筛选/排序条在 inner body 常驻钉住，
+                  // 物品可视区扩大（原 Column 固定头 7 段占 ~55% 屏高）。
+                  child: NestedScrollView(
+                    headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                      SliverToBoxAdapter(
+                        child: _buildStatisticsBanner(context, currentHouse.id),
                       ),
                     ],
+                    body: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        if (!_isSelectionMode)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: <Widget>[
+                                Text(
+                                  '我的收纳',
+                                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                ),
+                                Row(
+                                  children: <Widget>[
+                                    _buildNotificationButton(context),
+                                    const SizedBox(width: 8),
+                                    _buildHouseSelector(context, houseProvider, currentHouse),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        _buildSearchBar(context),
+                        const SizedBox(height: 8),
+                        _buildCategoryFilter(context),
+                        const SizedBox(height: 8),
+                        _buildTagFilter(context),
+                        _buildSortAndPropertyBar(context),
+                        Expanded(
+                          child: _buildItemList(context),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
