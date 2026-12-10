@@ -21,11 +21,15 @@ class ImportPreview {
   final int skippedItems;
   final int images;
 
+  /// CSV 含「家庭」列时的不同家庭数（>1 提示归属不保留）；JSON/ZIP 恒为 0。
+  final int familyCount;
+
   const ImportPreview({
     required this.createdItems,
     required this.reusedItems,
     required this.skippedItems,
     required this.images,
+    this.familyCount = 0,
   });
 
   factory ImportPreview.fromReport(Map<String, dynamic> report) {
@@ -69,64 +73,19 @@ class ImportExportService {
   }
 
   /// 导出 CSV：从服务器拉取数据后按原列格式在客户端生成。
-  Future<String> exportToCsv(String houseId) async {
-    final items = await _itemsApi.list(houseId: houseId);
-    final spaces = await _spacesApi.list(houseId: houseId);
+  /// v1.7.18 P8：支持多家庭——逐家庭拉取合并，新增「家庭」列标明归属；
+  /// 导入端按列头名查列（不看列序），加列对旧文件兼容。
+  Future<String> exportToCsv(List<House> houses) async {
+    // 全局共享元数据（分类/属性/二级分类不带家庭维度），只拉一次。
     final categories = await _metaApi.listCategories();
     final attributes = await _metaApi.listAttributes();
     final subcategories = await _metaApi.listSubcategories();
 
-    final spaceMap = {for (var s in spaces) s.id: s};
     final categoryMap = {for (var c in categories) c.id: c};
     final subcategoryMap = {for (var sc in subcategories) sc.id: sc};
     final attrMap = {for (var a in attributes) a.id: a};
 
-    final itemAttrValues = <String, Map<String, String>>{};
-    final lowStockThresholds = <String, String>{};
-    // N6：一次批量拉全家庭属性（替代逐物品请求，消除 N+1）；
-    // 批量失败时回退逐物品模式，不让导出直接挂掉。
-    List<ItemAttribute> allAttrs = [];
-    try {
-      allAttrs = await _itemsApi.listAllAttributes(houseId: houseId);
-    } catch (_) {}
-    if (allAttrs.isNotEmpty) {
-      for (final ia in allAttrs) {
-        if (ia.attributeId == '_low_stock_threshold' &&
-            ia.value != null &&
-            ia.value!.isNotEmpty) {
-          lowStockThresholds[ia.itemId] = ia.value!;
-          continue;
-        }
-        final attrName = attrMap[ia.attributeId]?.name;
-        if (attrName != null && ia.value != null && ia.value!.isNotEmpty) {
-          itemAttrValues.putIfAbsent(ia.itemId, () => {});
-          itemAttrValues[ia.itemId]![attrName] = ia.value!;
-        }
-      }
-    } else {
-      for (final item in items) {
-        try {
-          final itemAttrs = await _itemsApi.listAttributes(item.id);
-          for (final ia in itemAttrs) {
-            if (ia.attributeId == '_low_stock_threshold' &&
-                ia.value != null &&
-                ia.value!.isNotEmpty) {
-              lowStockThresholds[item.id] = ia.value!;
-              continue;
-            }
-            final attrName = attrMap[ia.attributeId]?.name;
-            if (attrName != null && ia.value != null && ia.value!.isNotEmpty) {
-              itemAttrValues.putIfAbsent(item.id, () => {});
-              itemAttrValues[item.id]![attrName] = ia.value!;
-            }
-          }
-        } catch (_) {
-          // 单个物品属性拉取失败不阻塞导出
-        }
-      }
-    }
-
-    String getSpacePath(String? spaceId) {
+    String getSpacePath(String? spaceId, Map<String, Space> spaceMap) {
       if (spaceId == null) return '';
       final space = spaceMap[spaceId];
       if (space == null) return '';
@@ -152,7 +111,8 @@ class ImportExportService {
         attrNames.where((name) => !systemHeaderNames.contains(name)).toList();
 
     final baseHeaders = [
-      '名称', '数量', '单位', '单价', '总价', '分类', '二级分类', '位置', '标签', '最低库存阈值',
+      '家庭', '名称', '数量', '单位', '单价', '总价', '分类', '二级分类', '位置', '标签',
+      '最低库存阈值',
     ];
     final extendedHeaders = csvAttrNames;
     final systemHeaders = ['备注', '创建时间', '更新时间'];
@@ -161,59 +121,113 @@ class ImportExportService {
     final rows = <List<String>>[];
     rows.add(allHeaders);
 
-    for (final item in items) {
-      final categoryName = item.category ??
-          (item.categoryId != null
-              ? categoryMap[item.categoryId]?.name ?? ''
-              : '');
-      final subcategoryName =
-          item.subcategoryId != null ? subcategoryMap[item.subcategoryId]?.name ?? '' : '';
-      final attrs = itemAttrValues[item.id] ?? {};
-      final isWarranty = item.customAttributes == 'warranty';
+    // v1.7.18 P8：逐家庭拉取（items/spaces/属性按家庭维度），合并进同一张表。
+    for (final house in houses) {
+      final items = await _itemsApi.list(houseId: house.id);
+      final spaces = await _spacesApi.list(houseId: house.id);
+      final spaceMap = {for (var s in spaces) s.id: s};
 
-      final baseRow = [
-        item.name,
-        item.quantity.toString(),
-        item.unit,
-        item.price?.toStringAsFixed(2) ?? '',
-        item.price != null ? (item.price! * item.quantity).toStringAsFixed(2) : '',
-        categoryName,
-        subcategoryName,
-        getSpacePath(item.spaceId),
-        item.tags ?? '',
-        lowStockThresholds[item.id] ?? '',
-      ];
-
-      final extendedRow = <String>[];
-      for (final dbName in csvAttrNames) {
-        if (dbName == '过期日期') {
-          if (isWarranty) {
-            extendedRow.add(attrs['过期日期'] ?? '');
-          } else {
-            extendedRow.add(_formatDate(item.expireDate));
+      final itemAttrValues = <String, Map<String, String>>{};
+      final lowStockThresholds = <String, String>{};
+      // N6：一次批量拉全家庭属性（替代逐物品请求，消除 N+1）；
+      // 批量失败时回退逐物品模式，不让导出直接挂掉。
+      List<ItemAttribute> allAttrs = [];
+      try {
+        allAttrs = await _itemsApi.listAllAttributes(houseId: house.id);
+      } catch (_) {}
+      if (allAttrs.isNotEmpty) {
+        for (final ia in allAttrs) {
+          if (ia.attributeId == '_low_stock_threshold' &&
+              ia.value != null &&
+              ia.value!.isNotEmpty) {
+            lowStockThresholds[ia.itemId] = ia.value!;
+            continue;
           }
-        } else if (dbName == '过保日期') {
-          if (isWarranty) {
-            extendedRow.add(_formatDate(item.expireDate));
-          } else {
-            extendedRow.add(attrs['过保日期'] ?? '');
+          final attrName = attrMap[ia.attributeId]?.name;
+          if (attrName != null && ia.value != null && ia.value!.isNotEmpty) {
+            itemAttrValues.putIfAbsent(ia.itemId, () => {});
+            itemAttrValues[ia.itemId]![attrName] = ia.value!;
           }
-        } else if (dbName == '生产日期') {
-          extendedRow.add(attrs['生产日期'] ?? _formatDate(item.productionDate));
-        } else if (dbName == '保质期') {
-          extendedRow.add(attrs['保质期'] ?? (item.shelfLife?.toString() ?? ''));
-        } else {
-          extendedRow.add(attrs[dbName] ?? '');
+        }
+      } else {
+        for (final item in items) {
+          try {
+            final itemAttrs = await _itemsApi.listAttributes(item.id);
+            for (final ia in itemAttrs) {
+              if (ia.attributeId == '_low_stock_threshold' &&
+                  ia.value != null &&
+                  ia.value!.isNotEmpty) {
+                lowStockThresholds[item.id] = ia.value!;
+                continue;
+              }
+              final attrName = attrMap[ia.attributeId]?.name;
+              if (attrName != null && ia.value != null && ia.value!.isNotEmpty) {
+                itemAttrValues.putIfAbsent(item.id, () => {});
+                itemAttrValues[item.id]![attrName] = ia.value!;
+              }
+            }
+          } catch (_) {
+            // 单个物品属性拉取失败不阻塞导出
+          }
         }
       }
 
-      final systemRow = [
-        item.note ?? '',
-        _formatDateTime(item.createdAt),
-        _formatDateTime(item.updatedAt),
-      ];
+      for (final item in items) {
+        final categoryName = item.category ??
+            (item.categoryId != null
+                ? categoryMap[item.categoryId]?.name ?? ''
+                : '');
+        final subcategoryName = item.subcategoryId != null
+            ? subcategoryMap[item.subcategoryId]?.name ?? ''
+            : '';
+        final attrs = itemAttrValues[item.id] ?? {};
+        final isWarranty = item.customAttributes == 'warranty';
 
-      rows.add([...baseRow, ...extendedRow, ...systemRow]);
+        final baseRow = [
+          house.name,
+          item.name,
+          item.quantity.toString(),
+          item.unit,
+          item.price?.toStringAsFixed(2) ?? '',
+          item.price != null ? (item.price! * item.quantity).toStringAsFixed(2) : '',
+          categoryName,
+          subcategoryName,
+          getSpacePath(item.spaceId, spaceMap),
+          item.tags ?? '',
+          lowStockThresholds[item.id] ?? '',
+        ];
+
+        final extendedRow = <String>[];
+        for (final dbName in csvAttrNames) {
+          if (dbName == '过期日期') {
+            if (isWarranty) {
+              extendedRow.add(attrs['过期日期'] ?? '');
+            } else {
+              extendedRow.add(_formatDate(item.expireDate));
+            }
+          } else if (dbName == '过保日期') {
+            if (isWarranty) {
+              extendedRow.add(_formatDate(item.expireDate));
+            } else {
+              extendedRow.add(attrs['过保日期'] ?? '');
+            }
+          } else if (dbName == '生产日期') {
+            extendedRow.add(attrs['生产日期'] ?? _formatDate(item.productionDate));
+          } else if (dbName == '保质期') {
+            extendedRow.add(attrs['保质期'] ?? (item.shelfLife?.toString() ?? ''));
+          } else {
+            extendedRow.add(attrs[dbName] ?? '');
+          }
+        }
+
+        final systemRow = [
+          item.note ?? '',
+          _formatDateTime(item.createdAt),
+          _formatDateTime(item.updatedAt),
+        ];
+
+        rows.add([...baseRow, ...extendedRow, ...systemRow]);
+      }
     }
 
     final csvString = const ListToCsvConverter().convert(rows);
@@ -257,6 +271,10 @@ class ImportExportService {
     final header = rows.first.map((e) => e.toString()).toList();
     final nameIdx = _findIndex(header, '名称');
     if (nameIdx == -1) throw Exception('CSV缺少"名称"列');
+    // v1.7.18 P8：检测「家庭」列——本应用多家庭导出会带此列，
+    // 不同家庭数 >1 时由页面在确认弹窗提示「归属不保留」。
+    final familyIdx = _findIndex(header, '家庭');
+    final families = <String>{};
     var created = 0;
     var skipped = 0;
     for (var i = 1; i < rows.length; i++) {
@@ -267,12 +285,17 @@ class ImportExportService {
       } else {
         created++;
       }
+      if (familyIdx != -1 && familyIdx < row.length) {
+        final f = _getCellValue(row, familyIdx).trim();
+        if (f.isNotEmpty) families.add(f);
+      }
     }
     return ImportPreview(
       createdItems: created,
       reusedItems: 0,
       skippedItems: skipped,
       images: 0,
+      familyCount: families.length,
     );
   }
 
@@ -368,8 +391,8 @@ class ImportExportService {
     final attrNameToId = {for (var a in existingAttributes) a.name: a.id};
 
     final baseHeaderNames = {
-      '名称', '数量', '单位', '单价', '总价', '分类', '二级分类', '位置', '标签', '最低库存阈值',
-      '备注', '创建时间', '更新时间',
+      '家庭', '名称', '数量', '单位', '单价', '总价', '分类', '二级分类', '位置', '标签',
+      '最低库存阈值', '备注', '创建时间', '更新时间',
     };
 
     final extendedAttrNames = <String>[];

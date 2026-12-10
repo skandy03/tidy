@@ -25,6 +25,7 @@ import '../../widgets/slidable_action_button.dart';
 import '../../widgets/item_card.dart';
 import '../../widgets/list_layout_toggle.dart';
 import '../../widgets/error_state_view.dart';
+import '../../widgets/filter_chip.dart';
 import 'shopping_list_page.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
@@ -647,12 +648,14 @@ class _HomeTabState extends State<HomeTab> {
       button: true,
       label: semanticsLabel,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 88),
+        constraints: const BoxConstraints(minHeight: 72),
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppRadius.lg),
           child: Container(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            // 真机反馈：统计卡与购物清单卡（ListTile 两行 72dp）等高；
+            // 只压内边距不动字号，minHeight 72 收口。
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: colorScheme.primaryContainer,
               borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -716,9 +719,12 @@ class _HomeTabState extends State<HomeTab> {
                   color: colorScheme.onSurfaceVariant,
                 ),
             // 外层 Container 已自画底色+描边；必须显式关掉全局
-            // inputDecorationTheme 的 filled 填色，否则主题底色在 pill
-            // 圆角外溢出（真机可见底纹超出搜索框）。
+            // inputDecorationTheme 的三件套（filled 填色 / enabledBorder /
+            // focusedBorder），漏一个都会在 pill 圆角上叠加主题层的
+            // 底色或描边（真机可见底纹溢出、聚焦双层边框）。
             filled: false,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
             prefixIcon: Padding(
               padding: const EdgeInsets.only(left: 16, right: 8),
               child: Icon(Icons.search_outlined, color: colorScheme.onSurfaceVariant),
@@ -749,10 +755,10 @@ class _HomeTabState extends State<HomeTab> {
     return Consumer2<CategoryProvider, ItemProvider>(
       builder: (context, categoryProvider, itemProvider, _) {
     return SizedBox(
-      height: 44,
+      height: 40,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         children: [
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -783,43 +789,11 @@ class _HomeTabState extends State<HomeTab> {
       );
   }
 
-  /// §4.3 筛选 Chip：未选 L2 + onSurfaceVariant + 1dp outlineVariant，
-  /// 选中 primaryContainer + onPrimaryContainer + 1dp primary；12sp（bodySmall），
-  /// 命中区 ≥48dp，深色下无白块、无深灰字。
+  /// §4.3 筛选 Chip：v1.7.18 P5 起委托共享组件 AppFilterChip
+  /// （widgets/filter_chip.dart），与统计页维度切换单一样式源。
   Widget _buildCategoryChip(
       String label, bool selected, VoidCallback onTap, BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          alignment: Alignment.center,
-          // 真机反馈：分类/标签 chip 外框收小（48→36 高、水平 16→12）。
-          constraints: const BoxConstraints(minHeight: 36),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: selected ? colorScheme.primaryContainer : colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            border: Border.all(
-              color: selected ? colorScheme.primary : colorScheme.outlineVariant,
-              width: 1,
-            ),
-          ),
-          child: Text(
-            label,
-            style: AppText.bodySmall(context).copyWith(
-                  color: selected
-                      ? colorScheme.onPrimaryContainer
-                      : colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w500,
-                ),
-          ),
-        ),
-      ),
-    );
+    return AppFilterChip(label: label, selected: selected, onTap: onTap);
   }
 
   Widget _buildTagFilter(BuildContext context) {
@@ -830,10 +804,10 @@ class _HomeTabState extends State<HomeTab> {
     }
 
     return SizedBox(
-      height: 44,
+      height: 40,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         children: [
           Padding(
             padding: const EdgeInsets.only(right: 8),

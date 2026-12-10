@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../api/api_client.dart';
+import '../../models/models.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/space_provider.dart';
@@ -503,18 +504,21 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
     }
 
     // 含图片的大包先做风险告知；用户可以直接改用 JSON。
+    // v1.7.18 P8：CSV 支持勾选多个家庭一起导出（JSON/ZIP 本就是服务端全量）。
+    List<House>? pickedHouses;
     String targetFormat = format;
     if (format == 'zip') {
       final choice = await _showZipRiskDialog();
       if (choice == null) return;
       if (choice == 'json') targetFormat = 'json';
+    } else if (format == 'csv') {
+      pickedHouses = await _showCsvFamilyDialog();
+      if (pickedHouses == null) return;
     } else {
       final confirmed = await _showConfirmDialog(
         '确认导出',
-        format == 'json'
-            // JSON 走 /api/export 全量导出，并非只导当前家庭
-            ? '将导出服务器全部数据（包含所有家庭）为 JSON 格式？'
-            : '将「${house.name}」的物品列表导出为 CSV 格式？（仅当前家庭）',
+        // JSON 走 /api/export 全量导出，并非只导当前家庭
+        '将导出服务器全部数据（包含所有家庭）为 JSON 格式？',
       );
       if (confirmed != true) return;
     }
@@ -536,7 +540,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
           filePath = await service.exportToJson(house.id);
           break;
         case 'csv':
-          filePath = await service.exportToCsv(house.id);
+          filePath = await service.exportToCsv(pickedHouses!);
           break;
         case 'zip':
           filePath = await service.exportToZip(house.id);
@@ -582,6 +586,62 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
   }
 
   /// 含图 ZIP 的风险告知。返回 null=取消，'json'=改用 JSON，'zip'=仍要导出。
+  /// v1.7.18 P8：CSV 导出家庭复选对话框。
+  /// 默认勾选当前家庭，至少勾 1 个才能导出；取消返回 null。
+  Future<List<House>?> _showCsvFamilyDialog() async {
+    final houseProvider = context.read<HouseProvider>();
+    final houses = houseProvider.houses;
+    final current = houseProvider.currentHouse;
+    if (houses.isEmpty || current == null) {
+      _showMessage('请先选择一个家庭');
+      return null;
+    }
+    final selected = <String>{current.id};
+    return showDialog<List<House>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          title: const Text('选择导出家庭'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: houses
+                  .map(
+                    (h) => CheckboxListTile(
+                      value: selected.contains(h.id),
+                      onChanged: (checked) => setDialog(() {
+                        checked == true
+                            ? selected.add(h.id)
+                            : selected.remove(h.id);
+                      }),
+                      title: Text(
+                        h.id == current.id ? '${h.name}（当前）' : h.name,
+                      ),
+                      dense: true,
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: selected.isEmpty
+                  ? null
+                  : () => Navigator.pop(
+                      ctx, houses.where((h) => selected.contains(h.id)).toList()),
+              child: const Text('导出'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<String?> _showZipRiskDialog() {
     return showDialog<String>(
       context: context,
@@ -677,10 +737,16 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
       _statusMessage = '';
     });
 
+    // v1.7.18 P8：CSV 含「家庭」列且多家庭时，确认弹窗明示归属不保留。
+    final csvFamilyWarning = preview.familyCount > 1
+        ? '\n⚠️ 该文件含 ${preview.familyCount} 个家庭的数据，'
+            '将全部导入当前家庭「${house.name}」，家庭归属不保留。\n'
+        : '';
     final confirmMessage = format == 'csv'
         ? '将 CSV 文件导入到「${house.name}」？\n\n'
             '新增 ${preview.createdItems} 件 · 复用 ${preview.reusedItems} 件 · '
-            '跳过 ${preview.skippedItems} 件\n\n'
+            '跳过 ${preview.skippedItems} 件\n'
+            '$csvFamilyWarning'
             'CSV 按行新增，不做去重；位置/分类/属性不存在时自动创建。'
             '整个导入为单事务，失败自动回滚，不会留下半截数据。'
         : '导入 ${format.toUpperCase()} 文件？\n\n'

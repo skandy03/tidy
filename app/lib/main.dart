@@ -557,6 +557,19 @@ class NestBackApp extends StatelessWidget {
         ChangeNotifierProvider.value(value: aiProviderProvider),
       ],
       child: _AuthGate(
+        onUnauthorized: () {
+          // v1.7.18 P7：401 → 根状态机切换，不再往导航栈压登录页。
+          // 卸载整棵旧主界面树（连同导航栈与旧 token 时代加载的数据），
+          // root 落到既有登录页分支；登录成功 → onConfigured(_bootstrap)
+          // 重建主界面并全量重载数据——闭环成立，不存在栈回不去的问题。
+          if (!mounted) return;
+          setState(() {
+            _app = null;
+            _loading = false;
+            _bootError = null;
+            _bootAuthError = false;
+          });
+        },
         child: MaterialApp(
           navigatorKey: navigatorKey,
           title: '简物-收纳提醒',
@@ -604,8 +617,9 @@ class NestBackApp extends StatelessWidget {
 /// 401 全局拦截：跳转服务器配置页要求重新登录。
 class _AuthGate extends StatefulWidget {
   final Widget child;
+  final VoidCallback onUnauthorized;
 
-  const _AuthGate({required this.child});
+  const _AuthGate({required this.child, required this.onUnauthorized});
 
   @override
   State<_AuthGate> createState() => _AuthGateState();
@@ -625,17 +639,11 @@ class _AuthGateState extends State<_AuthGate> {
   }
 
   void _onUnauthorized(int count) {
-    navigatorKey.currentState?.pushAndRemoveUntil(
-      MaterialPageRoute(
-        builder: (context) => ServerSettingsPage(
-          onConfigured: () {
-            // 重新登录成功后回首页（业务数据会在下次进入时由 provider 重新加载）
-            navigatorKey.currentState?.popUntil((route) => route.isFirst);
-          },
-        ),
-      ),
-      (route) => false,
-    );
+    // v1.7.18 P7：401 处理上移到根状态机（onUnauthorized 回调）。
+    // 旧实现 pushAndRemoveUntil 压登录页清空全栈，而登录成功的回调只做
+    // popUntil(isFirst)——清栈后登录页自己已是第一页，popUntil 无处可退，
+    // 真机卡死在登录页；且旧主界面树未卸载、数据是旧凭证加载的。
+    widget.onUnauthorized();
   }
 
   @override

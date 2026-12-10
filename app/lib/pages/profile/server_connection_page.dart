@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/server_settings_provider.dart';
+import 'server_settings_page.dart';
 
 /// 服务器设置页（原「服务器与备份」瘦身，F 项 / v1.7.14）：
 /// - 只管连接：服务器信息展示、测试连接、退出登录
@@ -58,6 +60,22 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
     );
   }
 
+  /// v1.7.18 P7：退出登录后的重新登录明路。
+  /// push 登录表单页，登录成功（onConfigured）后 pop 回本页；
+  /// provider 为全局同实例，login() 内部已 notifyListeners，本页自动刷新。
+  Future<void> _relogin() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ServerSettingsPage(
+          onConfigured: () {
+            if (Navigator.of(context).canPop()) Navigator.pop(context);
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -76,7 +94,8 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _infoRow(Icons.dns_outlined, '服务器地址', server.serverUrl),
+                      _infoRow(Icons.dns_outlined, '服务器地址', server.serverUrl,
+                          copyable: true),
                       const SizedBox(height: 8),
                       _infoRow(Icons.person_outline, '当前用户', server.username),
                       const SizedBox(height: 16),
@@ -94,11 +113,20 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                             label: const Text('测试连接'),
                           ),
                           const SizedBox(width: 12),
-                          OutlinedButton.icon(
-                            onPressed: _logout,
-                            icon: const Icon(Icons.logout_outlined, size: 18),
-                            label: const Text('退出登录'),
-                          ),
+                          // v1.7.18 P7：退出登录后（未配置态）出现「重新登录」明路，
+                          // 隐藏「退出登录」；已登录态维持原状。
+                          if (server.isConfigured)
+                            OutlinedButton.icon(
+                              onPressed: _logout,
+                              icon: const Icon(Icons.logout_outlined, size: 18),
+                              label: const Text('退出登录'),
+                            )
+                          else
+                            FilledButton.icon(
+                              onPressed: _relogin,
+                              icon: const Icon(Icons.login_outlined, size: 18),
+                              label: const Text('重新登录'),
+                            ),
                         ],
                       ),
                     ],
@@ -119,18 +147,34 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
     );
   }
 
-  Widget _infoRow(IconData icon, String label, String value) {
+  /// 信息行。copyable：地址等多行展示 + tap 复制完整内容
+  /// （v1.7.18 P6：NAS 内网地址超宽不再截断丢失）。
+  Widget _infoRow(IconData icon, String label, String value,
+      {bool copyable = false}) {
+    final text = Text(
+      value.isEmpty ? '未配置' : value,
+      style: Theme.of(context).textTheme.bodyMedium,
+      maxLines: copyable ? 3 : 1,
+      overflow: TextOverflow.ellipsis,
+    );
     return Row(
       children: [
         Icon(icon, size: 18, color: Theme.of(context).colorScheme.outline),
         const SizedBox(width: 8),
         Text('$label：', style: Theme.of(context).textTheme.bodyMedium),
         Expanded(
-          child: Text(
-            value.isEmpty ? '未配置' : value,
-            style: Theme.of(context).textTheme.bodyMedium,
-            overflow: TextOverflow.ellipsis,
-          ),
+          child: copyable && value.isNotEmpty
+              ? InkWell(
+                  onTap: () async {
+                    await Clipboard.setData(ClipboardData(text: value));
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('已复制完整地址')),
+                    );
+                  },
+                  child: text,
+                )
+              : text,
         ),
       ],
     );

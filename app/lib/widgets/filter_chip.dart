@@ -1,0 +1,60 @@
+import 'package:flutter/material.dart';
+
+import '../theme/app_spacing.dart';
+import '../theme/app_text.dart';
+
+/// 全库统一的筛选 Chip（v1.7.18 P5：从首页 _buildCategoryChip 抽出共享）。
+///
+/// 首页分类/标签行与统计页饼图维度切换共用，保证：
+/// - 36dp pill 命中区、12 水平内边距
+/// - 未选 surfaceContainerLow + outlineVariant 描边，选中 primaryContainer + primary
+/// - bodySmall w500，无对钩（区别于 M3 ChoiceChip 默认样式）
+class AppFilterChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const AppFilterChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          alignment: Alignment.center,
+          constraints: const BoxConstraints(minHeight: 36),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: selected
+                ? colorScheme.primaryContainer
+                : colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(
+              color: selected ? colorScheme.primary : colorScheme.outlineVariant,
+              width: 1,
+            ),
+          ),
+          child: Text(
+            label,
+            style: AppText.bodySmall(context).copyWith(
+                  color: selected
+                      ? colorScheme.onPrimaryContainer
+                      : colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
+          ),
+        ),
+      ),
+    );
+  }
+}

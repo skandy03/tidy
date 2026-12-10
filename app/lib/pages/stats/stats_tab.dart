@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
+import '../../widgets/filter_chip.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/data_palette.dart';
 import 'package:provider/provider.dart';
@@ -371,7 +372,7 @@ class _StatsTabState extends State<StatsTab> {
                         color: onSurfaceVariant,
                       ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -441,7 +442,7 @@ class _StatsTabState extends State<StatsTab> {
       IconData icon, Color color) {    return Card(
       // 真机反馈:指标区 6 卡占位过多挤压下方图表,收紧行内留白
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -492,7 +493,7 @@ class _StatsTabState extends State<StatsTab> {
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
                       '${pendingValueItems}件',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
@@ -530,7 +531,7 @@ class _StatsTabState extends State<StatsTab> {
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
                       '${lowStockItems}件',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
@@ -567,11 +568,13 @@ class _StatsTabState extends State<StatsTab> {
 
   Widget _buildDimensionChip(String label, String value) {
     final isSelected = _selectedDimension == value;
-    return ChoiceChip(
-      label: Text(label),
+    // v1.7.18 P5：改用与首页一致的共享 AppFilterChip——
+    // 36dp pill、无对钩（ChoiceChip 的 M3 默认对钩去掉）、配色描边统一。
+    return AppFilterChip(
+      label: label,
       selected: isSelected,
-      onSelected: (selected) {
-        if (selected) {
+      onTap: () {
+        if (!isSelected) {
           setState(() {
             _selectedDimension = value;
             _selectedPrimaryValue = null;
