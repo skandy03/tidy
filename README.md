@@ -21,6 +21,17 @@
 
 ## 快速部署（NAS 一条命令）
 
+**数据目录路径**：各系统 Docker 根路径不同，下文示例统一用群晖路径演示，**其余系统把 `/volume1` 换成下表对应前缀即可**：
+
+| NAS 系统 | 数据目录示例 |
+| --- | --- |
+| 群晖 DSM | `/volume1/docker/tidy` |
+| 飞牛 fnOS | `/vol1/1000/docker/tidy` |
+| 威联通 QTS | `/share/Container/tidy`（Container Station 数据目录） |
+| 裸 Docker / 其他 Linux | `/opt/tidy` 或任意绝对路径 |
+
+更多系统差异（Docker 安装方式、路径细节）见 [docs/DEPLOY.md](docs/DEPLOY.md)。
+
 ```bash
 docker run -d \
   --name tidy \
@@ -48,7 +59,7 @@ services:
     ports:
       - "8630:8000"
     volumes:
-      - /volume1/docker/tidy:/app/data
+      - /volume1/docker/tidy:/app/data   # 群晖示例；飞牛 /vol1/1000/docker/tidy、威联通 /share/Container/tidy（见上表），务必绝对路径
     # environment:
     #   SECRET_KEY: 自定义密钥（不填则首启自动生成并持久化到 /app/data/.secret_key）
 ```
@@ -84,7 +95,7 @@ tidy 仓库已设为 Public。GHCR 包可见性**独立于仓库**单独设置�
 - **一键备份脚本（推荐）**：仓库自带 `scripts/backup.sh`——停容器 → 打包 → 起容器 → 自动轮转只留最近 14 份，可挂 cron 每日自动备份。脚本不随镜像分发，需先拷到 NAS，详细步骤（含群晖/飞牛路径）见 [docs/DEPLOY.md 备份与恢复节](docs/DEPLOY.md#备份与恢复)。
 - **手动一次性备份**：先 `docker stop tidy` 再打包（运行中直接拷 SQLite 有损坏风险；程序自身也会在每次迁移前自动生成 `.bak`，保留 3 份）：
   ```bash
-  docker stop tidy && tar czf tidy-backup-$(date +%F).tar.gz /volume1/docker/tidy && docker start tidy
+  docker stop tidy && tar czf tidy-backup-$(date +%F).tar.gz /volume1/docker/tidy && docker start tidy  # 路径按你的 NAS 系统换前缀（见「快速部署」路径表）
   ```
 - **恢复**：解压到原目录 → `docker start tidy`。迁移到新 NAS 只需目录 + 重新 `docker run`。
 
