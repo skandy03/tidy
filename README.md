@@ -120,7 +120,7 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 
 > 每日上限口径：新版 App 恒在 `X-Book-Config` 里携带 `limit`（默认 300，可在 App 内改），因此改动 `BOOKSVC_DAILY_LIMIT` 环境变量只影响旧版 App 或未带配置头的请求；自用请直接在 App 里改。
 
-> 从独立 booksvc（8631）升级：把旧 compose 里的 Key 搬到主服务环境变量即可；8631 容器可 `docker compose -f docker-compose.booksvc.yml down` 退役，旧缓存不迁移（自动重建）。
+> 从独立 booksvc（8631）升级：把旧 compose 里的 Key 搬到主服务环境变量即可；8631 容器用你本地尚存的旧 compose 文件 down 掉退役（该文件已从仓库移除），旧缓存不迁移（自动重建）。
 
 ## 手机 App 安装
 
@@ -162,13 +162,21 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 
 ```
 tidy/
-├── app/                 # Flutter 客户端（基于 NestBack 改造，REST API 数据源）
-├── server/              # FastAPI + SQLAlchemy + SQLite 后端
-│   ├── app/             #   main / models / schemas / auth / routers / migrations
-│   └── tests/           #   pytest 全链路冒烟
-├── Dockerfile           # python:3.12-slim，HEALTHCHECK，单 worker
+├── app/                     # Flutter 客户端（基于 NestBack 改造，REST API 数据源）
+├── server/                  # FastAPI + SQLAlchemy + SQLite 后端
+│   ├── app/
+│   │   ├── main.py          #   应用入口（CORS / lifespan 迁移 / 路由注册）
+│   │   ├── models / schemas / auth / deps / migrations / image_gc
+│   │   ├── routers/         #   15 个路由（含 books 图书 / stats 消耗 / maintenance GC）
+│   │   └── booksvc/         #   图书查询子系统（isbn 解析 / 多源 sources / 封面 / SQLite 缓存）
+│   └── tests/               #   pytest 全链路冒烟（22 用例）
+├── docs/                    #   DEPLOY / API / DATABASE / ARCHITECTURE + 发版台账
+├── scripts/                 #   backup.sh 备份轮转 / deploy.sh 运维速查 / release.py 发版脚本
+├── docker-entrypoint.sh     #   SECRET_KEY 首启生成 → exec uvicorn
+├── Dockerfile               # python:3.12-slim，HEALTHCHECK，单 worker
 ├── docker-compose.yml
-└── .github/workflows/   # build-image（GHCR 多架构+冒烟）/ build-apk（Flutter 云端构建）
+├── CHANGELOG.md             #   版本变更说明（发版硬同步）
+└── .github/workflows/       # build-image（GHCR 多架构+冒烟）/ build-apk（Flutter 云端构建）
 ```
 
 ## Roadmap
