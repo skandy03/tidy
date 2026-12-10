@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
 import 'package:provider/provider.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
@@ -920,12 +921,12 @@ class _SpaceTabState extends State<SpaceTab> {
       child: Card(
         margin: EdgeInsets.zero,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        // R 角回归 cardTheme(AppRadius.lg=16)，与首页/列表卡对齐（点检 2026-12-10）
         child: Stack(
           children: [
             InkWell(
               onTap: () => _navigateToSpace(context, space),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
@@ -991,7 +992,7 @@ class _SpaceTabState extends State<SpaceTab> {
         return AnimatedContainer(
           duration: const Duration(milliseconds: 120),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             border: hovered
                 ? Border.all(
                     color: Theme.of(context).colorScheme.primary, width: 2)
@@ -1183,12 +1184,9 @@ class _SpaceTabState extends State<SpaceTab> {
       child: Card(
         margin: const EdgeInsets.only(bottom: 12),
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
         child: InkWell(
           onTap: () => _navigateToSpace(context, space),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -1238,12 +1236,9 @@ class _SpaceTabState extends State<SpaceTab> {
       // P3：卡底回正语义色（默认 surfaceContainerLow 承托，颜色信号留给图标），
       // 不再手调 15% 透明度。
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
       child: InkWell(
         onTap: () => _navigateToSpace(context, space),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(

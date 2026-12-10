@@ -8,6 +8,7 @@ import '../providers/attribute_provider.dart';
 import '../providers/item_provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_text.dart';
+import '../theme/app_spacing.dart';
 import '../pages/item/item_detail_page.dart';
 import 'item_thumbnail.dart';
 import 'photo_preview.dart';
@@ -297,7 +298,7 @@ Widget _priceListCard({
               await onDetailClosed();
             },
             onLongPress: onLongPress,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Row(
@@ -465,7 +466,7 @@ Widget _gridItemCardBody({
           onLongPress: isSelectionMode
               ? null
               : onLongPress,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
