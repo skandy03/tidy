@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
+import '../providers/house_provider.dart';
 import '../providers/space_provider.dart';
 import '../theme/app_text.dart';
 
@@ -34,6 +35,45 @@ class SpaceTargetSelector {
         pendingSpace: pendingSpace,
         excludedSpaceId: excludedSpaceId,
         itemCount: itemCount,
+      ),
+    );
+  }
+
+  /// 跨家庭选位置（v1.7.22 D-6 A）：顶部家庭切换 ChoiceChip 条 + 底部跨家庭确认条。
+  ///
+  /// 与 [show] 同一弹层组件（外观单源）；旧 show 签名与行为零变化，
+  /// 既有调用点一律继续用 show。
+  static Future<SpaceTargetSelection?> showWithHouse({
+    required BuildContext context,
+    required SpaceProvider spaceProvider,
+    required HouseProvider houseProvider,
+    required String houseId,
+    String title = '选择目标位置',
+    String? excludedSpaceId,
+    int itemCount = 1,
+  }) async {
+    await spaceProvider.loadSpaces(houseId);
+    final allSpaces = spaceProvider.getAllSpacesExceptSpecial(houseId);
+    final pendingSpace = spaceProvider.getPendingSpace(houseId);
+
+    if (!context.mounted) return null;
+
+    return await showModalBottomSheet<SpaceTargetSelection>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => _SpaceTargetSelectorSheet(
+        title: title,
+        allSpaces: allSpaces,
+        pendingSpace: pendingSpace,
+        excludedSpaceId: excludedSpaceId,
+        itemCount: itemCount,
+        allowCrossHousePick: true,
+        houses: houseProvider.houses,
+        initialHouseId: houseId,
+        spaceProvider: spaceProvider,
       ),
     );
   }
@@ -105,12 +145,31 @@ class SpaceTargetSelector {
   }
 }
 
+class SpaceTargetSelection {
+  final String spaceId;
+  final String houseId;
+  final String spaceName;
+  final String houseName;
+
+  const SpaceTargetSelection({
+    required this.spaceId,
+    required this.houseId,
+    required this.spaceName,
+    required this.houseName,
+  });
+}
+
 class _SpaceTargetSelectorSheet extends StatefulWidget {
   final String title;
   final List<Space> allSpaces;
   final Space? pendingSpace;
   final String? excludedSpaceId;
   final int itemCount;
+  // 跨家庭扩展（D-6 A）：默认关闭，旧 show 行为零变化
+  final bool allowCrossHousePick;
+  final List<House>? houses;
+  final String? initialHouseId;
+  final SpaceProvider? spaceProvider;
 
   const _SpaceTargetSelectorSheet({
     required this.title,
@@ -118,6 +177,10 @@ class _SpaceTargetSelectorSheet extends StatefulWidget {
     this.pendingSpace,
     this.excludedSpaceId,
     required this.itemCount,
+    this.allowCrossHousePick = false,
+    this.houses,
+    this.initialHouseId,
+    this.spaceProvider,
   });
 
   @override
@@ -127,14 +190,39 @@ class _SpaceTargetSelectorSheet extends StatefulWidget {
 
 class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
   String? _pendingSelectedSpaceId;
+  late String _currentHouseId = widget.initialHouseId ?? '';
 
-  Future<bool> _showConfirmDialog(String targetSpaceName) async {
+  bool get _crossEnabled => widget.allowCrossHousePick && widget.houses != null;
+
+  String _houseNameOf(String houseId) {
+    for (final h in widget.houses ?? const <House>[]) {
+      if (h.id == houseId) return h.name;
+    }
+    return '';
+  }
+
+  Future<void> _switchHouse(String houseId) async {
+    if (houseId == _currentHouseId) return;
+    final provider = widget.spaceProvider;
+    if (provider == null) return;
+    await provider.loadSpaces(houseId);
+    if (!mounted) return;
+    setState(() {
+      _currentHouseId = houseId;
+      _pendingSelectedSpaceId = null;
+    });
+  }
+
+  Future<bool> _showConfirmDialog(String targetSpaceName, {bool crossHouse = false}) async {
     final itemText = widget.itemCount > 1 ? '${widget.itemCount} 个物品' : '物品';
+    final content = crossHouse
+        ? '确定将$itemText移动到 "${_houseNameOf(_currentHouseId)} · $targetSpaceName" 吗？\n跨家庭转移后物品将出现在目标家庭中。'
+        : '确定将$itemText移动到 "$targetSpaceName" 吗？';
     return await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
             title: const Text('移动物品'),
-            content: Text('确定将$itemText移动到 "$targetSpaceName" 吗？'),
+            content: Text(content),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
@@ -158,9 +246,19 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
     });
 
     final navigator = Navigator.of(context);
-    final confirmed = await _showConfirmDialog(space.name);
+    final confirmed =
+        await _showConfirmDialog(space.name, crossHouse: _crossEnabled);
     if (confirmed && mounted) {
-      navigator.pop(space.id);
+      if (_crossEnabled) {
+        navigator.pop(SpaceTargetSelection(
+          spaceId: space.id,
+          houseId: _currentHouseId,
+          spaceName: space.name,
+          houseName: _houseNameOf(_currentHouseId),
+        ));
+      } else {
+        navigator.pop(space.id);
+      }
     } else {
       setState(() {
         _pendingSelectedSpaceId = null;
@@ -177,9 +275,18 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
     });
 
     final navigator = Navigator.of(context);
-    final confirmed = await _showConfirmDialog('待整理');
+    final confirmed = await _showConfirmDialog('待整理', crossHouse: _crossEnabled);
     if (confirmed && mounted) {
-      navigator.pop(pendingSpace.id);
+      if (_crossEnabled) {
+        navigator.pop(SpaceTargetSelection(
+          spaceId: pendingSpace.id,
+          houseId: _currentHouseId,
+          spaceName: '待整理',
+          houseName: _houseNameOf(_currentHouseId),
+        ));
+      } else {
+        navigator.pop(pendingSpace.id);
+      }
     } else {
       setState(() {
         _pendingSelectedSpaceId = null;
@@ -187,8 +294,25 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
     }
   }
 
+  /// 跨家庭模式：列表随当前选中家庭实时取（切家庭后 loadSpaces 已刷新）。
+  List<Space> get _effectiveSpaces {
+    final provider = widget.spaceProvider;
+    if (_crossEnabled && provider != null && _currentHouseId.isNotEmpty) {
+      return provider.getAllSpacesExceptSpecial(_currentHouseId);
+    }
+    return widget.allSpaces;
+  }
+
+  Space? get _effectivePendingSpace {
+    final provider = widget.spaceProvider;
+    if (_crossEnabled && provider != null && _currentHouseId.isNotEmpty) {
+      return provider.getPendingSpace(_currentHouseId);
+    }
+    return widget.pendingSpace;
+  }
+
   List<Widget> _buildSpaceTreeItems(String? parentId, int level) {
-    final children = widget.allSpaces.where((s) => s.parentId == parentId).toList();
+    final children = _effectiveSpaces.where((s) => s.parentId == parentId).toList();
     return children.map((space) {
       final subChildren =
           widget.allSpaces.where((s) => s.parentId == space.id).toList();
@@ -238,7 +362,7 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final pendingSpace = widget.pendingSpace;
+    final pendingSpace = _effectivePendingSpace;
     final isPendingSelected = _pendingSelectedSpaceId == pendingSpace?.id;
 
     return DraggableScrollableSheet(
@@ -264,6 +388,22 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
               ],
             ),
           ),
+          if (_crossEnabled)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final house in widget.houses!)
+                    ChoiceChip(
+                      label: Text(house.name),
+                      selected: house.id == _currentHouseId,
+                      onSelected: (_) => _switchHouse(house.id),
+                    ),
+                ],
+              ),
+            ),
           const Divider(height: 1),
           Expanded(
             child: ListView(

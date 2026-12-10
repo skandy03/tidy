@@ -3,16 +3,25 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
+import '../../api/api_client.dart';
+import '../../api/codes_api.dart';
+import '../../providers/item_provider.dart';
+import '../../providers/house_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../api/items_api.dart';
+import '../../models/models.dart';
 import '../../services/barcode_service.dart';
 import '../../utils/app_navigation.dart';
+import '../../widgets/space_target_selector.dart';
 import '../item/item_detail_page.dart';
 import '../../api/books_api.dart';
 import '../../api/book_transport.dart';
 import '../../config/book_config.dart';
+
+/// 扫码模式（v1.7.22 C1）：查物（原商品查价/深链直达）与移库。
+enum ScannerMode { lookup, move }
 
 class BarcodeScannerPage extends StatefulWidget {
   /// 是否允许扫描 App 内二维码标签（tidy:// deep link）直达详情。
@@ -23,10 +32,15 @@ class BarcodeScannerPage extends StatefulWidget {
   /// （如「已添加"XX"× 2」），在取景框顶部页内展示 2.5s，不遮挡取景中心。
   final String? successHint;
 
+  /// 初始模式：默认查物；移库入口传 ScannerMode.move。
+  /// allowDeepLink:false（表单录入）时强制 lookup，两能力互斥。
+  final ScannerMode initialMode;
+
   const BarcodeScannerPage({
     super.key,
     this.allowDeepLink = true,
     this.successHint,
+    this.initialMode = ScannerMode.lookup,
   });
 
   @override
@@ -48,6 +62,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
   bool _hasScanned = false;
   String? _successHint;
   Timer? _successHintTimer;
+  late ScannerMode _mode = widget.allowDeepLink ? widget.initialMode : ScannerMode.lookup;
 
   @override
   void initState() {
@@ -105,14 +120,33 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
   Future<void> _handleBarcode(String rawBarcode) async {
     setState(() => _isProcessing = true);
 
-    // 简物二维码标签（tidy:// deep link）优先处理
+    // 简物二维码标签（tidy:// deep link / bind 短码）优先处理，bind 最优先按模式分派
     final deepLink = _parseTidyLink(rawBarcode);
     if (deepLink != null) {
       if (!widget.allowDeepLink) {
         _resumeScan('这是简物标签，请在「录入」页的扫码入口使用');
         return;
       }
-      await _handleDeepLink(deepLink);
+      if (deepLink.kind == 'bind') {
+        if (_mode == ScannerMode.lookup) {
+          await _handleBindLink(deepLink.id);
+        } else {
+          await _handleMoveBindLink(deepLink.id);
+        }
+        return;
+      }
+      if (_mode == ScannerMode.lookup) {
+        await _handleDeepLink(deepLink);
+        return;
+      }
+      // move 模式：物品深链 → 移库；空间深链 → D-5 提示（空间不支持扫码移库）
+      await _handleMoveLink(deepLink);
+      return;
+    }
+
+    // move 模式屏蔽商品查价/ISBN 分支（C2）
+    if (_mode == ScannerMode.move) {
+      _resumeScan('移库模式请扫描简物标签');
       return;
     }
 
@@ -212,12 +246,20 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
 
   /// Reset BOTH guards. `_onBarcodeDetected` checks `_isProcessing || _hasScanned`,
   /// so resetting only one of them makes the camera stop reacting on the next scan.
-  /// 解析 tidy://item/{id} / tidy://space/{id}；非本 App 标签返回 null。
+  /// 解析 tidy://item/{id} / tidy://space/{id} / tidy://bind/{4位短码}；非本 App 标签返回 null。
   static _TidyLink? _parseTidyLink(String raw) {
     final match =
         RegExp(r'^tidy://(item|space)/([0-9a-fA-F-]{8,36})$').firstMatch(raw.trim());
-    if (match == null) return null;
-    return _TidyLink(kind: match.group(1)!, id: match.group(2)!);
+    if (match != null) {
+      return _TidyLink(kind: match.group(1)!, id: match.group(2)!);
+    }
+    // v1.7.22 bind 短码：4 位 Crockford Base32（字符集不含 0/O/1/I/L/U）
+    final bind =
+        RegExp(r'^tidy://bind/([23456789A-HJKM-NP-TV-Z]{4})$').firstMatch(raw.trim());
+    if (bind != null) {
+      return _TidyLink(kind: 'bind', id: bind.group(1)!);
+    }
+    return null;
   }
 
   Future<void> _handleDeepLink(_TidyLink link) async {
@@ -249,10 +291,122 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
     }
   }
 
+  /// C4 lookup 模式扫到 bind 短码：解析后直达（纯跳转，打印时已绑定无需确认）。
+  Future<void> _handleBindLink(String code) async {
+    try {
+      final resolved = await CodesApi(ApiClient.instance).resolveCode(code);
+      if (!mounted) return;
+      if (!resolved.found) {
+        _resumeScan('标签未绑定，请在物品/空间详情页重新生成标签');
+        return;
+      }
+      if (resolved.type == 'item') {
+        final api = context.read<ServerSettingsProvider>().api;
+        final item = await ItemsApi(api).get(resolved.id!);
+        if (!mounted) return;
+        setState(() => _isProcessing = false);
+        ScaffoldMessenger.of(context)
+          ..removeCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('标签已绑定，直达物品')));
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => ItemDetailPage(item: item)),
+        );
+        return;
+      }
+      // space
+      final spaceProvider = context.read<SpaceProvider>();
+      final ok = await spaceProvider.focusSpace(resolved.id!);
+      if (!mounted) return;
+      if (!ok) {
+        _resumeScan('未找到该空间，可能属于其他家庭或已删除');
+        return;
+      }
+      setState(() => _isProcessing = false);
+      Navigator.pop(context);
+      AppNavigation.goToTab(1);
+    } catch (_) {
+      _resumeScan('标签解析失败，请重试');
+    }
+  }
+
+  /// C2 move 模式扫到 bind 短码：先 resolve 再按类型分派（item 移库 / space D-5 提示）。
+  Future<void> _handleMoveBindLink(String code) async {
+    try {
+      final resolved = await CodesApi(ApiClient.instance).resolveCode(code);
+      if (!mounted) return;
+      if (!resolved.found) {
+        _resumeScan('标签未绑定，无法移库');
+        return;
+      }
+      if (resolved.type == 'space') {
+        _resumeScan('请扫描物品标签移库，空间移库请到层级页');
+        return;
+      }
+      final api = context.read<ServerSettingsProvider>().api;
+      final item = await ItemsApi(api).get(resolved.id!);
+      if (!mounted) return;
+      await _moveItemToSpace(item);
+    } catch (_) {
+      _resumeScan('标签解析失败，请重试');
+    }
+  }
+
+  /// C3 move 模式：UUID 深链（旧标签）同样支持移库；空间标签走 D-5 提示。
+  Future<void> _handleMoveLink(_TidyLink link) async {
+    if (link.kind == 'space') {
+      _resumeScan('请扫描物品标签移库，空间移库请到层级页');
+      return;
+    }
+    try {
+      final api = context.read<ServerSettingsProvider>().api;
+      final item = await ItemsApi(api).get(link.id);
+      if (!mounted) return;
+      await _moveItemToSpace(item);
+    } catch (_) {
+      _resumeScan('标签对应的物品不存在或已删除');
+    }
+  }
+
+  /// 移库：跨家庭选位置弹层（D-6 A）→ moveItem（targetHouseId 已支持）→ 继续扫。
+  Future<void> _moveItemToSpace(Item item) async {
+    final spaceProvider = context.read<SpaceProvider>();
+    final houseProvider = context.read<HouseProvider>();
+    final itemProvider = context.read<ItemProvider>();
+    final currentHouseId = houseProvider.currentHouse?.id ?? item.houseId;
+    try {
+      final selection = await SpaceTargetSelector.showWithHouse(
+        context,
+        spaceProvider: spaceProvider,
+        houseProvider: houseProvider,
+        houseId: currentHouseId,
+        itemCount: 1,
+      );
+      if (!mounted) return;
+      if (selection == null) {
+        _resumeScan('已取消移库');
+        return;
+      }
+      final crossHouse = selection.houseId != currentHouseId;
+      await itemProvider.moveItem(
+        item,
+        selection.spaceId,
+        targetHouseId: crossHouse ? selection.houseId : null,
+      );
+      if (!mounted) return;
+      _resumeScan(crossHouse
+          ? '已移出到「${selection.houseName} · ${selection.spaceName}」'
+          : '已移出到「${selection.spaceName}」');
+    } catch (_) {
+      _resumeScan('移库失败，请重试');
+    }
+  }
+
   /// 保存成功页内提示（P1-6）：置顶不挡取景中心，相机页沿用黑底白字约定。
   Widget _buildSuccessHintBanner() {
     return Positioned(
-      top: MediaQuery.paddingOf(context).top + 56,
+      // 模式 toggle 显示时让位（顶栏列高 ≈ 56+8+32），无 toggle 维持原位
+      top: MediaQuery.paddingOf(context).top + (widget.allowDeepLink ? 104 : 56),
       left: 16,
       right: 16,
       child: Center(
@@ -403,28 +557,98 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
       left: 0,
       right: 0,
       child: SafeArea(
-        child: Row(
+        child: Column(
           children: [
-            IconButton(
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close_outlined, color: Colors.white, size: 28),
-            ),
-            const Expanded(
-              child: Text(
-                '扫描商品条码',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
+            Row(
+              children: [
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close_outlined, color: Colors.white, size: 28),
                 ),
-                textAlign: TextAlign.center,
-              ),
+                Expanded(
+                  child: Text(
+                    _mode == ScannerMode.lookup ? '扫描商品条码' : '扫标签 → 移到新位置',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                const SizedBox(width: 48),
+              ],
             ),
-            const SizedBox(width: 48),
+            // C1 模式切换（allowDeepLink:false 的表单录入入口只有 lookup，不显示）
+            if (widget.allowDeepLink) _buildModeToggle(),
           ],
         ),
       ),
     );
+  }
+
+  /// 模式切换 chip：32dp 高 + 水平 12 padding + pill（U4 口径）。
+  /// 选中 = 白底 + 墨字（#1F2A25，沉浸层标签卡同款），未选 = 白 60% 透明底 + 白字。
+  Widget _buildModeToggle() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _buildModeChip(
+            label: '查物',
+            selected: _mode == ScannerMode.lookup,
+            onTap: () => _switchMode(ScannerMode.lookup),
+          ),
+          const SizedBox(width: 8),
+          _buildModeChip(
+            label: '移库',
+            selected: _mode == ScannerMode.move,
+            onTap: () => _switchMode(ScannerMode.move),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildModeChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        alignment: Alignment.center,
+        constraints: const BoxConstraints(minHeight: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: selected ? Colors.white : Colors.white.withValues(alpha: 0.3),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? const Color(0xFF1F2A25) : Colors.white,
+            fontSize: 14,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 切换：停相机 → 复位守卫 → setState → 重启相机（C1）。
+  Future<void> _switchMode(ScannerMode mode) async {
+    if (mode == _mode) return;
+    await _controller.stop();
+    if (!mounted) return;
+    setState(() {
+      _mode = mode;
+      _hasScanned = false;
+      _isProcessing = false;
+    });
+    _controller.start();
   }
 
   Widget _buildBottomBar() {
@@ -437,9 +661,11 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
           padding: const EdgeInsets.all(24),
           child: Column(
             children: [
-              const Text(
-                '将条码放入框内，自动识别',
-                style: TextStyle(color: Colors.white70, fontSize: 14),
+              Text(
+                _mode == ScannerMode.lookup
+                    ? '将条码放入框内，自动识别'
+                    : '对准简物标签二维码，自动识别',
+                style: const TextStyle(color: Colors.white70, fontSize: 14),
               ),
               const SizedBox(height: 16),
               Row(
@@ -529,7 +755,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
 }
 
 class _TidyLink {
-  final String kind; // 'item' | 'space'
+  final String kind; // 'item' | 'space' | 'bind'
   final String id;
   const _TidyLink({required this.kind, required this.id});
 }
