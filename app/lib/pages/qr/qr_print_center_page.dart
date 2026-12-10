@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -155,7 +156,6 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
   // ---------- 标签构造（与 QrLabelPage 同口径） ----------
 
   List<_LabelSpec> _buildSpecs() {
-    final houseProv = context.read<HouseProvider>();
     final spaceProv = context.read<SpaceProvider>();
     final spaceById = {for (final s in spaceProv.spaces) s.id: s};
     final (spaceIds, items) = _targets;
@@ -294,7 +294,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
         final chunk = images.sublist(start, (start + perPage).clamp(0, images.length));
         doc.addPage(pw.Page(
           pageFormat: PdfPageFormat(paperW * PdfPageFormat.mm, paperH * PdfPageFormat.mm),
-          margin: PdfPageFormat.all(margin * PdfPageFormat.mm),
+          margin: pw.EdgeInsets.all(margin * PdfPageFormat.mm),
           build: (ctx) => pw.Wrap(
             spacing: 0,
             runSpacing: 0,

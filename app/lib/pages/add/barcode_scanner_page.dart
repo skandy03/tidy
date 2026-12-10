@@ -376,7 +376,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
     final currentHouseId = houseProvider.currentHouse?.id ?? item.houseId;
     try {
       final selection = await SpaceTargetSelector.showWithHouse(
-        context,
+        context: context,
         spaceProvider: spaceProvider,
         houseProvider: houseProvider,
         houseId: currentHouseId,
