@@ -1,6 +1,12 @@
+<div align="center">
+
+<img src="app/assets/logo_brand.png" width="120" alt="简物 Tidy App 图标" />
+
 # 简物 Tidy
 
 > **万物至简，生活 Tidy**
+
+</div>
 
 家庭收纳管理应用：Flutter 客户端（简物）+ 自托管 NAS 后端。数据（数据库 + 图片）全部存在你自己的 NAS/Docker 服务器上，手机端只保留可控上限的缩略图缓存，换机、卸载、多设备都不丢数据。
 
