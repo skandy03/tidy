@@ -1,6 +1,6 @@
 # tidy REST API 参考
 
-适用版本：server `0.1.0`（schema v1）。所有路径均以 `/api` 为前缀，JSON 请求/响应（除登录与图片上传外）。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI）。
+适用版本：server `0.1.0`（schema **v4**）。所有路径均以 `/api` 为前缀，JSON 请求/响应（除登录与图片上传外）。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI）。
 
 ## 认证
 
@@ -87,6 +87,7 @@ username=admin&password=secret123
 | GET | `/api/spaces?house_id=&parent_id=` | 列表查询，两个过滤参数均可省略。返回平铺列表，客户端自行组树 |
 | POST | `/api/spaces` | 创建空间，`201` |
 | PUT | `/api/spaces/{space_id}` | 更新（改名/图标/父空间等） |
+| POST | `/api/spaces/{space_id}/move-house` | **跨家庭整树转移**（v1.7.21）：子树空间 + 其中物品一并换 `house_id` |
 | DELETE | `/api/spaces/{space_id}` | 删除空间及其全部后代空间 |
 
 **POST /api/spaces** 请求体：
@@ -115,6 +116,17 @@ username=admin&password=secret123
 
 - 特殊空间不可删除（`400 特殊空间不可删除`）。
 - 后代空间**级联删除**；其中的物品**自动移入该家庭的回收站空间**（不丢数据），物品本身保留。
+
+**POST /api/spaces/{space_id}/move-house**（v1.7.21）请求体：
+
+```json
+{ "house_id": "目标家庭 id" }
+```
+
+- 整树转移：目标空间及其**全部后代空间**与**子树内全部物品**的 `house_id` 一并改为目标家庭（`space_id`/`parent_id` 结构不动）。
+- 校验：空间不存在 → `404`；目标家庭不存在 → `404 目标家庭不存在`；该空间在当前家庭 → `400 空间已属于该家庭`；特殊空间（待整理/垃圾桶/回收站）→ `400 特殊空间不支持跨家庭转移`；祖先链或子树内含特殊空间 → `400 子树内含特殊空间，不支持跨家庭转移`。
+- 物品的 `default_category_id` 保持不变（分类为 v17 全局唯一语义，跨家庭依然有效）。
+- 响应：`{"spaces": 转移空间数, "items": 转移物品数}`。
 
 ## items（物品）
 
@@ -157,7 +169,7 @@ username=admin&password=secret123
 
 注意：`house_id` 只做存储，服务端不校验其存在性（仅校验 `space_id`）。
 
-**PUT /api/items/{item_id}**：对 name/quantity/unit/price/日期/分类/标签/图片/备注等全部业务字段做整体覆盖（last-write-wins，以客户端 `updated_at` 判新的约定由调用方保证）；`space_id` 非空时更新；服务端自动记 `modifier_id`。
+**PUT /api/items/{item_id}**：对 name/quantity/unit/price/日期/分类/标签/图片/备注等全部业务字段做整体覆盖（last-write-wins，以客户端 `updated_at` 判新的约定由调用方保证）；`space_id` 非空时更新；服务端自动记 `modifier_id`。`space_id` 更新前校验**目标空间必须属于该物品当前家庭**，跨家庭 → `400 目标空间不属于该物品所在家庭`（跨家庭移动只走 `/move` 端点，v1.7.21 起强制）。
 
 **POST /api/items/{item_id}/quantity** 请求体 `{"delta": -1}`：
 
@@ -285,6 +297,29 @@ username=admin&password=secret123
 - 响应：`dry_run, grace_hours, scanned{kind:n}, orphan_count, orphan_bytes, skipped_non_uuid, skipped_recent, orphans[], deleted_count, deleted_bytes`；`orphans[]` 每项含 `name / kind / bytes / path`。
 - 服务端定时扫描默认关闭，可用 `TIDY_GC_ENABLED=true` 开启；详见 `docs/DEPLOY.md`。
 - 导出与清理并发时，个别图片可能刚好消失：`/api/export?include_images=true` 会静默跳过不可读文件，备份 zip 可能缺图。
+
+## stats（消耗统计）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/stats/consumption?house_id=&days=30&tz_offset_minutes=0` | 按客户端日历日聚合近 N 天消耗，`days` 1~365（越界 422） |
+
+- `tz_offset_minutes`：客户端本地时区偏移（东八区 = 480）。`created_at` 存 UTC，日界与分组按该偏移折算，消除「服务器 UTC、用户东八区」的日期错位。
+- 无消耗的日期补 0（客户端可直接画图）。响应：`[{"date": "YYYY-MM-DD", "consumed": 当日消耗数量, "changes": 当日消耗次数}]`。
+
+## books（图书查询，ISBN 扫码）
+
+数据源链、缓存与配额说明见 [README](../README.md#图书查询isbn-扫码录入)。除 `GET /api/books/health` 外均需 JWT；数据源 Key 经 `X-Book-Config` 请求头下发（留空沿用服务端环境变量）。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/books/health` | 无鉴权健康检查，仅返回 `{"offline": bool}`（CI smoke 与 NAS 探活用） |
+| GET | `/api/books/lookup?isbn=&refresh=0` | ISBN-13 查书（书名/作者/出版社/封面/简介），多源合并 + 缓存；非法 ISBN `400 invalid ISBN-13`；`refresh=1` 跳过缓存 |
+| GET | `/api/books/search?q=&limit=20` | 关键词搜书 |
+| GET | `/api/books/subject/{subject_id}` | 书目详情，不存在 `404` |
+| GET | `/api/books/covers/{name}` | 图书封面文件，不存在 `404` |
+
+缓存与下载的封面落在数据卷 `booksvc/` 子目录（随数据卷一起备份，见 `docs/DATABASE.md`）。
 
 ## CORS 说明
 

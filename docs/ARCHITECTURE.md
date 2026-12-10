@@ -18,14 +18,15 @@ tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 
 │                                                  │
 │  main.py ── CORS 全开(局域网取舍) ── lifespan     │
 │     │                                            │
-│  routers/（auth/houses/spaces/items/categories/  │
-│  tags/attributes/notifications/images/export）   │  ← 校验、权限、业务语义
+│  routers/（auth/houses/spaces/items/stats/       │
+│  categories/tags/attributes/notifications/       │  ← 校验、权限、业务语义
+│  images/export/books/maintenance）                │
 │     │                                            │
 │  schemas.py（Pydantic 请求/响应）                 │
 │     │                                            │
 │  deps.py（get_db 会话 / get_current_user JWT）   │
 │     │                                            │
-│  models.py（SQLAlchemy 2.0 ORM，11 张表）        │
+│  models.py（SQLAlchemy 2.0 ORM，12 张表）        │
 │  migrations.py（create_all + user_version 迁移） │
 │  auth.py（bcrypt + PyJWT HS256）                 │
 │  images_utils.py（文件名安全 / 三档清理）         │
@@ -34,7 +35,7 @@ tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 
             ▼
 ┌──────────────────────┐   ┌────────────────────────────────┐
 │  SQLite tidy.db      │   │  文件系统（同一 /app/data 卷）  │
-│  11 张表             │   │  images/<uuid>.webp 原图      │
+│  12 张表             │   │  images/<uuid>.webp 原图      │
 └──────────────────────┘   │  medium/<uuid>_m.webp 1080px   │
                            │  thumbs/<uuid>_t.webp 200px    │
                            │  .secret_key  JWT 密钥         │
@@ -110,7 +111,7 @@ NestBack（本地版）架构 → tidy（自托管版）改造：
 | 分类/标签/属性 | 按 house 或全局（v17 语义） | 服务端全局唯一，多端共享 |
 | 通知 | 本地通知 + 本地记录 | 本地触发 + 服务端 app_notifications（多端已读一致） |
 | AI 配置 | 本地 | 仍存手机本地（Key 不上传），服务端 AI 配置在 Roadmap |
-| 数据迁移/备份 | 手机本地 | /api/export、/api/import（幂等 + dry_run）、/data 单卷备份 |
+| 数据迁移/备份 | 手机本地 | /api/export、/api/import（幂等 + dry_run）、/app/data 单卷备份（scripts/backup.sh） |
 
 保留的 NestBack 兼容点：uuid 主键客户端生成；`items.tags` 逗号拼接冗余串；`custom_attributes` 复用存 warranty 标记；AiProviders/AiModels 两张表不上服务端。
 

@@ -6,7 +6,14 @@ tidy 后端是单个 Docker 容器（镜像 `ghcr.io/skandy03/tidy:latest`，多
 
 - 已安装 Docker 的 NAS / 服务器（群晖 Container Manager、威联通 Container Station、飞牛、裸 Docker 均可）。
 - 确认 NAS CPU 架构：镜像提供 amd64 与 arm64 两个平台（`docker pull` 会自动匹配）。
-- 一个用于存数据的宿主机目录（下文以 `/volume1/docker/tidy` 为例，请按你的 NAS 实际路径替换）。
+- 一个用于存数据的宿主机目录。各系统常见 Docker 根路径（下文统一以群晖示例 `/volume1/docker/tidy` 演示，**其余系统把 `/volume1` 换成下表对应前缀即可**）：
+
+  | NAS 系统 | 数据目录示例 |
+  | --- | --- |
+  | 群晖 DSM | `/volume1/docker/tidy` |
+  | 飞牛 fnOS | `/vol1/1000/docker/tidy` |
+  | 威联通 QTS | `/share/Container/tidy`（Container Station 数据目录） |
+  | 裸 Docker / 其他 Linux | `/opt/tidy` 或任意绝对路径 |
 
 ## 一条命令部署（docker run）
 
@@ -61,13 +68,13 @@ services:
   - `SECRET_KEY`：自定义 JWT 签名密钥（不填则首启自动生成 64 位 hex 并写入 `/app/data/.secret_key`，重启不失效）。
   - `TIDY_DATA_DIR`：容器内数据目录，默认 `/app/data`，一般不用改。
   - `TZ`：容器时区，默认 `Asia/Shanghai`。
-  - `TIDY_GC_ENABLED`：孤儿图片定时清理开关，**默认关闭**（`false`）。设为 `true` 后每 `TIDY_GC_INTERVAL_HOURS` 小时扫一次，只删 24 小时以上无引用文件；建议开启前先做一次 ZIP 完整备份。App「我的 → 图片清理」可随时手动预览/执行，无需开定时。
+  - `TIDY_GC_ENABLED`：孤儿图片定时清理开关，**默认关闭**（`false`）。设为 `true` 后每 `TIDY_GC_INTERVAL_HOURS` 小时扫一次，只删 24 小时以上无引用文件；建议开启前先做一次完整备份（见下方「备份与恢复」节）。App「我的 → 图片清理」可随时手动预览/执行，无需开定时。
   - `TIDY_GC_INTERVAL_HOURS`：定时间隔，默认 24（最小 1）。
   - `TIDY_GC_GRACE_HOURS`：文件宽限期，默认 24（最小 1）。
 
 ## 首次使用（注册首个用户）
 
-1. 手机安装 App（GitHub Actions → build-apk 工作流 → Artifacts 下载 APK）。
+1. 手机安装 App（GitHub Releases 页下载对应版本 APK，或 Actions → build-apk 工作流 → Artifacts 下载）。
 2. App 设置页填服务器地址：局域网 `http://<NAS_IP>:8630`。
 3. 注册账号：**首个注册的用户即管理员**。用户名 2~50 字符、密码至少 6 位。
 4. 登录使用（JWT 有效期 30 天，过期后重新登录即可）。
@@ -106,12 +113,28 @@ tar czf tidy-backup-$(date +%F).tar.gz /volume1/docker/tidy
 docker start tidy
 ```
 
-**一键备份脚本（推荐）**：上述流程已工具化为 `scripts/backup.sh`——停容器 → 打包 → 起容器 → 自动轮转只留最近 14 份，可直接挂 cron：
+**一键备份脚本（推荐）**：嫌手敲麻烦可用仓库自带的 `scripts/backup.sh`——停容器 → 打包 → 起容器 → 自动轮转只留最近 14 份，可直接挂 cron。**脚本在仓库里、不随镜像分发，先把它拷到 NAS**（任选其一）：
 
 ```bash
-sh scripts/backup.sh /volume1/docker/tidy 14        # 手动跑一次
-# cron：30 3 * * * sh /volume1/docker/tidy-scripts/backup.sh /volume1/docker/tidy 14
+# 方式一：NAS 能直连 GitHub 时直接下载（注意路径按你的 NAS 系统换前缀）
+mkdir -p /volume1/docker/tidy-scripts
+curl -fsSL https://raw.githubusercontent.com/skandy03/tidy/main/scripts/backup.sh \
+  -o /volume1/docker/tidy-scripts/backup.sh
+
+# 方式二：本机克隆仓库后 scp 上传
+scp scripts/backup.sh user@NAS_IP:/volume1/docker/tidy-scripts/
 ```
+
+使用与定时（保留份数第二个参数可调，默认 14）：
+
+```bash
+sh /volume1/docker/tidy-scripts/backup.sh /volume1/docker/tidy 14        # 手动跑一次
+# cron（每天 03:30，路径与上面脚本实际放置位置一致即可）：
+# 群晖：30 3 * * * sh /volume1/docker/tidy-scripts/backup.sh /volume1/docker/tidy 14
+# 飞牛：30 3 * * * sh /vol1/1000/docker/tidy-scripts/backup.sh /vol1/1000/docker/tidy 14
+```
+
+备份文件落在数据目录同级 `tidy-backups/` 下（如 `/volume1/docker/tidy-backups/`），不会混进数据目录本身。群晖也可用「任务计划 → 计划的任务 → 用户定义的脚本」填上面 cron 行，效果等同。
 
 运行中直接拷 SQLite 文件有损坏风险。若必须不停机热备，用 SQLite 在线备份 API（写入挂载卷，宿主可直接取回）：
 

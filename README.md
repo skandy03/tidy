@@ -9,6 +9,7 @@
 ## 功能特性
 
 - 🏠 **房子 / 空间 / 物品三级收纳结构**：空间支持嵌套层级，删空间时物品自动进回收站
+- 🔄 **跨家庭转移**（多家庭场景）：空间整树（含物品）、单个物品、首页多选批量三种方式把东西搬到另一个家庭；特殊空间（待整理/垃圾桶/回收站）不参与转移
 - 📷 **图片三档存储**：原图（客户端压缩至约 1200px/质量 70 后上传）+ 1080px WebP 详情图 + 200px WebP 缩略图；手机列表页只用 ~15KB 缩略图，流量与缓存都可控
 - 🔢 **数量原子增减**：服务端事务处理，多端并发不丢更新；数量减到 0 自动移入垃圾桶
 - ♻️ **回收站 / 软删除**：删除先进回收站，物理删除时按引用计数清理图片文件
@@ -80,7 +81,8 @@ tidy 仓库已设为 Public。GHCR 包可见性**独立于仓库**单独设置�
 
 `/app/data`（宿主机数据目录挂载点）即全量数据：`tidy.db`（SQLite WAL）+ 三档图片目录 + `.secret_key`。**拷贝整个目录 = 完整备份**。
 
-- **备份**：建议先 `docker stop tidy` 再打包（运行中直接拷 SQLite 有损坏风险；程序自身也会在每次迁移前自动生成 `.bak`，保留 3 份）：
+- **一键备份脚本（推荐）**：仓库自带 `scripts/backup.sh`——停容器 → 打包 → 起容器 → 自动轮转只留最近 14 份，可挂 cron 每日自动备份。脚本不随镜像分发，需先拷到 NAS，详细步骤（含群晖/飞牛路径）见 [docs/DEPLOY.md 备份与恢复节](docs/DEPLOY.md#备份与恢复)。
+- **手动一次性备份**：先 `docker stop tidy` 再打包（运行中直接拷 SQLite 有损坏风险；程序自身也会在每次迁移前自动生成 `.bak`，保留 3 份）：
   ```bash
   docker stop tidy && tar czf tidy-backup-$(date +%F).tar.gz /volume1/docker/tidy && docker start tidy
   ```
@@ -111,9 +113,10 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 
 ## 手机 App 安装
 
-本仓库 CI 自动构建 APK（GitHub Actions → build-apk 工作流 → Artifacts 下载）：
+本仓库 CI 自动构建 APK：
 
-- **日常使用**：手动触发 workflow（`workflow_dispatch`）构建 **release** 版（arm64 约 30~40MB，自动落 debug 签名，自用可直装）
+- **日常使用（推荐）**：GitHub **Releases** 页直接下载对应版本的 APK（如 `tidy-v1.7.21-arm64.apk`，约 38MB，自用可直装），无需登录 GitHub
+- **手动触发**：Actions → build-apk 工作流（`workflow_dispatch`）构建 release 版 → Artifacts 下载（需登录，且 Artifacts 仅保留 90 天）
 - **开发调试**：每次 push 自动构建 **debug** 版（体积大，仅调试用）
 
 版本变更见根目录 [`CHANGELOG.md`](CHANGELOG.md) 及 GitHub Releases（发版时按 tag 自动同步该版本段落）。
@@ -140,7 +143,7 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 健康检查：GET /api/health 返回 {"status":"ok"}；docker ps 应显示 healthy。
 手机 App 从 GitHub 仓库 Actions 的 Artifacts 下载 APK 安装，App 内填服务器地址
 （局域网 http://IP:8630 或 Tailscale IP），首用户注册制（第一个注册的用户即管理员）。
-备份方式：停容器后打包整个数据目录；恢复即解压回原目录再启动。
+备份方式：优先用仓库 scripts/backup.sh（停容器→打包→起容器→轮转 14 份）；手动则停容器后打包整个数据目录；恢复即解压回原目录再启动。
 请根据我的 NAS 系统给出完整部署步骤，并帮我检查数据卷路径、端口占用和远程访问方案。
 ```
 

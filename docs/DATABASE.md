@@ -1,6 +1,6 @@
 # tidy 数据库说明
 
-后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，共 **11 张表**：`users`（服务端新增）+ 10 张业务表（从 NestBack Drift schema v17 翻译；NestBack 的 AiProviders/AiModels 两张表留在客户端，不上服务端）。
+后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，共 **12 张表**：`users`（服务端新增）+ 11 张业务表（从 NestBack Drift schema v17 翻译；NestBack 的 AiProviders/AiModels 两张表留在客户端，不上服务端；`quantity_logs` 为服务端新增的 v4 流水表）。
 
 ## 连接与 PRAGMA 配置
 
@@ -22,6 +22,7 @@
 ├── tidy.db-wal / .db-shm   # WAL 伴生文件（运行时存在）
 ├── tidy.db.pre-vN-<时间戳>.bak   # 迁移前自动备份（保留最近 3 份）
 ├── .secret_key             # JWT 签名密钥（容器首启生成，chmod 600）
+├── booksvc/                # 图书查询缓存与下载的封面（随数据卷一起备份）
 ├── images/                 # 原图 <uuid>.webp（客户端压缩后上传，服务端转存 WebP q88；历史 .jpg 保留兼容）
 ├── medium/                 # 1080px WebP q75 详情图 <uuid>_m.webp
 └── thumbs/                 # 200px WebP q70 缩略图 <uuid>_t.webp
@@ -95,6 +96,7 @@
 | barcode / brand / color / storage_method | String nullable | |
 | min_stock | Integer nullable | |
 | warranty_months | Integer nullable | |
+| original_space_id / original_house_id | String(36) nullable | **v3 新增**：物品进回收站时记录原位置，恢复时回原处 |
 | creator_id | String(36) | 非空，缺省取当前用户 |
 | modifier_id | String(36) nullable | 每次更新自动记 |
 | owner_id / created_at / updated_at | | |
@@ -109,6 +111,7 @@
 | id PK | |
 | house_id String(36) nullable | v17：仅记录，不隔离 |
 | name String(100) **unique** | v17：全局唯一 |
+| description Text nullable | **v2 新增**：涵盖内容说明 |
 | icon / sort_order / owner_id / created_at | |
 
 ### 6. subcategories（二级分类）
@@ -159,6 +162,20 @@
 | is_read Boolean 默认 False | 已读状态多端一致（上服务端的原因） |
 | owner_id / created_at | |
 
+### 12. quantity_logs（数量变更流水，v4 服务端新增）
+
+| 字段 | 说明 |
+| --- | --- |
+| id PK | |
+| item_id String(36) | **无外键**（对齐 AppNotification 做法）；物品物理删除时一并清理 |
+| house_id String(36) | |
+| delta Integer | 本次变更量 |
+| "before" / "after" Integer | 变更前后数量 |
+| source String(20) 默认 "manual" | manual / barcode / ai / import |
+| created_at datetime | |
+
+**只追加不修改**（流水语义）；索引 `idx_qty_logs_item(item_id)`、`idx_qty_logs_created(created_at)`，支撑消耗统计 `/api/stats/consumption`。
+
 ## 外键与级联汇总
 
 | 外键 | ondelete | 备注 |
@@ -173,9 +190,9 @@
 见 `server/app/migrations.py`，启动时（FastAPI lifespan）自动执行：
 
 1. `Base.metadata.create_all` —— 新库直接建全部表；旧库只补缺的表（create_all 幂等）。
-2. 读 `PRAGMA user_version` 与代码内 `SCHEMA_VERSION`（当前为 **1**）比较：
+2. 读 `PRAGMA user_version` 与代码内 `SCHEMA_VERSION`（当前为 **4**）比较：
    - 新库（user_version=0 且为空）：建表后直接写 `user_version = SCHEMA_VERSION`；
-   - 旧库且版本落后：**先自动备份** `tidy.db.pre-vN-<时间戳>.bak`（保留最近 3 份，旧的删除），再按版本号顺序执行 `_migrations()` 中注册的迁移函数（当前 v1 无额外步骤，仅为骨架），最后写 user_version。
+   - 旧库且版本落后：**先自动备份** `tidy.db.pre-vN-<时间戳>.bak`（保留最近 3 份，旧的删除），再按版本号顺序执行 `_migrations()` 中注册的迁移函数（v2：categories 加 `description` 列；v3：items 加 `original_space_id`/`original_house_id` 回收站原位置列；v4：新增 `quantity_logs` 数量流水表），最后写 user_version。
 3. 迁移日志以 `[migrate]` 前缀打印到 stdout，`docker logs tidy | grep migrate` 可查。
 
 ## 与 NestBack 客户端 schema 的差异
