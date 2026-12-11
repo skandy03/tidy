@@ -5,6 +5,7 @@
 
 | 版本 | 发版时间（北京时间） | commit | run | 资产 | 备注 |
 |---|---|---|---|---|---|
+| v1.8.4 | 2026-12-12 07:45 | fee837edd1 | 48898515821 | tidy-v1.8.4-arm64.apk (39MB) | 真机反馈第三批（纯客户端 9 组）：家庭顺序固定+拖动排序、动态时间 UTC 修正+日期分节+行为/日期筛选、±1 触感+数量提示、回收站确认红色化、价格贴右、空间页滑动统一、一层空间封面、chip 36dp 统一、提醒副标题；commit A e3af7177 一轮 CI 绿，release.py 全程 EXIT 0 |
 | v1.8.3 | 2026-12-11 22:29 | 77e16ef2ed | 48802939366 | tidy-v1.8.3-arm64.apk (39MB) | 真机反馈快修批（纯客户端）：网格卡图片区改 Expanded 弹性——¥200.00 总价溢出卡外修复；家庭动态独立成页（family_activity_page）+成员管理回归成员/邀请两 tab；封面旋转 90°（image_rotate 共享服务+flutter_image_compress rotate）+压缩链 autoCorrectionAngle EXIF 校正；扫码未查到卡补 AI 识图录入直达；邀请码删除后校验+NAS 升级提示（93c2d1fe→3290749 bodyLarge 档→6a0d2311 warning 清理）；确认框观感提档（bodyLarge 16sp+最小宽 280）；层级页操作钮浅圆底统一 |
 | v1.8.1 | 2026-12-11 17:53 | 98d68ac394 | 48758328266 | tidy-v1.8.1-arm64.apk (39MB) | 验收点检批（点检终稿 P0/P1 + recheck7 UI 点检）：S1 export 空集短路跨家庭图片泄露→空集零导出 + S2 join 限速埋点对齐 + U1 扫码 space 分支 houseId 校验 + F3 邀请码 purge 删除（pytest 42 绿）；App：网格卡价格去重+FittedBox、成员管理/家庭动态拆两卡、巡检内容三开关、饼图占比标签外置、详情属性行统一、filter_chip 40/48、跨家庭转移防误报/列表清空、初始化入口说明卡（0418319bf3）；docs 撤销链修正+升级强前置；CI smoke 加 GHCR login、release.py 假绿清零（首发用加固版发布） |
 | v1.8.2 | 2026-12-11 19:04 | af812eae16 | 48769492779 | tidy-v1.8.2-arm64.apk (40MB) | 打磨批（纯客户端，无需 NAS 升级）：ErrorStateView detail 分类友好串+debugPrint 留痕（6 页面受益）、层级页移动弹窗可滚动+安全区、空名行内 errorText、图片弹窗补取消、减少数量语义按库存切换、备份页结构化状态判定、购物清单 Checkbox 接真实勾选、下拉/层级卡/标签页 Semantics 补齐、48dp×3、危险确认 10 处收敛 danger_confirm_dialog（896cdd9527 + 逗号修复 db2a5792）、视觉点位 9 项（w700/裸18sp/白纸边界/textTheme 直用/elevation/描边/按钮权重/\$e）、派生色 29 处收口+豁免注释 |
