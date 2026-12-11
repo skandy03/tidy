@@ -133,6 +133,9 @@ def test_resolve_unknown_and_cross_house_same_code():
     r = client.get("/api/resolve-code/Q7X3", headers=h)
     assert r.status_code == 200
     assert r.json()["type"] == "space"  # 命中其一（服务端无 house 过滤，V1 单管理员）
+    # v1.7.25 D-1：resolve 必须回传命中对象的 house_id，客户端据此与当前家庭比对，
+    # 拒绝跨家庭打开详情（单用户模型下服务端不做 house 过滤）。
+    assert r.json()["house_id"] in (home_a["id"], home_b["id"]), r.json()
 
 
 def test_bind_code_object_404():

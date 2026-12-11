@@ -301,6 +301,15 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
         return;
       }
       if (resolved.type == 'item') {
+        // D-1 归属校验（v1.7.25）：短码跨家庭允许同码，服务端不按家庭过滤，
+        // 客户端必须比对 resolved.houseId 与当前家庭，防止打开别家物品详情。
+        final currentHouseId = context.read<HouseProvider>().currentHouse?.id;
+        if (currentHouseId != null &&
+            resolved.houseId != null &&
+            resolved.houseId != currentHouseId) {
+          _resumeScan('标签属于其他家庭，无法打开');
+          return;
+        }
         final api = context.read<ServerSettingsProvider>().api;
         final item = await ItemsApi(api).get(resolved.id!);
         if (!mounted) return;
@@ -341,6 +350,14 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
       }
       if (resolved.type == 'space') {
         _resumeScan('请扫描物品标签移库，空间移库请到层级页');
+        return;
+      }
+      // D-1 归属校验（v1.7.25）：移库模式同样拒绝跨家庭物品标签。
+      final currentHouseId = context.read<HouseProvider>().currentHouse?.id;
+      if (currentHouseId != null &&
+          resolved.houseId != null &&
+          resolved.houseId != currentHouseId) {
+        _resumeScan('标签属于其他家庭，无法移库');
         return;
       }
       final api = context.read<ServerSettingsProvider>().api;

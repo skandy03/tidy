@@ -48,14 +48,12 @@ class EmptyStateView extends StatelessWidget {
     final iconSize = compact ? 24.0 : 64.0;
     final circleColor = compact ? colorScheme.surface : colorScheme.primaryContainer;
     final iconColor = compact ? colorScheme.outline : colorScheme.onPrimaryContainer;
+    // v1.7.25 P2-1：删本地 color + 手写 shape，继承全局 cardTheme
+    // （浅色 surface / 深色 surfaceContainerLow、radius AppRadius.lg），
+    // 修掉浅色下卡底与页面 L0 同色 1.00:1；96dp/64dp/titleLarge 图形规格不动。
     final card = Card(
-      color: colorScheme.surfaceContainerLow,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        side: BorderSide(color: colorScheme.outlineVariant),
-      ),
       child: Padding(
         padding: EdgeInsets.all(compact ? AppSpacing.lg : AppSpacing.xl),
         child: Column(

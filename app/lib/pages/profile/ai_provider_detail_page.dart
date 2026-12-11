@@ -636,14 +636,18 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
           ),
           const Divider(height: 1),
           if (models.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: EmptyStateView(
-                expand: false,
-                compact: true,
-                icon: Icons.smart_toy_outlined,
-                title: '暂无模型',
-                message: '点击下方按钮添加该提供商的模型',
+            // v1.7.25 P2-14：expand:false 卡片在 start 对齐的 Column 里贴左，
+            // 包 Center 让其水平居中（不动 EmptyStateView 共享组件默认行为）。
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: EmptyStateView(
+                  expand: false,
+                  compact: true,
+                  icon: Icons.smart_toy_outlined,
+                  title: '暂无模型',
+                  message: '点击下方按钮添加该提供商的模型',
+                ),
               ),
             )
           else

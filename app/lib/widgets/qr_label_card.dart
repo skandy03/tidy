@@ -29,7 +29,11 @@ class QrLabelCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasShortCode = shortCode != null && shortCode!.isNotEmpty;
-    return Container(
+    // v1.7.25 P2-2：打印载体是纯展示、非交互控件，给整体语义标签，
+    // 让读屏读出「标签摘要」而非逐段无名字号文本；固定白底印刷特例不动。
+    return Semantics(
+      label: '标签：$name${hasShortCode ? '，短码 $shortCode' : ''}',
+      child: Container(
       // 固定白底：二维码需要高对比度，深色模式下也不能反色
       color: Colors.white,
       padding: const EdgeInsets.all(24),
@@ -101,6 +105,7 @@ class QrLabelCard extends StatelessWidget {
               ),
             ),
         ],
+      ),
       ),
     );
   }

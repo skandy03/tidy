@@ -189,11 +189,18 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                       child: hasChildren
                           ? IconButton(
                               icon: Icon(
-                                _isExpanded(space.id) 
-                                    ? Icons.expand_more_outlined 
+                                _isExpanded(space.id)
+                                    ? Icons.expand_more_outlined
                                     : Icons.chevron_right_outlined,
                                 size: 18,
                               ),
+                              // v1.7.25 P2-2：展开按钮补 tooltip + 动态语义
+                              tooltip: _isExpanded(space.id)
+                                  ? '收起 ${space.name}'
+                                  : '展开 ${space.name}',
+                              semanticsLabel: _isExpanded(space.id)
+                                  ? '收起 ${space.name} 的子空间'
+                                  : '展开 ${space.name} 的子空间',
                               onPressed: () => _toggleExpand(space.id),
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
@@ -316,16 +323,31 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
         ),
       );
     } catch (e) {
+      // v1.7.25 P2-3：失败文案 friendly，原始异常只进日志
+      debugPrint('跨家庭转移失败: $e');
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('转移失败：$e')),
+        const SnackBar(content: Text('转移失败，请检查网络后重试')),
       );
     }
   }
 
   void _handleDrop(BuildContext context, Space draggedSpace, Space targetSpace) async {
+    // v1.7.25 P2-3：拖拽移动加成功/失败反馈 + 异常捕获（原先无反馈、失败抛框架）
     final spaceProvider = Provider.of<SpaceProvider>(context, listen: false);
-    await spaceProvider.moveSpace(draggedSpace.id, targetSpace.id);
+    try {
+      await spaceProvider.moveSpace(draggedSpace.id, targetSpace.id);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已将「${draggedSpace.name}」移到「${targetSpace.name}」下')),
+      );
+    } catch (e) {
+      debugPrint('拖拽移动空间失败: $e');
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('移动失败，请检查网络后重试')),
+      );
+    }
   }
 
   String _getSpaceTypeLabel(String type) {

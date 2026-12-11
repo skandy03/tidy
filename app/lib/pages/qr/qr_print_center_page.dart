@@ -211,8 +211,14 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
     try {
       final codesApi = CodesApi(ApiClient.instance);
       final rendered = <Uint8List>[];
+      var degraded = 0; // v1.7.25 D-6：绑码失败降级计数，不再静默
+      var processed = 0; // v1.7.25 P2-4：实际处理张数（取消汇总用）
+      var cancelled = false;
       for (var i = 0; i < specs.length; i++) {
-        if (progress.isCancelled) break;
+        if (progress.isCancelled) {
+          cancelled = true;
+          break;
+        }
         var spec = specs[i];
         // T4：未绑码对象先发码绑定（打印即绑定）
         if (spec.shortCode == null || spec.shortCode!.isEmpty) {
@@ -229,8 +235,10 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
               footer: spec.footer,
               shortCode: code,
             );
-          } catch (_) {
-            // 绑码失败降级：维持 UUID 深链出标签（仍可扫）
+          } catch (e) {
+            // v1.7.25 D-6：绑码失败降级为可扫深链，但必须告知用户 + 留日志
+            degraded++;
+            debugPrint('打印标签绑码失败，降级 UUID 深链: $e');
           }
         }
         specs[i] = spec;
@@ -239,15 +247,29 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
         await WidgetsBinding.instance.endOfFrame;
         final bytes = await _capturePreview();
         if (bytes != null) rendered.add(bytes);
+        processed++;
         progress.update(i + 1);
       }
       progress.dismiss();
+      // v1.7.25 P2-4（D-4 A）：取消即停，不再用部分结果生成 PDF
+      if (cancelled) {
+        final hint = degraded > 0 ? '；其中 $degraded 张未能生成短码' : '';
+        messenger.showSnackBar(SnackBar(content: Text('已生成 $processed 张后取消，未继续打印$hint')));
+        return;
+      }
       if (rendered.isEmpty) {
         messenger.showSnackBar(const SnackBar(content: Text('没有生成任何标签')));
         return;
       }
       final doc = await _buildPdf(rendered);
       await Printing.layoutPdf(onLayout: (_) => doc.save());
+      // v1.7.25 D-6：打印完成后汇总降级情况
+      if (degraded > 0) {
+        messenger.showSnackBar(SnackBar(
+          content: Text('已生成 $processed 张标签；$degraded 张未能生成短码，已用可扫深链替代，可在详情页重新生成标签'),
+          duration: const Duration(seconds: 6),
+        ));
+      }
     } catch (_) {
       progress.dismiss();
       messenger.showSnackBar(const SnackBar(content: Text('打印失败，请重试')));
@@ -330,9 +352,14 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
       appBar: AppBar(
         title: const Text('打印标签'),
         actions: [
-          TextButton(
-            onPressed: _isPrinting ? null : _print,
-            child: Text(_isPrinting ? '生成中…' : '打印'),
+          // v1.7.25 P2-2：补 button 语义，读屏能听出主操作
+          Semantics(
+            button: true,
+            label: _isPrinting ? '正在打印标签' : '打印标签',
+            child: TextButton(
+              onPressed: _isPrinting ? null : _print,
+              child: Text(_isPrinting ? '生成中…' : '打印'),
+            ),
           ),
         ],
       ),
@@ -390,16 +417,20 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
   Widget _buildInitialPreview() {
     final specs = _buildSpecs();
     if (specs.isEmpty) {
+      // v1.7.25 P1-B：深色白块（18.39:1）+ 裸字号修复，走主题 token；
+      // 注意 QrLabelCard 打印物白底是有意设计，不在此改。
+      final scheme = Theme.of(context).colorScheme;
       return Container(
         width: 260,
         height: 200,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: scheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: scheme.outlineVariant),
         ),
-        child: const Text('暂无标签',
-            style: TextStyle(fontSize: 13, color: Color(0xFF5C615A))),
+        child: Text('暂无标签',
+            style: AppText.bodySmall(context).copyWith(color: scheme.onSurfaceVariant)),
       );
     }
     final s = specs.first;
@@ -467,7 +498,11 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
         : context.read<SpaceProvider>().getSpaceById(_subtreeRootId!);
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: InkWell(
+      // v1.7.25 P2-2：子树选择器补 button 语义（含当前选中值）
+      child: Semantics(
+        button: true,
+        label: '选择子树根空间，当前：${root?.name ?? '未选择'}',
+        child: InkWell(
         onTap: () => _pickSubtreeRoot(spaces),
         child: Container(
           width: double.infinity,
@@ -486,6 +521,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
                   color: Theme.of(context).colorScheme.outline),
             ],
           ),
+        ),
         ),
       ),
     );
@@ -527,7 +563,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
       child: ListView(
         shrinkWrap: true,
         children: [
-          const ListTile(title: Text('空间', style: TextStyle(fontWeight: FontWeight.w600))),
+          ListTile(title: Text('空间', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w500))),
           for (final s in spaces)
             CheckboxListTile(
               dense: true,
@@ -537,7 +573,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
                   : _multiSelected.remove('s:${s.id}')),
               title: Text(s.name),
             ),
-          const ListTile(title: Text('物品', style: TextStyle(fontWeight: FontWeight.w600))),
+          ListTile(title: Text('物品', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w500))),
           for (final it in items)
             CheckboxListTile(
               dense: true,
@@ -557,7 +593,10 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
       children: [
         Text('纸张', style: AppText.bodySmall(context)),
         const SizedBox(width: 12),
-        DropdownButton<String>(
+        // v1.7.25 P2-2：纸张下拉补语义标签
+        Semantics(
+          label: '纸张规格，当前：$_paper',
+          child: DropdownButton<String>(
           value: _paper,
           items: const [
             DropdownMenuItem(value: 'A4', child: Text('A4（60×50 排 15 张）')),
@@ -566,6 +605,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
             DropdownMenuItem(value: 'custom', child: Text('自定义')),
           ],
           onChanged: (v) => setState(() => _paper = v ?? 'A4'),
+        ),
         ),
         if (_paper == 'custom') ...[
           const SizedBox(width: 12),

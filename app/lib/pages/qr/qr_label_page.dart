@@ -152,8 +152,18 @@ class _QrLabelPageState extends State<QrLabelPage> {
         _payload = 'tidy://bind/$code';
         _shortCode = code;
       });
-    } catch (_) {
-      // 降级：维持 UUID 深链，shortCode 置空（底部显示 payload 全串）
+    } catch (e) {
+      // v1.7.25 P1-C/D-6：绑码失败降级 UUID 深链，但不再静默——
+      // 告知用户可扫深链仍有效、短码未生成；原始异常进日志便于排查。
+      debugPrint('单张标签绑码失败，降级 UUID 深链: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('短码生成失败，已用可扫的深链标签替代；可在详情页重新生成标签'),
+            duration: Duration(seconds: 5),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _binding = false);
     }

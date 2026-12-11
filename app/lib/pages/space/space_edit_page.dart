@@ -322,7 +322,12 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
       runSpacing: 8,
       children: _iconOptions.map((option) {
         final isSelected = _selectedIcon == option['name'];
-        return GestureDetector(
+        // v1.7.25 P2-2：图标选择器补 button/selected/label 语义（名称原本只定义不渲染）
+        return Semantics(
+          button: true,
+          selected: isSelected,
+          label: option['name'],
+          child: GestureDetector(
           onTap: () => setState(() => _selectedIcon = option['name']),
           child: Container(
             padding: const EdgeInsets.all(8),
@@ -336,6 +341,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
               color: isSelected ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.outline,
               size: 28,
             ),
+          ),
           ),
         );
       }).toList(),
