@@ -386,18 +386,26 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
             Text('已选 $count 张', style: AppText.bodySmall(context)),
             const SizedBox(height: 16),
             // 预览区：平时展示第一张标签，生成期间逐张翻（兼做截图载体）
+            // v1.7.26 P3-V11：浅色下白纸加淡边框区分页面；边框在 RepaintBoundary
+            // 外层，不进截图像素（QrLabelCard 印刷白底仍保持纯白）
             Center(
-              child: RepaintBoundary(
-                key: _previewKey,
-                child: _previewSpec != null
-                    ? QrLabelCard(
-                        name: _previewSpec!.name,
-                        payload: _previewSpec!.payload,
-                        subtitle: _previewSpec!.subtitle,
-                        footer: _previewSpec!.footer,
-                        shortCode: _previewSpec!.shortCode,
-                      )
-                    : _buildInitialPreview(),
+              child: Container(
+                decoration: BoxDecoration(
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: RepaintBoundary(
+                  key: _previewKey,
+                  child: _previewSpec != null
+                      ? QrLabelCard(
+                          name: _previewSpec!.name,
+                          payload: _previewSpec!.payload,
+                          subtitle: _previewSpec!.subtitle,
+                          footer: _previewSpec!.footer,
+                          shortCode: _previewSpec!.shortCode,
+                        )
+                      : _buildInitialPreview(),
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -589,10 +597,13 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
   }
 
   Widget _buildPaperRow() {
-    return Row(
+    // v1.7.26 P3-V15：改 Wrap，窄屏时自定义宽高输入自动换行不溢出
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 8,
       children: [
         Text('纸张', style: AppText.bodySmall(context)),
-        const SizedBox(width: 12),
         // v1.7.25 P2-2：纸张下拉补语义标签
         Semantics(
           label: '纸张规格，当前：$_paper',

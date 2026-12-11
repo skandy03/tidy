@@ -97,11 +97,12 @@ class QrLabelCard extends StatelessWidget {
               ),
             )
           else
+            // v1.7.26 P2-9：降级 UUID 深链对比度 2.59:1 → 6.34:1（真短码上处已达标不动）
             Text(
               payload,
               style: const TextStyle(
-                fontSize: 10,
-                color: Color(0xFF9AA39D),
+                fontSize: 12,
+                color: Color(0xFF5C615A),
               ),
             ),
         ],

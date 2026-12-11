@@ -181,9 +181,18 @@ class _DeclutterPageState extends State<DeclutterPage> {
             Wrap(
               spacing: 8,
               children: [180, 365, 730].map((d) {
+                // v1.7.26 P3-declutter：收口到统一 chip 色板（无对钩/描边/bodySmall）
                 return ChoiceChip(
-                  label: Text('$d 天'),
+                  label: Text('$d 天', style: AppText.bodySmall(context)),
                   selected: _days == d,
+                  showCheckmark: false,
+                  selectedColor: Theme.of(context).colorScheme.primaryContainer,
+                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+                  side: BorderSide(
+                    color: _days == d
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.outlineVariant,
+                  ),
                   onSelected: (_) => _setDays(d),
                 );
               }).toList(),
@@ -195,8 +204,16 @@ class _DeclutterPageState extends State<DeclutterPage> {
               spacing: 8,
               children: [1, 2, 5].map((u) {
                 return ChoiceChip(
-                  label: Text('$u 次'),
+                  label: Text('$u 次', style: AppText.bodySmall(context)),
                   selected: _maxUsage == u,
+                  showCheckmark: false,
+                  selectedColor: Theme.of(context).colorScheme.primaryContainer,
+                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+                  side: BorderSide(
+                    color: _maxUsage == u
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.outlineVariant,
+                  ),
                   onSelected: (_) => _setMaxUsage(u),
                 );
               }).toList(),

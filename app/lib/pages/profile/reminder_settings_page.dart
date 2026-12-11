@@ -354,8 +354,8 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                         contentPadding: EdgeInsets.zero,
                         title: const Text('每日巡检汇总'),
                         subtitle: const Text(
-                          '每天一条概括通知（即将过期/低库存/待耗尽），'
-                          '与逐物品过期提醒相互独立',
+                          '每天一条概括通知（即将过期/保修将至/低库存/待耗尽），'
+                          '保修按购买日期+保修月数计算，与逐物品过期提醒相互独立',
                         ),
                         value: settingsProvider.enableDailySummary,
                         onChanged: (value) =>

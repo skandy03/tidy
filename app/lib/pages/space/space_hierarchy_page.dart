@@ -8,6 +8,7 @@ import '../../widgets/space_avatar.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_spacing.dart';
 import '../qr/qr_print_center_page.dart';
 
 class SpaceHierarchyPage extends StatefulWidget {
@@ -26,7 +27,9 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadExpandedNodes();
+      if (!mounted) return;
+      // v1.7.26 P2-5：postFrame 在第一帧后执行，需 setState 才能刷新首层展开态
+      setState(() => _loadExpandedNodes());
     });
   }
 
@@ -43,6 +46,13 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
 
   void _initExpandedNodes(List<Space> spaces, String? parentId, int level) {
     _expandedNodes.clear();
+    // v1.7.26 P2-5（D-1=A）：默认展开首层（level==1 的顶层空间），
+    // 让「层级管理」一进来就看到结构，而非全折叠。
+    for (final space in spaces) {
+      if (space.parentId == parentId && level <= 1) {
+        _expandedNodes[space.id] = true;
+      }
+    }
   }
 
   void _toggleExpand(String spaceId) {
@@ -100,7 +110,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
       },
       feedback: Material(
         elevation: 4,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         child: Container(
           padding: const EdgeInsets.all(12),
           width: 200,
@@ -134,7 +144,9 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
 
     return DragTarget<Space>(
       onAccept: (draggedSpace) {
-        if (draggedSpace.id != space.id) {
+        // v1.7.26 P2-6：双保险——拒绝把空间拖进自己或自己的后代（防成环）
+        final forbidden = spaceProvider.collectSubtreeIds(draggedSpace.id);
+        if (draggedSpace.id != space.id && !forbidden.contains(space.id)) {
           _handleDrop(context, draggedSpace, space);
         }
         setState(() {
@@ -148,6 +160,9 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
       },
       onWillAccept: (data) {
         if (data != null && data.id != space.id) {
+          // v1.7.26 P2-6：拖到自身后代时拒绝（拖放高亮也不显示）
+          final forbidden = spaceProvider.collectSubtreeIds(data.id);
+          if (forbidden.contains(space.id)) return false;
           setState(() {
             _dropTarget = space;
           });
@@ -163,29 +178,28 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
           decoration: isDropTarget 
               ? BoxDecoration(
                   border: Border.all(color: Theme.of(context).colorScheme.primary, width: 2),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
                 )
               : null,
           child: Card(
             margin: const EdgeInsets.symmetric(vertical: 4),
             elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+            // v1.7.26 P2-10：删本地 shape，继承全局 cardTheme（AppRadius.lg=16）
             child: InkWell(
               onTap: () {
                 if (hasChildren) {
                   _toggleExpand(space.id);
                 }
               },
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Row(
                   children: [
+                    // v1.7.26 P3-V12：展开箭头命中区 24→48dp（视觉图标仍 18）
                     SizedBox(
-                      width: 24,
-                      height: 24,
+                      width: 48,
+                      height: 48,
                       child: hasChildren
                           ? IconButton(
                               icon: Icon(
@@ -201,7 +215,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                                   : '展开 ${space.name} 的子空间',
                               onPressed: () => _toggleExpand(space.id),
                               padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
+                              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                             )
                           : null,
                     ),
@@ -221,6 +235,12 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                           ),
                         ],
                       ),
+                    ),
+                    // v1.7.26 P2-6：拖拽的读屏/键盘等价入口
+                    IconButton(
+                      icon: const Icon(Icons.move_down_outlined, size: 20),
+                      tooltip: '移动「${space.name}」',
+                      onPressed: () => _showMoveMenu(context, space),
                     ),
                     // H2 空间跨家庭转移入口（多家庭时显示）
                     Builder(
@@ -330,22 +350,100 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
     }
   }
 
-  void _handleDrop(BuildContext context, Space draggedSpace, Space targetSpace) async {
-    // v1.7.25 P2-3：拖拽移动加成功/失败反馈 + 异常捕获（原先无反馈、失败抛框架）
+  void _handleDrop(BuildContext context, Space draggedSpace, Space targetSpace) {
+    _performMove(context, draggedSpace, targetSpace.id, targetSpace.name);
+  }
+
+  /// v1.7.25 P2-3 + v1.7.26 P2-6：移动核心逻辑——成功/失败反馈、异常捕获、撤销。
+  Future<void> _performMove(BuildContext context, Space dragged, String? targetId, String targetName) async {
     final spaceProvider = Provider.of<SpaceProvider>(context, listen: false);
+    final oldParentId = dragged.parentId;
     try {
-      await spaceProvider.moveSpace(draggedSpace.id, targetSpace.id);
+      await spaceProvider.moveSpace(dragged.id, targetId);
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('已将「${draggedSpace.name}」移到「${targetSpace.name}」下')),
-      );
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('已将「${dragged.name}」移到「$targetName」下'),
+            action: SnackBarAction(
+              label: '撤销',
+              onPressed: () => _handleUndoMove(context, dragged, oldParentId),
+            ),
+          ),
+        );
     } catch (e) {
-      debugPrint('拖拽移动空间失败: $e');
+      debugPrint('移动空间失败: $e');
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('移动失败，请检查网络后重试')),
       );
     }
+  }
+
+  /// v1.7.26 P2-6（D-3=A）：撤销移动——把空间放回原父节点
+  Future<void> _handleUndoMove(BuildContext context, Space space, String? oldParentId) async {
+    final spaceProvider = Provider.of<SpaceProvider>(context, listen: false);
+    try {
+      await spaceProvider.moveSpace(space.id, oldParentId);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('已撤销移动')),
+      );
+    } catch (e) {
+      debugPrint('撤销空间移动失败: $e');
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('撤销失败，请检查网络后重试')),
+      );
+    }
+  }
+
+  /// v1.7.26 P2-6（D-3=A）：拖拽的读屏/键盘等价入口——选一个目标父空间。
+  Future<void> _showMoveMenu(BuildContext context, Space draggedSpace) async {
+    final spaceProvider = Provider.of<SpaceProvider>(context, listen: false);
+    final houseProvider = Provider.of<HouseProvider>(context, listen: false);
+    final currentHouseId = houseProvider.currentHouse?.id;
+    if (currentHouseId == null) return;
+    // 候选：同家庭的全部普通空间，排除自身与自身后代（防成环）
+    final forbidden = spaceProvider.collectSubtreeIds(draggedSpace.id).toSet();
+    final candidates = spaceProvider
+        .getAllSpacesExceptSpecial(currentHouseId)
+        .where((s) => !forbidden.contains(s.id))
+        .toList();
+
+    // 用 _MoveTarget 包装区分「取消」（返回 null）与「选顶层」（返回 space=null 的对象）
+    final picked = await showModalBottomSheet<_MoveTarget>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('把「${draggedSpace.name}」移到',
+                  style: Theme.of(sheetContext).textTheme.titleMedium),
+            ),
+            // 顶层选项（targetId=null）
+            ListTile(
+              leading: const Icon(Icons.top_outlined),
+              title: const Text('顶层（无父空间）'),
+              selected: draggedSpace.parentId == null,
+              onTap: () => Navigator.pop(sheetContext, const _MoveTarget(null, '顶层')),
+            ),
+            ...candidates.map((s) => ListTile(
+                  leading: const Icon(Icons.folder_outlined),
+                  title: Text(s.name),
+                  selected: draggedSpace.parentId == s.id,
+                  onTap: () => Navigator.pop(sheetContext, _MoveTarget(s.id, s.name)),
+                )),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return; // 用户取消
+    await _performMove(context, draggedSpace, picked.targetId, picked.targetName);
   }
 
   String _getSpaceTypeLabel(String type) {
@@ -385,7 +483,9 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
         final currentHouse = houseProvider.currentHouse;
         
         if (currentHouse == null) {
+          // v1.7.26 P3-V16：错误分支补 AppBar，与正常态一致（原先无标题栏）
           return Scaffold(
+            appBar: AppBar(title: const Text('空间层级管理')),
             body: ErrorStateView(
               message: '未能加载家庭信息',
               detail: houseProvider.loadError ??
@@ -428,10 +528,15 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
             ),
           ),
           bottomSheet: Container(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: 16 + MediaQuery.of(context).viewPadding.bottom,
+            ),
             color: Theme.of(context).scaffoldBackgroundColor,
             child: Text(
-              '长按空间卡片可拖拽移动，子空间和物品将跟随移动',
+              '长按空间卡片可拖拽移动，或点卡片右侧「移动」按钮选择目标；子空间和物品将跟随移动',
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
@@ -440,4 +545,12 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
       },
     );
   }
+}
+
+/// v1.7.26 P2-6：移动目标包装——targetId=null 表示顶层，
+/// 与「用户取消」（showModalBottomSheet 返回 null）区分。
+class _MoveTarget {
+  final String? targetId;
+  final String targetName;
+  const _MoveTarget(this.targetId, this.targetName);
 }

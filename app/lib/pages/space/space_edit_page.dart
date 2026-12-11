@@ -42,6 +42,23 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
   File? _localPickedFile;
   String? _selectedDefaultCategoryId;
 
+  // v1.7.26 P2-7：保存成功标记（放行 PopScope，避免保存后弹确认）
+  bool _saved = false;
+
+  // v1.7.26 P2-7：离开保护用初始值快照比较，避免逐个 onChange 插旗遗漏
+  late String _initName;
+  String? _initIcon;
+  String? _initParentId;
+  String? _initImagePath;
+  String? _initDefaultCategoryId;
+
+  bool get _dirty =>
+      _nameController.text != _initName ||
+      _selectedIcon != _initIcon ||
+      _selectedParentId != _initParentId ||
+      _imagePath != _initImagePath ||
+      _selectedDefaultCategoryId != _initDefaultCategoryId;
+
   final List<Map<String, dynamic>> _iconOptions = [
     {'name': '文件夹', 'icon': Icons.folder_outlined},
     {'name': '房间', 'icon': Icons.meeting_room_outlined},
@@ -77,6 +94,12 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
       _imagePath = widget.space?.imagePath;
       _selectedDefaultCategoryId = widget.space?.defaultCategoryId;
     }
+    // v1.7.26 P2-7：记录初始快照，用于离开保护比较
+    _initName = _nameController.text;
+    _initIcon = _selectedIcon;
+    _initParentId = _selectedParentId;
+    _initImagePath = _imagePath;
+    _initDefaultCategoryId = _selectedDefaultCategoryId;
   }
 
   @override
@@ -94,7 +117,35 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // v1.7.26 P2-7：有未保存修改时，返回前弹确认（保存成功后 _saved=true 放行）
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        if (_saved || !_dirty) {
+          if (context.mounted) Navigator.of(context).pop(result);
+          return;
+        }
+        final leave = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('放弃修改？'),
+            content: const Text('当前修改尚未保存，确定要离开吗？'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('继续编辑'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('放弃'),
+              ),
+            ],
+          ),
+        );
+        if (leave == true && context.mounted) Navigator.of(context).pop();
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Text(widget.isAdd ? '添加空间' : '编辑空间'),
         actions: [
@@ -193,6 +244,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
             const SizedBox(height: 32),
           ],
         ),
+      ),
       ),
     );
   }
@@ -321,25 +373,31 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
       spacing: 8,
       runSpacing: 8,
       children: _iconOptions.map((option) {
-        final isSelected = _selectedIcon == option['name'];
+        final iconName = option['name'] as String;
+        final isSelected = _selectedIcon == iconName;
         // v1.7.25 P2-2：图标选择器补 button/selected/label 语义（名称原本只定义不渲染）
         return Semantics(
           button: true,
           selected: isSelected,
-          label: option['name'],
+          label: iconName,
           child: GestureDetector(
-          onTap: () => setState(() => _selectedIcon = option['name']),
-          child: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: isSelected ? Theme.of(context).colorScheme.primaryContainer : Theme.of(context).colorScheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(8),
-              border: isSelected ? Border.all(color: Theme.of(context).colorScheme.primary, width: 2) : null,
-            ),
-            child: Icon(
-              option['icon'],
-              color: isSelected ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.outline,
-              size: 28,
+          onTap: () => setState(() => _selectedIcon = iconName),
+          child: Tooltip(
+            message: iconName,
+            child: Container(
+              // v1.7.26 P3-V8′：命中区补到 48dp（视觉图标仍 28）
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: isSelected ? Theme.of(context).colorScheme.primaryContainer : Theme.of(context).colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(8),
+                border: isSelected ? Border.all(color: Theme.of(context).colorScheme.primary, width: 2) : null,
+              ),
+              child: Icon(
+                option['icon'],
+                color: isSelected ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.outline,
+                size: 28,
+              ),
             ),
           ),
           ),
@@ -413,6 +471,11 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
     final children = allSpaces.where((s) => s.parentId == parentId).toList();
     return children.map((space) {
       final excludeId = widget.space?.id;
+      // v1.7.26 P2-6：排除自身及自身后代作父空间（防成环）
+      final forbidden = excludeId == null
+          ? <String>{}
+          : context.read<SpaceProvider>().collectSubtreeIds(excludeId).toSet();
+      final disabled = forbidden.contains(space.id);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -421,7 +484,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
             title: Text(space.name),
             leading: const Icon(Icons.folder_outlined),
             selected: _selectedParentId == space.id,
-            enabled: excludeId == null || space.id != excludeId,
+            enabled: !disabled,
             onTap: () {
               setState(() => _selectedParentId = space.id);
               Navigator.pop(context);
@@ -526,31 +589,43 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
     }
 
     final spaceProvider = context.read<SpaceProvider>();
-
-    if (widget.isAdd) {
-      await spaceProvider.addSpace(
-        houseId: widget.houseId!,
-        name: _nameController.text,
-        parentId: _selectedParentId,
-        icon: _selectedIcon,
-        imagePath: _imagePath,
-        defaultCategoryId: _selectedDefaultCategoryId,
-      );
-    } else {
-      await spaceProvider.updateSpace(
-        widget.space!,
-        newName: _nameController.text,
-        newIcon: _selectedIcon,
-        newImagePath: _imagePath,
-        defaultCategoryId: _selectedDefaultCategoryId,
-      );
-      if (_selectedParentId != widget.space!.parentId) {
-        await spaceProvider.moveSpace(widget.space!.id, _selectedParentId);
+    final name = _nameController.text.trim();
+    try {
+      if (widget.isAdd) {
+        await spaceProvider.addSpace(
+          houseId: widget.houseId!,
+          name: name,
+          parentId: _selectedParentId,
+          icon: _selectedIcon,
+          imagePath: _imagePath,
+          defaultCategoryId: _selectedDefaultCategoryId,
+        );
+      } else {
+        await spaceProvider.updateSpace(
+          widget.space!,
+          newName: name,
+          newIcon: _selectedIcon,
+          newImagePath: _imagePath,
+          defaultCategoryId: _selectedDefaultCategoryId,
+        );
+        if (_selectedParentId != widget.space!.parentId) {
+          await spaceProvider.moveSpace(widget.space!.id, _selectedParentId);
+        }
       }
+    } catch (e) {
+      debugPrint('保存空间失败: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('保存失败，请检查网络后重试')),
+      );
+      return; // 失败保留表单
     }
 
-    if (mounted) {
-      Navigator.pop(context);
-    }
+    if (!mounted) return;
+    _saved = true; // 放行 PopScope
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('已保存「$name」')),
+    );
+    Navigator.pop(context);
   }
 }

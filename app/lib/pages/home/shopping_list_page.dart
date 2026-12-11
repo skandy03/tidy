@@ -80,6 +80,29 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   }
 
   Future<void> _toggleRestockMode(bool value) async {
+    // v1.7.26 P2-8（D-4=B）：已有「只记」标记时切模式会清空，先二次确认
+    if (_checkedOnly.isNotEmpty && !value) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('切换清单模式？'),
+          content: Text(
+            '切换后将清空 ${_checkedOnly.length} 条「只记不入库」标记，这些物品会重新出现在清单中。',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('确认切换'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyRestockMode, value);
     // 切换模式 = 开启新一轮清单：清空「只记」标记，避免勾买模式下
@@ -122,11 +145,75 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     _refreshList();
   }
 
-  /// 只记不入库：本地标记并持久化（行隐藏，刷新后也不再出现）。
+  /// 只记不入库：本地标记并持久化（行隐藏）。v1.7.26 P2-8：给撤销出口。
   Future<void> _checkItemOnly(Item item) async {
     _checkedOnly.add(item.id);
     await _persistCheckedOnly();
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('已标记「${item.name}」，可从底部「查看已勾选」恢复'),
+          action: SnackBarAction(
+            label: '撤销',
+            onPressed: () => _uncheckOnly(item.id),
+          ),
+        ),
+      );
+  }
+
+  /// v1.7.26 P2-8：撤销单条「只记」标记
+  Future<void> _uncheckOnly(String itemId) async {
+    _checkedOnly.remove(itemId);
+    await _persistCheckedOnly();
     if (mounted) setState(() {});
+  }
+
+  /// v1.7.26 P2-8（D-4=B）：查看并恢复已勾选的「只记」条目
+  void _showCheckedOnlySheet(BuildContext context) {
+    final itemProvider = context.read<ItemProvider>();
+    final nameById = {for (final it in itemProvider.allItems) it.id: it.name};
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('已勾选（${_checkedOnly.length}）',
+                      style: Theme.of(sheetContext).textTheme.titleMedium),
+                  TextButton(
+                    onPressed: () {
+                      _checkedOnly.clear();
+                      _persistCheckedOnly();
+                      Navigator.pop(sheetContext);
+                      if (mounted) setState(() {});
+                    },
+                    child: const Text('全部恢复'),
+                  ),
+                ],
+              ),
+            ),
+            ..._checkedOnly.map((id) => ListTile(
+                  leading: const Icon(Icons.restore_outlined),
+                  title: Text(nameById[id] ?? '物品（已移出清单）'),
+                  trailing: Text('恢复', style: AppText.labelSmall(context)),
+                  onTap: () {
+                    _uncheckOnly(id);
+                    Navigator.pop(sheetContext);
+                  },
+                )),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
   }
 
   void _refreshList() {
@@ -294,6 +381,15 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                 style: AppText.bodySmall(context).copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
+              ),
+            ],
+            // v1.7.26 P2-8（D-4=B）：已勾选条目的恢复入口，避免永久隐藏找不回
+            if (_checkedOnly.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.restore_outlined, size: 18),
+                label: Text('查看/恢复已勾选（${_checkedOnly.length}）'),
+                onPressed: () => _showCheckedOnlySheet(context),
               ),
             ],
           ],

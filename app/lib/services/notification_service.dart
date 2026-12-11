@@ -11,6 +11,7 @@ import '../api/api_client.dart';
 import '../api/houses_api.dart';
 import '../api/items_api.dart';
 import '../api/meta_api.dart';
+import '../models/models.dart';
 import '../providers/settings_provider.dart';
 import '../main.dart';
 
@@ -418,6 +419,23 @@ class NotificationService {
     return itemId.hashCode + offset;
   }
 
+  /// v1.7.26 D-6：由购买日期 + 保修月数算保修到期日（纯客户端，无服务端改动）。
+  /// 未填全两项或物品本身走了 expireDate 保修标记时不返回，避免重复计数。
+  DateTime? _warrantyExpiry(Item item) {
+    final purchase = item.purchaseDate;
+    final months = item.warrantyMonths;
+    if (purchase == null || months == null || months <= 0) return null;
+    // 已用 expireDate 承载保修（customAttributes=='warranty'）的物品交给原逻辑，避免双算
+    if (item.customAttributes == 'warranty' || item.expireDate != null) return null;
+    final monthIndex = purchase.month - 1 + months;
+    final year = purchase.year + monthIndex ~/ 12;
+    final month = monthIndex % 12 + 1;
+    final day = purchase.day > 28
+        ? 28 // 规避大小月溢出（2 月 30 日等），与常见保修口径一致
+        : purchase.day;
+    return DateTime(year, month, day);
+  }
+
   // ==================== C 项：每日巡检汇总推送（v1.7.14） ====================
 
   /// 每日汇总固定通知 id（唯一，重排前先取消旧调度）。
@@ -537,6 +555,7 @@ class NotificationService {
       int expiring = 0;
       int lowStock = 0;
       int depleting = 0;
+      int warrantySoon = 0; // v1.7.26 D-6：保修到期（ purchaseDate + warrantyMonths ）
       final now = DateTime.now();
       final thresholdEnd =
           now.add(Duration(days: settings.expiringThresholdDays));
@@ -554,6 +573,13 @@ class NotificationService {
             expiring++;
           }
           if (item.quantity <= 1) depleting++;
+          // v1.7.26 D-6：保修到期日落在阈值窗口内则计入
+          final warrantyEnd = _warrantyExpiry(item);
+          if (warrantyEnd != null &&
+              !warrantyEnd.isBefore(DateTime(now.year, now.month, now.day)) &&
+              !warrantyEnd.isAfter(thresholdEnd)) {
+            warrantySoon++;
+          }
           if (fetchAttrs) {
             // 低库存阈值存于每物品动态属性（键 _low_stock_threshold），
             // 与低库存统计页同口径。
@@ -571,6 +597,7 @@ class NotificationService {
 
       final parts = <String>[
         if (expiring > 0) '即将过期 $expiring 件',
+        if (warrantySoon > 0) '保修将至 $warrantySoon 件',
         if (lowStock > 0) '低库存 $lowStock 件',
         if (depleting > 0) '待耗尽 $depleting 件',
       ];
