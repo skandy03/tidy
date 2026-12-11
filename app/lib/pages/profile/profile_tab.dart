@@ -236,19 +236,28 @@ class ProfileTab extends StatelessWidget {
                     trailing: const Icon(Icons.chevron_right_outlined),
                     onTap: () => _showHouseManager(context),
                   ),
-                  // v6 5.3：成员与家庭动态入口（全员可见；owner 可操作成员/邀请）
-                  if (house != null)
+                  // v1.8.1 F2：「成员与家庭动态」拆成两张入口卡（真机反馈过挤），
+                  // 各自直达成员页对应 Tab。
+                  if (house != null) ...[
                     ListTile(
                       leading: const Icon(Icons.group_outlined),
-                      title: const Text('成员与家庭动态'),
+                      title: const Text('成员管理'),
                       subtitle: Text(
                         house.memberCount > 0
                             ? '${house.memberCount} 位成员 · ${house.roleLabel}'
-                            : '成员管理 · 邀请 · 家庭动态',
+                            : '成员与角色',
                       ),
                       trailing: const Icon(Icons.chevron_right_outlined),
-                      onTap: () => _showHouseMembers(context, house),
+                      onTap: () => _showHouseMembers(context, house, 0),
                     ),
+                    ListTile(
+                      leading: const Icon(Icons.history_outlined),
+                      title: const Text('家庭动态'),
+                      subtitle: const Text('谁动了什么 · 支持一键撤销'),
+                      trailing: const Icon(Icons.chevron_right_outlined),
+                      onTap: () => _showHouseMembers(context, house, 1),
+                    ),
+                  ],
                 ],
               );
             },
@@ -533,13 +542,14 @@ class ProfileTab extends StatelessWidget {
   }
 
   /// v6 5.3：成员管理页入口
-  void _showHouseMembers(BuildContext context, House house) {
+  void _showHouseMembers(BuildContext context, House house, [int initialTab = 0]) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => HouseMembersPage(
           houseId: house.id,
           houseName: house.name,
+          initialTabIndex: initialTab,
         ),
       ),
     );

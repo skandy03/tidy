@@ -547,11 +547,11 @@ class ItemProvider extends ChangeNotifier {
   Future<void> moveItem(Item item, String targetSpaceId, {String? targetHouseId}) async {
     // 服务端 move 会同步更新 house_id
     await _itemsApi.move(item.id, targetSpaceId);
+    // v1.8.1 U3：只刷新物品"离开前"的家庭列表。旧实现跨家庭时会再加载目标家庭
+    // 列表（替换式），而调用方视图仍停在原家庭 → 原家庭列表被目标家庭的物品
+    // 覆盖（表现为"列表清空"）。需要切换视图的调用方（move_actions）自带
+    // switchHouse + 显式重载，这里不再代劳。
     await loadItems(item.houseId);
-    // 如果移动到其他家庭，也加载目标家庭的物品
-    if (targetHouseId != null && targetHouseId != item.houseId) {
-      await loadItems(targetHouseId);
-    }
   }
 
   /// 获取单个物品的最新信息

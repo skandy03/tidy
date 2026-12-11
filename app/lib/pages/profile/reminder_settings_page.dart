@@ -354,7 +354,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                         contentPadding: EdgeInsets.zero,
                         title: const Text('每日巡检汇总'),
                         subtitle: const Text(
-                          '每天一条概括通知（即将过期/保修将至/低库存/待耗尽），'
+                          '每天一条概括通知（内容可在下方挑选），'
                           '保修按购买日期+保修月数计算，与逐物品过期提醒相互独立',
                         ),
                         value: settingsProvider.enableDailySummary,
@@ -362,6 +362,40 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                             _handleDailySummaryToggle(value, settingsProvider),
                       ),
                       if (settingsProvider.enableDailySummary) ...[
+                        const Divider(),
+                        const SizedBox(height: 4),
+                        // v1.8.1 F4：提醒内容三开关——只把勾选的维度进汇总文案，
+                        // 推送时间点仍共用一个。
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: const Text('过期到期'),
+                          value: settingsProvider.summaryIncludeExpiry,
+                          onChanged: (value) {
+                            settingsProvider.setSummaryIncludeExpiry(value);
+                            _refreshDailySummary();
+                          },
+                        ),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: const Text('保修将至'),
+                          value: settingsProvider.summaryIncludeWarranty,
+                          onChanged: (value) {
+                            settingsProvider.setSummaryIncludeWarranty(value);
+                            _refreshDailySummary();
+                          },
+                        ),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: const Text('库存待购（低库存/待耗尽）'),
+                          value: settingsProvider.summaryIncludeStock,
+                          onChanged: (value) {
+                            settingsProvider.setSummaryIncludeStock(value);
+                            _refreshDailySummary();
+                          },
+                        ),
                         const Divider(),
                         const SizedBox(height: 8),
                         const Text(

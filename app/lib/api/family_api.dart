@@ -54,6 +54,11 @@ class FamilyApi {
     await client.delete('/api/houses/$houseId/invites/$code');
   }
 
+  /// v1.8.1 F3：物理删除已失效邀请记录（已撤销/已用完/已过期，owner）。
+  Future<void> deleteInvite(String houseId, String code) async {
+    await client.delete('/api/houses/$houseId/invites/$code?purge=true');
+  }
+
   /// 家庭动态（倒序游标分页，before 传上一页最后一条 id）。
   Future<List<Map<String, dynamic>>> activity(String houseId,
       {int limit = 50, int? before}) async {

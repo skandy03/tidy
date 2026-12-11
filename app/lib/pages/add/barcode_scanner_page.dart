@@ -323,7 +323,15 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
         );
         return;
       }
-      // space
+      // space（v1.8.1 U1：与 item 分支对称的归属校验——跨家庭同码时
+      // 服务端 resolve 不按当前家庭过滤，直接 focus 会切到别家空间）
+      final currentHouseId = context.read<HouseProvider>().currentHouse?.id;
+      if (currentHouseId != null &&
+          resolved.houseId != null &&
+          resolved.houseId != currentHouseId) {
+        _resumeScan('标签属于其他家庭，无法打开');
+        return;
+      }
       final spaceProvider = context.read<SpaceProvider>();
       final ok = await spaceProvider.focusSpace(resolved.id!);
       if (!mounted) return;

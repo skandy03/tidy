@@ -661,7 +661,14 @@ class _StatsTabState extends State<StatsTab> {
                       value: count.toDouble(),
                       title: '$percentage%',
                       radius: isSelected ? 95 : 80,
-                      titleStyle: AppText.bodySmall(context).copyWith(fontWeight: FontWeight.w600, color: _pieLabelColor(colors[index])),
+                      // v1.8.1 F5：占比标签外置——扇区内标签（黑/白二选一）
+                      // 在饱和中暗色上只有 4.6~6.7:1，观感浑浊（真机反馈）。
+                      // 外置后标签落在卡片底色上，统一 onSurface，无对比度问题。
+                      titlePositionPercentageOffset: 1.15,
+                      titleStyle: AppText.bodySmall(context).copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
                     );
                   }).toList(),
                   sectionsSpace: 2,
@@ -835,7 +842,12 @@ class _StatsTabState extends State<StatsTab> {
                       value: count.toDouble(),
                       title: '$percentage%',
                       radius: 70,
-                      titleStyle: AppText.bodySmall(context).copyWith(fontWeight: FontWeight.w600, color: _pieLabelColor(colors[index])),
+                      // v1.8.1 F5：同上，标签外置（见第一处说明）。
+                      titlePositionPercentageOffset: 1.15,
+                      titleStyle: AppText.bodySmall(context).copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
                     );
                   }).toList(),
                   sectionsSpace: 2,
@@ -953,11 +965,4 @@ class _StatsTabState extends State<StatsTab> {
     return List.generate(count, (index) => colors[index % colors.length]);
   }
 
-  /// V4：饼图扇区标签色随扇区底色亮度自适应——浅色扇区用深字，
-  /// 深色扇区用白字；不再一律白字（浅色扇区上对比度仅约 1.5–2.3:1）。
-  /// 阈值 0.18 是黑白字的 WCAG 对比度交叉点（0.5 会把 orange/cyan 等
-  /// 中亮度扇区误判给白字，实测仅 2.2-2.3:1）。
-  /// 深字用纯黑而非 black87：black87 在粉等高亮度扇区上限只有 4.48:1，不达 AA。
-  Color _pieLabelColor(Color sector) =>
-      sector.computeLuminance() > 0.18 ? Colors.black : Colors.white;
 }

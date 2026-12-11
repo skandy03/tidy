@@ -564,18 +564,22 @@ class NotificationService {
         final items = await itemsApi.list(houseId: house.id);
         // 物品过多时跳过低库存统计（属性为逐物品请求，N+1 成本高）：
         // 通知文案自动省略该段，其余计数不受影响。
-        final fetchAttrs = items.length <= 300;
+        // v1.8.1 F4：内容开关关掉的维度同样跳过统计（低库存关掉还省请求）。
+        final fetchAttrs =
+            items.length <= 300 && settings.summaryIncludeStock;
         for (final item in items) {
           final ed = item.expireDate;
-          if (ed != null &&
+          if (settings.summaryIncludeExpiry &&
+              ed != null &&
               !ed.isBefore(DateTime(now.year, now.month, now.day)) &&
               !ed.isAfter(thresholdEnd)) {
             expiring++;
           }
-          if (item.quantity <= 1) depleting++;
+          if (settings.summaryIncludeStock && item.quantity <= 1) depleting++;
           // v1.7.26 D-6：保修到期日落在阈值窗口内则计入
           final warrantyEnd = _warrantyExpiry(item);
-          if (warrantyEnd != null &&
+          if (settings.summaryIncludeWarranty &&
+              warrantyEnd != null &&
               !warrantyEnd.isBefore(DateTime(now.year, now.month, now.day)) &&
               !warrantyEnd.isAfter(thresholdEnd)) {
             warrantySoon++;
@@ -596,10 +600,13 @@ class NotificationService {
       }
 
       final parts = <String>[
-        if (expiring > 0) '即将过期 $expiring 件',
-        if (warrantySoon > 0) '保修将至 $warrantySoon 件',
-        if (lowStock > 0) '低库存 $lowStock 件',
-        if (depleting > 0) '待耗尽 $depleting 件',
+        if (settings.summaryIncludeExpiry && expiring > 0)
+          '即将过期 $expiring 件',
+        if (settings.summaryIncludeWarranty && warrantySoon > 0)
+          '保修将至 $warrantySoon 件',
+        if (settings.summaryIncludeStock && lowStock > 0) '低库存 $lowStock 件',
+        if (settings.summaryIncludeStock && depleting > 0)
+          '待耗尽 $depleting 件',
       ];
       final body = parts.isEmpty
           ? '各项指标正常，点击查看详情（以 App 内为准）'

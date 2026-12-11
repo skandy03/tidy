@@ -22,11 +22,15 @@ import '../../theme/app_spacing.dart';
 class HouseMembersPage extends StatefulWidget {
   final String houseId;
   final String houseName;
+  /// v1.8.1 F2：初始 Tab（0=成员 1=家庭动态 2=邀请）——
+  /// 我的页拆出「成员管理」「家庭动态」两张入口卡后各自直达对应 Tab。
+  final int initialTabIndex;
 
   const HouseMembersPage({
     super.key,
     required this.houseId,
     required this.houseName,
+    this.initialTabIndex = 0,
   });
 
   @override
@@ -52,7 +56,12 @@ class _HouseMembersPageState extends State<HouseMembersPage>
   void initState() {
     super.initState();
     final isOwner = context.read<HouseProvider>().isOwner;
-    _tabController = TabController(length: isOwner ? 3 : 2, vsync: this);
+    final tabCount = isOwner ? 3 : 2;
+    _tabController = TabController(
+      length: tabCount,
+      vsync: this,
+      initialIndex: widget.initialTabIndex.clamp(0, tabCount - 1),
+    );
     _familyApi = FamilyApi(ApiClient.instance);
     _itemsApi = ItemsApi(ApiClient.instance);
     _loadAll();
@@ -770,6 +779,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
             final remain = expiresAt!.difference(DateTime.now());
             status = '待使用 · ${remain.inHours} 小时内有效';
           }
+          final isActive = !revoked && !expired && usedAt == null;
           return Card(
             margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
@@ -780,7 +790,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
               ),
               title: Text(_roleText(inv['role']?.toString() ?? 'editor')),
               subtitle: Text(status, style: AppText.bodySmall(context).copyWith(color: statusColor)),
-              trailing: (!revoked && !expired && usedAt == null)
+              trailing: isActive
                   ? TextButton(
                       onPressed: () async {
                         try {
@@ -795,11 +805,50 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                       },
                       child: const Text('撤销'),
                     )
-                  : null,
+                  // v1.8.1 F3：已撤销/已加入/已过期的记录支持删除（清理列表），
+                  // 物理删除不可恢复，二次确认。
+                  : TextButton(
+                      onPressed: () => _confirmDeleteInvite(context, code),
+                      child: const Text('删除'),
+                    ),
             ),
           );
         },
       ),
     );
+  }
+
+  Future<void> _confirmDeleteInvite(BuildContext context, String code) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('删除邀请记录'),
+        content: Text('邀请码 $code 的记录将从列表中删除，此操作不可恢复。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await _familyApi.deleteInvite(widget.houseId, code);
+      await _loadAll();
+    } catch (e) {
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
   }
 }

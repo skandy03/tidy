@@ -14,6 +14,10 @@ class SettingsProvider extends ChangeNotifier {
   static const String _keyEnableDailySummary = 'enable_daily_summary';
   static const String _keyDailySummaryHour = 'daily_summary_hour';
   static const String _keyDailySummaryMinute = 'daily_summary_minute';
+  // v1.8.1 F4：巡检内容三开关（true=进汇总，默认全开兼容旧设置）
+  static const String _keySummaryIncludeExpiry = 'summary_include_expiry';
+  static const String _keySummaryIncludeWarranty = 'summary_include_warranty';
+  static const String _keySummaryIncludeStock = 'summary_include_stock';
   static const String _keyBarcodeApiProvider = 'barcode_api_provider';
   static const String _keyBarcodeApiKeyApizero = 'barcode_api_key_apizero';
   static const String _keyBarcodeApiKeyApizeroPro = 'barcode_api_key_apizero_pro';
@@ -30,6 +34,9 @@ class SettingsProvider extends ChangeNotifier {
   TimeOfDay _expireNotificationTime = const TimeOfDay(hour: 9, minute: 0);
   bool _enableExpireNotification = false;
   bool _enableDailySummary = false;
+  bool _summaryIncludeExpiry = true;
+  bool _summaryIncludeWarranty = true;
+  bool _summaryIncludeStock = true;
   TimeOfDay _dailySummaryTime = const TimeOfDay(hour: 8, minute: 0);
   String _barcodeApiProvider = 'apizero';
   String _barcodeApiKeyApizero = '';
@@ -47,6 +54,10 @@ class SettingsProvider extends ChangeNotifier {
   TimeOfDay get expireNotificationTime => _expireNotificationTime;
   bool get enableExpireNotification => _enableExpireNotification;
   bool get enableDailySummary => _enableDailySummary;
+  // v1.8.1 F4：巡检内容三开关
+  bool get summaryIncludeExpiry => _summaryIncludeExpiry;
+  bool get summaryIncludeWarranty => _summaryIncludeWarranty;
+  bool get summaryIncludeStock => _summaryIncludeStock;
   TimeOfDay get dailySummaryTime => _dailySummaryTime;
   String get barcodeApiProvider => _barcodeApiProvider;
   String get barcodeApiKeyApizero => _barcodeApiKeyApizero;
@@ -111,6 +122,9 @@ class SettingsProvider extends ChangeNotifier {
     _enableExpireNotification = prefs.getBool(_keyEnableExpireNotification) ?? false;
 
     _enableDailySummary = prefs.getBool(_keyEnableDailySummary) ?? false;
+    _summaryIncludeExpiry = prefs.getBool(_keySummaryIncludeExpiry) ?? true;
+    _summaryIncludeWarranty = prefs.getBool(_keySummaryIncludeWarranty) ?? true;
+    _summaryIncludeStock = prefs.getBool(_keySummaryIncludeStock) ?? true;
     final dsHour = prefs.getInt(_keyDailySummaryHour) ?? 8;
     final dsMinute = prefs.getInt(_keyDailySummaryMinute) ?? 0;
     _dailySummaryTime = TimeOfDay(hour: dsHour, minute: dsMinute);
@@ -173,6 +187,28 @@ class SettingsProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_keyDailySummaryHour, time.hour);
     await prefs.setInt(_keyDailySummaryMinute, time.minute);
+    notifyListeners();
+  }
+
+  /// v1.8.1 F4：巡检内容三开关（过期到期 / 保修将至 / 库存待购）。
+  Future<void> setSummaryIncludeExpiry(bool value) async {
+    _summaryIncludeExpiry = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keySummaryIncludeExpiry, value);
+    notifyListeners();
+  }
+
+  Future<void> setSummaryIncludeWarranty(bool value) async {
+    _summaryIncludeWarranty = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keySummaryIncludeWarranty, value);
+    notifyListeners();
+  }
+
+  Future<void> setSummaryIncludeStock(bool value) async {
+    _summaryIncludeStock = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keySummaryIncludeStock, value);
     notifyListeners();
   }
 

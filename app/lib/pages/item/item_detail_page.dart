@@ -485,6 +485,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
               const SizedBox(height: 6),
               // v1.7.24 G4：备注行图标锚点 x=10（与胶囊图标列对齐），
               // 文字起点 x=28（10 + icon14 + gap4）。
+              // v1.8.1 F6：补「备注」弱化标签，与品牌/颜色属性行同一套
+              // 「label 弱化加粗 + 值常规」结构（原备注无标签，与下方属性行观感割裂）。
               Padding(
                 padding: const EdgeInsets.only(left: 10),
                 child: Row(
@@ -495,12 +497,19 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                         color: Theme.of(context).colorScheme.onSurfaceVariant),
                     const SizedBox(width: 4),
                     Expanded(
-                      child: Text(
-                        summaryNote,
+                      child: RichText(
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: AppText.bodySmall(context).copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        text: TextSpan(
+                          style: AppText.bodySmall(context).copyWith(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          children: [
+                            const TextSpan(
+                                text: '备注: ',
+                                style: TextStyle(fontWeight: FontWeight.w600)),
+                            TextSpan(text: summaryNote),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -512,6 +521,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
               const SizedBox(height: 6),
               // v1.7.24 G4：无图标的属性行（品牌/颜色等）文字缩进到 x=28，
               // 与胶囊/备注行的文字列对齐（原 x=0 明显靠左）。
+              // v1.8.1 F6：label 去等宽字体（monospace 与中文行混排宽度突兀），
+              // 统一为「label w600 + 值常规」——与备注行同一结构，值紧随左对齐。
               for (final (name, value) in summaryAttrs.take(maxAttrLines))
                 Padding(
                   padding: const EdgeInsets.only(left: 28, top: 2),
@@ -524,9 +535,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                       children: [
                         TextSpan(
                           text: '$name: ',
-                          style: const TextStyle(
-                              fontFamily: 'monospace',
-                              fontWeight: FontWeight.w600),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                         TextSpan(text: value),
                       ],

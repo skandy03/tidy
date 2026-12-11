@@ -399,7 +399,11 @@ Widget itemGridCard({
           lines.add('¥${costPerUse.toStringAsFixed(2)} × $usageCount次');
         }
         if (lines.isEmpty) {
-          lines.add('¥${item.price?.toStringAsFixed(2) ?? "0.00"} × ${item.quantity}件');
+          // v1.8.1 F1：qty=1 时大号总价与"单价 × 1件"完全重复（截图反馈溢出项），
+          // 只保留大号总价行；qty>1 时副标题提供单价信息，两行并存。
+          if (item.quantity != 1) {
+            lines.add('¥${item.price?.toStringAsFixed(2) ?? "0.00"} × ${item.quantity}件');
+          }
         }
         final priceText =
             '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}';
@@ -557,11 +561,18 @@ Widget _gridItemCardBody({
                       ),
                       if (priceText != null) ...[
                         const SizedBox(height: 4),
-                        Text(
-                          priceText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w600, color: theme.colorScheme.primary),
+                        // v1.8.1 F1：长价格（如 ¥12345.67）缩放适配卡片宽，
+                        // 不再溢出压到相邻卡片。
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            priceText,
+                            maxLines: 1,
+                            style: AppText.titleMedium(context).copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: theme.colorScheme.primary),
+                          ),
                         ),
                       ],
                     ],

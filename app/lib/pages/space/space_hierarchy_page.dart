@@ -330,13 +330,22 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
     try {
       final (spacesMoved, itemsMoved) =
           await spaceProvider.moveHouseToHouse(space.id, targetHouse.id);
-      // 当前位置自动跳到目标家庭，直接看到转移结果
-      await houseProvider.switchHouse(targetHouse);
+      // v1.8.1 U4：转移与切换分两段 try——切换失败不再误报"转移失败"
+      // （转移其实已成功，重试会造成二次转移）。
+      String? switchError;
+      try {
+        // 当前位置自动跳到目标家庭，直接看到转移结果
+        await houseProvider.switchHouse(targetHouse);
+      } catch (e) {
+        debugPrint('跨家庭转移后切换家庭失败: $e');
+        switchError = '已转移到「${targetHouse.name}」，但切换视图失败，请手动切换查看';
+      }
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '已转移到「${targetHouse.name}」：$spacesMoved 个空间、$itemsMoved 件物品',
+            switchError ??
+                '已转移到「${targetHouse.name}」：$spacesMoved 个空间、$itemsMoved 件物品',
           ),
         ),
       );
