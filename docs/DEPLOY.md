@@ -201,6 +201,11 @@ sh scripts/deploy.sh restart   # 重启
 sh scripts/deploy.sh upgrade   # 拉新镜像 + compose 重建（数据在卷里不丢）
 ```
 
+> **⚠️ v1.8.0+ 客户端强前置**：家庭共享版本（v1.8.0 起）要求服务端数据库 schema v6。
+> 服务端升级由本命令自动完成（迁移前自动备份 `tidy.db.pre-v6-*.bak`）；
+> **新 APK 必须与服务端同时升级**——旧服务端（≤v5）配新 APK 时成员管理、邀请加入、
+> 家庭动态等接口不可用。先 `upgrade` 服务端，再更新手机 APK。
+
 ## AI 部署助手提示词
 
 把下面整段复制给任意 AI（Claude/ChatGPT 等），它即可引导你完成部署或排障：

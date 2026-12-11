@@ -86,6 +86,14 @@ jobs:
     env:
       VER: ${{ needs.build.outputs.version }}
     steps:
+      # v1.8.1 C1：仓库转私有后匿名拉 GHCR 必红（假绿/必红双重问题），
+      # smoke 与 build/final-verify 一样先登录再拉。
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: 从 GHCR 拉刚推的版本镜像起真容器（冒烟对象 = 用户会拉到的东西）
         run: docker pull "$IMAGE:$VER"
 

@@ -102,7 +102,11 @@ def main():
         'body': notes,
         'target_commitish': 'main',
     }, token=token)
-    print('release created' if '_status' not in r else f'release: {r["_status"]} {r.get("_body", "")[:200]}')
+    if '_status' in r and r['_status'] not in (201, 422):
+        # v1.8.1 R1：Release 创建失败必须中止（原来只 print——Release 没建成
+        # 也继续跑构建，最后资产核对即便兜住，也白烧一次 20 分钟构建）
+        die(f'Release 创建失败 HTTP {r["_status"]}: {r.get("_body", "")[:300]}')
+    print('release created' if '_status' not in r else f'release: {r["_status"]}（422=已存在，继续核对）')
 
     # 4. dispatch release 构建
     known = {x['id'] for x in api('GET', '/actions/workflows/build-apk.yml/runs?per_page=10',
@@ -113,7 +117,10 @@ def main():
     }, token=token)
     print('dispatched release build, polling ...')
 
-    # 5. 轮询：只认本次 dispatch 产生的 run（event + head_sha + 创建时间三重过滤）
+    # 5. 轮询：只认本次 dispatch 产生的 run（event + head_sha + 创建时间三重过滤）。
+    # 注：dispatch inputs（build_mode/release_tag）在 runs API 不回传、无法过滤，
+    # 由「known 排除集 + created_at >= dispatch 时刻 + head_sha==本次 sha」三重限定兜住；
+    # 构建产物是否真为 release 版由 APK 资产名含 v<版本> 与资产核对把关。
     dispatched_at = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
     final = None
     run_id = None
@@ -143,8 +150,9 @@ def main():
     r = api('GET', f'/releases/tags/{tag}', token=token)
     assets = r.get('assets', []) if isinstance(r, dict) else []
     print('assets: ' + (', '.join(f"{a['name']}({a['size'] // 1048576}MB)" for a in assets) or 'none'))
-    body = (r.get('body') or '').lstrip()
-    body_ok = body.startswith(notes.lstrip()[:20])
+    # v1.8.1 R1：Release 说明全量比对（原只比前 20 字符，改坏尾部检测不到）
+    body = (r.get('body') or '').replace('\r\n', '\n').strip()
+    body_ok = body == notes.replace('\r\n', '\n').strip()
     print(f'body intact: {body_ok}')
 
     problems = []
@@ -155,6 +163,9 @@ def main():
     apk = [a for a in assets if a['name'].endswith('.apk')]
     if apk and apk[0]['size'] < 10 * 1024 * 1024:
         problems.append(f'APK 体积异常({apk[0]["size"] // 1048576}MB < 10MB)')
+    # v1.8.1 R1：资产名必须含目标版本号（防把旧版/错误构建的 APK 挂到本版 Release）
+    if apk and f'v{args.version}' not in apk[0]['name']:
+        problems.append(f'APK 名不含 v{args.version}: {apk[0]["name"]}')
     if not body_ok:
         problems.append('Release 说明与 CHANGELOG 不一致')
     if problems:
