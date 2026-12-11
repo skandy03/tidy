@@ -426,7 +426,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
             ),
             // 顶层选项（targetId=null）
             ListTile(
-              leading: const Icon(Icons.top_outlined),
+              leading: const Icon(Icons.arrow_upward_outlined),
               title: const Text('顶层（无父空间）'),
               selected: draggedSpace.parentId == null,
               onTap: () => Navigator.pop(sheetContext, const _MoveTarget(null, '顶层')),
