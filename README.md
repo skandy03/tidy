@@ -146,6 +146,7 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 | [docs/API.md](docs/API.md) | REST API 参考 |
 | [docs/DATABASE.md](docs/DATABASE.md) | 数据库表结构与数据目录布局 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构设计与改造决策 |
+| [docs/FAMILY_SHARING.md](docs/FAMILY_SHARING.md) | 家庭共享协作使用指南（邀请加入/角色/动态撤销/FAQ） |
 
 ### 🤖 AI 部署助手提示词
 
@@ -187,7 +188,7 @@ tidy/
 
 ## Roadmap
 
-- [ ] 家庭共享协作（成员邀请 + 视图/编辑权限）
+- [x] 家庭共享协作（成员邀请 + 视图/编辑权限）：4 位邀请码/二维码加入、三级角色（屋主/成员/查看）、成员管理与家庭动态留痕（90 天/2000 条）、动态一键撤销、token 失效撤销路径
 - [x] 空间/物品唯一码 + 扫码直达、二维码标签：物品详情页与空间编辑页均可生成单张标签图并分享/保存；A4 分页打印与标签机直印尚未实现（增强项另排）
 - [ ] 服务端 AI 配置（家庭公用 Key，个人 Key 本地覆盖优先）
 - [x] 孤儿图片 GC：App「我的 → 图片清理」手动预览/执行（24h 宽限）；服务端定时扫描默认关闭，可用 `TIDY_GC_ENABLED=true` 开启
