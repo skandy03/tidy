@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -8,8 +6,6 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../api/api_client.dart';
 import '../../api/family_api.dart';
-import '../../api/items_api.dart';
-import '../../models/models.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../theme/app_text.dart';
@@ -43,7 +39,6 @@ class _HouseMembersPageState extends State<HouseMembersPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   late final FamilyApi _familyApi;
-  late final ItemsApi _itemsApi;
 
   List<Map<String, dynamic>> _members = [];
   List<Map<String, dynamic>> _invites = [];
@@ -62,7 +57,6 @@ class _HouseMembersPageState extends State<HouseMembersPage>
       initialIndex: widget.initialTabIndex.clamp(0, tabCount - 1),
     );
     _familyApi = FamilyApi(ApiClient.instance);
-    _itemsApi = ItemsApi(ApiClient.instance);
     _loadAll();
   }
 
