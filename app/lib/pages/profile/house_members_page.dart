@@ -13,6 +13,7 @@ import '../../models/models.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_spacing.dart';
 
 /// v6 家庭成员管理页（计划 5.3）：
 /// - 成员列表（全员可见；owner 可改角色/移除）
@@ -156,7 +157,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
-      child: Text(label, style: AppText.labelSmall(context)?.copyWith(color: fg)),
+      child: Text(label, style: AppText.labelSmall(context).copyWith(color: fg)),
     );
   }
 
@@ -284,7 +285,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
             left: 24, right: 24, top: 24,
             bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
           ),
-          child: created != null ? _inviteResultCard(ctx, created, setSheet) : Column(
+          child: created != null ? _inviteResultCard(ctx, created!, setSheet) : Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -402,7 +403,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                   await Clipboard.setData(ClipboardData(text: code));
                   if (ctx.mounted) {
                     ScaffoldMessenger.of(ctx)
-                        .showSnackBar(const SnackBar(content: Text('已复制邀请码 $code')));
+                        .showSnackBar(SnackBar(content: Text('已复制邀请码 $code')));
                   }
                 },
               ),
@@ -778,7 +779,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                     fontWeight: FontWeight.w700, letterSpacing: 3),
               ),
               title: Text(_roleText(inv['role']?.toString() ?? 'editor')),
-              subtitle: Text(status, style: AppText.bodySmall(context)?.copyWith(color: statusColor)),
+              subtitle: Text(status, style: AppText.bodySmall(context).copyWith(color: statusColor)),
               trailing: (!revoked && !expired && usedAt == null)
                   ? TextButton(
                       onPressed: () async {

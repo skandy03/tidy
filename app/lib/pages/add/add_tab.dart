@@ -99,7 +99,7 @@ class _AddTabState extends State<AddTab> {
                 '录入、编辑与删除物品需要「成员」或「屋主」权限，\n请联系屋主调整角色。',
                 textAlign: TextAlign.center,
                 style: AppText.bodyMedium(context)
-                    ?.copyWith(color: cs.onSurfaceVariant),
+                    .copyWith(color: cs.onSurfaceVariant),
               ),
             ],
           ),

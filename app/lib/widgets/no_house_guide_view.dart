@@ -29,7 +29,7 @@ class NoHouseGuideView extends StatelessWidget {
               '加入家人的家庭一起整理物品，\n或创建一个属于你的新家庭',
               textAlign: TextAlign.center,
               style: AppText.bodyMedium(context)
-                  ?.copyWith(color: cs.onSurfaceVariant),
+                  .copyWith(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: 32),
             SizedBox(
