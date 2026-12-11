@@ -15,16 +15,17 @@ import '../../providers/server_settings_provider.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/danger_confirm_dialog.dart';
+import '../../widgets/member_avatar.dart';
 
 /// v6 家庭成员管理页（计划 5.3）：
 /// - 成员列表（全员可见；owner 可改角色/移除）
-/// - 家庭动态（全员可见；一键撤销——屋主与操作者本人，CAS + is_undo 收敛）
 /// - 邀请管理（仅 owner；4 位码 + QR + 有效期 + 已加入回执）
+/// v1.8.3 C：家庭动态独立为 family_activity_page.dart，本页只剩成员/邀请两 tab。
 class HouseMembersPage extends StatefulWidget {
   final String houseId;
   final String houseName;
-  /// v1.8.1 F2：初始 Tab（0=成员 1=家庭动态 2=邀请）——
-  /// 我的页拆出「成员管理」「家庭动态」两张入口卡后各自直达对应 Tab。
+  /// 初始 Tab（0=成员 1=邀请，仅 owner 有邀请 tab）。
+  /// v1.8.3 C：家庭动态已独立成页，本页不再有动态 tab。
   final int initialTabIndex;
 
   const HouseMembersPage({
@@ -46,10 +47,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
 
   List<Map<String, dynamic>> _members = [];
   List<Map<String, dynamic>> _invites = [];
-  List<Map<String, dynamic>> _activity = [];
   bool _loading = true;
-  bool _activityLoadingMore = false;
-  bool _hasMoreActivity = true;
   String? _error;
   String _myUserId = '';
 
@@ -57,7 +55,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
   void initState() {
     super.initState();
     final isOwner = context.read<HouseProvider>().isOwner;
-    final tabCount = isOwner ? 3 : 2;
+    final tabCount = isOwner ? 2 : 1;
     _tabController = TabController(
       length: tabCount,
       vsync: this,
@@ -88,8 +86,6 @@ class _HouseMembersPageState extends State<HouseMembersPage>
       if (context.read<HouseProvider>().isOwner) {
         _invites = await _familyApi.invites(widget.houseId);
       }
-      _activity = await _familyApi.activity(widget.houseId);
-      _hasMoreActivity = _activity.length >= 50;
     } catch (e) {
       _error = e.toString();
     } finally {
@@ -97,65 +93,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
     }
   }
 
-  Future<void> _loadMoreActivity() async {
-    if (_activityLoadingMore || !_hasMoreActivity || _activity.isEmpty) return;
-    setState(() => _activityLoadingMore = true);
-    try {
-      final more = await _familyApi.activity(
-        widget.houseId,
-        before: _activity.last['id'] as int,
-      );
-      _activity.addAll(more);
-      _hasMoreActivity = more.length >= 50;
-    } catch (_) {
-      // 静默：加载更多失败不打断浏览
-    } finally {
-      if (mounted) setState(() => _activityLoadingMore = false);
-    }
-  }
-
   // ---------- 成员列表 ----------
-
-  static const _avatarColors = [
-    Color(0xFFE57373), Color(0xFF64B5F6), Color(0xFF81C784),
-    Color(0xFFFFB74D), Color(0xFFBA68C8), Color(0xFF4DB6AC),
-  ];
-
-  static Color _colorFor(String name) {
-    var hash = 0;
-    for (final code in name.codeUnits) {
-      hash = (hash * 31 + code) & 0x7fffffff;
-    }
-    return _avatarColors[hash % _avatarColors.length];
-  }
-
-  Widget _avatar(String name, {double size = 40, bool owner = false}) {
-    final ch = name.trim().isEmpty ? '?' : name.trim().characters.first;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        CircleAvatar(
-          radius: size / 2,
-          backgroundColor: _colorFor(name),
-          child: Text(ch, style: TextStyle(color: Colors.white, fontSize: size * 0.42)),
-        ),
-        if (owner)
-          Positioned(
-            right: -2,
-            top: -2,
-            child: Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                color: Colors.amber.shade600,
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 1.5),
-              ),
-              child: Icon(Icons.shield_outlined, size: size * 0.3, color: Colors.white),
-            ),
-          ),
-      ],
-    );
-  }
 
   Widget _roleBadge(String role) {
     final cs = Theme.of(context).colorScheme;
@@ -169,12 +107,6 @@ class _HouseMembersPageState extends State<HouseMembersPage>
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
       child: Text(label, style: AppText.labelSmall(context).copyWith(color: fg)),
     );
-  }
-
-  String _memberName(Map<String, dynamic> m) {
-    final dn = m['display_name']?.toString() ?? '';
-    if (dn.isNotEmpty) return dn;
-    return m['nickname']?.toString() ?? m['username']?.toString() ?? '?';
   }
 
   String _roleText(String role) => switch (role) {
@@ -252,7 +184,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
           context: context,
           builder: (ctx) => AlertDialog(
             title: const Text('移除成员'),
-            content: Text('移除「${_memberName(m)}」后，其账号将立即失去本家庭全部访问权限（需重新登录）。确定？'),
+            content: Text('移除「${memberDisplayName(m)}」后，其账号将立即失去本家庭全部访问权限（需重新登录）。确定？'),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
               FilledButton(
@@ -443,158 +375,6 @@ class _HouseMembersPageState extends State<HouseMembersPage>
     );
   }
 
-  // ---------- 家庭动态 + 一键撤销 ----------
-
-  bool _canUndo(Map<String, dynamic> log) {
-    if (log['is_undo'] == true) return false;
-    final action = log['action']?.toString() ?? '';
-    const undoable = {'item_trash', 'item_move', 'item_update'};
-    if (!undoable.contains(action)) return false;
-    // 屋主或操作者本人
-    return context.read<HouseProvider>().isOwner ||
-        log['user_id']?.toString() == _myUserId;
-  }
-
-  Future<void> _undo(Map<String, dynamic> log) async {
-    final targetId = log['target_id']?.toString();
-    final action = log['action']?.toString();
-    if (targetId == null || targetId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('该操作已超出可撤销时限')),
-      );
-      return;
-    }
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('撤销此操作'),
-        content: const Text('将把该物品恢复到此条动态之前的状态。若物品此后又被改动过，会被拒绝。'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('撤销')),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    try {
-      Item item;
-      try {
-        item = await _itemsApi.get(targetId);
-      } catch (_) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('该物品已被彻底删除或已清理，无法自动恢复')),
-        );
-        return;
-      }
-      final meta = log['meta'] != null
-          ? Map<String, dynamic>.from(
-              (log['meta'] is String) ? _jsonDecode(log['meta'].toString()) : log['meta'])
-          : <String, dynamic>{};
-      switch (action) {
-        case 'item_trash':
-          final orig = meta['original_space_id']?.toString();
-          if (orig == null || orig.isEmpty || orig == 'null') {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('原位置记录已失效，请在详情页手动指定位置')),
-            );
-            return;
-          }
-          await _itemsApi.moveWithCas(
-            targetId, orig,
-            expectedUpdatedAt: item.updatedAt.toIso8601String(), isUndo: true,
-          );
-          break;
-        case 'item_move':
-          final from = meta['from_space_id']?.toString();
-          if (from == null || from.isEmpty || from == 'null') {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('原位置记录已失效，请手动移回')),
-            );
-            return;
-          }
-          await _itemsApi.moveWithCas(
-            targetId, from,
-            expectedUpdatedAt: item.updatedAt.toIso8601String(), isUndo: true,
-          );
-          break;
-        case 'item_update':
-          final body = item.toJson();
-          for (final entry in meta.entries) {
-            final old = entry.value is List && (entry.value as List).isNotEmpty
-                ? entry.value[0]
-                : null;
-            final oldStr = old?.toString() ?? '无';
-            body[entry.key] = _castField(entry.key, oldStr);
-          }
-          await _itemsApi.updateWithCas(
-            targetId, body,
-            expectedUpdatedAt: item.updatedAt.toIso8601String(), isUndo: true,
-          );
-          break;
-        default:
-          return;
-      }
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已撤销，物品已恢复')),
-      );
-      await _loadAll();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
-      }
-    }
-  }
-
-  dynamic _castField(String key, String oldStr) {
-    if (oldStr == '无' || oldStr == 'null' || oldStr.isEmpty) return null;
-    switch (key) {
-      case 'quantity':
-      case 'shelf_life':
-      case 'min_stock':
-      case 'warranty_months':
-        return int.tryParse(oldStr) ?? 1;
-      case 'price':
-        return double.tryParse(oldStr);
-      default:
-        return oldStr;
-    }
-  }
-
-  Map<String, dynamic> _jsonDecode(String s) {
-    try {
-      return Map<String, dynamic>.from(
-          (s.isNotEmpty) ? (const JsonCodec().decode(s) as Map) : {});
-    } catch (_) {
-      return {};
-    }
-  }
-
-  Widget _activityTile(Map<String, dynamic> log) {
-    final name = _memberName(log);
-    final created = DateTime.tryParse(log['created_at']?.toString() ?? '');
-    final timeText = created == null
-        ? ''
-        : (DateTime.now().difference(created).inMinutes < 1
-            ? '刚刚'
-            : DateTime.now().difference(created).inMinutes < 60
-                ? '${DateTime.now().difference(created).inMinutes} 分钟前'
-                : DateFormat('MM-dd HH:mm').format(created));
-    final canUndo = _canUndo(log);
-    return ListTile(
-      leading: _avatar(name, size: 32),
-      title: Text(log['summary']?.toString() ?? '', style: AppText.bodyMedium(context)),
-      subtitle: Text(timeText, style: AppText.bodySmall(context)),
-      trailing: canUndo
-          ? TextButton(
-              onPressed: () => _undo(log),
-              child: const Text('撤销'),
-            )
-          : null,
-      dense: true,
-    );
-  }
-
   // ---------- build ----------
 
   @override
@@ -607,7 +387,6 @@ class _HouseMembersPageState extends State<HouseMembersPage>
           controller: _tabController,
           tabs: [
             const Tab(text: '成员', icon: Icon(Icons.people_outline, size: 20)),
-            const Tab(text: '家庭动态', icon: Icon(Icons.history_outlined, size: 20)),
             if (isOwner)
               const Tab(text: '邀请', icon: Icon(Icons.mark_email_unread_outlined, size: 20)),
           ],
@@ -621,7 +400,6 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                   controller: _tabController,
                   children: [
                     _membersTab(),
-                    _activityTab(),
                     if (isOwner) _invitesTab(),
                   ],
                 )),
@@ -673,8 +451,8 @@ class _HouseMembersPageState extends State<HouseMembersPage>
           return Card(
             margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
-              leading: _avatar(_memberName(m), size: 44, owner: role == 'owner'),
-              title: Text(_memberName(m)),
+              leading: memberAvatar(memberDisplayName(m), size: 44, owner: role == 'owner'),
+              title: Text(memberDisplayName(m)),
               subtitle: Text(
                 '${joined != null ? DateFormat('yyyy-MM-dd 加入').format(joined) : ''}'
                 '${m['username']?.toString() ?? ''}',
@@ -685,50 +463,6 @@ class _HouseMembersPageState extends State<HouseMembersPage>
             ),
           );
         },
-      ),
-    );
-  }
-
-  Widget _activityTab() {
-    if (_activity.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.history_outlined, size: 48, color: Theme.of(context).colorScheme.outline),
-            const SizedBox(height: 12),
-            const Text('还没有家庭动态'),
-            const SizedBox(height: 4),
-            const Text('家人添加/编辑/移动物品都会记录在这里', style: TextStyle(fontSize: 12)),
-          ],
-        ),
-      );
-    }
-    return NotificationListener<ScrollNotification>(
-      onNotification: (n) {
-        if (n.metrics.pixels > n.metrics.maxScrollExtent - 200) {
-          _loadMoreActivity();
-        }
-        return false;
-      },
-      child: RefreshIndicator(
-        onRefresh: _loadAll,
-        child: ListView.builder(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          itemCount: _activity.length + (_hasMoreActivity ? 1 : 0),
-          itemBuilder: (context, i) {
-            if (i >= _activity.length) {
-              return const Padding(
-                padding: EdgeInsets.all(16),
-                child: Center(child: SizedBox(
-                  width: 20, height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )),
-              );
-            }
-            return _activityTile(_activity[i]);
-          },
-        ),
       ),
     );
   }
@@ -773,7 +507,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
             statusColor = Theme.of(context).colorScheme.error;
           } else if (usedAt != null) {
             final user = _members.where((m) => m['user_id']?.toString() == usedBy).toList();
-            status = '已加入${user.isNotEmpty ? ' · ${_memberName(user.first)}' : ''}';
+            status = '已加入${user.isNotEmpty ? ' · ${memberDisplayName(user.first)}' : ''}';
             statusColor = Theme.of(context).colorScheme.primary;
           } else if (expired) {
             status = '已过期';
@@ -838,6 +572,15 @@ class _HouseMembersPageState extends State<HouseMembersPage>
     try {
       await _familyApi.deleteInvite(widget.houseId, code);
       await _loadAll();
+      // v1.8.3 B1：服务端 v1.8.0 会把 purge=true 当撤销处理（返回 204 但记录仍在），
+      // 删除后校验：码还在 → 明确提示升级 NAS，避免「点了删除没反应」困惑。
+      final stillThere =
+          _invites.any((inv) => (inv['code'] as String?)?.toUpperCase() == code.trim().toUpperCase());
+      if (stillThere && mounted) {
+        messenger.showSnackBar(const SnackBar(
+          content: Text('服务端未实际删除：请将 NAS 升级到 v1.8.1 及以上（当前版本仅支持撤销）'),
+        ));
+      }
     } catch (e) {
       if (mounted) {
         messenger.showSnackBar(SnackBar(content: Text(e.toString())));

@@ -7,6 +7,7 @@ import '../../providers/house_provider.dart';
 import '../../widgets/space_avatar.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/error_state_view.dart';
+import '../../widgets/icon_round_button.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../qr/qr_print_center_page.dart';
@@ -262,8 +263,8 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                       ),
                     ),
                     // v1.7.26 P2-6：拖拽的读屏/键盘等价入口
-                    IconButton(
-                      icon: const Icon(Icons.move_down_outlined, size: 20),
+                    IconRoundButton(
+                      icon: Icons.move_down_outlined,
                       tooltip: '移动「${space.name}」',
                       onPressed: () => _showMoveMenu(context, space),
                     ),
@@ -275,8 +276,8 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                                 .houses
                                 .length;
                         if (houseCount <= 1) return const SizedBox.shrink();
-                        return IconButton(
-                          icon: const Icon(Icons.drive_file_move_outlined, size: 20),
+                        return IconRoundButton(
+                          icon: Icons.drive_file_move_outlined,
                           tooltip: '移到其他家庭',
                           onPressed: () => _showMoveHouseDialog(context, space),
                         );

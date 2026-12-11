@@ -18,16 +18,21 @@ Future<bool?> showActionConfirmDialog({
   final colorScheme = Theme.of(context).colorScheme;
   return showDialog<bool>(
     context: context,
+    // v1.8.3 B2：观感对齐 M3 默认对话框——正文/按钮字号提档 + 最小宽 280，
+    // 解决真机反馈「确认框字小、框小」。
     builder: (ctx) => AlertDialog(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
       ),
       title: Text(title, style: AppText.titleLarge(ctx)),
-      content: Text(
-        message,
-        style: AppText.bodyMedium(ctx).copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 280),
+        child: Text(
+          message,
+          style: AppText.bodyLarge(ctx).copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+        ),
       ),
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       actions: [
@@ -35,6 +40,9 @@ Future<bool?> showActionConfirmDialog({
           // 模态打开后默认焦点落在「取消」，满足 P0-2 / §2.3 验收项
           autofocus: true,
           onPressed: () => Navigator.pop(ctx, false),
+          style: TextButton.styleFrom(
+            textStyle: AppText.bodyLarge(ctx),
+          ),
           child: const Text('取消'),
         ),
         FilledButton(
@@ -43,6 +51,7 @@ Future<bool?> showActionConfirmDialog({
             backgroundColor: danger ? colorScheme.error : null,
             foregroundColor: danger ? colorScheme.onError : null,
             minimumSize: const Size(0, 48),
+            textStyle: AppText.bodyLarge(ctx),
           ),
           child: Text(
             confirmLabel,

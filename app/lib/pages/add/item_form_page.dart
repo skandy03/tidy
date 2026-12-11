@@ -30,6 +30,7 @@ import '../../models/models.dart' as models;
 import '../../widgets/item_edit_shared.dart';
 import 'barcode_scanner_page.dart';
 import 'ai_vision_scan_page.dart';
+import '../../services/image_rotate.dart';
 import 'ai_chat_page.dart';
 import 'entry_mode.dart';
 import 'entry_defaults_store.dart';
@@ -126,6 +127,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
   String? _imagePath;
   // 刚拍照/选图后尚未上传成功时的本地预览文件
   File? _localPickedFile;
+  bool _isRotatingCover = false;
 
   // ISBN 查书兜底状态
   bool _showBookNotFoundHint = false;

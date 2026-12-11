@@ -12,6 +12,8 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
   set _localPickedFile(File? v);
   bool get _isRetryingBook;
   set _isRetryingBook(bool v);
+  bool get _isRotatingCover;
+  set _isRotatingCover(bool v);
   set _showBookNotFoundHint(bool v);
   String? get _selectedCategoryId;
   set _selectedCategoryId(String? v);
@@ -53,6 +55,17 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
                   onPressed: () => _showImagePicker(),
                 ),
         ),
+        if (_imagePath != null || _localPickedFile != null)
+          // v1.8.3 F：方向调整——点一次顺时针旋转 90°（字节级旋转后重新上传）
+          TextButton.icon(
+            onPressed: _isRotatingCover ? null : _rotateCover,
+            icon: _isRotatingCover
+                ? const SizedBox(
+                    width: 14, height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.rotate_right_outlined),
+            label: const Text('旋转 90°'),
+          ),
         if (_imagePath != null || _localPickedFile != null)
           TextButton(
             onPressed: () => setState(() {
@@ -167,6 +180,8 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
         quality: 70,
         minWidth: 1200,
         minHeight: 1200,
+        // v1.8.3 F：显式应用 EXIF 方向——新拍竖照不再横置（旋转的治本项）
+        autoCorrectionAngle: true,
         format: CompressFormat.jpeg,
       );
       
@@ -175,6 +190,58 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
       }
     } catch (e) {
       await File(sourcePath).copy(targetPath);
+    }
+  }
+
+  /// v1.8.3 F：封面顺时针旋转 90°——本地已选图直接转；服务器图先下载原图再转，
+  /// 旋转结果重新上传并切换 imagePath（旧图由孤儿 GC 收走）。
+  Future<void> _rotateCover() async {
+    if (_isRotatingCover) return;
+    setState(() => _isRotatingCover = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final imagesApi = ImagesApi(ApiClient.instance);
+      String sourcePath;
+      if (_localPickedFile != null) {
+        sourcePath = _localPickedFile!.path;
+      } else if (_imagePath != null && _imagePath!.isNotEmpty) {
+        // 下载服务器原图字节到临时文件
+        final uri = Uri.parse(imagesApi.originalUrl(_imagePath!));
+        final resp = await http.get(uri, headers: imagesApi.authHeaders);
+        if (resp.statusCode != 200) {
+          throw ApiException(resp.statusCode, '原图下载失败（${resp.statusCode}）');
+        }
+        final appDir = await getApplicationDocumentsDirectory();
+        sourcePath =
+            await ImageRotate.writeBytes(resp.bodyBytes, '${appDir.path}/rotate_src_${DateTime.now().millisecondsSinceEpoch}.jpg')
+                .then((f) => f.path);
+      } else {
+        return;
+      }
+      final appDir = await getApplicationDocumentsDirectory();
+      final targetPath = '${appDir.path}/rotated_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await ImageRotate.rotate90(sourcePath: sourcePath, targetPath: targetPath);
+      final serverFile = await imagesApi.uploadImage(File(targetPath));
+      if (!mounted) return;
+      setState(() {
+        _imagePath = serverFile;
+        _localPickedFile = null;
+      });
+      // 清理旋转中间文件
+      for (final p in [sourcePath, targetPath]) {
+        try {
+          if (p.contains('rotate_src_') || p.contains('rotated_')) {
+            final f = File(p);
+            if (await f.exists()) await f.delete();
+          }
+        } catch (_) {}
+      }
+    } catch (e) {
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text('旋转失败：${e.toString()}')));
+      }
+    } finally {
+      if (mounted) setState(() => _isRotatingCover = false);
     }
   }
 
@@ -255,18 +322,26 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
               style: AppText.bodySmall(context),
             ),
             const SizedBox(height: 12),
-            Row(
+            // v1.8.3 E：补「AI 识图录入」快捷按钮（真机反馈查不到时想直接拍）；
+            // Row→Wrap 防三个按钮挤行。
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
               children: [
                 TextButton.icon(
                   onPressed: _isRetryingBook ? null : _retryBookByTitle,
                   icon: const Icon(Icons.search_outlined),
                   label: const Text('按书名重查'),
                 ),
-                const SizedBox(width: 8),
                 TextButton.icon(
                   onPressed: _aiDescribeBook,
                   icon: const Icon(Icons.auto_awesome),
                   label: const Text('AI 描述录入'),
+                ),
+                TextButton.icon(
+                  onPressed: _openAiVisionScan,
+                  icon: const Icon(Icons.photo_camera_outlined),
+                  label: const Text('AI 识图录入'),
                 ),
               ],
             ),
@@ -285,6 +360,15 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
     await Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (context) => const AiChatPage()),
+    );
+  }
+
+  /// v1.8.3 E：扫码查不到时直达 AI 识图录入（对齐 item_form 既有识图入口模式）。
+  /// 当前表单已填好的 ISBN 不丢弃——识图页录入完成返回后由用户自行决定去留。
+  Future<void> _openAiVisionScan() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const AiVisionScanPage()),
     );
   }
 

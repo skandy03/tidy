@@ -18,6 +18,7 @@ import 'category_manager_page.dart';
 import 'tag_manager_page.dart';
 import 'reminder_settings_page.dart';
 import 'about_app_page.dart';
+import 'family_activity_page.dart';
 import 'house_manager_page.dart';
 import 'house_members_page.dart';
 import 'barcode_settings_page.dart';
@@ -255,7 +256,16 @@ class ProfileTab extends StatelessWidget {
                       title: const Text('家庭动态'),
                       subtitle: const Text('谁动了什么 · 支持一键撤销'),
                       trailing: const Icon(Icons.chevron_right_outlined),
-                      onTap: () => _showHouseMembers(context, house, 1),
+                      // v1.8.3 C：独立动态页（不再混成员/邀请 tab）
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => FamilyActivityPage(
+                            houseId: house.id,
+                            houseName: house.name,
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ],

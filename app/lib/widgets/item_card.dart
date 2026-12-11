@@ -482,12 +482,14 @@ Widget _gridItemCardBody({
           child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // v1.7.24 G2（D-1 B）：全宽 4:3 头图式（对齐 Google Keep 等
+                // v1.7.24 G2（D-1 B）：全宽头图式（对齐 Google Keep 等
                 // 主流网格卡）——原正方形缩略图 + 定高 100 会超高裁切、两侧
-                // 大片留白；改为图片区撑满卡片内容宽、固定 4:3、cover 裁切、
+                // 大片留白；改为图片区撑满卡片内容宽、cover 裁切、
                 // 仅上圆角，无图用分类 icon 区块兜底（保持头图高度不塌）。
-                AspectRatio(
-                  aspectRatio: 4 / 3,
+                // v1.8.3 A：图片区改 Expanded 弹性——固定 4:3 时价格模式
+                // 多出的「总价」行会把 Column 撑出固定卡高（¥200.00 画到卡外，
+                // 真机截图实证），弹性后文字多一行图片矮一行，永不溢出。
+                Expanded(
                   child: GestureDetector(
                     onTap: (isSelectionMode || !hasImage)
                         ? null
