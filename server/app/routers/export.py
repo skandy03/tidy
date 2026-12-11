@@ -106,8 +106,11 @@ def export_data(
         for label, folder in (("images", IMAGES_DIR), ("medium", MEDIUM_DIR), ("thumbs", THUMBS_DIR)):
             for f in folder.iterdir():
                 if f.is_file():
-                    # 只打包我名下家庭的图片（按 stem 过滤，medium/thumb 派生名同 stem）
-                    if allowed_stems and f.stem not in allowed_stems:
+                    # 只打包我名下家庭的图片（按 stem 过滤，medium/thumb 派生名同 stem）。
+                    # 注意不能用 `if allowed_stems and ...`：屋主名下无图片时 allowed_stems
+                    # 为空集，旧写法会短路跳过过滤 → 把全 NAS 图片打包进导出包（跨家庭泄露）。
+                    # 空集的正确语义 = 导出零图片。
+                    if f.stem not in allowed_stems:
                         continue
                     try:
                         zf.write(f, f"{label}/{f.name}")

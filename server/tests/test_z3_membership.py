@@ -43,7 +43,7 @@ def _admin_headers() -> dict:
     r = client.post("/api/auth/register", json={"username": "admin", "password": "pass-123456"})
     if r.status_code != 201:
         r = client.post("/api/auth/login", data={"username": "admin", "password": "pass-123456"})
-    assert r.status_code == 200, r.text
+    assert r.status_code in (200, 201), r.text
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 
@@ -628,3 +628,107 @@ def test_12_migration_v5_to_v6_replay_and_idempotent(monkeypatch):
     finally:
         conn.close()
     engine.dispose()
+
+
+# ---------- v1.8.1 补充：限速埋点一致性（S2） ----------
+
+def test_13_join_success_clears_failure_count():
+    """houses.py /join 成功后清零失败计数（对齐 auth.py）：
+    全程用 /api/houses/join（已登录凭码路径）制造失败，排除 auth.py 清零的干扰。"""
+    h = _admin_headers()
+    house_a = client.post("/api/houses", json={"name": "清零之家A"}, headers=h).json()
+    house_b = client.post("/api/houses", json={"name": "清零之家B"}, headers=h).json()
+    # 先注册一个成员（auth/join 成功会清零，从这里开始计数才纯净）
+    r = _join_with(_make_invite(house_a["id"]), f"clear_member_{_uniq}")
+    assert r.status_code == 201, r.text
+    mh = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    # 4 次错码（失败计数=4）
+    for _ in range(4):
+        r = client.post("/api/houses/join", json={"invite_code": "ZZZZ"}, headers=mh)
+        assert r.status_code == 400
+    # 凭正确码加入家庭 B：成功 → 若不清零，下一步第一次错码就会 429
+    r = client.post(
+        "/api/houses/join", json={"invite_code": _make_invite(house_b["id"])}, headers=mh
+    )
+    assert r.status_code in (200, 201), r.text
+    r = client.post("/api/houses/join", json={"invite_code": "ZZZZ"}, headers=mh)
+    assert r.status_code == 400, f"成功后应清零失败计数: {r.status_code}"
+    # 再错 4 次，第 5 次触发锁定
+    for _ in range(4):
+        r = client.post("/api/houses/join", json={"invite_code": "ZZZZ"}, headers=mh)
+        assert r.status_code == 400
+    r = client.post("/api/houses/join", json={"invite_code": "ZZZZ"}, headers=mh)
+    assert r.status_code == 429
+
+
+def test_14_join_claim_failure_counts_toward_limit(monkeypatch):
+    """占码失败（并发抢码落败）同样计入限速失败（houses.py 与 auth.py 对齐）。"""
+    import app.routers.houses as houses_router
+    monkeypatch.setattr(houses_router, "claim_invite", lambda db, invite: False)
+    h = _admin_headers()
+    house_a = client.post("/api/houses", json={"name": "占码之家A"}, headers=h).json()
+    house_b = client.post("/api/houses", json={"name": "占码之家B"}, headers=h).json()
+    code = _make_invite(house_a["id"])
+    member = _join_with(code, f"claim_user_{_uniq}")
+    assert member.status_code == 201, member.text
+    mh = {"Authorization": f"Bearer {member.json()['access_token']}"}
+    # 目标家庭必须是成员尚未加入的 B，否则在 claim 前就被"已经是成员"挡住
+    code2 = _make_invite(house_b["id"])
+    for _ in range(5):
+        r = client.post("/api/houses/join", json={"invite_code": code2}, headers=mh)
+        assert r.status_code == 400
+    r = client.post("/api/houses/join", json={"invite_code": code2}, headers=mh)
+    assert r.status_code == 429
+
+
+# ---------- v1.8.1 补充：邀请码删除（F3） ----------
+
+def test_15_invite_purge_delete():
+    """purge 删除：已撤销/已用完可物理删除；有效码拒删；非 owner 403。"""
+    h = _admin_headers()
+    house = client.post("/api/houses", json={"name": "删码之家"}, headers=h).json()
+    hid = house["id"]
+
+    def codes():
+        return {
+            x["code"] for x in client.get(f"/api/houses/{hid}/invites", headers=h).json()
+        }
+
+    # 1) 已撤销 → 可删
+    c1 = _make_invite(hid)
+    client.delete(f"/api/houses/{hid}/invites/{c1}", headers=h)  # 撤销
+    r = client.delete(f"/api/houses/{hid}/invites/{c1}?purge=true", headers=h)
+    assert r.status_code == 204, r.text
+    assert c1 not in codes()
+
+    # 2) 有效码 → 拒删（400），撤销后才能删
+    c2 = _make_invite(hid)
+    r = client.delete(f"/api/houses/{hid}/invites/{c2}?purge=true", headers=h)
+    assert r.status_code == 400, r.text
+    assert "先撤销" in r.json()["detail"]
+    assert c2 in codes()
+
+    # 3) 已用完（used_count >= max_uses）→ 可删
+    c3 = _make_invite(hid, max_uses=1)
+    r = _join_with(c3, f"purge_user_{_uniq}")
+    assert r.status_code == 201, r.text
+    r = client.delete(f"/api/houses/{hid}/invites/{c3}?purge=true", headers=h)
+    assert r.status_code == 204, r.text
+    assert c3 not in codes()
+
+    # 4) 已过期 → 可删
+    c4 = _make_invite(hid, hours=-1)
+    r = client.delete(f"/api/houses/{hid}/invites/{c4}?purge=true", headers=h)
+    assert r.status_code == 204, r.text
+    assert c4 not in codes()
+
+    # 5) 非 owner（editor）→ 403
+    c5 = _make_invite(hid)
+    member = _join_with(c5, f"purge_editor_{_uniq}")
+    assert member.status_code == 201
+    eh = {"Authorization": f"Bearer {member.json()['access_token']}"}
+    c6 = _make_invite(hid)
+    r = client.delete(f"/api/houses/{hid}/invites/{c6}?purge=true", headers=eh)
+    assert r.status_code == 403
+    r = client.delete(f"/api/houses/{hid}/invites/{c6}", headers=eh)
+    assert r.status_code == 403

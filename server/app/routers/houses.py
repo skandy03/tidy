@@ -21,6 +21,7 @@ from ..deps import (
     get_membership,
     require_house_role,
 )
+from ..rate_limit import invite_limiter
 from ..services.activity import log_activity, summary_undo
 from ..services.invites import (
     _check_not_locked,
@@ -104,6 +105,8 @@ def join_house(
         )
     if not claim_invite(db, invite):
         db.rollback()
+        # v1.8.1：占码失败同样计入限速失败（与 auth.py /join 行为一致，防并发抢码穷举）
+        invite_limiter.record_failure(request.client.host if request.client else "unknown")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="邀请码使用次数已用完，请联系屋主重新生成",
@@ -119,6 +122,9 @@ def join_house(
     invite.used_at = _now()
     invite.used_by = user.id
     db.commit()
+    # v1.8.1：加入成功清零该 IP 的失败计数（与 auth.py /join 一致，
+    # 防止此前输错码的失败被后续成功"保留"导致误锁）
+    clear_failures(request)
     house = db.get(models.House, invite.house_id)
     return _house_out(db, house, user)
 
@@ -427,12 +433,19 @@ def list_invites(
 def revoke_invite(
     house_id: str,
     code: str,
+    purge: bool = Query(False, description="true=物理删除已失效记录；false=仅撤销有效码"),
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """邀请码撤销 / 删除（v1.8.1 F3）。
+
+    - purge=false（默认）：撤销——仅把未失效码标记 revoked。
+    - purge=true：物理删除——仅允许删除已失效记录（已撤销 / 已用完 / 已过期），
+      有效码必须先撤销再删除，防误删未分发或仍可用的码。
+    """
     m = get_membership(db, user, house_id)
     if m.role != "owner":
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以撤销邀请")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以管理邀请码")
     invite = (
         db.query(models.HouseInvite)
         .filter(
@@ -443,6 +456,20 @@ def revoke_invite(
     )
     if not invite:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="邀请码不存在")
+    if purge:
+        is_invalid = (
+            invite.revoked
+            or invite.used_count >= invite.max_uses
+            or invite.expires_at < _now()
+        )
+        if not is_invalid:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="有效邀请码不能删除，请先撤销",
+            )
+        db.delete(invite)
+        db.commit()
+        return None
     invite.revoked = True
     db.commit()
     return None
