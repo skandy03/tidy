@@ -5,6 +5,7 @@
 
 | 版本 | 发版时间（北京时间） | commit | run | 资产 | 备注 |
 |---|---|---|---|---|---|
+| v1.8.1 | 2026-12-11 17:53 | 98d68ac394 | 48758328266 | tidy-v1.8.1-arm64.apk (39MB) | 验收点检批（点检终稿 P0/P1 + recheck7 UI 点检）：S1 export 空集短路跨家庭图片泄露→空集零导出 + S2 join 限速埋点对齐 + U1 扫码 space 分支 houseId 校验 + F3 邀请码 purge 删除（pytest 42 绿）；App：网格卡价格去重+FittedBox、成员管理/家庭动态拆两卡、巡检内容三开关、饼图占比标签外置、详情属性行统一、filter_chip 40/48、跨家庭转移防误报/列表清空、初始化入口说明卡（0418319bf3）；docs 撤销链修正+升级强前置；CI smoke 加 GHCR login、release.py 假绿清零（首发用加固版发布） |
 | v1.8.0 | 2026-12-11 15:29 | 50a96ec5fd | 48736681626 | tidy-v1.8.0-arm64.apk (39MB) | 家庭共享协作（计划文档_v180_家庭共享协作.md）：施工批 b391a53(服务端24文件)/a1f8096(App 19文件)/43537bc(文档) + analyze 修复 d779549 + 版本 50a96ec——服务端三张新表(house_memberships/house_invites/house_activity_logs)+token_version 撤销+auth/join+全路由归属闸+v6 迁移(sqlite backup API+owner membership 回填)，pytest 38 绿；App 三入口连接页+邀请扫码 tidy://join?c=+空态三按钮引导(不自动建家)+成员页三tab(动态留痕/一键撤销CAS/邀请码QR)+角色矩阵UI(录入/左滑/打印/管理/导出按角色隐藏)+详情只读横幅；docs/FAMILY_SHARING.md；服务端镜像 build-image b391a53 success——APK 与服务端需同时升级 |
 | v1.7.26 | 2026-12-11 11:51 | 6f3e64e0d9 | 48708929909 | tidy-v1.7.26-arm64.apk (39MB) | 欠账清理批（第六轮点检二轮）：空间层级页默认展开首层+父空间拖向自身后代拒绝（防成环）+「移动」按钮（拖拽的读屏/键盘等价）+移动成功可撤销；购物清单可恢复；保修提醒 |
 | v1.7.25 | 2026-12-11 10:30 | a9a965a9d6 | 48698685139 | tidy-v1.7.25-arm64.apk (39MB) | 点检修复批（第六轮点检·最小可发版集合）：扫码短码归属校验（家庭不一致拒绝打开详情/移库，防跨家庭串号）+ 打印中心 + 空态与无障碍 |
