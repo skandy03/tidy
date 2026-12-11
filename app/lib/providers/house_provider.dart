@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../api/api_client.dart';
 import '../api/houses_api.dart';
 import '../api/meta_api.dart';
@@ -24,6 +25,11 @@ class HouseProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get loadError => _loadError;
 
+  /// v6 家庭共享：当前家庭的我的角色（viewer 只读 UI 依据，5.4 矩阵）
+  String? get myRole => _currentHouse?.myRole;
+  bool get canEdit => _currentHouse?.canEdit ?? true;
+  bool get isOwner => _currentHouse?.isOwner ?? true;
+
   Future<void> init() async {
     _isLoading = true;
     _loadError = null;
@@ -47,37 +53,42 @@ class HouseProvider extends ChangeNotifier {
 
   Future<void> _loadHouses() async {
     _houses = await _housesApi.list();
-    if (_houses.isEmpty) {
-      await _createDefaultHouse();
-    } else {
-      if (_currentHouse == null && _houses.isNotEmpty) {
-        _currentHouse = _houses.firstWhere(
-          (h) => h.isDefault,
-          orElse: () => _houses.first,
-        );
+    // v6 ★ 空列表不再静默自动建家：多账号下被移除成员/未加入成员打开 App
+    // 会凭空冒出一个新家庭。空列表 → 保持空，由 UI 空态引导页接手（5.1）。
+    if (_houses.isNotEmpty) {
+      if (_currentHouse == null) {
+        // 优先"上次使用的家庭"（is_default 仅作首次引导，4.3 口径）
+        final prefs = await SharedPreferences.getInstance();
+        final lastId = prefs.getString('lastHouseId');
+        _currentHouse = _pickHouse(_houses, lastId);
       }
-      // 补全缺失的默认属性和分类关联
       if (_currentHouse != null) {
+        await _saveLastHouseId(_currentHouse!.id);
         await _createDefaultCategories(_currentHouse!.id);
       }
+      _isInitialized = true;
+      notifyListeners();
+    } else {
+      _currentHouse = null;
       _isInitialized = true;
       notifyListeners();
     }
   }
 
-  Future<void> _createDefaultHouse() async {
-    // 服务端建 house 自动生成 pending/trash/recycle 三个特殊空间
-    final house = await _housesApi.create(name: '我的家', isDefault: true);
+  static House _pickHouse(List<House> houses, String? lastId) {
+    if (lastId != null && lastId.isNotEmpty) {
+      for (final h in houses) {
+        if (h.id == lastId) return h;
+      }
+    }
+    return houses.firstWhere((h) => h.isDefault, orElse: () => houses.first);
+  }
 
-    await _createDefaultCategories(house.id);
-
-    _houses = await _housesApi.list();
-    _currentHouse = _houses.firstWhere(
-      (h) => h.isDefault,
-      orElse: () => _houses.first,
-    );
-    _isInitialized = true;
-    notifyListeners();
+  Future<void> _saveLastHouseId(String id) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('lastHouseId', id);
+    } catch (_) {}
   }
 
   static const List<Map<String, String?>> _foodAttributes = [
@@ -245,6 +256,7 @@ class HouseProvider extends ChangeNotifier {
 
   Future<void> switchHouse(House house) async {
     _currentHouse = house;
+    await _saveLastHouseId(house.id);
     notifyListeners();
   }
 
@@ -265,6 +277,13 @@ class HouseProvider extends ChangeNotifier {
     await _housesApi.create(name: name);
     // 分类、属性、标签是全局共享的，新家庭不再创建默认分类
     await _loadHouses();
+  }
+
+  /// v6 已登录凭码加入已有家庭（空态引导页 / 成员页入口），成功后刷新列表。
+  Future<House> joinHouseByInvite(String inviteCode) async {
+    final house = await _housesApi.joinByInvite(inviteCode);
+    await _loadHouses();
+    return house;
   }
 
   Future<void> deleteHouse(String houseId) async {

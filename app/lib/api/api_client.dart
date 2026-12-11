@@ -108,7 +108,13 @@ class ApiClient {
   dynamic _check(http.Response response) {
     if (response.statusCode == 401) {
       onUnauthorized.value = onUnauthorized.value + 1;
-      throw ApiException(401, '登录已过期，请重新配置服务器');
+      // v6：优先透传服务端 detail——token_version 失效时是"权限已变更，请重新登录"，
+      // 与普通"登录已过期"区分（5.1 降级路径口径）。
+      final body = _decodeBody(response);
+      final detail = (body is Map && body['detail'] is String)
+          ? body['detail'] as String
+          : '登录已过期，请重新配置服务器';
+      throw ApiException(401, detail);
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final body = _decodeBody(response);
@@ -216,6 +222,23 @@ class ApiClient {
   }) =>
       checkHealthAt(_baseUrl, timeout: timeout);
 
+  /// v6：用**指定地址**请求免鉴权公开端点（如 /api/auth/status），
+  /// 不读取也不改写已保存的 serverUrl/token——连接页输入框改了地址、
+  /// 还没保存也能探测。失败抛 ApiException/超时，由调用方处理。
+  Future<dynamic> getAt(String rawUrl, String path) async {
+    var base = _normalize(rawUrl);
+    if (base.endsWith('/')) base = base.substring(0, base.length - 1);
+    final p = path.startsWith('/') ? path : '/$path';
+    final r = await _guard(_client.get(
+      Uri.parse('$base$p'),
+      headers: const {'Content-Type': 'application/json'},
+    ));
+    if (r.statusCode < 200 || r.statusCode >= 300) {
+      throw ApiException(r.statusCode, '请求失败（${r.statusCode}）');
+    }
+    return _decodeBody(r);
+  }
+
   /// [extraHeaders] 用于图书查询等需要附加请求头的场景（如 X-Book-Config）。
   Future<dynamic> get(String path,
       [Map<String, String>? query, Map<String, String>? extraHeaders]) async {
@@ -240,6 +263,15 @@ class ApiClient {
 
   Future<dynamic> put(String path, Map<String, dynamic> body) async {
     final r = await _guard(_client.put(
+      _uri(path),
+      headers: _headers(extra: {'Content-Type': 'application/json'}),
+      body: jsonEncode(body),
+    ));
+    return _check(r);
+  }
+
+  Future<dynamic> patch(String path, Map<String, dynamic> body) async {
+    final r = await _guard(_client.patch(
       _uri(path),
       headers: _headers(extra: {'Content-Type': 'application/json'}),
       body: jsonEncode(body),

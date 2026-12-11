@@ -4,13 +4,23 @@ import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../theme/app_text.dart';
+import 'invite_scanner_page.dart';
 
 /// 服务器配置页：首次启动引导 + 401 跳转。
-/// 未注册过用户时显示注册（仅首用户可注册），否则显示登录。
+///
+/// v6 三入口布局（计划 5.1）：
+/// - 登录（默认）：屋主与成员日常登录共用，零差异；
+/// - 扫邀请码加入：家人拿码注册即登录（POST /api/auth/join），也支持手输；
+/// - 首用户初始化：仅当 /api/auth/status 报告未初始化时放行（服务端裁决）。
+enum _EntryMode { login, join, register }
+
 class ServerSettingsPage extends StatefulWidget {
   final VoidCallback? onConfigured;
 
-  const ServerSettingsPage({super.key, this.onConfigured});
+  /// 外部带邀请码进入（扫码 deep link 场景）：直接落到加入表单并预填码。
+  final String? initialInviteCode;
+
+  const ServerSettingsPage({super.key, this.onConfigured, this.initialInviteCode});
 
   @override
   State<ServerSettingsPage> createState() => _ServerSettingsPageState();
@@ -21,8 +31,12 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
   final _serverUrlController = TextEditingController();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _isRegisterMode = false;
+  final _inviteCodeController = TextEditingController();
+  final _nicknameController = TextEditingController();
+  _EntryMode _mode = _EntryMode.login;
   bool _isLoading = false;
+  bool _isProbingInit = false;
+  bool? _initialized; // /api/auth/status 探测结果
   String? _error;
 
   /// 手动「测试连接」的独立状态：与登录互不影响（不锁登录按钮）。
@@ -35,6 +49,11 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
     final server = context.read<ServerSettingsProvider>();
     _serverUrlController.text = server.serverUrl;
     _usernameController.text = server.username;
+    if (widget.initialInviteCode != null) {
+      _mode = _EntryMode.join;
+      _inviteCodeController.text = widget.initialInviteCode!;
+    }
+    _probeInitialized();
   }
 
   @override
@@ -42,7 +61,48 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
     _serverUrlController.dispose();
     _usernameController.dispose();
     _passwordController.dispose();
+    _inviteCodeController.dispose();
+    _nicknameController.dispose();
     super.dispose();
+  }
+
+  Future<void> _probeInitialized() async {
+    final url = _serverUrlController.text.trim();
+    if (url.isEmpty) {
+      setState(() => _initialized = null);
+      return;
+    }
+    setState(() => _isProbingInit = true);
+    final server = context.read<ServerSettingsProvider>();
+    final oldUrl = server.serverUrl;
+    bool result;
+    try {
+      result = await server.fetchInitializedAt(url);
+    } catch (_) {
+      result = true;
+    }
+    if (!mounted) return;
+    setState(() {
+      _initialized = result;
+      _isProbingInit = false;
+    });
+    if (oldUrl != url) {
+      // 探测不改当前连接（fetchInitializedAt 用临时地址），无需恢复
+    }
+  }
+
+  Future<void> _scanInviteCode() async {
+    final code = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const InviteScannerPage()),
+    );
+    if (code != null && code.isNotEmpty && mounted) {
+      setState(() {
+        _mode = _EntryMode.join;
+        _inviteCodeController.text = code;
+        _error = null;
+      });
+    }
   }
 
   Future<void> _submit() async {
@@ -53,22 +113,36 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
     });
     try {
       final server = context.read<ServerSettingsProvider>();
-      if (_isRegisterMode) {
-        await server.register(
-          _serverUrlController.text.trim(),
-          _usernameController.text.trim(),
-          _passwordController.text,
-        );
-      } else {
-        await server.login(
-          _serverUrlController.text.trim(),
-          _usernameController.text.trim(),
-          _passwordController.text,
-        );
+      switch (_mode) {
+        case _EntryMode.register:
+          await server.register(
+            _serverUrlController.text.trim(),
+            _usernameController.text.trim(),
+            _passwordController.text,
+          );
+          break;
+        case _EntryMode.join:
+          await server.joinByInvite(
+            _serverUrlController.text.trim(),
+            _inviteCodeController.text,
+            _usernameController.text.trim(),
+            _passwordController.text,
+            _nicknameController.text.trim().isNotEmpty
+                ? _nicknameController.text.trim()
+                : _usernameController.text.trim(),
+          );
+          break;
+        case _EntryMode.login:
+          await server.login(
+            _serverUrlController.text.trim(),
+            _usernameController.text.trim(),
+            _passwordController.text,
+          );
+          break;
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_isRegisterMode ? '注册成功' : '登录成功')),
+        SnackBar(content: Text(_submitLabel(_mode) + '成功')),
       );
       widget.onConfigured?.call();
     } catch (e) {
@@ -81,6 +155,17 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
           _isLoading = false;
         });
       }
+    }
+  }
+
+  String _submitLabel(_EntryMode mode) {
+    switch (mode) {
+      case _EntryMode.register:
+        return '注册并登录';
+      case _EntryMode.join:
+        return '加入家庭';
+      case _EntryMode.login:
+        return '登录';
     }
   }
 
@@ -125,9 +210,13 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isJoin = _mode == _EntryMode.join;
+    final isRegister = _mode == _EntryMode.register;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isRegisterMode ? '初始化服务器' : '连接服务器'),
+        title: Text(
+          isJoin ? '扫码加入家庭' : (isRegister ? '初始化服务器' : '连接服务器'),
+        ),
         automaticallyImplyLeading: false,
       ),
       body: Center(
@@ -141,20 +230,22 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Icon(
-                    Icons.dns_outlined,
+                    isJoin ? Icons.family_restroom_outlined : Icons.dns_outlined,
                     size: 64,
                     color: Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '自托管服务器',
+                    isJoin ? '用屋主的邀请码加入家庭' : '自托管服务器',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '输入你的简物服务器地址：IPv4 例如 http://192.168.1.10:8630；'
-                    'IPv6 需用方括号包裹，例如 http://[fd00::1]:8630',
+                    isJoin
+                        ? '扫屋主分享的二维码，或手输 4 位邀请码；填好账号密码即完成注册并登录'
+                        : '输入你的简物服务器地址：IPv4 例如 http://192.168.1.10:8630；'
+                            'IPv6 需用方括号包裹，例如 http://[fd00::1]:8630',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
@@ -172,22 +263,32 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                     onChanged: (_) {
                       // 地址改了，上一次的测试结论就失效了
                       if (_testResult != null) setState(() => _testResult = null);
+                      _probeInitialized();
                     },
                   ),
                   const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton.icon(
-                      onPressed: _isTesting ? null : _testConnection,
-                      icon: _isTesting
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.network_check_outlined, size: 18),
-                      label: Text(_isTesting ? '测试中…' : '测试连接'),
-                    ),
+                  Row(
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _isTesting ? null : _testConnection,
+                        icon: _isTesting
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.network_check_outlined, size: 18),
+                        label: Text(_isTesting ? '测试中…' : '测试连接'),
+                      ),
+                      if (isJoin) ...[
+                        const SizedBox(width: 12),
+                        FilledButton.tonalIcon(
+                          onPressed: _scanInviteCode,
+                          icon: const Icon(Icons.qr_code_scanner_outlined, size: 18),
+                          label: const Text('扫码'),
+                        ),
+                      ],
+                    ],
                   ),
                   if (_testResult != null) ...[
                     const SizedBox(height: 4),
@@ -218,12 +319,41 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                     ),
                   ],
                   const SizedBox(height: 16),
+                  if (isJoin) ...[
+                    TextFormField(
+                      controller: _inviteCodeController,
+                      decoration: const InputDecoration(
+                        labelText: '邀请码（4 位）',
+                        hintText: '如 8CJW',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.key_outlined),
+                      ),
+                      textCapitalization: TextCapitalization.characters,
+                      validator: (v) {
+                        final t = v?.trim() ?? '';
+                        if (t.isEmpty) return '请输入邀请码';
+                        if (t.length != 4) return '邀请码为 4 位';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _nicknameController,
+                      decoration: const InputDecoration(
+                        labelText: '家庭内昵称（可选）',
+                        hintText: '如"妈妈"，动态里会显示这个名字',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.badge_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   TextFormField(
                     controller: _usernameController,
-                    decoration: const InputDecoration(
-                      labelText: '用户名',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.person_outline),
+                    decoration: InputDecoration(
+                      labelText: isJoin ? '设置用户名' : '用户名',
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.person_outline),
                     ),
                     validator: (v) =>
                         (v == null || v.trim().isEmpty) ? '请输入用户名' : null,
@@ -233,14 +363,14 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                     controller: _passwordController,
                     obscureText: true,
                     decoration: InputDecoration(
-                      labelText: '密码',
+                      labelText: isJoin ? '设置密码' : '密码',
                       border: const OutlineInputBorder(),
                       prefixIcon: const Icon(Icons.lock_outline),
-                      suffixText: _isRegisterMode ? '至少 6 位' : null,
+                      suffixText: (isRegister || isJoin) ? '至少 6 位' : null,
                     ),
                     validator: (v) {
                       if (v == null || v.isEmpty) return '请输入密码';
-                      if (_isRegisterMode && v.length < 6) return '密码至少 6 位';
+                      if ((isRegister || isJoin) && v.length < 6) return '密码至少 6 位';
                       return null;
                     },
                     onFieldSubmitted: (_) => _submit(),
@@ -263,23 +393,11 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                               height: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : Text(_isRegisterMode ? '注册并登录' : '登录'),
+                          : Text(_submitLabel(_mode)),
                     ),
                   ),
                   const SizedBox(height: 12),
-                  TextButton(
-                    onPressed: _isLoading
-                        ? null
-                        : () {
-                            setState(() {
-                              _isRegisterMode = !_isRegisterMode;
-                              _error = null;
-                            });
-                          },
-                    child: Text(_isRegisterMode
-                        ? '已有用户？去登录'
-                        : '首次使用？初始化管理员账号'),
-                  ),
+                  _modeSwitcher(),
                 ],
               ),
             ),
@@ -287,5 +405,72 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
         ),
       ),
     );
+  }
+
+  /// 三入口切换（5.1）：登录 / 扫邀请码加入 / 首用户初始化。
+  /// 初始化入口在服务端已初始化时禁用（探测 /api/auth/status）。
+  Widget _modeSwitcher() {
+    return Column(
+      children: [
+        SegmentedButton<_EntryMode>(
+          segments: [
+            const ButtonSegment(
+              value: _EntryMode.login,
+              icon: Icon(Icons.login_outlined, size: 18),
+              label: Text('登录'),
+            ),
+            const ButtonSegment(
+              value: _EntryMode.join,
+              icon: Icon(Icons.family_restroom_outlined, size: 18),
+              label: Text('邀请加入'),
+            ),
+            ButtonSegment(
+              value: _EntryMode.register,
+              icon: _isProbingInit
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.rocket_launch_outlined, size: 18),
+              label: const Text('初始化'),
+            ),
+          ],
+          selected: {_mode},
+          onSelectionChanged: (modes) {
+            final m = modes.first;
+            if (m == _EntryMode.register && _initialized == true) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('系统已初始化，注册已关闭；家人请用邀请码加入')),
+              );
+              return;
+            }
+            setState(() {
+              _mode = m;
+              _error = null;
+            });
+          },
+        ),
+        const SizedBox(height: 4),
+        Text(
+          _modeHint,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
+
+  String get _modeHint {
+    switch (_mode) {
+      case _EntryMode.login:
+        return '屋主和成员都从这里登录（同一个账号体系）';
+      case _EntryMode.join:
+        return '邀请码由屋主在「家庭管理 → 成员」里生成，72 小时内有效';
+      case _EntryMode.register:
+        return _initialized == false
+            ? '全新服务器：创建第一个（屋主）账号'
+            : '仅全新服务器可用；已初始化的服务器请登录或用邀请码加入';
+    }
   }
 }

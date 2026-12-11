@@ -291,13 +291,37 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
           ),
         ],
       ),
-      body: currentHouse == null
-          ? const EmptyStateView(
-              icon: Icons.home_outlined,
-              title: '未选择家庭',
-              message: '请先在「我的」中选择家庭',
-            )
-          : _buildBody(context, currentHouse.id),
+      body: Column(
+        children: [
+          // v6 5.4：购物清单是个人本机数据（勾选状态存本地），不与其他成员
+          // 共享、不纳入权限与留痕——顶部标注说明，避免家人误以为共享。
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Row(
+              children: [
+                Icon(Icons.phone_android_outlined,
+                    size: 14, color: Theme.of(context).colorScheme.outline),
+                const SizedBox(width: 6),
+                Text(
+                  '清单数据仅存本机，不与家庭成员共享',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: currentHouse == null
+                ? const EmptyStateView(
+                    icon: Icons.home_outlined,
+                    title: '未选择家庭',
+                    message: '请先在「我的」中选择家庭',
+                  )
+                : _buildBody(context, currentHouse.id),
+          ),
+        ],
+      ),
     );
   }
 

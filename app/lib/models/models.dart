@@ -53,6 +53,10 @@ class House {
   final bool isDefault;
   final DateTime createdAt;
   final DateTime updatedAt;
+  // v6 家庭共享：我的角色 / 成员数 / 成员首字头像（服务端 HouseOut 下发）
+  final String? myRole;
+  final int memberCount;
+  final List<String> memberAvatars;
 
   const House({
     required this.id,
@@ -60,6 +64,9 @@ class House {
     required this.isDefault,
     required this.createdAt,
     required this.updatedAt,
+    this.myRole,
+    this.memberCount = 0,
+    this.memberAvatars = const [],
   });
 
   factory House.fromJson(Map<String, dynamic> json) => House(
@@ -68,6 +75,12 @@ class House {
         isDefault: _parseBool(json['is_default']),
         createdAt: _parseDate(json['created_at']),
         updatedAt: _parseDate(json['updated_at']),
+        myRole: _parseStringOrNull(json['my_role']),
+        memberCount: (json['member_count'] as num?)?.toInt() ?? 0,
+        memberAvatars: (json['member_avatars'] as List?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
       );
 
   Map<String, dynamic> toJson() => {
@@ -76,6 +89,9 @@ class House {
         'is_default': isDefault,
         'created_at': _dateToJson(createdAt),
         'updated_at': _dateToJson(updatedAt),
+        'my_role': myRole,
+        'member_count': memberCount,
+        'member_avatars': memberAvatars,
       };
 
   House copyWith({
@@ -84,6 +100,9 @@ class House {
     bool? isDefault,
     DateTime? createdAt,
     DateTime? updatedAt,
+    String? myRole,
+    int? memberCount,
+    List<String>? memberAvatars,
   }) =>
       House(
         id: id ?? this.id,
@@ -91,7 +110,30 @@ class House {
         isDefault: isDefault ?? this.isDefault,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
+        myRole: myRole ?? this.myRole,
+        memberCount: memberCount ?? this.memberCount,
+        memberAvatars: memberAvatars ?? this.memberAvatars,
       );
+
+  /// 角色中文显示
+  String get roleLabel {
+    switch (myRole) {
+      case 'owner':
+        return '屋主';
+      case 'editor':
+        return '成员';
+      case 'viewer':
+        return '查看';
+      default:
+        return '';
+    }
+  }
+
+  /// 是否可以写（editor / owner）
+  bool get canEdit => myRole == 'owner' || myRole == 'editor';
+
+  /// 是否屋主
+  bool get isOwner => myRole == 'owner';
 }
 
 class Space {

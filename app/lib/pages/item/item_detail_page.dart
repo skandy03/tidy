@@ -205,6 +205,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     } else if (widget.isSplit) {
       title = '拆分物品';
     }
+    // v6 5.4：查看角色只读态——隐藏删除/移动/保存写入口，顶部只读横幅。
+    // 编辑控件仍保留（服务端 403 二次裁决，App 已透传中文报错）。
+    final canEdit = context.watch<HouseProvider>().canEdit;
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
@@ -215,10 +218,11 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
               tooltip: '二维码标签',
               onPressed: () => _showQrLabel(context),
             ),
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () => _showDeleteDialog(context),
-            ),
+            if (canEdit)
+              IconButton(
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => _showDeleteDialog(context),
+              ),
           ],
         ],
       ),
@@ -227,6 +231,30 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (!canEdit)
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.visibility_outlined,
+                        size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '查看角色仅可浏览，编辑需要「成员」或「屋主」权限',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             _buildHeaderCard(),
             const SizedBox(height: 16),
             _buildOwnershipCard(),
@@ -247,7 +275,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                 const SizedBox(height: 16),
               ],
             ],
-            if (!widget.isCopy && !widget.isSplit) ...[
+            if (!widget.isCopy && !widget.isSplit && canEdit) ...[
               if (_isInRecycleWithOriginal) ...[
                 _buildRestoreToOriginalButton(),
                 const SizedBox(height: 8),
@@ -261,7 +289,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
           ],
         ),
       ),
-      bottomNavigationBar: _buildSubmitButton(),
+      bottomNavigationBar: canEdit ? _buildSubmitButton() : null,
     );
   }
 

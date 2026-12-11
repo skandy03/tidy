@@ -8,8 +8,13 @@ import '../../providers/space_provider.dart';
 import '../../providers/tag_provider.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/danger_confirm_dialog.dart';
-import '../../widgets/empty_state_view.dart';
+import '../../widgets/no_house_guide_view.dart';
+import 'house_members_page.dart';
 
+/// v6 家庭管理页改造（计划 5.2）：
+/// - 当前家庭卡片副标题「N 位成员 · 我是屋主」+ 成员头像堆叠（数据来自 HouseOut）
+/// - 点成员区 → 成员管理页（house_members_page.dart）
+/// - 空列表显示三按钮空态引导（不自动建家）
 class HouseManagerPage extends StatelessWidget {
   const HouseManagerPage({super.key});
 
@@ -106,11 +111,34 @@ class HouseManagerPage extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '点击切换家庭',
+                                _memberSubtitle(currentHouse, fallback: '点击切换家庭'),
                                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                       color: Theme.of(context).colorScheme.outline,
                                     ),
                               ),
+                              // 成员头像堆叠区：点击进入成员管理页（计划 5.2 新入口）
+                              if (currentHouse.memberAvatars.isNotEmpty) ...[
+                                const SizedBox(height: 10),
+                                InkWell(
+                                  onTap: () => _openMembersPage(context, currentHouse),
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _buildAvatarStack(context, currentHouse, size: 24),
+                                        const SizedBox(width: 6),
+                                        Icon(
+                                          Icons.chevron_right_outlined,
+                                          size: 16,
+                                          color: Theme.of(context).colorScheme.outline,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -145,14 +173,10 @@ class HouseManagerPage extends StatelessWidget {
           ),
         ),
         if (houses.isEmpty)
+          // v6 ★ 空列表不自动建家：三按钮空态引导（扫码加入/输码加入/创建）
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: EmptyStateView(
-              expand: false,
-              icon: Icons.inbox_outlined,
-              title: '暂无家庭',
-              message: '点击下方按钮创建',
-            ),
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: NoHouseGuideView(),
           )
         else
           ...houses.map((house) => _buildHouseCard(context, houseProvider, house)),
@@ -162,6 +186,8 @@ class HouseManagerPage extends StatelessWidget {
 
   Widget _buildHouseCard(BuildContext context, HouseProvider houseProvider, House house) {
     final isCurrent = house.id == houseProvider.currentHouse?.id;
+    // v6：改名/删除服务端 owner-only，非屋主隐藏入口（体验层，服务端仍裁决）
+    final isOwner = house.myRole == 'owner' || house.myRole == null;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
@@ -205,38 +231,152 @@ class HouseManagerPage extends StatelessWidget {
                       house.name,
                       style: AppText.titleMedium(context).copyWith(fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w500),
                     ),
-                    if (isCurrent) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        '当前家庭',
-                        style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(height: 2),
+                    Text(
+                      _memberSubtitle(house, fallback: isCurrent ? '当前家庭' : '点击切换'),
+                      style: AppText.bodySmall(context).copyWith(
+                        color: isCurrent
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.outline,
                       ),
+                    ),
+                    if (house.memberAvatars.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      // 成员头像堆叠：点击同样进成员页（当前家庭才可管理）
+                      if (isCurrent)
+                        InkWell(
+                          onTap: () => _openMembersPage(context, house),
+                          borderRadius: BorderRadius.circular(20),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: _buildAvatarStack(context, house, size: 22),
+                          ),
+                        )
+                      else
+                        _buildAvatarStack(context, house, size: 22),
                     ],
                   ],
                 ),
               ),
-              IconButton(
-                onPressed: () => _showEditHouseDialog(context, houseProvider, house),
-                icon: Icon(Icons.edit_outlined, size: 20, color: Theme.of(context).colorScheme.outline),
-                tooltip: '编辑',
-              ),
-              IconButton(
-                onPressed: isCurrent
-                    ? null
-                    : () => _showDeleteConfirmDialog(context, houseProvider, house),
-                icon: Icon(
-                  Icons.delete_outline,
-                  size: 20,
-                  color: isCurrent ? Theme.of(context).colorScheme.outlineVariant : Theme.of(context).colorScheme.error,
+              if (isOwner)
+                IconButton(
+                  onPressed: () => _showEditHouseDialog(context, houseProvider, house),
+                  icon: Icon(Icons.edit_outlined, size: 20, color: Theme.of(context).colorScheme.outline),
+                  tooltip: '编辑',
                 ),
-                tooltip: isCurrent ? '无法删除当前家庭' : '删除',
-              ),
+              if (isOwner)
+                IconButton(
+                  onPressed: isCurrent
+                      ? null
+                      : () => _showDeleteConfirmDialog(context, houseProvider, house),
+                  icon: Icon(
+                    Icons.delete_outline,
+                    size: 20,
+                    color: isCurrent ? Theme.of(context).colorScheme.outlineVariant : Theme.of(context).colorScheme.error,
+                  ),
+                  tooltip: isCurrent ? '无法删除当前家庭' : '删除',
+                ),
             ],
           ),
         ),
       ),
     );
   }
+
+  // ---------- v6 成员信息辅助 ----------
+
+  String _memberSubtitle(House house, {required String fallback}) {
+    if (house.memberCount <= 0 || house.myRole == null) return fallback;
+    final role = house.roleLabel;
+    return '${house.memberCount} 位成员 · 我是$role';
+  }
+
+  /// 成员头像堆叠（计划 5.2）：最多 3 个首字母圆头像 + "+N"
+  Widget _buildAvatarStack(BuildContext context, House house, {double size = 24}) {
+    const maxShow = 3;
+    final avatars = house.memberAvatars;
+    final shown = avatars.length > maxShow ? avatars.sublist(0, maxShow) : avatars;
+    final extra = avatars.length - shown.length;
+    const overlap = 8.0;
+    return SizedBox(
+      height: size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (var i = 0; i < shown.length; i++)
+            Positioned(
+              left: i * (size - overlap),
+              child: _circleAvatar(shown[i], size),
+            ),
+          if (extra > 0)
+            Positioned(
+              left: shown.length * (size - overlap),
+              child: Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '+$extra',
+                  style: TextStyle(
+                    fontSize: size * 0.38,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _circleAvatar(String name, double size) {
+    final ch = name.trim().isEmpty ? '?' : name.trim().characters.first;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: _colorFor(name),
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 1),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        ch,
+        style: TextStyle(color: Colors.white, fontSize: size * 0.42),
+      ),
+    );
+  }
+
+  static const _avatarColors = [
+    Color(0xFFE57373), Color(0xFF64B5F6), Color(0xFF81C784),
+    Color(0xFFFFB74D), Color(0xFFBA68C8), Color(0xFF4DB6AC),
+  ];
+
+  static Color _colorFor(String name) {
+    var hash = 0;
+    for (final code in name.codeUnits) {
+      hash = (hash * 31 + code) & 0x7fffffff;
+    }
+    return _avatarColors[hash % _avatarColors.length];
+  }
+
+  void _openMembersPage(BuildContext context, House house) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => HouseMembersPage(
+          houseId: house.id,
+          houseName: house.name,
+        ),
+      ),
+    );
+  }
+
+  // ---------- 原有交互 ----------
 
   Future<void> _switchHouse(BuildContext context, House house) async {
     final houseProvider = context.read<HouseProvider>();

@@ -505,18 +505,20 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
               onPressed: () => Navigator.pop(context),
             ),
             actions: [
-              IconButton(
-                icon: const Icon(Icons.print_outlined),
-                tooltip: '打印标签',
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => QrPrintCenterPage(initialHouseId: currentHouse.id),
-                    ),
-                  );
-                },
-              ),
+              // v6 5.4：查看角色隐藏打印中心入口（服务端仍裁决）
+              if (context.read<HouseProvider>().canEdit)
+                IconButton(
+                  icon: const Icon(Icons.print_outlined),
+                  tooltip: '打印标签',
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => QrPrintCenterPage(initialHouseId: currentHouse.id),
+                      ),
+                    );
+                  },
+                ),
             ],
           ),
           body: Padding(

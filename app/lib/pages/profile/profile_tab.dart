@@ -9,6 +9,7 @@ import '../../providers/category_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/ai_provider.dart';
 import '../../providers/server_settings_provider.dart';
+import '../../models/models.dart';
 import '../../utils/app_info.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
@@ -18,6 +19,7 @@ import 'tag_manager_page.dart';
 import 'reminder_settings_page.dart';
 import 'about_app_page.dart';
 import 'house_manager_page.dart';
+import 'house_members_page.dart';
 import 'barcode_settings_page.dart';
 import 'backup_transfer_page.dart';
 import 'server_connection_page.dart';
@@ -117,17 +119,27 @@ class ProfileTab extends StatelessWidget {
                 children: [
                   Consumer<ServerSettingsProvider>(
                     builder: (context, serverProvider, _) {
-                      final username = serverProvider.username;
+                      // v6 5.5：显示身份——昵称（无则回退用户名）
+                      final nickname = serverProvider.nickname;
                       return Text(
-                        username.isNotEmpty ? username : '简物用户',
+                        nickname.isNotEmpty ? nickname : '简物用户',
                         style: Theme.of(context).textTheme.titleLarge,
                       );
                     },
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    '开始整理您的生活物品',
-                    style: Theme.of(context).textTheme.bodySmall,
+                  // v6 5.5：所属家庭 · 角色（未登录/未加入家庭时保留原副标题）
+                  Consumer<HouseProvider>(
+                    builder: (context, houseProvider, _) {
+                      final house = houseProvider.currentHouse;
+                      String sub = '开始整理您的生活物品';
+                      if (house != null) {
+                        sub = house.myRole != null
+                            ? '${house.name} · ${house.roleLabel}'
+                            : house.name;
+                      }
+                      return Text(sub, style: Theme.of(context).textTheme.bodySmall);
+                    },
                   ),
                 ],
               ),
@@ -214,17 +226,29 @@ class ProfileTab extends StatelessWidget {
           ),
           Consumer<HouseProvider>(
             builder: (context, houseProvider, _) {
+              final house = houseProvider.currentHouse;
               return Column(
                 children: [
                   ListTile(
                     leading: const Icon(Icons.home_outlined),
                     title: const Text('当前家庭'),
-                    subtitle: Text(houseProvider.currentHouse?.name ?? '未选择'),
+                    subtitle: Text(house?.name ?? '未选择'),
                     trailing: const Icon(Icons.chevron_right_outlined),
                     onTap: () => _showHouseManager(context),
                   ),
-                  // 成员管理 / 邀请成员 / 加入家庭为 coming-soon 死胡同入口，
-                  // 本次隐藏（不删除当前家庭等其它入口），避免误导用户。
+                  // v6 5.3：成员与家庭动态入口（全员可见；owner 可操作成员/邀请）
+                  if (house != null)
+                    ListTile(
+                      leading: const Icon(Icons.group_outlined),
+                      title: const Text('成员与家庭动态'),
+                      subtitle: Text(
+                        house.memberCount > 0
+                            ? '${house.memberCount} 位成员 · ${house.roleLabel}'
+                            : '成员管理 · 邀请 · 家庭动态',
+                      ),
+                      trailing: const Icon(Icons.chevron_right_outlined),
+                      onTap: () => _showHouseMembers(context, house),
+                    ),
                 ],
               );
             },
@@ -251,6 +275,10 @@ class ProfileTab extends StatelessWidget {
           // SettingsProvider 在本卡不再被使用 → 降级为单 Consumer
           Consumer<CategoryProvider>(
             builder: (context, categoryProvider, _) {
+              // v6 5.4：查看角色隐藏分类/属性/标签管理入口（服务端仍裁决）
+              if (!context.read<HouseProvider>().canEdit) {
+                return const SizedBox.shrink();
+              }
               return Column(
                 children: [
                   ListTile(
@@ -500,6 +528,19 @@ class ProfileTab extends StatelessWidget {
       context,
       MaterialPageRoute(
         builder: (context) => const HouseManagerPage(),
+      ),
+    );
+  }
+
+  /// v6 5.3：成员管理页入口
+  void _showHouseMembers(BuildContext context, House house) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => HouseMembersPage(
+          houseId: house.id,
+          houseName: house.name,
+        ),
       ),
     );
   }

@@ -10,6 +10,7 @@ import 'entry_mode.dart';
 import 'entry_defaults_store.dart';
 import '../home_page.dart';
 import '../../providers/ai_provider.dart';
+import '../../providers/house_provider.dart';
 import '../../widgets/error_state_view.dart';
 import '../profile/ai_settings_page.dart';
 import '../../theme/app_text.dart';
@@ -77,6 +78,30 @@ class _AddTabState extends State<AddTab> {
             message: '未能加载录入所需数据',
             detail: _error,
             onRetry: _ensureDataLoaded,
+          ),
+        ),
+      );
+    }
+
+    // v6 5.4：查看角色只读——录入 Tab 不提供写入口（服务端仍裁决）
+    if (!context.watch<HouseProvider>().canEdit) {
+      final cs = Theme.of(context).colorScheme;
+      return Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.visibility_outlined, size: 56, color: cs.outline),
+              const SizedBox(height: 16),
+              Text('查看角色仅可浏览', style: AppText.titleLarge(context)),
+              const SizedBox(height: 8),
+              Text(
+                '录入、编辑与删除物品需要「成员」或「屋主」权限，\n请联系屋主调整角色。',
+                textAlign: TextAlign.center,
+                style: AppText.bodyMedium(context)
+                    ?.copyWith(color: cs.onSurfaceVariant),
+              ),
+            ],
           ),
         ),
       );

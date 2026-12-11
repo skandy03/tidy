@@ -41,6 +41,39 @@ class ItemsApi {
     return Item.fromJson(data);
   }
 
+  /// v6 CAS 变体：撤销/并发编辑用——expected_updated_at 不一致时服务端 409。
+  /// query 直接拼进 path（_uri 用 Uri.parse 解析，query 合法）。
+  Future<Item> updateWithCas(
+    String id,
+    Map<String, dynamic> body, {
+    String? expectedUpdatedAt,
+    bool isUndo = false,
+  }) async {
+    final q = <String>[
+      if (expectedUpdatedAt != null)
+        'expected_updated_at=${Uri.encodeComponent(expectedUpdatedAt)}',
+      if (isUndo) 'is_undo=true',
+    ].join('&');
+    final data = await client.put('/api/items/$id${q.isEmpty ? '' : '?$q'}', body);
+    return Item.fromJson(data);
+  }
+
+  Future<Item> moveWithCas(
+    String id,
+    String spaceId, {
+    String? expectedUpdatedAt,
+    bool isUndo = false,
+  }) async {
+    final q = <String>[
+      if (expectedUpdatedAt != null)
+        'expected_updated_at=${Uri.encodeComponent(expectedUpdatedAt)}',
+      if (isUndo) 'is_undo=true',
+    ].join('&');
+    final data =
+        await client.post('/api/items/$id/move${q.isEmpty ? '' : '?$q'}', {'space_id': spaceId});
+    return Item.fromJson(data);
+  }
+
   /// 软删（移入回收站）；[permanent] 为 true 时物理删除。
   Future<void> delete(String id, {bool permanent = false}) async {
     await client.delete('/api/items/$id',

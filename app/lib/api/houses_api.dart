@@ -25,4 +25,11 @@ class HousesApi {
   Future<void> delete(String id) async {
     await client.delete('/api/houses/$id');
   }
+
+  /// v6 已登录凭码加入家庭（POST /api/houses/join），返回加入后的家庭。
+  Future<House> joinByInvite(String inviteCode) async {
+    final data = await client
+        .post('/api/houses/join', {'invite_code': inviteCode.trim().toUpperCase()});
+    return House.fromJson(data);
+  }
 }

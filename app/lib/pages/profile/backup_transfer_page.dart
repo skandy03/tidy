@@ -42,6 +42,9 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
 
   @override
   Widget build(BuildContext context) {
+    // v6 5.4：服务端数据导出/导入仅屋主可见（成员与查看角色隐藏入口，
+    // 服务端 export/import 仍 owner-only 裁决）；本机设置备份对全员开放。
+    final isOwner = context.watch<HouseProvider>().isOwner;
     return Scaffold(
       appBar: AppBar(
         title: const Text('备份与恢复'),
@@ -49,14 +52,16 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _sectionTitle(context, '服务器数据'),
-          _buildBackupHint(context),
-          const SizedBox(height: 24),
-          _sectionTitle(context, '物品数据'),
-          _buildExportSection(context),
-          const SizedBox(height: 16),
-          _buildImportSection(context),
-          const SizedBox(height: 24),
+          if (isOwner) ...[
+            _sectionTitle(context, '服务器数据'),
+            _buildBackupHint(context),
+            const SizedBox(height: 24),
+            _sectionTitle(context, '物品数据'),
+            _buildExportSection(context),
+            const SizedBox(height: 16),
+            _buildImportSection(context),
+            const SizedBox(height: 24),
+          ],
           _sectionTitle(context, '本机设置'),
           _buildSettingsBackupSection(context),
           if (_isProcessing) ...[

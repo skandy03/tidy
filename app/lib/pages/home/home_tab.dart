@@ -26,6 +26,7 @@ import '../../widgets/slidable_action_button.dart';
 import '../../widgets/item_card.dart';
 import '../../widgets/list_layout_toggle.dart';
 import '../../widgets/error_state_view.dart';
+import '../../widgets/no_house_guide_view.dart';
 import '../../widgets/filter_chip.dart';
 import 'shopping_list_page.dart';
 import '../../theme/app_text.dart';
@@ -126,6 +127,8 @@ class _HomeTabState extends State<HomeTab> {
   final Set<String> _selectedItemIds = {};
 
   void _toggleSelectionMode() {
+    // v6 5.4：查看角色只读——长按不进入批量选择模式（编辑/删除/移库全隐藏）
+    if (!_isSelectionMode && !context.read<HouseProvider>().canEdit) return;
     setState(() {
       _isSelectionMode = !_isSelectionMode;
       if (!_isSelectionMode) {
@@ -195,6 +198,13 @@ class _HomeTabState extends State<HomeTab> {
         final currentHouse = houseProvider.currentHouse;
 
         if (currentHouse == null) {
+          // v6 区分两类空态：加载失败 → 错误态重试；确实没有家庭 → 空态引导
+          // （不再自动建家，三按钮：扫码加入/输码加入/创建，计划 5.1）
+          if (houseProvider.loadError == null &&
+              !houseProvider.isLoading &&
+              houseProvider.houses.isEmpty) {
+            return const NoHouseGuideView();
+          }
           // 不再永久转圈：说清原因 + 重试（houseProvider.init 会重建列表）
           return ErrorStateView(
             message: '未能加载家庭信息',
@@ -272,17 +282,19 @@ class _HomeTabState extends State<HomeTab> {
                               );
                             }
                           },
+                          // v6 5.4：查看角色隐藏打印中心（服务端仍裁决）
                           itemBuilder: (context) => [
-                            const PopupMenuItem<String>(
-                              value: 'print_labels',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.print_outlined, size: 18),
-                                  SizedBox(width: 8),
-                                  Text('打印选中标签'),
-                                ],
+                            if (context.read<HouseProvider>().canEdit)
+                              const PopupMenuItem<String>(
+                                value: 'print_labels',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.print_outlined, size: 18),
+                                    SizedBox(width: 8),
+                                    Text('打印选中标签'),
+                                  ],
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ],
@@ -1366,6 +1378,10 @@ class _HomeTabState extends State<HomeTab> {
     if (isExpired) {
       return null;
     }
+    // v6 5.4：查看角色无左滑写动作（服务端仍裁决）
+    if (!context.read<HouseProvider>().canEdit) {
+      return null;
+    }
     final colorScheme = Theme.of(context).colorScheme;
     return ActionPane(
       motion: const ScrollMotion(),
@@ -1407,6 +1423,10 @@ class _HomeTabState extends State<HomeTab> {
   ActionPane _buildRightSlideActions(BuildContext context, dynamic item, ItemProvider itemProvider, 
       SpaceProvider spaceProvider, bool isExpired) {
     final colorScheme = Theme.of(context).colorScheme;
+    // v6 5.4：查看角色无右滑写动作——空 pane（无动作可滑）
+    if (!context.read<HouseProvider>().canEdit) {
+      return ActionPane(motion: const ScrollMotion(), extentRatio: 0, children: const []);
+    }
     if (isExpired) {
       return ActionPane(
         motion: const ScrollMotion(),
