@@ -810,6 +810,9 @@ class _HomeTabState extends State<HomeTab> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Container(
+            // v1.7.24 G1：显式固定 44dp 框高——F9 收矮后文字区 40dp 而 M3
+            // prefixIcon 默认 minHeight 48 会把图标区撑高，hint 视觉偏上。
+            height: 44,
             // §4.4：搜索框底色按亮度取 L1 层级（浅色页面底是 surfaceContainerLow，
             // 同色会隐形；深色页面底是 surface，需用 surfaceContainerLow 提亮）
             decoration: BoxDecoration(
@@ -836,13 +839,18 @@ class _HomeTabState extends State<HomeTab> {
             enabledBorder: InputBorder.none,
             focusedBorder: InputBorder.none,
             prefixIcon: Padding(
-              padding: const EdgeInsets.only(left: 16, right: 8),
-              child: Icon(Icons.search_outlined, color: colorScheme.onSurfaceVariant),
+              // v1.7.24 G1：原 only(left/right) 无 vertical，图标贴顶。
+              padding: const EdgeInsets.only(left: 16, right: 8, vertical: 10),
+              child: Icon(Icons.search_outlined,
+                  size: 20, color: colorScheme.onSurfaceVariant),
             ),
             suffixIcon: _searchController.text.isNotEmpty
                 ? IconButton(
+                    // v1.7.24 G1：默认 48dp 点击区同样会把 44dp 框撑高。
+                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                    padding: EdgeInsets.zero,
                     icon: Icon(Icons.clear_outlined,
-                        color: colorScheme.onSurfaceVariant),
+                        size: 20, color: colorScheme.onSurfaceVariant),
                     onPressed: () {
                       _searchDebounce?.cancel();
                       _searchController.clear();
@@ -852,6 +860,10 @@ class _HomeTabState extends State<HomeTab> {
                 : null,
             border: InputBorder.none,
             contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            // v1.7.24 G1：图标区不再吃 M3 默认 minWidth/minHeight 48，
+            // 与文字区同高（44 - 上下各 10 = 24 图标行）才垂直居中。
+            prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+            isDense: true,
           ),
           onChanged: _applySearchDebounced,
         ),

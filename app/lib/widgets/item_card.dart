@@ -10,9 +10,10 @@ import '../providers/settings_provider.dart';
 import '../theme/app_text.dart';
 import '../theme/app_spacing.dart';
 import '../pages/item/item_detail_page.dart';
+import 'category_icon.dart';
 import 'item_thumbnail.dart';
 import 'photo_preview.dart';
-import 'remote_image.dart' show ImageTier;
+import 'remote_image.dart';
 
 /// G2 物品卡统一：home_tab / space_tab 双份实现去重（~1000 行 → 本文件单份）。
 ///
@@ -97,9 +98,12 @@ Future<Map<String, dynamic>> getPriceItemCardData(Item item,
 }
 
 /// 卡片尾部的过期状态文案（原双份实现逐行一致）。
-Widget itemPropertyValue(BuildContext context, Item item) {
+/// v1.7.24 G5（D-3 A）：未设过期日期（unknown 档，视觉文案为「—」）时
+/// 返回 null，调用处不渲染，避免卡片尾部出现看不懂的孤立横线。
+Widget? itemPropertyValue(BuildContext context, Item item) {
   final threshold = context.read<SettingsProvider>().expiringThresholdDays;
   final info = ExpiryInfo.ofItem(item, threshold: threshold);
+  if (info.level == ExpiryLevel.unknown) return null;
   return AppText.expiry(
     context,
     info.label,
@@ -449,6 +453,7 @@ Widget _gridItemCardBody({
 }) {
   final hasImage = item.imagePath != null && item.imagePath!.isNotEmpty;
   final theme = Theme.of(context);
+  final expiryWidget = itemPropertyValue(context, item);
   final card = Card(
     margin: EdgeInsets.zero,
     color: isSelected ? theme.colorScheme.primaryContainer : null,
@@ -470,70 +475,100 @@ Widget _gridItemCardBody({
               ? null
               : onLongPress,
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
+          child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  height: 100,
-                  child: Center(
-                    // F6（D-4 A）：图片宽随卡宽 80% 自适应（下限 72 上限 120）——
-                    // 固定 96 在宽卡两侧各空 ~32dp，观感松散。
-                    child: LayoutBuilder(
-                      builder: (context, thumbConstraints) => ItemThumbnail(
-                        imagePath: item.imagePath,
-                        category: item.category,
-                        size: (thumbConstraints.maxWidth * 0.8)
-                            .clamp(72.0, 120.0)
-                            .toDouble(),
-                        tier: ImageTier.medium,
-                        radius: 12,
-                        onTap: (isSelectionMode || !hasImage)
-                            ? null
-                            : () => showPhotoPreview(context, item.imagePath!),
+                // v1.7.24 G2（D-1 B）：全宽 4:3 头图式（对齐 Google Keep 等
+                // 主流网格卡）——原正方形缩略图 + 定高 100 会超高裁切、两侧
+                // 大片留白；改为图片区撑满卡片内容宽、固定 4:3、cover 裁切、
+                // 仅上圆角，无图用分类 icon 区块兜底（保持头图高度不塌）。
+                AspectRatio(
+                  aspectRatio: 4 / 3,
+                  child: GestureDetector(
+                    onTap: (isSelectionMode || !hasImage)
+                        ? null
+                        : () => showPhotoPreview(context, item.imagePath!),
+                    child: ClipRRect(
+                      borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(AppRadius.lg)),
+                      child: LayoutBuilder(
+                        builder: (context, heroConstraints) {
+                          if (!hasImage) {
+                            final iconColor = categoryColor(item.category);
+                            return Container(
+                              color: theme.colorScheme.surfaceContainerLow,
+                              child: Center(
+                                child: CircleAvatar(
+                                  radius: 32,
+                                  backgroundColor:
+                                      iconColor.withValues(alpha: 0.15),
+                                  child: CategoryIcon(
+                                    category: item.category,
+                                    color: iconColor,
+                                    size: 44,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                          return RemoteImage(
+                            imageFile: item.imagePath,
+                            tier: ImageTier.medium,
+                            fit: BoxFit.cover,
+                            width: heroConstraints.maxWidth,
+                            height: heroConstraints.maxHeight,
+                          );
+                        },
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  item.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w500),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  metaText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.bodySmall(context).copyWith(color: theme.colorScheme.onSurfaceVariant),
-                ),
-                if (priceText == null) ...[
-                  const SizedBox(height: 4),
-                  itemPropertyValue(context, item),
-                ],
-                ...subtitleLines.map(
-                  (line) => Text(
-                    line,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.bodySmall(context).copyWith(color: theme.colorScheme.onSurfaceVariant),
+                // 文字区保留 12dp 内边距；头图贴卡片边缘（全宽）。
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w500),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        metaText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.bodySmall(context).copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                      // v1.7.24 G5：无过期日期时连间隔一起省略，不留空隙。
+                      if (priceText == null && expiryWidget != null) ...[
+                        const SizedBox(height: 4),
+                        expiryWidget,
+                      ],
+                      ...subtitleLines.map(
+                        (line) => Text(
+                          line,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.bodySmall(context).copyWith(color: theme.colorScheme.onSurfaceVariant),
+                        ),
+                      ),
+                      if (priceText != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          priceText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w600, color: theme.colorScheme.primary),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                if (priceText != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    priceText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w600, color: theme.colorScheme.primary),
-                  ),
-                ],
               ],
             ),
-          ),
         ),
         if (isSelectionMode)
           Positioned(

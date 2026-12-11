@@ -455,30 +455,38 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
             // G2a-2 备注：非空才渲染，2 行截断
             if (summaryNote.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.note_outlined,
-                      size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      summaryNote,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.bodySmall(context).copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant),
+              // v1.7.24 G4：备注行图标锚点 x=10（与胶囊图标列对齐），
+              // 文字起点 x=28（10 + icon14 + gap4）。
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.note_outlined,
+                        size: 14,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        summaryNote,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.bodySmall(context).copyWith(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
             // G2a-3 扩展属性：只上有值项，上限 4 行，超出「…等 N 项」
             if (summaryAttrs.isNotEmpty) ...[
               const SizedBox(height: 6),
+              // v1.7.24 G4：无图标的属性行（品牌/颜色等）文字缩进到 x=28，
+              // 与胶囊/备注行的文字列对齐（原 x=0 明显靠左）。
               for (final (name, value) in summaryAttrs.take(maxAttrLines))
                 Padding(
-                  padding: const EdgeInsets.only(top: 2),
+                  padding: const EdgeInsets.only(left: 28, top: 2),
                   child: RichText(
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -499,7 +507,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                 ),
               if (attrOverflow > 0)
                 Padding(
-                  padding: const EdgeInsets.only(top: 2),
+                  padding: const EdgeInsets.only(left: 28, top: 2),
                   child: Text(
                     '…等 $attrOverflow 项',
                     style: AppText.bodySmall(context).copyWith(
@@ -517,15 +525,17 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
   Widget _summaryTagPill(String label) {
     final cs = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      // v1.7.24 G4：左内边距 8 → 10，与 _summaryChip 图标列锚点对齐。
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest,
+        color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.sell_outlined, size: 12, color: cs.onSurfaceVariant),
+          // v1.7.24 G4：图标尺寸与摘要 chip 统一 14（原 12 显小且不齐）。
+          Icon(Icons.sell_outlined, size: 14, color: cs.onSurfaceVariant),
           const SizedBox(width: 4),
           Flexible(
             child: Text(
@@ -546,7 +556,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest,
+        // v1.7.24 G3（D-2 A）：胶囊调轻——surfaceContainerHighest 显重，
+        // 与首页筛选 chip 口径统一为 surfaceContainerLow。
+        color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
