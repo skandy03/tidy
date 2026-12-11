@@ -194,11 +194,9 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                                     : Icons.chevron_right_outlined,
                                 size: 18,
                               ),
-                              // v1.7.25 P2-2：展开按钮补 tooltip + 动态语义
+                              // v1.7.25 P2-2：展开按钮补 tooltip（IconButton 无 semanticsLabel 参数，
+                              // tooltip 即读屏语义来源，动态反映展开状态）
                               tooltip: _isExpanded(space.id)
-                                  ? '收起 ${space.name}'
-                                  : '展开 ${space.name}',
-                              semanticsLabel: _isExpanded(space.id)
                                   ? '收起 ${space.name} 的子空间'
                                   : '展开 ${space.name} 的子空间',
                               onPressed: () => _toggleExpand(space.id),
