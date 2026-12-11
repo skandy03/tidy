@@ -1,20 +1,39 @@
-"""认证路由：首用户注册 / 登录 / 当前用户。
+"""认证路由：首用户注册 / 登录 / 当前用户 / 邀请码注册（join）/ 初始化探测。
 
 - /api/auth/register 仅当 users 表为空时放行（首用户即管理员），之后一律 403
   抢占用 INSERT...SELECT...WHERE NOT EXISTS 单语句完成（SQLite 原子），并发注册只会有一个成功
 - /api/auth/login 用 OAuth2 form-data（对齐 shounabao 约定）
+- /api/auth/status 公开探测（无需 token）：App 连接页三入口渲染依据（决策 2）
+- /api/auth/join 邀请码注册：建号 + 入家庭一步完成（决策 2），邀请码校验失败按 IP 限速（决策 6）
 """
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import func, insert as sa_insert, literal, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import auth, models, schemas
 from ..deps import get_current_user, get_db
+from ..rate_limit import invite_limiter
+from ..services.invites import claim_invite, clear_failures, validate_invite, _check_not_locked
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+@router.get("/status", response_model=schemas.AuthStatusOut)
+def auth_status(db: Session = Depends(get_db)):
+    """公开端点：系统是否已初始化（有无用户）。
+
+    两条注册路径的统一口径：未初始化 → 只有首用户注册可用；
+    已初始化 → register 恒 403，加入只能走 /join（邀请码注册）或 /api/houses/join（已登录凭码）。
+    """
+    return schemas.AuthStatusOut(initialized=db.query(models.User).count() > 0)
 
 
 @router.post("/register", response_model=schemas.TokenOut, status_code=status.HTTP_201_CREATED)
@@ -28,7 +47,6 @@ def register(body: schemas.RegisterIn, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="密码至少 6 位")
     # T1 原子抢占：先查后插在并发下可能双写两个首用户，
     # 用 INSERT...SELECT...WHERE NOT EXISTS 单语句（SQLite 下原子）兜底。
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
     stmt = sa_insert(models.User.__table__).from_select(
         ["id", "username", "email", "nickname", "hashed_password", "created_at"],
         select(
@@ -37,7 +55,7 @@ def register(body: schemas.RegisterIn, db: Session = Depends(get_db)):
             literal(body.email),
             literal(body.nickname or body.username),
             literal(auth.hash_password(body.password)),
-            literal(now),
+            literal(_now()),
         ).where(
             select(func.count()).select_from(models.User.__table__).scalar_subquery() == 0
         ),
@@ -47,7 +65,7 @@ def register(body: schemas.RegisterIn, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="系统已初始化，注册已关闭")
     db.commit()
     user = db.query(models.User).filter(models.User.username == body.username).first()
-    return schemas.TokenOut(access_token=auth.create_access_token(user.id))
+    return schemas.TokenOut(access_token=auth.create_access_token(user.id, user.token_version))
 
 
 @router.post("/login", response_model=schemas.TokenOut)
@@ -55,9 +73,66 @@ def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
     user = db.query(models.User).filter(models.User.username == form.username).first()
     if not user or not auth.verify_password(form.password, user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误")
-    return schemas.TokenOut(access_token=auth.create_access_token(user.id))
+    return schemas.TokenOut(access_token=auth.create_access_token(user.id, user.token_version))
 
 
 @router.get("/me", response_model=schemas.UserOut)
 def me(user: models.User = Depends(get_current_user)):
     return user
+
+
+@router.post("/join", response_model=schemas.TokenOut, status_code=status.HTTP_201_CREATED)
+def join(body: schemas.JoinIn, request: Request, db: Session = Depends(get_db)):
+    """邀请码注册（决策 2）：没有邀请码就永远进不来，不开放公开注册。
+
+    并发安全：used_count 自增走条件 UPDATE，rowcount==1 才继续建号；
+    同一 max_uses=1 的码并发下只能成功一次。校验失败按 IP 限速（决策 6）。
+    """
+    _check_not_locked(request)
+    invite = validate_invite(db, body.invite_code, request)
+
+    if len(body.username) < 2 or len(body.username) > 50:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="用户名长度需在 2~50 字符")
+    if len(body.password) < 6:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="密码至少 6 位")
+    if db.query(models.User).filter(models.User.username == body.username).count() > 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="用户名已被使用，换一个试试；已是注册用户请登录后在家庭页凭码加入",
+        )
+
+    # 原子占码：并发用同一 max_uses=1 的码只能成功一次
+    if not claim_invite(db, invite):
+        db.rollback()
+        invite_limiter.record_failure(request.client.host if request.client else "unknown")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="邀请码使用次数已用完，请联系屋主重新生成",
+        )
+
+    try:
+        user = models.User(
+            username=body.username,
+            hashed_password=auth.hash_password(body.password),
+            nickname=body.nickname or body.username,
+        )
+        db.add(user)
+        db.flush()
+        db.add(
+            models.HouseMembership(
+                house_id=invite.house_id,
+                user_id=user.id,
+                role=invite.role,
+                display_name=body.nickname or body.username,
+            )
+        )
+        invite.used_at = _now()
+        invite.used_by = user.id
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="用户名已被使用，换一个试试"
+        )
+    clear_failures(request)
+    return schemas.TokenOut(access_token=auth.create_access_token(user.id, user.token_version))

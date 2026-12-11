@@ -12,9 +12,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..deps import get_current_user, get_db
+from ..deps import get_current_user, get_db, get_membership, user_house_ids
+from ..services import activity
 
 router = APIRouter(prefix="/api", tags=["codes"])
+
+_ROLE_ORDER = {"viewer": 0, "editor": 1, "owner": 2}
 
 # Crockford Base32 变体：数字 2-9 + 大写字母 A-Z 去 I/L/O/U（连同 0/1 共剔 6 个易混字符）
 CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -90,12 +93,20 @@ def bind_space_code(
     space = db.get(models.Space, space_id)
     if not space:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="空间不存在")
+    m = get_membership(db, user, space.house_id)  # 按码归属反查家庭过闸
+    if _ROLE_ORDER.get(m.role, -1) < _ROLE_ORDER["editor"]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
     wanted = body.code if body else None
     # 幂等：已有码且与请求码一致时直接返回（重打标签场景）
     if space.short_code and (wanted is None or wanted.strip().upper() == space.short_code):
         return schemas.BindCodeOut(code=space.short_code)
     space.short_code = _bind_code(db, space.house_id, "space", space.id, wanted)
     db.commit()
+    activity.log_activity(
+        space.house_id, user.id, "code_bind", "space", space.name,
+        activity.summary_code_bind(db, user.id, space.name, space.short_code, space.house_id),
+        target_id=space.id,
+    )
     return schemas.BindCodeOut(code=space.short_code)
 
 
@@ -109,11 +120,19 @@ def bind_item_code(
     item = db.get(models.Item, item_id)
     if not item:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="物品不存在")
+    m = get_membership(db, user, item.house_id)
+    if _ROLE_ORDER.get(m.role, -1) < _ROLE_ORDER["editor"]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
     wanted = body.code if body else None
     if item.short_code and (wanted is None or wanted.strip().upper() == item.short_code):
         return schemas.BindCodeOut(code=item.short_code)
     item.short_code = _bind_code(db, item.house_id, "item", item.id, wanted)
     db.commit()
+    activity.log_activity(
+        item.house_id, user.id, "code_bind", "item", item.name,
+        activity.summary_code_bind(db, user.id, item.name, item.short_code, item.house_id),
+        target_id=item.id,
+    )
     return schemas.BindCodeOut(code=item.short_code)
 
 
@@ -123,19 +142,31 @@ def resolve_code(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """按短码查对象：spaces/items 两表各查一次；未找到返回 type=null（不 404）。"""
+    """按短码查对象：spaces/items 两表各查一次；未找到返回 type=null（不 404）。
+
+    v6：必须按"我是成员的家庭"过滤——此前 .first() 无过滤，跨家庭同码会串（4.4）。
+    """
+    my_houses = user_house_ids(db, user.id)
+    if not my_houses:
+        return schemas.ResolveCodeOut()
     normalized = code.strip().upper()
     if len(normalized) == CODE_LEN and all(c in CODE_ALPHABET for c in normalized):
         space = (
             db.query(models.Space)
-            .filter(models.Space.short_code == normalized)
+            .filter(
+                models.Space.short_code == normalized,
+                models.Space.house_id.in_(my_houses),
+            )
             .first()
         )
         if space:
             return schemas.ResolveCodeOut(type="space", id=space.id, house_id=space.house_id)
         item = (
             db.query(models.Item)
-            .filter(models.Item.short_code == normalized)
+            .filter(
+                models.Item.short_code == normalized,
+                models.Item.house_id.in_(my_houses),
+            )
             .first()
         )
         if item:

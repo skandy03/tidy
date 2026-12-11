@@ -3,9 +3,15 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..deps import get_current_user, get_db
+from ..deps import get_current_user, get_db, user_has_min_role_anywhere
 
 router = APIRouter(prefix="/api/categories", tags=["categories"])
+
+
+def _require_editor(db: Session, user) -> None:
+    """全局资源（v17 全局共享表）写闸：任意家庭持有 editor+ 才放行，viewer 全局只读。"""
+    if not user_has_min_role_anywhere(db, user.id, "editor"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
 
 
 @router.get("", response_model=list[schemas.CategoryOut])
@@ -22,6 +28,7 @@ def create_category(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    _require_editor(db, user)
     if db.query(models.Category).filter(models.Category.name == body.name).first():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="分类已存在")
     cat = models.Category(
@@ -41,6 +48,7 @@ def update_category(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    _require_editor(db, user)
     cat = db.get(models.Category, category_id)
     if not cat:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="分类不存在")
@@ -66,6 +74,7 @@ def delete_category(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    _require_editor(db, user)
     cat = db.get(models.Category, category_id)
     if not cat:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="分类不存在")
@@ -105,6 +114,7 @@ def create_subcategory(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    _require_editor(db, user)
     if not db.get(models.Category, body.category_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="分类不存在")
     dup = (
@@ -133,6 +143,7 @@ def update_subcategory(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    _require_editor(db, user)
     sub = db.get(models.Subcategory, subcategory_id)
     if not sub:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="二级分类不存在")
@@ -163,6 +174,7 @@ def delete_subcategory(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    _require_editor(db, user)
     sub = db.get(models.Subcategory, subcategory_id)
     if not sub:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="二级分类不存在")

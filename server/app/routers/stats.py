@@ -9,7 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..deps import get_current_user, get_db
+from ..deps import get_current_user, get_db, get_membership
 
 router = APIRouter(prefix="/api/stats", tags=["stats"])
 
@@ -29,6 +29,7 @@ def consumption(
     （此前 UTC 16:00-24:00 的消耗会被算进错误的一天）。
     """
     offset = timedelta(minutes=tz_offset_minutes)
+    get_membership(db, user, house_id)  # v6：统计按成员资格过闸（viewer 可看）
     now_client = datetime.now(timezone.utc).replace(tzinfo=None) + offset
     today = now_client.replace(hour=0, minute=0, second=0, microsecond=0)
     since = today - timedelta(days=days - 1)

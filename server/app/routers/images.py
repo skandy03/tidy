@@ -5,6 +5,9 @@
   exif_transpose 兜底方向，再出 medium 1080px webp q75 / thumbs 200px webp q70
   （重编码天然剥离 EXIF/GPS）
 - 读取接口带鉴权（Flutter CachedNetworkImage 用 httpHeaders 传 Bearer）
+- v6 归属闸说明：上传时文件尚无 item/space 引用（客户端先传图再绑定 image_file），
+  故 upload 保持"登录即可"；绑定走的 items/spaces 端点已过 membership 闸；
+  文件名为 uuid4 无法枚举，孤儿图由 image GC 兜底清理。无删除端点（GC 负责）。
 - 客户端 DB 只存 original 文件名（新图 uuid.webp，历史 uuid.jpg）；
   medium/thumb 接口按 stem 归一化定位派生文件（<stem>_m.webp / <stem>_t.webp）；
   派生文件缺失（如旧数据）时从原图懒生成，新旧后缀均支持，彻底避免缩略图 404

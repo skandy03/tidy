@@ -1,11 +1,69 @@
-"""家庭路由。建 house 时自动生成 pending/trash/recycle 三个不可删特殊空间（对齐 NestBack）。"""
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+"""家庭路由（v6 家庭共享）：成员资格过滤 + 成员管理 + 邀请码 + 家庭动态。
+
+- list/get 按 membership 过滤：非成员 404（不透露家庭存在性）
+- create_house 建家即插 owner membership（防隐形家庭 bug，同事务）
+- update/delete house 仅 owner；成员管理（改角色/移除）仅 owner 且目标 token_version+1
+- POST /join 已登录用户凭邀请码加入（决策 2 范围定案）
+- GET /{id}/activity 家庭动态：自增 id 游标分页（before=<id>）
+"""
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, joinedload
 
 from .. import models, schemas
-from ..deps import get_current_user, get_db
+from ..deps import (
+    bump_token_version,
+    get_current_user,
+    get_db,
+    get_membership,
+    require_house_role,
+)
+from ..services.activity import log_activity, summary_undo
+from ..services.invites import (
+    _check_not_locked,
+    claim_invite,
+    clear_failures,
+    generate_code,
+    validate_invite,
+)
 
 router = APIRouter(prefix="/api/houses", tags=["houses"])
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _house_out(db: Session, house: models.House, user: models.User) -> schemas.HouseOut:
+    """HouseOut 组装：my_role + member_count + member_avatars（首字符，最多 3 个）。"""
+    memberships = (
+        db.query(models.HouseMembership)
+        .filter(models.HouseMembership.house_id == house.id)
+        .all()
+    )
+    my_role = None
+    avatars: list[str] = []
+    for m in memberships:
+        if m.user_id == user.id:
+            my_role = m.role
+        if len(avatars) < 3:
+            u = db.get(models.User, m.user_id)
+            name = m.display_name or (u.nickname if u else None) or (u.username if u else "") or "?"
+            ch = name.strip()[:1] or "?"
+            avatars.append(ch)
+    return schemas.HouseOut(
+        id=house.id,
+        name=house.name,
+        is_default=house.is_default,
+        created_at=house.created_at,
+        updated_at=house.updated_at,
+        my_role=my_role,
+        member_count=len(memberships),
+        member_avatars=avatars,
+    )
 
 
 def create_special_spaces(db: Session, house_id: str) -> None:
@@ -19,12 +77,73 @@ def create_special_spaces(db: Session, house_id: str) -> None:
         )
 
 
+# ---- join 必须声明在 /{house_id} 类路由之前（FastAPI 按声明序匹配） ----
+
+@router.post("/join", response_model=schemas.HouseOut)
+def join_house(
+    body: schemas.JoinHouseIn,
+    request: Request,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """已登录用户凭邀请码加入已有家庭（验收 14）：被移除成员用原账号重新加入、
+    已注册用户加入他人家庭，均走此路径，不新建账号。"""
+    _check_not_locked(request)
+    invite = validate_invite(db, body.invite_code, request)
+    existing = (
+        db.query(models.HouseMembership)
+        .filter(
+            models.HouseMembership.house_id == invite.house_id,
+            models.HouseMembership.user_id == user.id,
+        )
+        .first()
+    )
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="你已经是该家庭成员"
+        )
+    if not claim_invite(db, invite):
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="邀请码使用次数已用完，请联系屋主重新生成",
+        )
+    db.add(
+        models.HouseMembership(
+            house_id=invite.house_id,
+            user_id=user.id,
+            role=invite.role,
+            display_name=user.nickname or user.username,
+        )
+    )
+    invite.used_at = _now()
+    invite.used_by = user.id
+    db.commit()
+    house = db.get(models.House, invite.house_id)
+    return _house_out(db, house, user)
+
+
 @router.get("", response_model=list[schemas.HouseOut])
 def list_houses(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return db.query(models.House).order_by(models.House.created_at).all()
+    """只返回我是成员的家庭（v6 前返回全部，多账号后必须按 membership 过滤）。"""
+    house_ids = (
+        db.query(models.HouseMembership.house_id)
+        .filter(models.HouseMembership.user_id == user.id)
+        .all()
+    )
+    ids = [r[0] for r in house_ids]
+    if not ids:
+        return []
+    houses = (
+        db.query(models.House)
+        .filter(models.House.id.in_(ids))
+        .order_by(models.House.created_at)
+        .all()
+    )
+    return [_house_out(db, h, user) for h in houses]
 
 
 @router.post("", response_model=schemas.HouseOut, status_code=status.HTTP_201_CREATED)
@@ -41,9 +160,19 @@ def create_house(
     db.add(house)
     db.flush()
     create_special_spaces(db, house.id)
+    # ★ 建家即插 owner membership：list_houses 按 membership 过滤后，
+    # 不写归属 = 创建者自己都看不到新家（隐形家庭 bug）。同一事务。
+    db.add(
+        models.HouseMembership(
+            house_id=house.id,
+            user_id=user.id,
+            role="owner",
+            display_name=user.nickname or user.username,
+        )
+    )
     db.commit()
     db.refresh(house)
-    return house
+    return _house_out(db, house, user)
 
 
 @router.get("/{house_id}", response_model=schemas.HouseOut)
@@ -55,7 +184,8 @@ def get_house(
     house = db.get(models.House, house_id)
     if not house:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="家庭不存在")
-    return house
+    get_membership(db, user, house_id)  # 非成员 404
+    return _house_out(db, house, user)
 
 
 @router.put("/{house_id}", response_model=schemas.HouseOut)
@@ -68,13 +198,16 @@ def update_house(
     house = db.get(models.House, house_id)
     if not house:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="家庭不存在")
+    m = get_membership(db, user, house_id)
+    if m.role != "owner":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以修改家庭")
     house.name = body.name.strip()
     if body.is_default:
         db.query(models.House).update({models.House.is_default: False})
         house.is_default = True
     db.commit()
     db.refresh(house)
-    return house
+    return _house_out(db, house, user)
 
 
 @router.delete("/{house_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -86,6 +219,9 @@ def delete_house(
     house = db.get(models.House, house_id)
     if not house:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="家庭不存在")
+    m = get_membership(db, user, house_id)
+    if m.role != "owner":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以删除家庭")
     # 级联：spaces(cascade) + items 按归属删除；图片文件清理由 export/images 路由的共享工具处理
     from ..images_utils import delete_house_images  # 延迟导入避免循环
 
@@ -113,7 +249,220 @@ def delete_house(
     db.query(models.Item).filter(models.Item.house_id == house_id).delete(
         synchronize_session=False
     )
-    db.delete(house)  # spaces 级联
+    db.delete(house)  # spaces / memberships / invites / activity_logs 级联
     db.commit()
     delete_house_images(item_image_files + space_image_files)
     return None
+
+
+# ---------- 成员管理 ----------
+
+@router.get("/{house_id}/members", response_model=list[schemas.MemberOut])
+def list_members(
+    house_id: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    get_membership(db, user, house_id)  # 全员可见（viewer 只读列表）
+    rows = (
+        db.query(models.HouseMembership, models.User)
+        .join(models.User, models.User.id == models.HouseMembership.user_id)
+        .filter(models.HouseMembership.house_id == house_id)
+        .order_by(models.HouseMembership.joined_at)
+        .all()
+    )
+    return [
+        schemas.MemberOut(
+            user_id=m.user_id,
+            username=u.username,
+            nickname=u.nickname,
+            display_name=m.display_name,
+            role=m.role,
+            joined_at=m.joined_at,
+        )
+        for m, u in rows
+    ]
+
+
+@router.patch("/{house_id}/members/{user_id}", response_model=schemas.MemberOut)
+def patch_member(
+    house_id: str,
+    user_id: str,
+    body: schemas.MemberPatchIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """改角色/改显示名（仅 owner）。改角色后目标用户旧 token 立即失效（决策 4-A）。"""
+    m = get_membership(db, user, house_id)
+    if m.role != "owner":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以管理成员")
+    target = (
+        db.query(models.HouseMembership)
+        .filter(
+            models.HouseMembership.house_id == house_id,
+            models.HouseMembership.user_id == user_id,
+        )
+        .first()
+    )
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="成员不存在")
+    if body.role is not None:
+        if user_id == user.id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="不能修改自己的角色（防止家庭无人管理）",
+            )
+        if body.role not in ("editor", "viewer"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail="角色只能是 editor 或 viewer"
+            )
+        target.role = body.role
+        bump_token_version(db, user_id)  # 降级/升级后旧 token 立即 401
+    if body.display_name is not None:
+        target.display_name = body.display_name.strip() or None
+    db.commit()
+    u = db.get(models.User, target.user_id)
+    return schemas.MemberOut(
+        user_id=target.user_id,
+        username=u.username,
+        nickname=u.nickname,
+        display_name=target.display_name,
+        role=target.role,
+        joined_at=target.joined_at,
+    )
+
+
+@router.delete("/{house_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_member(
+    house_id: str,
+    user_id: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """移除成员（仅 owner）：目标旧 token 全端点立即 401（决策 5：移除立即生效）。"""
+    m = get_membership(db, user, house_id)
+    if m.role != "owner":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以移除成员")
+    if user_id == user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="不能移除自己（如需解散请删除家庭）",
+        )
+    target = (
+        db.query(models.HouseMembership)
+        .filter(
+            models.HouseMembership.house_id == house_id,
+            models.HouseMembership.user_id == user_id,
+        )
+        .first()
+    )
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="成员不存在")
+    db.delete(target)
+    bump_token_version(db, user_id)
+    db.commit()
+    return None
+
+
+# ---------- 邀请码 ----------
+
+@router.post("/{house_id}/invites", response_model=schemas.InviteOut, status_code=status.HTTP_201_CREATED)
+def create_invite(
+    house_id: str,
+    body: schemas.InviteIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """生成邀请码（仅 owner）：默认 72h；viewer 码可设多次使用（如 5）。"""
+    m = get_membership(db, user, house_id)
+    if m.role != "owner":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以生成邀请码")
+    if body.role not in ("editor", "viewer"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="邀请角色只能是 editor 或 viewer")
+    if not 1 <= body.expires_hours <= 24 * 7:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="有效期需在 1~168 小时之间")
+    if not 1 <= body.max_uses <= 50:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="使用次数需在 1~50 之间")
+    code = generate_code(db)
+    invite = models.HouseInvite(
+        code=code,
+        house_id=house_id,
+        role=body.role,
+        expires_at=_now() + timedelta(hours=body.expires_hours),
+        max_uses=body.max_uses,
+        created_by=user.id,
+    )
+    db.add(invite)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="邀请码生成冲突，请重试"
+        )
+    db.refresh(invite)
+    return invite
+
+
+@router.get("/{house_id}/invites", response_model=list[schemas.InviteOut])
+def list_invites(
+    house_id: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """邀请列表（仅 owner）：含 used_at/used_by 已加入回执 + 已撤销记录（App 区分状态）。"""
+    m = get_membership(db, user, house_id)
+    if m.role != "owner":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以查看邀请")
+    return (
+        db.query(models.HouseInvite)
+        .filter(models.HouseInvite.house_id == house_id)
+        .order_by(models.HouseInvite.created_at.desc())
+        .limit(50)
+        .all()
+    )
+
+
+@router.delete("/{house_id}/invites/{code}", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_invite(
+    house_id: str,
+    code: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    m = get_membership(db, user, house_id)
+    if m.role != "owner":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以撤销邀请")
+    invite = (
+        db.query(models.HouseInvite)
+        .filter(
+            models.HouseInvite.house_id == house_id,
+            models.HouseInvite.code == code.strip().upper(),
+        )
+        .first()
+    )
+    if not invite:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="邀请码不存在")
+    invite.revoked = True
+    db.commit()
+    return None
+
+
+# ---------- 家庭动态 ----------
+
+@router.get("/{house_id}/activity", response_model=list[schemas.ActivityLogOut])
+def house_activity(
+    house_id: str,
+    limit: int = Query(50, ge=1, le=200),
+    before: int | None = Query(None, description="游标：返回 id 小于该值的更早记录"),
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """家庭动态（成员均可见，决策 7）：自增 id 倒序游标分页，不重不漏。"""
+    get_membership(db, user, house_id)
+    q = db.query(models.HouseActivityLog).filter(
+        models.HouseActivityLog.house_id == house_id
+    )
+    if before is not None:
+        q = q.filter(models.HouseActivityLog.id < before)
+    return q.order_by(models.HouseActivityLog.id.desc()).limit(limit).all()

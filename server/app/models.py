@@ -44,6 +44,8 @@ class User(Base):
     email: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True)
     hashed_password: Mapped[str] = mapped_column(String(255))
     nickname: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    # v6 权限撤销：改角色/移除成员时 +1，旧 JWT 立即失效（决策 4-A）
+    token_version: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(default=_now)
 
 
@@ -242,4 +244,65 @@ class QuantityLog(Base):
     before: Mapped[int] = mapped_column(Integer)
     after: Mapped[int] = mapped_column(Integer)
     source: Mapped[str] = mapped_column(String(20), default="manual")  # manual/barcode/ai/import
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+# ---------- v6 家庭共享协作：成员 / 邀请 / 动态留痕 ----------
+
+class HouseMembership(Base):
+    """家庭成员资格（v6）：家庭与用户的归属关系 + 三级角色。"""
+
+    __tablename__ = "house_memberships"
+    __table_args__ = (Index("uq_membership", "house_id", "user_id", unique=True),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    house_id: Mapped[str] = mapped_column(ForeignKey("houses.id", ondelete="CASCADE"))
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    role: Mapped[str] = mapped_column(String(20))  # owner / editor / viewer
+    display_name: Mapped[str | None] = mapped_column(String(50), nullable=True)  # 家庭内显示名（如"妈妈"）
+    joined_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class HouseInvite(Base):
+    """邀请码（v6）：4 位 Base32 风格，全局命名空间 unique，72h 默认过期。
+
+    与 spaces/items 短码同字母表但不同码池（决策 1：同字符集、不同命名空间与生命周期）。
+    """
+
+    __tablename__ = "house_invites"
+    __table_args__ = (Index("uq_house_invites_code", "code", unique=True),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    code: Mapped[str] = mapped_column(String(4), index=True)
+    house_id: Mapped[str] = mapped_column(ForeignKey("houses.id", ondelete="CASCADE"))
+    role: Mapped[str] = mapped_column(String(20))  # editor / viewer
+    expires_at: Mapped[datetime] = mapped_column()
+    max_uses: Mapped[int] = mapped_column(Integer, default=1)
+    used_count: Mapped[int] = mapped_column(Integer, default=0)
+    used_at: Mapped[datetime | None] = mapped_column(nullable=True)  # 已加入回执
+    used_by: Mapped[str | None] = mapped_column(String(36), nullable=True)  # 加入者 user_id
+    created_by: Mapped[str] = mapped_column(String(36))
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class HouseActivityLog(Base):
+    """家庭动态留痕（v6）：best-effort 写入，主键自增保证 before 游标时间序。
+
+    summary/target_name 写入时快照完整，成员改名/删号不 join 重算（决策 7）。
+    """
+
+    __tablename__ = "house_activity_logs"
+    __table_args__ = (Index("idx_activity_house_time", "house_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    house_id: Mapped[str] = mapped_column(ForeignKey("houses.id", ondelete="CASCADE"))
+    user_id: Mapped[str] = mapped_column(String(36))  # 无 FK：署名随行快照，删号不影响历史
+    action: Mapped[str] = mapped_column(String(30))  # item_add/item_update/item_delete/...
+    target_type: Mapped[str] = mapped_column(String(20))  # item / space
+    target_id: Mapped[str | None] = mapped_column(String(36), nullable=True)  # 删除后仅作跳转线索
+    target_name: Mapped[str] = mapped_column(String(200))  # 删除前快照的名字
+    summary: Mapped[str] = mapped_column(Text)  # 中文摘要句（展示唯一来源）
+    meta: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON：移动/编辑旧值——供撤销
+    is_undo: Mapped[bool] = mapped_column(Boolean, default=False)  # 撤销产生的日志不再可撤销
     created_at: Mapped[datetime] = mapped_column(default=_now)

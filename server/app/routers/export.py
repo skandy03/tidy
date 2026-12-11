@@ -11,13 +11,13 @@ import logging
 import zipfile
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from .. import models
 from ..database import IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR
-from ..deps import get_current_user, get_db
+from ..deps import get_current_user, get_db, user_owned_house_ids
 
 router = APIRouter(prefix="/api", tags=["export"])
 
@@ -66,9 +66,31 @@ def export_data(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """owner-only（决策 4）：viewer/editor 一律禁止；dump 范围限定为我是屋主的家庭，
+    不再是全表 dump——其他家庭的数据（含图片）不可见。"""
+    owned = user_owned_house_ids(db, user.id)
+    if not owned:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以导出数据"
+        )
     manifest = {"schema_version": 1, "exported_at": datetime.now().isoformat(), "tables": {}}
+    # 按 house 归属限定范围的表
+    house_scoped = {
+        "houses": (models.House, models.House.id.in_(owned)),
+        "spaces": (models.Space, models.Space.house_id.in_(owned)),
+        "items": (models.Item, models.Item.house_id.in_(owned)),
+    }
+    allowed_stems: set[str] = set()
     for name, model in TABLES:
-        rows = [_row_dict(o) for o in db.query(model).all()]
+        if name in house_scoped:
+            model, flt = house_scoped[name]
+            rows = [_row_dict(o) for o in db.query(model).filter(flt).all()]
+            if name in ("spaces", "items"):
+                for r in rows:
+                    if r.get("image_file"):
+                        allowed_stems.add(r["image_file"].rsplit(".", 1)[0])
+        else:
+            rows = [_row_dict(o) for o in db.query(model).all()]
         manifest["tables"][name] = rows
 
     if not include_images:
@@ -84,6 +106,9 @@ def export_data(
         for label, folder in (("images", IMAGES_DIR), ("medium", MEDIUM_DIR), ("thumbs", THUMBS_DIR)):
             for f in folder.iterdir():
                 if f.is_file():
+                    # 只打包我名下家庭的图片（按 stem 过滤，medium/thumb 派生名同 stem）
+                    if allowed_stems and f.stem not in allowed_stems:
+                        continue
                     try:
                         zf.write(f, f"{label}/{f.name}")
                     except OSError:
@@ -144,8 +169,19 @@ def _apply_import(
                 payload["creator_id"] = user.id
                 if "modifier_id" in cols:
                     payload["modifier_id"] = user.id
-            db.add(model(**payload))
+            obj = model(**payload)
+            db.add(obj)
             created[name] += 1
+            # 导入的家庭同步补 owner membership（防隐形家庭：list_houses 按 membership 过滤）
+            if model is models.House and user is not None:
+                db.add(
+                    models.HouseMembership(
+                        house_id=obj.id,
+                        user_id=user.id,
+                        role="owner",
+                        display_name=user.nickname or user.username,
+                    )
+                )
 
     # 图片落盘（zip 导入时）；dry_run 只统计不写盘
     written_images = 0
@@ -184,6 +220,11 @@ async def import_data(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """导入 owner-only（决策 4）：与导出同口径，viewer/editor 一律禁止。"""
+    if not user_owned_house_ids(db, user.id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以导入数据"
+        )
     raw = await file.read()
     if len(raw) > MAX_IMPORT_BYTES:
         raise HTTPException(status_code=413, detail="文件超过 200MB，请拆分后再导入")
@@ -219,6 +260,19 @@ async def import_data(
             db.rollback()  # 预览：什么都没写进去
         else:
             db.commit()
+            # 批量导入合并为 1 条动态（决策 7 噪音控制：一次导入 = 1 条，summary 含件数）
+            items_count = report["created"].get("items", 0)
+            if items_count:
+                from ..services import activity as activity_svc
+
+                for h in manifest.get("tables", {}).get("houses") or []:
+                    hid = h.get("id")
+                    house = db.get(models.House, hid) if hid else None
+                    if house and hid in user_owned_house_ids(db, user.id):
+                        activity_svc.log_activity(
+                            hid, user.id, "ai_batch_import", "house", house.name,
+                            activity_svc.summary_batch_import(db, user.id, house.name, items_count, hid),
+                        )
     except HTTPException:
         db.rollback()
         raise

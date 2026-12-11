@@ -44,15 +44,15 @@ def verify_password(password: str, hashed: str) -> bool:
         return False
 
 
-def create_access_token(user_id: str) -> str:
+def create_access_token(user_id: str, token_version: int = 0) -> str:
+    """签发 JWT：payload 带 tv（token_version），供 get_current_user 校验撤销（决策 4-A）。"""
     expire = datetime.now(timezone.utc) + timedelta(days=TOKEN_EXPIRE_DAYS)
-    payload = {"sub": user_id, "exp": expire}
+    payload = {"sub": user_id, "tv": token_version, "exp": expire}
     return jwt.encode(payload, get_secret_key(), algorithm=ALGORITHM)
 
 
-def decode_token(token: str) -> str | None:
+def decode_token(token: str) -> dict | None:
     try:
-        payload = jwt.decode(token, get_secret_key(), algorithms=[ALGORITHM])
-        return payload.get("sub")
+        return jwt.decode(token, get_secret_key(), algorithms=[ALGORITHM])
     except jwt.PyJWTError:
         return None

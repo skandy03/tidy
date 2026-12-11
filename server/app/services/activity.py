@@ -1,0 +1,209 @@
+"""家庭动态留痕（v6 决策 7）：best-effort 独立事务，失败不阻断主操作。
+
+- 写入时机：主操作 commit 之后调用，用独立 Session 落库（与主事务解耦，
+  接受"极端情况漏一条日志"的代价；两全方案互斥，定稿选 best-effort）
+- summary：中文摘要句在写入瞬间生成，是动态展示的唯一来源（不 join 用户表）
+- target_name/summary 写入时快照完整，成员改名/删号不重算署名
+- 滚动清理：每家庭 90 天 / 2000 条，超限删最旧（写日志时顺带执行，零额外任务）
+"""
+import json
+import logging
+from datetime import datetime, timedelta, timezone
+
+from ..database import SessionLocal
+from .. import models
+
+logger = logging.getLogger("tidy.activity")
+
+RETENTION_DAYS = 90
+RETENTION_MAX_ROWS = 2000
+
+_KEY_FIELDS = ("name", "quantity", "unit", "price", "expire_date", "note")
+
+_FIELD_NAMES = {
+    "name": "名称", "quantity": "数量", "unit": "单位",
+    "price": "价格", "expire_date": "到期日", "note": "备注",
+}
+
+
+def _display_name(db, user_id: str, house_id: str | None = None) -> str:
+    """署名：目标家庭的 membership.display_name 优先，其次 nickname，最后 username。"""
+    q = db.query(models.HouseMembership).filter(
+        models.HouseMembership.user_id == user_id
+    )
+    if house_id:
+        q = q.filter(models.HouseMembership.house_id == house_id)
+    m = q.first()
+    if m and m.display_name:
+        return m.display_name
+    user = db.get(models.User, user_id)
+    if not user:
+        return "有人"
+    return user.nickname or user.username
+
+
+def _space_name(db, space_id: str | None) -> str | None:
+    if not space_id:
+        return None
+    s = db.get(models.Space, space_id)
+    return s.name if s else None
+
+
+# ---------- 摘要生成（服务端唯一展示来源） ----------
+
+def summary_item_add(db, user_id: str, item) -> str:
+    who = _display_name(db, user_id, item.house_id)
+    where = _space_name(db, item.space_id) or "未知位置"
+    return f"{who} 添加了「{item.name}」→ {where}"
+
+
+def summary_item_update(db, user_id: str, item, changes: dict) -> str:
+    """changes: {字段名: [旧值, 新值]}——仅关键字段。"""
+    who = _display_name(db, user_id, item.house_id)
+    if not changes:
+        return f"{who} 更新了「{item.name}」"
+    parts = [f"{_FIELD_NAMES.get(f, f)} {old} → {new}" for f, (old, new) in changes.items()]
+    return f"{who} 把「{item.name}」{'、'.join(parts)}"
+
+
+def summary_item_delete(db, user_id: str, item) -> str:
+    """软删（进回收站）：删除前快照名字 + 原位置。"""
+    who = _display_name(db, user_id, item.house_id)
+    where = _space_name(db, getattr(item, "original_space_id", None)) or "未知位置"
+    return f"{who} 删除了「{item.name}」（原在 {where}）"
+
+
+def summary_item_restore(db, user_id: str, item_name: str, space_name: str | None, house_id: str | None = None) -> str:
+    who = _display_name(db, user_id, house_id)
+    where = space_name or "原位置"
+    return f"{who} 恢复了「{item_name}」→ {where}"
+
+
+def summary_item_move(db, user_id: str, item_name: str, from_name: str | None, to_name: str | None, house_id: str | None = None) -> str:
+    who = _display_name(db, user_id, house_id)
+    return f"{who} 把「{item_name}」从 {from_name or '未知位置'} 移到 {to_name or '未知位置'}"
+
+
+def summary_item_permanent_delete(db, user_id: str, item_name: str, house_id: str | None = None) -> str:
+    who = _display_name(db, user_id, house_id)
+    return f"{who} 彻底删除了「{item_name}」"
+
+
+def summary_qty_change(db, user_id: str, item_name: str, before: int, after: int, house_id: str | None = None) -> str:
+    who = _display_name(db, user_id, house_id)
+    return f"{who} 把「{item_name}」数量 {before} → {after}"
+
+
+def summary_space_add(db, user_id: str, space) -> str:
+    who = _display_name(db, user_id, space.house_id)
+    return f"{who} 添加了空间「{space.name}」"
+
+
+def summary_space_update(db, user_id: str, old_name: str, new_name: str, house_id: str | None = None) -> str:
+    who = _display_name(db, user_id, house_id)
+    if old_name != new_name:
+        return f"{who} 把空间「{old_name}」改名为「{new_name}」"
+    return f"{who} 更新了空间「{new_name}」"
+
+
+def summary_space_delete(db, user_id: str, space_name: str, items_moved: int, house_id: str | None = None) -> str:
+    who = _display_name(db, user_id, house_id)
+    suffix = f"，{items_moved} 件物品移入回收站" if items_moved else ""
+    return f"{who} 删除了空间「{space_name}」{suffix}"
+
+
+def summary_code_bind(db, user_id: str, target_name: str, code: str, house_id: str | None = None) -> str:
+    who = _display_name(db, user_id, house_id)
+    return f"{who} 把「{target_name}」绑定了物品码 {code}"
+
+
+def summary_batch_import(db, user_id: str, house_name: str, items_created: int, house_id: str | None = None) -> str:
+    who = _display_name(db, user_id, house_id)
+    return f"{who} 批量导入 {items_created} 件物品到「{house_name}」"
+
+
+def summary_undo(db, user_id: str, target_name: str, action: str, house_id: str | None = None) -> str:
+    who = _display_name(db, user_id, house_id)
+    action_names = {
+        "item_trash": "删除", "item_move": "移动",
+        "item_update": "编辑", "qty_change": "数量调整",
+    }
+    return f"{who} 撤销了「{target_name}」的{action_names.get(action, action)}"
+
+
+# ---------- 核心写入 ----------
+
+def log_activity(
+    house_id: str,
+    user_id: str,
+    action: str,
+    target_type: str,
+    target_name: str,
+    summary: str,
+    target_id: str | None = None,
+    meta: dict | None = None,
+    is_undo: bool = False,
+) -> None:
+    """best-effort 写入：独立 Session + 独立 commit，失败仅记日志不抛出。"""
+    try:
+        with SessionLocal() as db:
+            db.add(
+                models.HouseActivityLog(
+                    house_id=house_id,
+                    user_id=user_id,
+                    action=action,
+                    target_type=target_type,
+                    target_id=target_id,
+                    target_name=target_name,
+                    summary=summary,
+                    meta=json.dumps(meta, ensure_ascii=False) if meta else None,
+                    is_undo=is_undo,
+                    created_at=datetime.now(timezone.utc).replace(tzinfo=None),
+                )
+            )
+            db.commit()
+            _enforce_retention(db, house_id)
+    except Exception:
+        logger.exception("activity log failed (house=%s action=%s)", house_id, action)
+
+
+def _enforce_retention(db, house_id: str) -> None:
+    """滚动保留：90 天前的全删 + 总量超 2000 条删最旧。"""
+    cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=RETENTION_DAYS)
+    db.query(models.HouseActivityLog).filter(
+        models.HouseActivityLog.house_id == house_id,
+        models.HouseActivityLog.created_at < cutoff,
+    ).delete(synchronize_session=False)
+    total = (
+        db.query(models.HouseActivityLog)
+        .filter(models.HouseActivityLog.house_id == house_id)
+        .count()
+    )
+    if total > RETENTION_MAX_ROWS:
+        excess = total - RETENTION_MAX_ROWS
+        oldest_ids = [
+            row[0]
+            for row in db.query(models.HouseActivityLog.id)
+            .filter(models.HouseActivityLog.house_id == house_id)
+            .order_by(models.HouseActivityLog.created_at.asc(), models.HouseActivityLog.id.asc())
+            .limit(excess)
+            .all()
+        ]
+        db.query(models.HouseActivityLog).filter(
+            models.HouseActivityLog.id.in_(oldest_ids)
+        ).delete(synchronize_session=False)
+    db.commit()
+
+
+def key_changes(item, body, fields=_KEY_FIELDS) -> dict:
+    """对比 ORM 对象与请求体，返回关键字段变化 {字段: [旧值, 新值]}。
+
+    注意：必须在 setattr 之前调用（调用方先算 changes 再赋值）。
+    """
+    changes = {}
+    for f in fields:
+        old = getattr(item, f, None)
+        new = getattr(body, f, None)
+        if old != new:
+            changes[f] = [str(old) if old is not None else "无", str(new) if new is not None else "无"]
+    return changes

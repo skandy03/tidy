@@ -44,6 +44,78 @@ class HouseOut(ORMModel):
     is_default: bool
     created_at: datetime
     updated_at: datetime
+    # v6 家庭共享：角色/成员数/头像堆叠（首字符数组，App 免二次请求）
+    my_role: Optional[str] = None
+    member_count: int = 0
+    member_avatars: list[str] = []
+
+
+# ---------- v6 家庭共享 ----------
+
+class AuthStatusOut(BaseModel):
+    initialized: bool
+
+
+class JoinIn(BaseModel):
+    """邀请码注册（决策 2）：建号 + 入家庭一步完成，成功即返回 token。"""
+
+    invite_code: str
+    username: str
+    password: str
+    nickname: Optional[str] = None
+
+
+class JoinHouseIn(BaseModel):
+    """已登录用户凭邀请码加入已有家庭（验收 14）。"""
+
+    invite_code: str
+
+
+class MemberOut(ORMModel):
+    user_id: str
+    username: str
+    nickname: Optional[str] = None
+    display_name: Optional[str] = None
+    role: str
+    joined_at: datetime
+
+
+class MemberPatchIn(BaseModel):
+    role: Optional[str] = None  # editor / viewer（owner 不可变更目标为 owner 或自己）
+    display_name: Optional[str] = None
+
+
+class InviteIn(BaseModel):
+    role: str = "editor"  # editor / viewer
+    expires_hours: int = 72
+    max_uses: int = 1
+
+
+class InviteOut(ORMModel):
+    id: str
+    code: str
+    role: str
+    expires_at: datetime
+    max_uses: int
+    used_count: int
+    used_at: Optional[datetime] = None  # 已加入回执（屋主可见"谁用了码"）
+    used_by: Optional[str] = None
+    revoked: bool
+    created_at: datetime
+
+
+class ActivityLogOut(ORMModel):
+    id: int
+    house_id: str
+    user_id: str
+    action: str
+    target_type: str
+    target_id: Optional[str] = None
+    target_name: str
+    summary: str
+    meta: Optional[str] = None
+    is_undo: bool
+    created_at: datetime
 
 
 # ---------- spaces ----------

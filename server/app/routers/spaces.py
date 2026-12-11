@@ -2,15 +2,25 @@
 
 - 特殊空间（pending/trash/recycle）不可删除、不可改类型
 - 删空间：后代空间级联删除；其中的物品移入该家庭回收站（不丢数据）
+- v6：全端点过 membership 闸（path/house 反查）；写操作 editor+；跨家庭转移两端都过闸；
+  写操作 commit 后 best-effort 留痕家庭动态（决策 7）
 """
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..deps import get_current_user, get_db
+from ..deps import (
+    get_current_user,
+    get_db,
+    get_membership,
+    user_house_ids,
+)
 from ..images_utils import is_safe_filename
+from ..services import activity
 
 router = APIRouter(prefix="/api/spaces", tags=["spaces"])
+
+_ROLE_ORDER = {"viewer": 0, "editor": 1, "owner": 2}
 
 
 def _validate_image_file(image_file: str | None) -> None:
@@ -26,6 +36,13 @@ def _get_space_or_404(db: Session, space_id: str) -> models.Space:
     return space
 
 
+def _gate_space(db: Session, user: models.User, space: models.Space, min_role: str = "viewer"):
+    m = get_membership(db, user, space.house_id)
+    if _ROLE_ORDER.get(m.role, -1) < _ROLE_ORDER[min_role]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
+    return m
+
+
 @router.get("", response_model=list[schemas.SpaceOut])
 def list_spaces(
     house_id: str | None = None,
@@ -33,9 +50,12 @@ def list_spaces(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    q = db.query(models.Space)
     if house_id:
-        q = q.filter(models.Space.house_id == house_id)
+        get_membership(db, user, house_id)
+        ids = [house_id]
+    else:
+        ids = user_house_ids(db, user.id)
+    q = db.query(models.Space).filter(models.Space.house_id.in_(ids))
     if parent_id:
         q = q.filter(models.Space.parent_id == parent_id)
     return q.order_by(models.Space.created_at).all()
@@ -47,6 +67,17 @@ def create_space(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    get_membership(db, user, body.house_id)
+    m = (
+        db.query(models.HouseMembership)
+        .filter(
+            models.HouseMembership.house_id == body.house_id,
+            models.HouseMembership.user_id == user.id,
+        )
+        .first()
+    )
+    if _ROLE_ORDER.get(m.role, -1) < _ROLE_ORDER["editor"]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
     if not db.get(models.House, body.house_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="家庭不存在")
     _validate_image_file(body.image_file)
@@ -71,6 +102,10 @@ def create_space(
     db.add(space)
     db.commit()
     db.refresh(space)
+    summary = activity.summary_space_add(db, user.id, space)
+    activity.log_activity(
+        space.house_id, user.id, "space_add", "space", space.name, summary, target_id=space.id
+    )
     return space
 
 
@@ -82,7 +117,9 @@ def update_space(
     db: Session = Depends(get_db),
 ):
     space = _get_space_or_404(db, space_id)
+    _gate_space(db, user, space, min_role="editor")
     _validate_image_file(body.image_file)
+    old_name = space.name
     if space.type in models.Space.SPECIAL_TYPES and body.type != space.type:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="特殊空间不可修改类型")
     if body.type in models.Space.SPECIAL_TYPES:
@@ -108,6 +145,10 @@ def update_space(
         space.parent_id = body.parent_id
     db.commit()
     db.refresh(space)
+    summary = activity.summary_space_update(db, user.id, old_name, space.name, space.house_id)
+    activity.log_activity(
+        space.house_id, user.id, "space_update", "space", space.name, summary, target_id=space.id
+    )
     return space
 
 
@@ -122,9 +163,10 @@ def move_space_house(
 
     - 特殊空间（pending/trash/recycle）本身、其子树及祖先链上的空间均不可转移
     - 子树内物品 space_id 不变（空间 id 跟着走），只改 house_id
-    - default_category_id 不清洗：v17 起分类全局唯一不按家庭隔离，迁移后依然有效
+    - v6：源家庭与目标家庭都要过 editor 闸
     """
     space = _get_space_or_404(db, space_id)
+    _gate_space(db, user, space, min_role="editor")
     if space.type in models.Space.SPECIAL_TYPES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="特殊空间不支持跨家庭转移"
@@ -133,6 +175,17 @@ def move_space_house(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="目标家庭与当前家庭相同"
         )
+    get_membership(db, user, body.house_id)
+    tm = (
+        db.query(models.HouseMembership)
+        .filter(
+            models.HouseMembership.house_id == body.house_id,
+            models.HouseMembership.user_id == user.id,
+        )
+        .first()
+    )
+    if _ROLE_ORDER.get(tm.role, -1) < _ROLE_ORDER["editor"]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
     if not db.get(models.House, body.house_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="目标家庭不存在")
     subtree = _descendant_ids(db, space_id)
@@ -195,18 +248,27 @@ def delete_space(
     db: Session = Depends(get_db),
 ):
     space = _get_space_or_404(db, space_id)
+    _gate_space(db, user, space, min_role="editor")
     if space.type in models.Space.SPECIAL_TYPES:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="特殊空间不可删除")
-    doomed = _descendant_ids(db, space_id)
+    house_id = space.house_id
+    space_name = space.name
+    doomed = _descendant_ids(db, space_id)  # 含 root：root 下的物品也要进回收站
     # 物品移入回收站；首次进回收站的记住原位置（恢复语义完整）。
     # SQL 单语句 SET 里 original_space_id=space_id 取的是行旧值，顺序安全；
     # 已在回收站的物品排除在外，防止原位置被记成回收站自己（对齐 items.delete_item）。
     recycle = (
         db.query(models.Space)
-        .filter(models.Space.house_id == space.house_id, models.Space.type == "recycle")
+        .filter(models.Space.house_id == house_id, models.Space.type == "recycle")
         .first()
     )
+    items_moved = 0
     if recycle:
+        items_moved = (
+            db.query(models.Item)
+            .filter(models.Item.space_id.in_(doomed), models.Item.space_id != recycle.id)
+            .count()
+        )
         db.query(models.Item).filter(
             models.Item.space_id.in_(doomed), models.Item.space_id != recycle.id
         ).update(
@@ -223,4 +285,6 @@ def delete_space(
         )
     db.query(models.Space).filter(models.Space.id.in_(doomed)).delete(synchronize_session=False)
     db.commit()
+    summary = activity.summary_space_delete(db, user.id, space_name, items_moved, house_id)
+    activity.log_activity(house_id, user.id, "space_delete", "space", space_name, summary)
     return None

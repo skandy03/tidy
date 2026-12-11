@@ -1,15 +1,26 @@
 """物品路由：CRUD + 原子数量增减 + 移动 + 软删/物理删 + 批量属性替换。
 
-- DELETE 默认软删（移入回收站）；?permanent=true 物理删并清理图片（引用计数）
+- DELETE 默认软删（移入回收站）；?permanent=true 物理删并清理图片（引用计数，owner-only）
 - quantity 原子增减在服务端做（防多端丢失更新）；减至 0 移入垃圾桶并重置为 1（对齐 NestBack）
+- v6：全端点过 membership 闸（path/item 反查 house_id）；写操作 editor+；
+  写操作 commit 后 best-effort 留痕家庭动态（决策 7）
+- v6 CAS：PUT/move 支持 expected_updated_at，不一致 409（撤销与并发编辑同口径，决策 8）
 """
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..deps import get_current_user, get_db
+from ..deps import (
+    get_current_user,
+    get_db,
+    get_membership,
+    user_house_ids,
+)
 from ..images_utils import delete_image_files, is_safe_filename
+from ..services import activity
 
 router = APIRouter(prefix="/api/items", tags=["items"])
 
@@ -27,12 +38,43 @@ def _get_item_or_404(db: Session, item_id: str) -> models.Item:
     return item
 
 
+def _gate_item(db: Session, user: models.User, item: models.Item, min_role: str = "viewer"):
+    """按 item 归属反查家庭并过 membership 闸。"""
+    get_membership(db, user, item.house_id)
+    m = (
+        db.query(models.HouseMembership)
+        .filter(
+            models.HouseMembership.house_id == item.house_id,
+            models.HouseMembership.user_id == user.id,
+        )
+        .first()
+    )
+    order = {"viewer": 0, "editor": 1, "owner": 2}
+    if order.get(m.role, -1) < order[min_role]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
+    return m
+
+
 def _special_space(db: Session, house_id: str, space_type: str) -> models.Space | None:
     return (
         db.query(models.Space)
         .filter(models.Space.house_id == house_id, models.Space.type == space_type)
         .first()
     )
+
+
+def _parse_cas(expected: str | None, current: datetime) -> None:
+    """CAS 校验：expected_updated_at 与当前 updated_at 不一致 → 409（决策 8）。"""
+    if not expected:
+        return
+    try:
+        exp = datetime.fromisoformat(expected.replace("Z", "+00:00")).replace(tzinfo=None)
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="expected_updated_at 格式非法")
+    if current != exp:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="物品已被他人修改，请刷新后重试"
+        )
 
 
 @router.get("", response_model=list[schemas.ItemOut])
@@ -42,9 +84,13 @@ def list_items(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    q = db.query(models.Item)
+    """列表按成员资格过滤：不传 house_id = 我所有家庭的物品；传则过闸。"""
     if house_id:
-        q = q.filter(models.Item.house_id == house_id)
+        get_membership(db, user, house_id)
+        ids = [house_id]
+    else:
+        ids = user_house_ids(db, user.id)
+    q = db.query(models.Item).filter(models.Item.house_id.in_(ids))
     if space_id:
         q = q.filter(models.Item.space_id == space_id)
     return q.order_by(models.Item.created_at.desc()).all()
@@ -60,12 +106,16 @@ def list_all_attributes(
 
     注意：必须注册在 GET /{item_id} 之前，否则 "attributes" 会被当成 item_id。
     """
+    if house_id:
+        get_membership(db, user, house_id)
+        ids = [house_id]
+    else:
+        ids = user_house_ids(db, user.id)
     q = (
         db.query(models.ItemAttribute)
         .join(models.Item, models.Item.id == models.ItemAttribute.item_id)
+        .filter(models.Item.house_id.in_(ids))
     )
-    if house_id:
-        q = q.filter(models.Item.house_id == house_id)
     return q.all()
 
 
@@ -75,7 +125,9 @@ def get_item(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return _get_item_or_404(db, item_id)
+    item = _get_item_or_404(db, item_id)
+    _gate_item(db, user, item)
+    return item
 
 
 @router.post("", response_model=schemas.ItemOut, status_code=status.HTTP_201_CREATED)
@@ -87,8 +139,22 @@ def create_item(
     if not body.name.strip():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="名称不能为空")
     _validate_image_file(body.image_file)
-    if not db.get(models.Space, body.space_id):
+    get_membership(db, user, body.house_id)
+    m = (
+        db.query(models.HouseMembership)
+        .filter(
+            models.HouseMembership.house_id == body.house_id,
+            models.HouseMembership.user_id == user.id,
+        )
+        .first()
+    )
+    if {"viewer": 0, "editor": 1, "owner": 2}.get(m.role, -1) < 1:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
+    space = db.get(models.Space, body.space_id)
+    if not space:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="空间不存在")
+    if space.house_id != body.house_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="目标空间不属于该家庭")
     item = models.Item(
         id=body.id or models._uuid(),
         house_id=body.house_id,
@@ -115,12 +181,17 @@ def create_item(
         opened_date=body.opened_date,
         purchase_date=body.purchase_date,
         warranty_months=body.warranty_months,
-        creator_id=body.creator_id or user.id,
+        creator_id=user.id,
         modifier_id=user.id,
     )
     db.add(item)
     db.commit()
     db.refresh(item)
+    house_id = item.house_id
+    summary = activity.summary_item_add(db, user.id, item)
+    activity.log_activity(
+        house_id, user.id, "item_add", "item", item.name, summary, target_id=item.id
+    )
     return item
 
 
@@ -128,11 +199,16 @@ def create_item(
 def update_item(
     item_id: str,
     body: schemas.ItemIn,
+    expected_updated_at: str | None = Query(None, description="CAS：预期更新时间，不一致 409"),
+    is_undo: bool = Query(False, description="撤销产生的反向写，动态条目不再显示撤销按钮"),
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     item = _get_item_or_404(db, item_id)
+    _gate_item(db, user, item, min_role="editor")
     _validate_image_file(body.image_file)
+    changes = activity.key_changes(item, body)
+    _parse_cas(expected_updated_at, item.updated_at)
     # last-write-wins：以 updatedAt 判新（V1 约定，家庭场景冲突概率低）
     for field in (
         "name", "quantity", "unit", "price", "production_date", "shelf_life",
@@ -142,7 +218,7 @@ def update_item(
         "warranty_months",
     ):
         setattr(item, field, getattr(body, field))
-    if body.space_id:
+    if body.space_id and body.space_id != item.space_id:
         # H0 堵洞：PUT 全量编辑不允许把物品挪到别家庭的空间（跨家庭只走 /move 端点）
         target_space = db.get(models.Space, body.space_id)
         if not target_space or target_space.house_id != item.house_id:
@@ -154,6 +230,15 @@ def update_item(
     item.modifier_id = user.id
     db.commit()
     db.refresh(item)
+    house_id = item.house_id
+    if is_undo:
+        summary = activity.summary_undo(db, user.id, item.name, "item_update", house_id)
+    else:
+        summary = activity.summary_item_update(db, user.id, item, changes)
+    activity.log_activity(
+        house_id, user.id, "item_update", "item", item.name, summary,
+        target_id=item.id, meta=changes or None, is_undo=is_undo,
+    )
     return item
 
 
@@ -178,7 +263,9 @@ def change_quantity(
     if source not in _ALLOWED_SOURCES:
         source = "manual"
     item = _get_item_or_404(db, item_id)
+    _gate_item(db, user, item, min_role="editor")
     house_id = item.house_id
+    item_name = item.name
     trash = _special_space(db, house_id, "trash") if body.delta < 0 else None
 
     if body.delta < 0:
@@ -233,6 +320,11 @@ def change_quantity(
     )
     db.commit()
     db.refresh(item)
+    activity.log_activity(
+        house_id, user.id, "qty_change", "item", item_name,
+        activity.summary_qty_change(db, user.id, item_name, before, after, house_id),
+        target_id=item_id, meta={"before": before, "after": after},
+    )
     return item
 
 
@@ -245,7 +337,8 @@ def list_quantity_logs(
     db: Session = Depends(get_db),
 ):
     """数量变更流水（新→旧）。"""
-    _get_item_or_404(db, item_id)
+    item = _get_item_or_404(db, item_id)
+    _gate_item(db, user, item)
     return (
         db.query(models.QuantityLog)
         .filter(models.QuantityLog.item_id == item_id)
@@ -260,10 +353,16 @@ def list_quantity_logs(
 def move_item(
     item_id: str,
     body: schemas.MoveIn,
+    expected_updated_at: str | None = Query(None, description="CAS：预期更新时间，不一致 409"),
+    is_undo: bool = Query(False, description="撤销产生的反向移动"),
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     item = _get_item_or_404(db, item_id)
+    _gate_item(db, user, item, min_role="editor")
+    from_space = db.get(models.Space, item.space_id)
+    from_name = from_space.name if from_space else None
+    _parse_cas(expected_updated_at, item.updated_at)
     target = db.get(models.Space, body.space_id)
     if not target:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="目标空间不存在")
@@ -283,6 +382,24 @@ def move_item(
     item.modifier_id = user.id
     db.commit()
     db.refresh(item)
+    house_id = item.house_id
+    to_name = target.name
+    if target_is_recycle and not current_is_recycle:
+        action = "item_trash"
+        summary = activity.summary_item_delete(db, user.id, item)
+        meta = {"original_space_id": item.original_space_id}
+    elif current_is_recycle and not target_is_recycle:
+        action = "item_restore"
+        summary = activity.summary_item_restore(db, user.id, item.name, to_name, house_id)
+        meta = None
+    else:
+        action = "item_move"
+        summary = activity.summary_item_move(db, user.id, item.name, from_name, to_name, house_id)
+        meta = {"from_space_id": from_space.id if from_space else None, "to_space_id": target.id}
+    activity.log_activity(
+        house_id, user.id, action, "item", item.name, summary,
+        target_id=item.id, meta=meta, is_undo=is_undo,
+    )
     return item
 
 
@@ -294,7 +411,8 @@ def replace_attributes(
     db: Session = Depends(get_db),
 ):
     """整体替换物品属性（对齐客户端删后重插模式）。"""
-    _get_item_or_404(db, item_id)
+    item = _get_item_or_404(db, item_id)
+    _gate_item(db, user, item, min_role="editor")
     db.query(models.ItemAttribute).filter(models.ItemAttribute.item_id == item_id).delete()
     for attr in body.attributes:
         db.add(models.ItemAttribute(item_id=item_id, attribute_id=attr.attribute_id, value=attr.value))
@@ -312,7 +430,8 @@ def list_attributes(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    _get_item_or_404(db, item_id)
+    item = _get_item_or_404(db, item_id)
+    _gate_item(db, user, item)
     return db.query(models.ItemAttribute).filter(models.ItemAttribute.item_id == item_id).all()
 
 
@@ -324,18 +443,41 @@ def delete_item(
     db: Session = Depends(get_db),
 ):
     item = _get_item_or_404(db, item_id)
+    _gate_item(db, user, item, min_role="editor")
+    house_id = item.house_id
+    item_name = item.name
     if not permanent:
-        recycle = _special_space(db, item.house_id, "recycle")
+        recycle = _special_space(db, house_id, "recycle")
         if recycle:
-            if item.space_id != recycle.id:
+            was_in_recycle = item.space_id == recycle.id
+            if not was_in_recycle:
                 # 首次进回收站：记住原位置；重复软删不覆盖（防止记成回收站自己）
                 item.original_space_id = item.space_id
                 item.original_house_id = item.house_id
                 item.space_id = recycle.id
                 item.house_id = recycle.house_id
             db.commit()
+            if not was_in_recycle:
+                summary = activity.summary_item_delete(db, user.id, item)
+                activity.log_activity(
+                    house_id, user.id, "item_trash", "item", item_name, summary,
+                    target_id=item_id, meta={"original_space_id": item.original_space_id},
+                )
         return None
-    # 物理删除：image_file 引用计数检查（复制/拆分物品会共享同一文件）
+    # 物理删除：owner-only（决策 3——成员的删除永远只是进回收站，屋主永远能复原）
+    m = (
+        db.query(models.HouseMembership)
+        .filter(
+            models.HouseMembership.house_id == house_id,
+            models.HouseMembership.user_id == user.id,
+        )
+        .first()
+    )
+    if m.role != "owner":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="只有屋主可以彻底删除，物品已在回收站中可随时恢复",
+        )
     image_file = item.image_file
     ref_count = (
         db.query(models.Item)
@@ -351,6 +493,10 @@ def delete_item(
     # 数量流水无 FK，手动清理避免孤儿
     db.query(models.QuantityLog).filter(models.QuantityLog.item_id == item_id).delete()
     db.commit()
+    activity.log_activity(
+        house_id, user.id, "item_delete", "item", item_name,
+        activity.summary_item_permanent_delete(db, user.id, item_name, house_id),
+    )
     if image_file and ref_count == 0:
         delete_image_files(image_file)
     return None

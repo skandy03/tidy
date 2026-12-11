@@ -5,23 +5,33 @@
 - docker logs 里 grep migrate 可见迁移记录
 """
 import os
-import shutil
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timezone
+from uuid import uuid4
 
 from .database import DB_PATH, Base, engine
 from . import models  # noqa: F401  确保模型已注册到 Base.metadata
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 _BACKUP_KEEP = 3
 
 
 def _backup(db_path: str, target_version: int) -> str | None:
+    """迁移前备份：WAL 模式下 shutil.copy2 单文件拷贝可能漏已提交数据，
+    改用 sqlite backup API 做一致性快照（v6 起）。"""
     if not os.path.exists(db_path):
         return None
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     bak = f"{db_path}.pre-v{target_version}-{stamp}.bak"
-    shutil.copy2(db_path, bak)
+    src = sqlite3.connect(db_path)
+    try:
+        dst = sqlite3.connect(bak)
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+    finally:
+        src.close()
     # 只保留最近 _BACKUP_KEEP 份
     baks = sorted(
         (f for f in os.listdir(os.path.dirname(db_path)) if f.startswith("tidy.db.pre-")),
@@ -42,6 +52,7 @@ def _migrations():
         3: [_v3_item_original_location],
         4: [_v4_quantity_logs],
         5: [_v5_short_codes],
+        6: [_v6_house_sharing],
     }
 
 
@@ -99,6 +110,109 @@ def _v5_short_codes(conn) -> None:
         "CREATE UNIQUE INDEX IF NOT EXISTS uq_items_house_short_code "
         "ON items (house_id, short_code)"
     )
+
+
+def _v6_house_sharing(conn) -> None:
+    """v6: 家庭共享协作——token_version 列 + 三张新表兜底 + owner membership 幂等回填。
+
+    create_all 通常已建新表（新装库）；旧库升级时此处兜底 IF NOT EXISTS。
+    回填后断言每个 house 至少一条 owner membership，否则抛错中止升级（防裸奔）。
+    """
+    # 1) users.token_version（决策 4-A：token 撤销）
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+    if "token_version" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0")
+
+    # 2) 三张新表兜底（幂等）
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS house_memberships (
+            id VARCHAR(36) PRIMARY KEY,
+            house_id VARCHAR(36) NOT NULL REFERENCES houses (id) ON DELETE CASCADE,
+            user_id VARCHAR(36) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+            role VARCHAR(20) NOT NULL,
+            display_name VARCHAR(50),
+            joined_at DATETIME NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_membership ON house_memberships (house_id, user_id)"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS house_invites (
+            id VARCHAR(36) PRIMARY KEY,
+            code VARCHAR(4) NOT NULL,
+            house_id VARCHAR(36) NOT NULL REFERENCES houses (id) ON DELETE CASCADE,
+            role VARCHAR(20) NOT NULL,
+            expires_at DATETIME NOT NULL,
+            max_uses INTEGER NOT NULL DEFAULT 1,
+            used_count INTEGER NOT NULL DEFAULT 0,
+            used_at DATETIME,
+            used_by VARCHAR(36),
+            created_by VARCHAR(36) NOT NULL,
+            revoked BOOLEAN NOT NULL DEFAULT 0,
+            created_at DATETIME NOT NULL
+        )
+        """
+    )
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_house_invites_code ON house_invites (code)")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS house_activity_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            house_id VARCHAR(36) NOT NULL REFERENCES houses (id) ON DELETE CASCADE,
+            user_id VARCHAR(36) NOT NULL,
+            action VARCHAR(30) NOT NULL,
+            target_type VARCHAR(20) NOT NULL,
+            target_id VARCHAR(36),
+            target_name VARCHAR(200) NOT NULL,
+            summary TEXT NOT NULL,
+            meta TEXT,
+            is_undo BOOLEAN NOT NULL DEFAULT 0,
+            created_at DATETIME NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_activity_house_time "
+        "ON house_activity_logs (house_id, created_at)"
+    )
+
+    # 3) owner membership 幂等回填：owner_id 优先，否则取唯一用户
+    houses = conn.execute("SELECT id, owner_id FROM houses").fetchall()
+    user_ids = [row[0] for row in conn.execute("SELECT id FROM users").fetchall()]
+    fallback_user = user_ids[0] if len(user_ids) == 1 else None
+    for house_id, owner_id in houses:
+        user_id = owner_id or fallback_user
+        if not user_id:
+            continue
+        conn.execute(
+            "INSERT OR IGNORE INTO house_memberships (id, house_id, user_id, role, joined_at) "
+            "VALUES (?, ?, ?, 'owner', ?)",
+            (
+                str(uuid4()),
+                house_id,
+                user_id,
+                datetime.now(timezone.utc).replace(tzinfo=None).isoformat(sep=" "),
+            ),
+        )
+
+    # 4) 断言：每个 house 至少一条 owner membership，否则中止升级
+    orphan = conn.execute(
+        """
+        SELECT h.id FROM houses h WHERE NOT EXISTS (
+            SELECT 1 FROM house_memberships m
+            WHERE m.house_id = h.id AND m.role = 'owner'
+        )
+        """
+    ).fetchall()
+    if orphan:
+        raise RuntimeError(
+            f"[migrate] v6 回填失败：{len(orphan)} 个家庭无 owner membership，中止升级 "
+            f"(house_ids={[r[0] for r in orphan]})——请从备份恢复后排查用户数据"
+        )
 
 
 def run_migrations() -> list[str]:

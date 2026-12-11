@@ -3,9 +3,15 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..deps import get_current_user, get_db
+from ..deps import get_current_user, get_db, user_has_min_role_anywhere
 
 router = APIRouter(prefix="/api/attributes", tags=["attributes"])
+
+
+def _require_editor(db: Session, user) -> None:
+    """全局资源（v17 全局共享表）写闸：任意家庭持有 editor+ 才放行，viewer 全局只读。"""
+    if not user_has_min_role_anywhere(db, user.id, "editor"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
 
 
 @router.get("", response_model=list[schemas.AttributeOut])
@@ -26,6 +32,7 @@ def create_attribute(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    _require_editor(db, user)
     if db.query(models.Attribute).filter(models.Attribute.name == body.name).first():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="属性已存在")
     attr = models.Attribute(
@@ -49,6 +56,7 @@ def update_attribute(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    _require_editor(db, user)
     attr = db.get(models.Attribute, attribute_id)
     if not attr:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="属性不存在")
@@ -76,6 +84,7 @@ def delete_attribute(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    _require_editor(db, user)
     attr = db.get(models.Attribute, attribute_id)
     if not attr:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="属性不存在")
