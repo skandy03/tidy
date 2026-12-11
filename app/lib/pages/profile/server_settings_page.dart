@@ -398,11 +398,43 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                   ),
                   const SizedBox(height: 12),
                   _modeSwitcher(),
+                  if (isRegister) ...[
+                    const SizedBox(height: 12),
+                    _registerHintCard(context),
+                  ],
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// 「初始化」入口说明：仅面向全新服务器，创建第一个屋主账号，
+  /// 不触碰服务器上的任何已有数据。
+  Widget _registerHintCard(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline, size: 18, color: cs.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '「初始化」只用于全新服务器：创建第一个账号并自动成为屋主，'
+              '不会改动或删除服务器上的任何数据。'
+              '已能登录的服务器请用「登录」，家人请用「邀请加入」。',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
       ),
     );
   }
