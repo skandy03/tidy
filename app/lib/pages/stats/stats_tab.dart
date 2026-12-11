@@ -422,7 +422,7 @@ class _StatsTabState extends State<StatsTab> {
                             color: color,
                             belowBarData: BarAreaData(
                               show: true,
-                              color: color.withValues(alpha: 0.12),
+                              color: color.withValues(alpha: 0.12), // alpha: 数据色板淡填充
                             ),
                           ),
                         ],

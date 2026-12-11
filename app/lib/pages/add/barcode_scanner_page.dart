@@ -15,6 +15,7 @@ import '../../models/models.dart';
 import '../../services/barcode_service.dart';
 import '../../utils/app_navigation.dart';
 import '../../widgets/space_target_selector.dart';
+import '../../theme/app_text.dart';
 import '../item/item_detail_page.dart';
 import '../../api/books_api.dart';
 import '../../api/book_transport.dart';
@@ -438,7 +439,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.72),
+            color: Colors.black.withValues(alpha: 0.72), // alpha: 相机覆盖层（豁免清单）
             borderRadius: BorderRadius.circular(999),
           ),
           child: Row(
@@ -500,7 +501,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
   Widget _buildScanOverlay() {
     return ColorFiltered(
       colorFilter: ColorFilter.mode(
-        Colors.black.withValues(alpha: 0.5),
+        Colors.black.withValues(alpha: 0.5), // alpha: 相机覆盖层渐变（豁免清单）
         BlendMode.srcOut,
       ),
       child: Stack(
@@ -641,22 +642,34 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
     required bool selected,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        alignment: Alignment.center,
-        constraints: const BoxConstraints(minHeight: 32),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.white.withValues(alpha: 0.3),
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: selected ? const Color(0xFF1F2A25) : Colors.white,
-            fontSize: 14,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+    // v1.8.2 G2：相机覆盖层豁免（墨白 14.83:1 功能合理，不收色板），
+    // 但字号走 AppText、命中区 48dp、补 button 语义
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label模式',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Container(
+            alignment: Alignment.center,
+            constraints: const BoxConstraints(minHeight: 32),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: selected
+                  ? Colors.white
+                  : Colors.white.withValues(alpha: 0.3), // alpha: 相机覆盖层（豁免清单）
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              label,
+              style: AppText.bodyMedium(context).copyWith(
+                color: selected ? const Color(0xFF1F2A25) : Colors.white,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+              ),
+            ),
           ),
         ),
       ),
@@ -732,7 +745,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.15),
+          color: Colors.white.withValues(alpha: 0.15), // alpha: 相机覆盖层（豁免清单）
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(

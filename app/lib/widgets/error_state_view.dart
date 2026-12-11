@@ -1,7 +1,47 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_text.dart';
 import '../theme/app_spacing.dart';
+
+/// 把上游传来的 `error.toString()` 归类为固定友好串；已友好的服务端消息原样保留。
+///
+/// - 网络类异常（Socket/握手/域名解析等）→ 固定网络文案
+/// - 超时类 → 固定超时文案
+/// - 其余：含中文视为服务端已友好化消息（ApiException.toString 即 message），原样展示
+/// - 纯英文技术串（FormatException/TypeError 等）→ 兜底通用文案
+/// - 原始串始终 debugPrint 留排查线索
+String friendlyErrorDetail(String raw) {
+  void log() {
+    debugPrint('[ErrorStateView] 原始错误: $raw');
+  }
+
+  const networkMarkers = [
+    'SocketException',
+    'Failed host lookup',
+    'Connection refused',
+    'Connection reset',
+    'Network is unreachable',
+    'HandshakeException',
+    'CertificateException',
+  ];
+  for (final m in networkMarkers) {
+    if (raw.contains(m)) {
+      log();
+      return '网络连接失败，请检查网络后重试';
+    }
+  }
+  if (raw.contains('TimeoutException') || raw.contains('timed out')) {
+    log();
+    return '连接超时，请稍后重试';
+  }
+  // 含 CJK 字符视为已友好化的服务端消息
+  if (raw.contains(RegExp(r'[\u4e00-\u9fff]'))) {
+    return raw;
+  }
+  log();
+  return '加载失败，请下拉重试';
+}
 
 /// 统一的错误态展示：居中的错误色卡片 + 说明 + 可选「重试 / 次级操作」。
 ///
@@ -73,7 +113,8 @@ class ErrorStateView extends StatelessWidget {
             if (detail != null && detail!.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.sm - AppSpacing.xs),
               Text(
-                detail!,
+                // 上游传 error.toString()：此处归类为友好串，原始异常 debugPrint 留痕
+                friendlyErrorDetail(detail!),
                 textAlign: TextAlign.center,
                 style: AppText.bodyMedium(context).copyWith(
                       color: colorScheme.onSurfaceVariant,

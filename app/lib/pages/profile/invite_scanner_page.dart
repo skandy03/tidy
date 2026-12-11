@@ -63,7 +63,7 @@ class _InviteScannerPageState extends State<InviteScannerPage> {
                 margin: const EdgeInsets.all(16),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
+                  color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.92), // alpha: 扫码面板浮层（豁免清单）
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Text('对准屋主分享的「邀请加入」二维码'),

@@ -505,7 +505,7 @@ Widget _gridItemCardBody({
                                 child: CircleAvatar(
                                   radius: 32,
                                   backgroundColor:
-                                      iconColor.withValues(alpha: 0.15),
+                                      iconColor.withValues(alpha: 0.15), // alpha: 动态色淡填充
                                   child: CategoryIcon(
                                     category: item.category,
                                     color: iconColor,

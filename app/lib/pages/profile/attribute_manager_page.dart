@@ -5,6 +5,7 @@ import '../../providers/attribute_provider.dart';
 import '../../models/models.dart';
 import '../../theme/data_palette.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/reorder_item_proxy.dart';
 import '../../widgets/empty_state_view.dart';
 
@@ -110,7 +111,7 @@ class AttributeManagerPage extends StatelessWidget {
         AppDataPalette.attributeType[type] ?? AppDataPalette.attributeTypeFallback;
 
     return CircleAvatar(
-      backgroundColor: iconColor.withOpacity(0.15),
+      backgroundColor: iconColor.withValues(alpha: 0.15) // alpha: 动态色淡填充,
       child: Icon(
         iconData,
         color: iconColor,
@@ -518,26 +519,15 @@ class AttributeManagerPage extends StatelessWidget {
   }
 
   void _confirmDeleteAttribute(BuildContext context, AttributeProvider provider, Attribute attribute) {
-    showDialog(
+    // v1.8.2 D：收敛共享危险确认
+    showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('删除属性'),
-        content: Text('确定要删除"${attribute.name}"吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              provider.deleteAttribute(attribute);
-              Navigator.pop(context);
-            },
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
-    );
+      title: '删除属性',
+      message: '确定要删除"${attribute.name}"吗？',
+      confirmLabel: '删除',
+      danger: true,
+    ).then((confirmed) {
+      if (confirmed == true) provider.deleteAttribute(attribute);
+    });
   }
 }

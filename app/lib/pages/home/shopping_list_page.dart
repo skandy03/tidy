@@ -41,6 +41,10 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   // 只记不入库模式下已勾选（本会话内隐藏 + 持久化）
   final Set<String> _checkedOnly = {};
 
+  /// v1.8.2 B6：本次会话内已点按待完成（乐观置位，失败回退）——
+  /// 行还在列表时 Checkbox 不再恒 false
+  final Set<String> _pendingChecked = {};
+
   bool _restockMode = true;
   List<Map<String, dynamic>> _manualItems = [];
 
@@ -137,11 +141,14 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       );
     } catch (_) {
       if (!mounted) return;
+      setState(() => _pendingChecked.remove(item.id)); // 失败回退勾选态
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('入库失败，请检查网络后重试')),
       );
       return; // 失败保持行不变
     }
+    if (!mounted) return;
+    setState(() => _pendingChecked.remove(item.id)); // 成功后行将移出清单
     _refreshList();
   }
 
@@ -427,10 +434,19 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     final buyCount = _buyCountFor(item, threshold);
     return ListTile(
       leading: Checkbox(
-        value: false,
-        onChanged: (_) => _restockMode
-            ? _checkItem(item, threshold)
-            : _checkItemOnly(item),
+        // v1.8.2 B6：接真实勾选态（只记标记 + 本次会话乐观置位）
+        value: _pendingChecked.contains(item.id) ||
+            _checkedOnly.contains(item.id),
+        onChanged: (value) {
+          if (value != true) return;
+          if (_pendingChecked.contains(item.id)) return; // 进行中防重复提交
+          if (_restockMode) {
+            setState(() => _pendingChecked.add(item.id));
+            _checkItem(item, threshold);
+          } else {
+            _checkItemOnly(item);
+          }
+        },
       ),
       title: Text(
         item.name,

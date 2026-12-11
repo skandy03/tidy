@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../providers/server_settings_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 import 'image_gc_page.dart';
 import 'server_settings_page.dart';
 
@@ -36,22 +37,12 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
   }
 
   Future<void> _logout() async {
-    final confirmed = await showDialog<bool>(
+    // v1.8.2 D：收敛共享确认（退出可重登录，danger=false 但样式统一）
+    final confirmed = await showActionConfirmDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('退出登录'),
-        content: const Text('将清除本机的登录凭证，业务数据仍保留在服务器上。确定退出？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('退出'),
-          ),
-        ],
-      ),
+      title: '退出登录',
+      message: '将清除本机的登录凭证，业务数据仍保留在服务器上。确定退出？',
+      confirmLabel: '退出',
     );
     if (confirmed != true) return;
     final server = context.read<ServerSettingsProvider>();

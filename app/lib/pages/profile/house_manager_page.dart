@@ -423,7 +423,7 @@ class HouseManagerPage extends StatelessWidget {
               decoration: BoxDecoration(
                 // 已选中家庭加深底色
                 color: isCurrent
-                    ? Theme.of(context).colorScheme.primary.withOpacity(0.10)
+                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.10) // alpha: 品牌色淡填充
                     : null,
                 borderRadius: BorderRadius.circular(10),
               ),

@@ -1220,7 +1220,7 @@ class _AiChatPageState extends State<AiChatPage> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
+          color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3), // alpha: 聊天气泡浅底（设计值，覆盖层豁免）
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(

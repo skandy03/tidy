@@ -256,8 +256,12 @@ class _BootFlowState extends State<_BootFlow> {
     } catch (e) {
       // 401 与网络故障要区分：前者引导重新登录，后者引导检查服务器地址
       final isAuth = e is ApiException && e.statusCode == 401;
+      // v1.8.2 G9：启动失败页不直出异常原文（debugPrint 留排查线索）
+      debugPrint('启动失败: $e');
       _failBoot(
-        e is TimeoutException ? '启动超时（20 秒未完成）' : '$e',
+        e is TimeoutException
+            ? '启动超时（20 秒未完成）'
+            : '启动失败，请检查服务器连接后重试',
         authError: isAuth,
       );
     }

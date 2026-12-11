@@ -6,6 +6,7 @@ import '../../models/models.dart' as models;
 import 'category_edit_page.dart';
 import '../../theme/data_palette.dart';
 import '../../widgets/category_icon.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/reorder_item_proxy.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/empty_state_view.dart';
@@ -179,7 +180,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
         AppDataPalette.categoryFallback;
 
     return CircleAvatar(
-      backgroundColor: iconColor.withOpacity(0.15),
+      backgroundColor: iconColor.withValues(alpha: 0.15) // alpha: 动态色淡填充,
       child: CategoryIcon(
         category: categoryName,
         fallback: iconData,
@@ -253,27 +254,17 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
   }
 
   void _confirmDeleteCategory(BuildContext context, CategoryProvider provider, models.Category category) {
-    showDialog(
+    // v1.8.2 D：收敛共享危险确认
+    showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('删除分类'),
-        content: Text('确定要删除"${category.name}"吗？\n\n删除后该分类下的物品将归类为"其他"。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              await provider.deleteCategory(category);
-              await _refreshUsageCache(provider);
-              Navigator.pop(context);
-            },
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
-    );
+      title: '删除分类',
+      message: '确定要删除"${category.name}"吗？\n\n删除后该分类下的物品将归类为"其他"。',
+      confirmLabel: '删除',
+      danger: true,
+    ).then((confirmed) async {
+      if (confirmed != true) return;
+      await provider.deleteCategory(category);
+      await _refreshUsageCache(provider);
+    });
   }
 }

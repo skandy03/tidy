@@ -418,7 +418,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.5), // alpha: 设计灰底（≈surfaceContainerHigh，保留设计值）
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(

@@ -356,9 +356,21 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
           Semantics(
             button: true,
             label: _isPrinting ? '正在打印标签' : '打印标签',
-            child: TextButton(
+            // v1.8.2 G8：主操作统一 FilledButton.icon（对齐标签页），命中区 48dp
+            child: FilledButton.icon(
               onPressed: _isPrinting ? null : _print,
-              child: Text(_isPrinting ? '生成中…' : '打印'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+              icon: _isPrinting
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.print_outlined, size: 18),
+              label: Text(_isPrinting ? '生成中…' : '打印'),
             ),
           ),
         ],
@@ -411,7 +423,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
             const SizedBox(height: 8),
             Text(
               '打印后贴在实物或收纳箱外侧，App 内扫码即可直达',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              style: AppText.bodySmall(context).copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
               textAlign: TextAlign.center,
@@ -516,6 +528,8 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
           width: double.infinity,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
+            // v1.8.2 G7：描边+淡填充（对齐 chip 未选态）
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
             border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
             borderRadius: BorderRadius.circular(8),
           ),
@@ -565,6 +579,8 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
       margin: const EdgeInsets.only(top: 8),
       constraints: const BoxConstraints(maxHeight: 320),
       decoration: BoxDecoration(
+        // v1.8.2 G7：描边+淡填充（对齐 chip 未选态）
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         borderRadius: BorderRadius.circular(8),
       ),
@@ -604,19 +620,23 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
       runSpacing: 8,
       children: [
         Text('纸张', style: AppText.bodySmall(context)),
-        // v1.7.25 P2-2：纸张下拉补语义标签
+        // v1.7.25 P2-2：纸张下拉补语义标签；v1.8.2 C：按钮语义 + 48dp 命中区
         Semantics(
+          button: true,
           label: '纸张规格，当前：$_paper',
-          child: DropdownButton<String>(
-          value: _paper,
-          items: const [
-            DropdownMenuItem(value: 'A4', child: Text('A4（60×50 排 15 张）')),
-            DropdownMenuItem(value: '60x50', child: Text('60×50')),
-            DropdownMenuItem(value: '50x30', child: Text('50×30')),
-            DropdownMenuItem(value: 'custom', child: Text('自定义')),
-          ],
-          onChanged: (v) => setState(() => _paper = v ?? 'A4'),
-        ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: DropdownButton<String>(
+              value: _paper,
+              items: const [
+                DropdownMenuItem(value: 'A4', child: Text('A4（60×50 排 15 张）')),
+                DropdownMenuItem(value: '60x50', child: Text('60×50')),
+                DropdownMenuItem(value: '50x30', child: Text('50×30')),
+                DropdownMenuItem(value: 'custom', child: Text('自定义')),
+              ],
+              onChanged: (v) => setState(() => _paper = v ?? 'A4'),
+            ),
+          ),
         ),
         if (_paper == 'custom') ...[
           const SizedBox(width: 12),

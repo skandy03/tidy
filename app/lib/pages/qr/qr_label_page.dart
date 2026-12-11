@@ -271,14 +271,27 @@ class _QrLabelPageState extends State<QrLabelPage> {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            RepaintBoundary(
-              key: _labelKey,
-              child: QrLabelCard(
-                name: widget.name,
-                payload: _payload,
-                subtitle: widget.subtitle,
-                footer: widget.footer,
-                shortCode: _shortCode,
+            // v1.8.2 G4：浅色下白纸加淡边框区分页面（对齐打印中心 P3-V11 方案，
+            // 边框在 RepaintBoundary 外层，不进截图像素）；E：预览补读屏语义
+            Semantics(
+              container: true,
+              label: '${widget.name} 的标签预览，含二维码与短码',
+              child: Container(
+                decoration: BoxDecoration(
+                  border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: RepaintBoundary(
+                  key: _labelKey,
+                  child: QrLabelCard(
+                    name: widget.name,
+                    payload: _payload,
+                    subtitle: widget.subtitle,
+                    footer: widget.footer,
+                    shortCode: _shortCode,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 24),

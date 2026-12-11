@@ -14,6 +14,7 @@ import '../../providers/house_provider.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 
 /// v6 家庭成员管理页（计划 5.3）：
 /// - 成员列表（全员可见；owner 可改角色/移除）
@@ -376,10 +377,11 @@ class _HouseMembersPageState extends State<HouseMembersPage>
             children: [
               Text(
                 code,
-                style: Theme.of(ctx).textTheme.displaySmall?.copyWith(
+                style: AppText.displaySmall(ctx).copyWith(
                       fontFamily: 'monospace',
                       fontFeatures: const [FontFeature.tabularFigures()],
-                      fontWeight: FontWeight.w700,
+                      // v1.8.2 G1：w700 回归 → w600
+                      fontWeight: FontWeight.w600,
                       letterSpacing: 8,
                     ),
               ),
@@ -785,8 +787,12 @@ class _HouseMembersPageState extends State<HouseMembersPage>
             child: ListTile(
               leading: Text(
                 code,
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 18,
-                    fontWeight: FontWeight.w700, letterSpacing: 3),
+                // v1.8.2 G1：裸 TextStyle(18sp)+w700 → 走字阶 titleMedium + w600
+                style: AppText.titleMedium(context).copyWith(
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 3,
+                    ),
               ),
               title: Text(_roleText(inv['role']?.toString() ?? 'editor')),
               subtitle: Text(status, style: AppText.bodySmall(context).copyWith(color: statusColor)),
@@ -820,26 +826,13 @@ class _HouseMembersPageState extends State<HouseMembersPage>
 
   Future<void> _confirmDeleteInvite(BuildContext context, String code) async {
     final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await showDialog<bool>(
+    // v1.8.2 D：收敛共享危险确认
+    final confirmed = await showActionConfirmDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('删除邀请记录'),
-        content: Text('邀请码 $code 的记录将从列表中删除，此操作不可恢复。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(dialogContext).colorScheme.error,
-              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
-            ),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
+      title: '删除邀请记录',
+      message: '邀请码 $code 的记录将从列表中删除，此操作不可恢复。',
+      confirmLabel: '删除',
+      danger: true,
     );
     if (confirmed != true) return;
     try {

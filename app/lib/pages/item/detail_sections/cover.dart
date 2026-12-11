@@ -195,26 +195,14 @@ mixin ItemDetailCover on State<ItemDetailPage> {
   }
 
   /// #148 P2b（用户拍板 2026-12-10 11:11）：删除封面加二次确认。
+  /// v1.8.2 D：收敛共享危险确认（删除封面可重选图恢复，danger=false 但样式统一）。
   Future<void> _removeImage() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('删除封面图片？'),
-        content: const Text('删除后物品将显示为默认占位图。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
+      title: '删除封面图片？',
+      message: '删除后物品将显示为默认占位图。',
+      confirmLabel: '删除',
+      danger: true,
     );
     if (confirmed != true) return;
     setState(() {

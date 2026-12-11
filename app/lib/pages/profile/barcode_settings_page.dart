@@ -299,10 +299,10 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
+          color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3), // alpha: 徽标浅底（设计值）
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3), // alpha: 徽标描边（设计值）
           ),
         ),
         child: Row(
@@ -625,7 +625,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: color.withValues(alpha: 0.1), // alpha: 动态色淡填充
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/notification_service.dart';
+import '../theme/app_text.dart';
 
 class TestNotificationPage extends StatelessWidget {
   const TestNotificationPage({super.key});
@@ -13,9 +14,9 @@ class TestNotificationPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
+          Text(
             '测试工具',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 16),
           ElevatedButton(
@@ -48,9 +49,9 @@ class TestNotificationPage extends StatelessWidget {
             child: const Text('取消所有通知'),
           ),
           const SizedBox(height: 24),
-          const Text(
+          Text(
             '排查步骤',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           const Text('1. 确保已授予通知权限'),
@@ -58,9 +59,9 @@ class TestNotificationPage extends StatelessWidget {
           const Text('3. 检查AndroidManifest.xml中的权限配置'),
           const Text('4. 查看Logcat日志，搜索 [NotificationService]'),
           const SizedBox(height: 24),
-          const Text(
+          Text(
             '日志说明',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           const Text('- [NotificationService] Timezone initialized: 时区初始化'),

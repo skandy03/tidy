@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../api/maintenance_api.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 
 /// 孤儿图片清理：先预览（不删），确认后才执行；24h 宽限期由服务端强制。
 class ImageGcPage extends StatefulWidget {
@@ -47,25 +48,14 @@ class _ImageGcPageState extends State<ImageGcPage> {
   }
 
   Future<void> _run() async {
-    final confirmed = await showDialog<bool>(
+    // v1.8.2 D：收敛共享危险确认
+    final confirmed = await showActionConfirmDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('确认清理孤儿图片'),
-        content: const Text(
-          '将删除 24 小时前生成、且数据库中没有任何引用的图片文件（原图/详情/缩略图）。'
+      title: '确认清理孤儿图片',
+      message: '将删除 24 小时前生成、且数据库中没有任何引用的图片文件（原图/详情/缩略图）。'
           '删除不可撤销，建议先确认服务器磁盘已另行备份（JSON 备份只含数据，不含图片）。确定继续？',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('确认清理'),
-          ),
-        ],
-      ),
+      confirmLabel: '确认清理',
+      danger: true,
     );
     if (confirmed != true || !mounted) return;
 

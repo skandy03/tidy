@@ -217,7 +217,7 @@ class _AddTabState extends State<AddTab> {
                   width: 56,
                   height: 56,
                   decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.12),
+                    color: accentColor.withValues(alpha: 0.12), // alpha: 分类动态色淡填充
                     borderRadius: const BorderRadius.all(Radius.circular(16)),
                   ),
                   child: Icon(icon, size: 28, color: accentColor),
@@ -259,7 +259,7 @@ class _AddTabState extends State<AddTab> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: warning.withValues(alpha: 0.14),
+        color: warning.withValues(alpha: 0.14), // alpha: 动态警示色淡填充
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
@@ -302,7 +302,7 @@ class _AddTabState extends State<AddTab> {
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: 0.12),
+                color: iconColor.withValues(alpha: 0.12), // alpha: 动态色淡填充
                 borderRadius: const BorderRadius.all(Radius.circular(16)),
               ),
               child: Icon(icon, size: 28, color: iconColor),

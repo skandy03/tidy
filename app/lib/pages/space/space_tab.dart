@@ -1247,7 +1247,7 @@ class _SpaceTabState extends State<SpaceTab> {
           child: Row(
             children: [
               CircleAvatar(
-                backgroundColor: color.withOpacity(0.2),
+                backgroundColor: color.withValues(alpha: 0.2) // alpha: 动态色淡填充,
                 radius: 20,
                 child: Icon(icon, color: color, size: 24),
               ),
@@ -1312,7 +1312,8 @@ class _SpaceTabState extends State<SpaceTab> {
 
           foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
           label: '-1',
-          semanticsLabel: '减少数量',
+          // v1.8.2 B4：语义与实际行为一致——库存 1 时该动作触发回收站确认
+          semanticsLabel: item.quantity <= 1 ? '移入回收站' : '减少数量',
           borderRadius: BorderRadius.circular(12),
         ),
         SlidableActionButton(

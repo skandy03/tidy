@@ -34,6 +34,8 @@ class BackupTransferPage extends StatefulWidget {
 class _BackupTransferPageState extends State<BackupTransferPage> {
   bool _isProcessing = false;
   String _statusMessage = '';
+  // v1.8.2 B5：结构化成功判定，不再依赖「成功」文案前缀
+  bool _statusIsSuccess = false;
   double _progress = 0;
 
   // 本地设置备份（迁自 BackupSettingsPage）
@@ -369,7 +371,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
   }
 
   Widget _buildStatusMessage() {
-    final isSuccess = _statusMessage.startsWith('成功');
+    final isSuccess = _statusIsSuccess;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -457,11 +459,13 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
       }
       setState(() {
         _statusMessage = '成功导出 ${format.toUpperCase()} 文件';
+        _statusIsSuccess = true;
       });
     } catch (e) {
       debugPrint('导出失败: ' + e.toString());
       setState(() {
         _statusMessage = '导出失败，请重试；若持续失败请检查存储权限';
+        _statusIsSuccess = false;
       });
     } finally {
       setState(() => _isProcessing = false);
@@ -558,6 +562,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
       _isProcessing = true;
       _progress = 0.1;
       _statusMessage = '正在预检…';
+      _statusIsSuccess = false;
     });
     ImportPreview preview;
     try {
@@ -571,6 +576,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
       setState(() {
         _isProcessing = false;
         _statusMessage = '预检失败：文件可能不完整或已损坏';
+        _statusIsSuccess = false;
       });
       return;
     }
@@ -631,11 +637,13 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
       setState(() {
         _progress = 1.0;
         _statusMessage = importResult.message;
+        _statusIsSuccess = importResult.success;
       });
     } catch (e) {
       debugPrint('导入失败: ' + e.toString());
       setState(() {
         _statusMessage = '导入失败：数据已回滚，请重试';
+        _statusIsSuccess = false;
       });
     } finally {
       setState(() => _isProcessing = false);

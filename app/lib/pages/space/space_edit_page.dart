@@ -42,6 +42,9 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
   File? _localPickedFile;
   String? _selectedDefaultCategoryId;
 
+  // v1.8.2 B2：空名行内报错（errorText），输入后自动清除
+  String? _nameError;
+
   // v1.7.26 P2-7：保存成功标记（放行 PopScope，避免保存后弹确认）
   bool _saved = false;
 
@@ -164,6 +167,11 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
             ),
           TextButton(
             onPressed: _save,
+            // v1.8.2 C：命中区撑到 48dp（视觉不变，上下各 4 透明命中扩展）
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
             child: Text(widget.isAdd ? '添加' : '保存'),
           ),
         ],
@@ -179,14 +187,21 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('基本信息', style: Theme.of(context).textTheme.titleMedium),
+                    Text('基本信息', style: AppText.titleMedium(context)),
                     const SizedBox(height: 16),
                     TextField(
                       controller: _nameController,
-                      decoration: const InputDecoration(
+                      onChanged: (_) {
+                        // 输入即清除行内报错
+                        if (_nameError != null && mounted) {
+                          setState(() => _nameError = null);
+                        }
+                      },
+                      decoration: InputDecoration(
                         labelText: '空间名称',
                         hintText: '例如：客厅、厨房、冰箱',
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
+                        errorText: _nameError,
                       ),
                       autofocus: widget.isAdd,
                     ),
@@ -201,7 +216,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('外观', style: Theme.of(context).textTheme.titleMedium),
+                    Text('外观', style: AppText.titleMedium(context)),
                     const SizedBox(height: 16),
                     if (_isContainer) ...[
                       Text('封面图片', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
@@ -226,7 +241,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('位置与分类', style: Theme.of(context).textTheme.titleMedium),
+                    Text('位置与分类', style: AppText.titleMedium(context)),
                     const SizedBox(height: 16),
                     Text('选择位置（父空间）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     const SizedBox(height: 8),
@@ -299,6 +314,11 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
       builder: (context) => AlertDialog(
         title: const Text('选择图片来源'),
         actions: [
+          // v1.8.2 B3：显式取消入口（pop null 即取消）
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(context, ImageSource.camera),
             child: const Text('相机'),
@@ -417,10 +437,19 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
 
     return Container(
       decoration: BoxDecoration(
+        // v1.8.2 G7：描边+淡填充（对齐 chip 未选态），不再是裸描边
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: InkWell(
+      // v1.8.2 B7：读屏可识别（按钮 + 当前值）
+      child: Semantics(
+        button: true,
+        label: '选择父空间',
+        value: parentSpace != null
+            ? spaceProvider.getSpacePath(parentSpace, includeSelf: true)
+            : '顶层空间（${currentHouse.name}）',
+        child: InkWell(
         onTap: () {
           showDialog(
             context: context,
@@ -462,6 +491,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
               Icon(Icons.arrow_drop_down_outlined, color: Theme.of(context).colorScheme.outline),
             ],
           ),
+        ),
         ),
       ),
     );
@@ -506,10 +536,17 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
 
         return Container(
           decoration: BoxDecoration(
+            // v1.8.2 G7：描边+淡填充（对齐 chip 未选态）
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
             border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: InkWell(
+          // v1.8.2 B7：读屏可识别（按钮 + 当前值）
+          child: Semantics(
+            button: true,
+            label: '选择默认分类',
+            value: selectedCategory?.name ?? '不选择',
+            child: InkWell(
             onTap: () {
               showDialog(
                 context: context,
@@ -557,7 +594,8 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
               ),
             ),
           ),
-        );
+        ),
+      );
       },
     );
   }
@@ -581,7 +619,9 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
   }
 
   Future<void> _save() async {
-    if (_nameController.text.isEmpty) {
+    if (_nameController.text.trim().isEmpty) {
+      // v1.8.2 B2：行内报错为主，SnackBar 兜底
+      setState(() => _nameError = '请输入空间名称');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('请输入空间名称')),
       );

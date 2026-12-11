@@ -11,7 +11,7 @@ mixin ItemDetailQuantityLog on State<ItemDetailPage> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
+          color: Theme.of(context).colorScheme.outlineVariant,
         ),
       ),
       elevation: 0,

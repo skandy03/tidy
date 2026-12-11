@@ -7,6 +7,7 @@ import '../../models/models.dart';
 import '../../providers/ai_provider.dart';
 import 'ai_model_edit_page.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/slidable_action_button.dart';
 import '../../widgets/empty_state_view.dart';
 
@@ -562,10 +563,10 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
+          color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3), // alpha: 徽标浅底（设计值）
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3), // alpha: 徽标描边（设计值）
           ),
         ),
         child: Row(
@@ -752,8 +753,8 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: model.type == 'vision'
-                    ? Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.1)
-                    : Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                    ? Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.1) // alpha: 动态色淡填充
+                    : Theme.of(context).colorScheme.primary.withValues(alpha: 0.1), // alpha: 动态色淡填充
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
@@ -811,49 +812,31 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
   }
 
   void _confirmDeleteModel(BuildContext context, AiProviderProvider aiProvider, AiModel model) {
-    showDialog(
+    // v1.8.2 D：收敛共享危险确认
+    showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('删除模型'),
-        content: Text('确定要删除模型「${model.name}」吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () {
-              aiProvider.deleteModel(model.id);
-              Navigator.pop(context);
-            },
-            child: Text('删除', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          ),
-        ],
-      ),
-    );
+      title: '删除模型',
+      message: '确定要删除模型「${model.name}」吗？',
+      confirmLabel: '删除',
+      danger: true,
+    ).then((confirmed) {
+      if (confirmed == true) aiProvider.deleteModel(model.id);
+    });
   }
 
   void _confirmDeleteProvider(BuildContext context, AiProviderProvider aiProvider, AiProvider provider) {
-    showDialog(
+    // v1.8.2 D：收敛共享危险确认
+    showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('删除提供商'),
-        content: Text('确定要删除提供商「${provider.name}」及其所有模型吗？此操作不可撤销。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () {
-              aiProvider.deleteProvider(provider.id);
-              Navigator.pop(context); // 关闭对话框
-              Navigator.pop(this.context); // 返回上一页
-            },
-            child: Text('删除', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          ),
-        ],
-      ),
-    );
+      title: '删除提供商',
+      message: '确定要删除提供商「${provider.name}」及其所有模型吗？此操作不可撤销。',
+      confirmLabel: '删除',
+      danger: true,
+    ).then((confirmed) {
+      if (confirmed != true) return;
+      aiProvider.deleteProvider(provider.id);
+      if (!mounted) return;
+      Navigator.pop(this.context); // 返回上一页
+    });
   }
 }

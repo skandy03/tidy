@@ -48,7 +48,7 @@ class ItemThumbnail extends StatelessWidget {
       final iconData = fallback ?? categoryIconData(category);
       final iconColor = color ?? categoryColor(category);
       child = CircleAvatar(
-        backgroundColor: iconColor.withValues(alpha: 0.15),
+        backgroundColor: iconColor.withValues(alpha: 0.15), // alpha: 动态色淡填充
         radius: size / 2,
         child: CategoryIcon(
           category: category,

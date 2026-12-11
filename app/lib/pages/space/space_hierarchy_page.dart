@@ -109,12 +109,19 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
         });
       },
       feedback: Material(
-        elevation: 4,
+        // v1.8.2 G6：elevation 不走 4（契约 L1/L2 之外），改 0 + outline 描边呈现抬升
+        elevation: 0,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         child: Container(
           padding: const EdgeInsets.all(12),
           width: 200,
-          color: Theme.of(context).cardColor,
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
           child: Row(
             children: [
               Icon(spaceIcon(space.icon, space.type), size: 20),
@@ -122,7 +129,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
               Expanded(
                 child: Text(
                   space.name,
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: AppText.titleMedium(context),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -130,12 +137,30 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
           ),
         ),
       ),
-      childWhenDragging: Opacity(
-        opacity: 0.5,
+      childWhenDragging: _buildDraggingDimmed(
+        context,
+        _buildSpaceItem(context, space, hasChildren),
+      ),
+      // v1.8.2 E：拖拽卡读屏语义（长按拖动手势 tooltip 无法覆盖）
+      child: Semantics(
+        container: true,
+        label: '空间「${space.name}」',
+        hint: '长按拖动可移动；使用展开按钮查看或收起子空间',
         child: _buildSpaceItem(context, space, hasChildren),
       ),
-      child: _buildSpaceItem(context, space, hasChildren),
     );
+  }
+
+  /// v1.8.2 G6：拖拽态不用 Opacity（半透明会透出下层卡片，层级视觉混乱），
+  /// 改整体降饱和 + 压向中灰的 ColorFilter，保持不透明但明显「变灰」。
+  Widget _buildDraggingDimmed(BuildContext context, Widget child) {
+    const dim = <double>[
+      0.35, 0.45, 0.20, 0, 0.45, //
+      0.35, 0.45, 0.20, 0, 0.45, //
+      0.35, 0.45, 0.20, 0, 0.45, //
+      0, 0, 0, 1, 0, //
+    ];
+    return ColorFiltered(colorFilter: const ColorFilter.matrix(dim), child: child);
   }
 
   Widget _buildSpaceItem(BuildContext context, Space space, bool hasChildren) {
@@ -227,11 +252,11 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                         children: [
                           Text(
                             space.name,
-                            style: Theme.of(context).textTheme.titleMedium,
+                            style: AppText.titleMedium(context),
                           ),
                           Text(
                             '${_getSpaceTypeLabel(space.type)} · $childCount 个子空间',
-                            style: Theme.of(context).textTheme.bodySmall,
+                            style: AppText.bodySmall(context),
                           ),
                         ],
                       ),
@@ -424,30 +449,47 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
     // 用 _MoveTarget 包装区分「取消」（返回 null）与「选顶层」（返回 space=null 的对象）
     final picked = await showModalBottomSheet<_MoveTarget>(
       context: context,
+      isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text('把「${draggedSpace.name}」移到',
-                  style: Theme.of(sheetContext).textTheme.titleMedium),
-            ),
-            // 顶层选项（targetId=null）
-            ListTile(
-              leading: const Icon(Icons.arrow_upward_outlined),
-              title: const Text('顶层（无父空间）'),
-              selected: draggedSpace.parentId == null,
-              onTap: () => Navigator.pop(sheetContext, const _MoveTarget(null, '顶层')),
-            ),
-            ...candidates.map((s) => ListTile(
-                  leading: const Icon(Icons.folder_outlined),
-                  title: Text(s.name),
-                  selected: draggedSpace.parentId == s.id,
-                  onTap: () => Navigator.pop(sheetContext, _MoveTarget(s.id, s.name)),
-                )),
-            const SizedBox(height: 8),
-          ],
+        child: ConstrainedBox(
+          // 上限 60% 屏高：空间很多时可滚动，不会撑爆屏幕；少时按内容收缩
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(sheetContext).size.height * 0.6,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text('把「${draggedSpace.name}」移到',
+                    style: AppText.titleMedium(sheetContext)),
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  // 底部预留间距，末项不被手势条/边缘遮挡
+                  padding: const EdgeInsets.only(bottom: 8),
+                  children: [
+                    // 顶层选项（targetId=null）
+                    ListTile(
+                      leading: const Icon(Icons.arrow_upward_outlined),
+                      title: const Text('顶层（无父空间）'),
+                      selected: draggedSpace.parentId == null,
+                      onTap: () =>
+                          Navigator.pop(sheetContext, const _MoveTarget(null, '顶层')),
+                    ),
+                    ...candidates.map((s) => ListTile(
+                          leading: const Icon(Icons.folder_outlined),
+                          title: Text(s.name),
+                          selected: draggedSpace.parentId == s.id,
+                          onTap: () => Navigator.pop(
+                              sheetContext, _MoveTarget(s.id, s.name)),
+                        )),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -4,6 +4,7 @@ import '../../providers/house_provider.dart';
 import '../../providers/tag_provider.dart';
 import '../../models/models.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/reorder_item_proxy.dart';
 import '../../widgets/empty_state_view.dart';
 
@@ -113,7 +114,7 @@ class _TagManagerPageState extends State<TagManagerPage> {
 
   Widget _buildTagIcon() {
     return CircleAvatar(
-      backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.15),
+      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15) // alpha: 品牌色淡填充,
       child: Icon(
         Icons.label_outlined,
         color: Theme.of(context).colorScheme.primary,
@@ -244,26 +245,15 @@ class _TagManagerPageState extends State<TagManagerPage> {
   }
 
   void _confirmDeleteTag(BuildContext context, TagProvider provider, Tag tag) {
-    showDialog(
+    // v1.8.2 D：收敛共享危险确认
+    showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('删除标签'),
-        content: Text('确定要删除"${tag.name}"吗？\n\n删除后该标签将从所有物品上移除。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              provider.deleteTag(tag);
-              Navigator.pop(context);
-            },
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
-    );
+      title: '删除标签',
+      message: '确定要删除"${tag.name}"吗？\n\n删除后该标签将从所有物品上移除。',
+      confirmLabel: '删除',
+      danger: true,
+    ).then((confirmed) {
+      if (confirmed == true) provider.deleteTag(tag);
+    });
   }
 }

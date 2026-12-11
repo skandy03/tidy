@@ -5,6 +5,7 @@ import '../../providers/category_provider.dart';
 import '../../providers/attribute_provider.dart';
 import '../../theme/data_palette.dart';
 import '../../models/models.dart' as models;
+import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
 
@@ -374,7 +375,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
         AppDataPalette.attributeType[type] ?? AppDataPalette.attributeTypeFallback;
 
     return CircleAvatar(
-      backgroundColor: iconColor.withOpacity(0.15),
+      backgroundColor: iconColor.withValues(alpha: 0.15) // alpha: 动态色淡填充,
       radius: 20,
       child: Icon(iconData, color: iconColor, size: 20),
     );
@@ -497,30 +498,18 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
   }
 
   void _showDeleteSubcategoryDialog(models.Subcategory subcategory) {
-    showDialog(
+    // v1.8.2 D：收敛共享危险确认
+    showActionConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('删除二级分类'),
-        content: Text('确定要删除"${subcategory.name}"吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              final categoryProvider = context.read<CategoryProvider>();
-              await categoryProvider.deleteSubcategory(subcategory);
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
-    );
+      title: '删除二级分类',
+      message: '确定要删除"${subcategory.name}"吗？',
+      confirmLabel: '删除',
+      danger: true,
+    ).then((confirmed) async {
+      if (confirmed != true) return;
+      final categoryProvider = context.read<CategoryProvider>();
+      await categoryProvider.deleteSubcategory(subcategory);
+    });
   }
 
   Future<void> _saveChanges() async {
