@@ -180,7 +180,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
         AppDataPalette.categoryFallback;
 
     return CircleAvatar(
-      backgroundColor: iconColor.withValues(alpha: 0.15) // alpha: 动态色淡填充,
+      backgroundColor: iconColor.withValues(alpha: 0.15), // alpha: 动态色淡填充
       child: CategoryIcon(
         category: categoryName,
         fallback: iconData,

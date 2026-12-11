@@ -111,7 +111,7 @@ class AttributeManagerPage extends StatelessWidget {
         AppDataPalette.attributeType[type] ?? AppDataPalette.attributeTypeFallback;
 
     return CircleAvatar(
-      backgroundColor: iconColor.withValues(alpha: 0.15) // alpha: 动态色淡填充,
+      backgroundColor: iconColor.withValues(alpha: 0.15), // alpha: 动态色淡填充
       child: Icon(
         iconData,
         color: iconColor,

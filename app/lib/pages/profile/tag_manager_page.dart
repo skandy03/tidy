@@ -114,7 +114,7 @@ class _TagManagerPageState extends State<TagManagerPage> {
 
   Widget _buildTagIcon() {
     return CircleAvatar(
-      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15) // alpha: 品牌色淡填充,
+      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15), // alpha: 品牌色淡填充
       child: Icon(
         Icons.label_outlined,
         color: Theme.of(context).colorScheme.primary,

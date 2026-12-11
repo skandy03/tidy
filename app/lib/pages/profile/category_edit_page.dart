@@ -375,7 +375,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
         AppDataPalette.attributeType[type] ?? AppDataPalette.attributeTypeFallback;
 
     return CircleAvatar(
-      backgroundColor: iconColor.withValues(alpha: 0.15) // alpha: 动态色淡填充,
+      backgroundColor: iconColor.withValues(alpha: 0.15), // alpha: 动态色淡填充
       radius: 20,
       child: Icon(iconData, color: iconColor, size: 20),
     );

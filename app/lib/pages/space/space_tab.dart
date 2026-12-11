@@ -1247,7 +1247,7 @@ class _SpaceTabState extends State<SpaceTab> {
           child: Row(
             children: [
               CircleAvatar(
-                backgroundColor: color.withValues(alpha: 0.2) // alpha: 动态色淡填充,
+                backgroundColor: color.withValues(alpha: 0.2), // alpha: 动态色淡填充
                 radius: 20,
                 child: Icon(icon, color: color, size: 24),
               ),
