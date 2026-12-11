@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../domain/expiry_semantics.dart';
 import 'app_colors.dart';
 
-/// 7 级具名排版 role + 专用过期文字（redesign-vision.md §2.1）。
+/// 8 级具名排版 role + 专用过期文字（redesign-vision.md §2.1；v1.8.3 补 M3 标准
+/// bodyLarge 16sp 档，供对话框正文等需要提档的场景，定义见 AppTheme.textTheme）。
 ///
-/// 页面禁止裸写 `TextStyle(fontSize:)` / `Text(height:)`；7 级样式与中文行高
+/// 页面禁止裸写 `TextStyle(fontSize:)` / `Text(height:)`；各级样式与中文行高
 /// 集中在 [AppTheme.textTheme] 定义一次，这里只按 role 取用。
 class AppText {
   const AppText._();
@@ -18,6 +19,8 @@ class AppText {
       Theme.of(context).textTheme.titleLarge!;
   static TextStyle titleMedium(BuildContext context) =>
       Theme.of(context).textTheme.titleMedium!;
+  static TextStyle bodyLarge(BuildContext context) =>
+      Theme.of(context).textTheme.bodyLarge!;
   static TextStyle bodyMedium(BuildContext context) =>
       Theme.of(context).textTheme.bodyMedium!;
   static TextStyle bodySmall(BuildContext context) =>

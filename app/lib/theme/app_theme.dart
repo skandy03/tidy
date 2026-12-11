@@ -50,6 +50,13 @@ class AppTheme {
       fontWeight: FontWeight.w500,
       letterSpacing: 0,
     ),
+    // v1.8.3：M3 标准 bodyLarge 16sp 档——对话框正文等提档场景（AppText.bodyLarge）
+    bodyLarge: TextStyle(
+      fontSize: 16,
+      height: 24 / 16,
+      fontWeight: FontWeight.w400,
+      letterSpacing: 0,
+    ),
     bodyMedium: TextStyle(
       fontSize: 14,
       height: 22 / 14,
