@@ -840,7 +840,7 @@ class _HomeTabState extends State<HomeTab> {
             focusedBorder: InputBorder.none,
             prefixIcon: Padding(
               // v1.7.24 G1：原 only(left/right) 无 vertical，图标贴顶。
-              padding: const EdgeInsets.only(left: 16, right: 8, vertical: 10),
+              padding: const EdgeInsets.only(left: 16, right: 8, top: 10, bottom: 10),
               child: Icon(Icons.search_outlined,
                   size: 20, color: colorScheme.onSurfaceVariant),
             ),
