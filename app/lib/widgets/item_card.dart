@@ -335,16 +335,17 @@ Widget _priceListCard({
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',
-                        style: AppText.titleMedium(context).copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: Theme.of(context).colorScheme.primary),
-                        maxLines: 1,
-                      ),
+                  // v1.8.4 D 组：价格不参与 flex（原先 Flexible 默认 flex:1 与
+                  // 标题 Expanded 平分空间 → 标题被压半宽、价格停在行中段）。
+                  // 现改为非 flex 固定块：标题 Expanded 独占剩余宽度，价格贴右缘。
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',
+                      style: AppText.titleMedium(context).copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.primary),
+                      maxLines: 1,
                     ),
                   ),
                 ],

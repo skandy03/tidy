@@ -14,6 +14,7 @@ import '../../providers/notification_provider.dart';
 import '../../providers/attribute_provider.dart';
 import '../../models/models.dart';
 import '../../domain/expiry_semantics.dart';
+import '../../utils/quantity_actions.dart';
 import '../item/item_detail_page.dart';
 import '../notification/notification_page.dart';
 import '../stats/total_value_items_page.dart';
@@ -967,10 +968,12 @@ class _HomeTabState extends State<HomeTab> {
     return Consumer2<CategoryProvider, ItemProvider>(
       builder: (context, categoryProvider, itemProvider, _) {
     return SizedBox(
-      height: 40,
+      // v1.8.4 H 组：容器 40→48，给 36dp 视觉 chip + 上下命中区留足高度
+      //（此前 height:40 + vertical:4 把 chip 压到 32dp，是两页观感割裂根源）
+      height: 48,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
         children: [
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -1016,10 +1019,11 @@ class _HomeTabState extends State<HomeTab> {
     }
 
     return SizedBox(
-      height: 40,
+      // v1.8.4 H 组：与分类行同款 48dp 容器（36 视觉 + 12 命中区）
+      height: 48,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
         children: [
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -1390,12 +1394,12 @@ class _HomeTabState extends State<HomeTab> {
         SlidableActionButton(
           onPressed: (ctx) async {
             if (item.quantity <= 1) {
-              _showConfirmDialog(ctx, '移至回收站', 
+              _showConfirmDialog(ctx, '移至回收站',
                   '确定将物品移至回收站吗？', () async {
                 await _moveToRecycleBin(ctx, item, itemProvider, spaceProvider);
-              });
+              }, danger: true); // v1.8.4 J 组：回收站确认红色化（与「扔掉」同族）
             } else {
-              await _decrementQuantityWithoutPop(item, itemProvider);
+              await quickAdjustQuantity(ctx, item, itemProvider, delta: -1);
             }
           },
           backgroundColor: colorScheme.surfaceContainerHighest,
@@ -1407,9 +1411,9 @@ class _HomeTabState extends State<HomeTab> {
           borderRadius: BorderRadius.circular(12),
         ),
         SlidableActionButton(
-          onPressed: (context) async {
-            await _incrementQuantityWithoutPop(item, itemProvider);
-          },
+            onPressed: (context) async {
+              await quickAdjustQuantity(context, item, itemProvider, delta: 1);
+            },
           backgroundColor: colorScheme.primaryContainer,
           foregroundColor: colorScheme.onPrimaryContainer,
           semanticsLabel: '增加数量',
@@ -1445,7 +1449,7 @@ class _HomeTabState extends State<HomeTab> {
             onPressed: (context) => _showConfirmDialog(context, '扔掉物品',
                 '确定将物品移至垃圾桶吗？', () async {
               await _moveToTrashOrDelete(context, item, itemProvider, spaceProvider, true);
-            }),
+            }, danger: true), // v1.8.4 J 组：与「扔掉」按钮 error 红底同族
             // 危险操作保留固定位置 + 二次确认（§4.9 允许「若保留」路径）
             backgroundColor: colorScheme.error,
             foregroundColor: colorScheme.onError,
@@ -1518,12 +1522,14 @@ class _HomeTabState extends State<HomeTab> {
   void _showConfirmDialog(BuildContext context, String title, String message, Future<void> Function() onConfirm, {bool danger = false}) {
     // 统一走 danger_confirm_dialog：动词主按钮 + 取消默认焦点（§2.3）。
     // 标题本身即动词（移至回收站/扔掉物品），直接复用为主按钮文案。
+    // v1.8.4 J 组：danger 模式附注「可在回收站/垃圾桶找回」，不用「无法撤销」。
     showActionConfirmDialog(
       context: context,
       title: title,
       message: message,
       confirmLabel: title,
       danger: danger,
+      dangerNote: danger ? '可在回收站/垃圾桶找回' : null,
     ).then((confirmed) {
       if (confirmed == true) onConfirm();
     });
@@ -1538,15 +1544,7 @@ class _HomeTabState extends State<HomeTab> {
     );
   }
 
-  Future<void> _decrementQuantityWithoutPop(dynamic item, ItemProvider itemProvider) async {
-    await itemProvider.decrementQuantity(item);
-  }
-
-  Future<void> _incrementQuantityWithoutPop(dynamic item, ItemProvider itemProvider) async {
-    await itemProvider.incrementQuantity(item);
-  }
-
-  Future<void> _moveToRecycleBin(BuildContext context, dynamic item, ItemProvider itemProvider, 
+  Future<void> _moveToRecycleBin(BuildContext context, dynamic item, ItemProvider itemProvider,
       SpaceProvider spaceProvider) async {
     
     if (spaceProvider.spaces.isEmpty) {
@@ -2124,12 +2122,10 @@ class _HomeTabState extends State<HomeTab> {
         icon: const Icon(Icons.home_outlined, size: 24),
         padding: const EdgeInsets.all(12),
         constraints: const BoxConstraints(),
-        // 当前选中的家庭排在最上面（其余保持原有顺序）
+        // v1.8.4 I 组：不再把当前家庭置顶——顺序 = 家庭管理页顺序
+        //（服务端创建顺序 + 本地拖动排序），选中态只用高亮表达
         itemBuilder: (context) {
-          final houses = [...houseProvider.houses]..sort((a, b) =>
-              (a.id == currentHouse.id ? 0 : 1)
-                  .compareTo(b.id == currentHouse.id ? 0 : 1));
-          return houses.map((house) {
+          return houseProvider.houses.map((house) {
             final selected = house.id == currentHouse.id;
           return PopupMenuItem<String>(
             value: house.id,

@@ -10,6 +10,7 @@ import '../../providers/house_provider.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../utils/server_time.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/member_avatar.dart';
 
@@ -281,7 +282,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
   Widget _inviteResultCard(BuildContext ctx, Map<String, dynamic> inv,
       void Function(void Function()) setSheet) {
     final code = inv['code']?.toString() ?? '';
-    final expiresAt = DateTime.tryParse(inv['expires_at']?.toString() ?? '');
+    final expiresAt = parseServerTime(inv['expires_at']?.toString());
     final remain = expiresAt?.difference(DateTime.now());
     final remainText = remain == null
         ? ''
@@ -441,7 +442,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
           }
           final m = _members[i - 1];
           final role = m['role']?.toString() ?? '';
-          final joined = DateTime.tryParse(m['joined_at']?.toString() ?? '');
+          final joined = parseServerTime(m['joined_at']?.toString());
           return Card(
             margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
@@ -490,7 +491,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
           final inv = _invites[i];
           final code = inv['code']?.toString() ?? '';
           final revoked = inv['revoked'] == true;
-          final expiresAt = DateTime.tryParse(inv['expires_at']?.toString() ?? '');
+          final expiresAt = parseServerTime(inv['expires_at']?.toString());
           final expired = expiresAt != null && expiresAt.isBefore(DateTime.now());
           final usedAt = inv['used_at'];
           final usedBy = inv['used_by']?.toString();

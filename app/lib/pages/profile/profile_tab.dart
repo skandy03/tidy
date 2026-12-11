@@ -387,7 +387,9 @@ class ProfileTab extends StatelessWidget {
                       ListTile(
                         leading: const Icon(Icons.notifications_outlined),
                         title: const Text('提醒设置'),
-                        subtitle: Text('即将过期${settingsProvider.expiringThresholdDays}天'),
+                        // v1.8.4 G 组：副标题与页内实际内容对齐（过期提前提醒 +
+                        // 每日巡检汇总 + 备份提醒），阈值天数保留在页内说明里
+                        subtitle: const Text('过期提醒 · 巡检汇总 · 备份提醒'),
                         trailing: const Icon(Icons.chevron_right_outlined),
                         onTap: () => _showSettingsManager(context),
                       ),

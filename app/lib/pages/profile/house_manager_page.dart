@@ -156,19 +156,28 @@ class HouseManagerPage extends StatelessWidget {
   }
 
   Widget _buildHouseListSection(BuildContext context, HouseProvider houseProvider) {
-    // 当前选中的家庭排在最上面（其余保持原有顺序）
-    final houses = [...houseProvider.houses]..sort((a, b) =>
-        (a.id == houseProvider.currentHouse?.id ? 0 : 1)
-            .compareTo(b.id == houseProvider.currentHouse?.id ? 0 : 1));
+    // v1.8.4 A 组：不再把当前家庭置顶——顺序 = 服务端创建顺序 + 本地拖动排序
+    // （HouseProvider._applyLocalHouseOrder 统一处理后下发），选中态只用描边表达。
+    final houses = houseProvider.houses;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 12),
+          padding: const EdgeInsets.only(left: 4, bottom: 4),
           child: Text(
             '家庭列表',
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
+                ),
+          ),
+        ),
+        // 长按拖动说明（A 组拖动排序的唯一手势，提前告知）
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 12),
+          child: Text(
+            '长按家庭卡片可拖动调整顺序（仅本设备生效）',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.outline,
                 ),
           ),
         ),
@@ -179,7 +188,21 @@ class HouseManagerPage extends StatelessWidget {
             child: NoHouseGuideView(),
           )
         else
-          ...houses.map((house) => _buildHouseCard(context, houseProvider, house)),
+          ReorderableListView(
+            // 嵌套在外层 ListView 内：收缩 + 禁自身滚动，仅保留拖动重排能力
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: true,
+            onReorder: (oldIndex, newIndex) =>
+                houseProvider.reorderHouses(oldIndex, newIndex),
+            children: [
+              for (final house in houses)
+                KeyedSubtree(
+                  key: ValueKey(house.id),
+                  child: _buildHouseCard(context, houseProvider, house),
+                ),
+            ],
+          ),
       ],
     );
   }

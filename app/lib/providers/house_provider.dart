@@ -53,6 +53,8 @@ class HouseProvider extends ChangeNotifier {
 
   Future<void> _loadHouses() async {
     _houses = await _housesApi.list();
+    // v1.8.4 A 组：应用本地拖动排序（设备级偏好，新家庭无记录 → 追加尾部）
+    await _applyLocalHouseOrder();
     // v6 ★ 空列表不再静默自动建家：多账号下被移除成员/未加入成员打开 App
     // 会凭空冒出一个新家庭。空列表 → 保持空，由 UI 空态引导页接手（5.1）。
     if (_houses.isNotEmpty) {
@@ -90,6 +92,40 @@ class HouseProvider extends ChangeNotifier {
       await prefs.setString('lastHouseId', id);
     } catch (_) {}
   }
+
+  /// v1.8.4 A 组：家庭顺序本地持久化（设备级个人视图偏好，不进服务端）。
+  /// 已知 id 按 houseOrder 键排序；未记录的家庭（新建/换设备）按服务端顺序追加尾部。
+  Future<void> _applyLocalHouseOrder() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final order = prefs.getStringList(_houseOrderKey);
+      if (order == null || order.isEmpty) return;
+      final positions = <String, int>{
+        for (var i = 0; i < order.length; i++) order[i]: i,
+      };
+      // Dart List.sort 不保证稳定，未知项与已知项分列后再拼接，保持服务端相对顺序。
+      final known = _houses.where((h) => positions.containsKey(h.id)).toList()
+        ..sort((a, b) => positions[a.id]!.compareTo(positions[b.id]!));
+      final unknown = _houses.where((h) => !positions.containsKey(h.id)).toList();
+      _houses = [...known, ...unknown];
+    } catch (_) {}
+  }
+
+  /// v1.8.4 A 组：拖动调整家庭顺序（家庭管理页 ReorderableListView 回调）。
+  Future<void> reorderHouses(int oldIndex, int newIndex) async {
+    if (newIndex > oldIndex) newIndex -= 1;
+    if (oldIndex < 0 || oldIndex >= _houses.length) return;
+    if (newIndex < 0 || newIndex > _houses.length || newIndex == oldIndex) return;
+    final moved = _houses.removeAt(oldIndex);
+    _houses.insert(newIndex, moved);
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_houseOrderKey, _houses.map((h) => h.id).toList());
+    } catch (_) {}
+  }
+
+  static const String _houseOrderKey = 'houseOrder';
 
   static const List<Map<String, String?>> _foodAttributes = [
     {'name': '品牌', 'type': 'text', 'hint': '产品品牌名称', 'options': null, 'required': 'false'},

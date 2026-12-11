@@ -8,6 +8,7 @@ import '../../widgets/space_target_selector.dart';
 import '../../providers/attribute_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../models/models.dart';
+import '../../utils/quantity_actions.dart';
 import '../../widgets/item_thumbnail.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/slidable_action_button.dart';
@@ -370,7 +371,8 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
           SlidableActionButton(
             onPressed: (ctx) async {
               // 数量=1 时 -1 会把物品移入回收站（服务端清零自动回收），
-              // 与首页/其他统计页同构：先确认再执行，避免静默删除
+              // 与首页/其他统计页同构：先确认再执行，避免静默删除。
+              // v1.8.4 J 组：确认框附注可恢复性；±1 走共享反馈（触感+SnackBar）。
               if (item.quantity <= 1) {
                 final confirmed = await showActionConfirmDialog(
                   context: ctx,
@@ -378,20 +380,21 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                   message: '"${item.name}"数量为 1，减少后将移入回收站。',
                   confirmLabel: '移至回收站',
                   danger: true,
+                  dangerNote: '可在回收站找回',
                 );
                 if (confirmed != true) return;
               }
-              await itemProvider.decrementQuantity(item);
+              await quickAdjustQuantity(ctx, item, itemProvider, delta: -1);
             },
             backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
             foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
             label: '-1',
-            semanticsLabel: '减少数量',
+            semanticsLabel: item.quantity <= 1 ? '移入回收站' : '减少数量',
             borderRadius: BorderRadius.circular(12),
           ),
           SlidableActionButton(
             onPressed: (ctx) async {
-              await itemProvider.incrementQuantity(item);
+              await quickAdjustQuantity(ctx, item, itemProvider, delta: 1);
             },
             backgroundColor: Theme.of(context).colorScheme.primaryContainer,
             foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,

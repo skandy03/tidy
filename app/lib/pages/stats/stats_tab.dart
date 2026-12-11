@@ -189,12 +189,10 @@ class _StatsTabState extends State<StatsTab> {
         icon: const Icon(Icons.home_outlined, size: 24),
         padding: const EdgeInsets.all(12),
         constraints: const BoxConstraints(),
-        // 当前选中的家庭排在最上面（其余保持原有顺序）
+        // v1.8.4 I 组：不再把当前家庭置顶——顺序 = 家庭管理页顺序
+        //（服务端创建顺序 + 本地拖动排序），选中态只用高亮表达
         itemBuilder: (context) {
-          final houses = [...houseProvider.houses]..sort((a, b) =>
-              (a.id == currentHouse.id ? 0 : 1)
-                  .compareTo(b.id == currentHouse.id ? 0 : 1));
-          return houses.map((house) {
+          return houseProvider.houses.map((house) {
             final selected = house.id == currentHouse.id;
             return PopupMenuItem<String>(
               value: house.id,

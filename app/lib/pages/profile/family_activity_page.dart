@@ -11,6 +11,8 @@ import '../../models/models.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../theme/app_text.dart';
+import '../../utils/server_time.dart';
+import '../../widgets/filter_chip.dart';
 import '../../widgets/member_avatar.dart';
 
 /// 家庭动态页（v1.8.3 C：从成员管理页独立，真机反馈「动态里不要混成员和邀请」）。
@@ -40,6 +42,9 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
   bool _hasMoreActivity = true;
   String? _error;
   String _myUserId = '';
+  // v1.8.4 B 组：行为/日期筛选（在已加载数据上过滤；分页「加载更多」不受影响）
+  String _actionFilter = '全部';
+  String _dateFilter = '全部';
 
   @override
   void initState() {
@@ -84,6 +89,102 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
     } finally {
       if (mounted) setState(() => _activityLoadingMore = false);
     }
+  }
+
+  // ---------- v1.8.4 B 组：筛选 / 分组 ----------
+
+  static const List<String> _actionFilters = ['全部', '添加', '编辑', '移动', '删除'];
+  static const List<String> _dateFilters = ['全部', '今天', '近 7 天'];
+
+  static String _actionLabel(String action) {
+    switch (action) {
+      case 'item_add':
+        return '添加';
+      case 'item_update':
+        return '编辑';
+      case 'item_move':
+        return '移动';
+      case 'item_trash':
+        return '删除';
+      default:
+        return '其他'; // 空间/导入导出/绑定等，只随「全部」显示
+    }
+  }
+
+  /// 日期头：今日 / 昨日 / M月d日（服务器时间已按 B 组口径转本地）。
+  static String _dateLabel(DateTime t) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final d = DateTime(t.year, t.month, t.day);
+    final diff = today.difference(d).inDays;
+    if (diff == 0) return '今日';
+    if (diff == 1) return '昨日';
+    return '${t.month}月${t.day}日';
+  }
+
+  List<Map<String, dynamic>> get _filteredActivity {
+    return _activity.where((log) {
+      final action = log['action']?.toString() ?? '';
+      if (_actionFilter != '全部' && _actionLabel(action) != _actionFilter) {
+        return false;
+      }
+      if (_dateFilter == '全部') return true;
+      final t = parseServerTime(log['created_at']?.toString());
+      if (t == null) return false;
+      if (_dateFilter == '今天') {
+        final now = DateTime.now();
+        return t.year == now.year && t.month == now.month && t.day == now.day;
+      }
+      // 近 7 天：以日历日计
+      return t.isAfter(DateTime.now().subtract(const Duration(days: 7)));
+    }).toList();
+  }
+
+  Widget _filterBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final f in _actionFilters)
+                AppFilterChip(
+                  label: f,
+                  selected: _actionFilter == f,
+                  onTap: () => setState(() => _actionFilter = f),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final f in _dateFilters)
+                AppFilterChip(
+                  label: f,
+                  selected: _dateFilter == f,
+                  onTap: () => setState(() => _dateFilter = f),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _dateHeader(String label) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+      child: Text(
+        label,
+        style: AppText.bodySmall(context).copyWith(
+          color: Theme.of(context).colorScheme.outline,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
   }
 
   // ---------- 动态 + 一键撤销 ----------
@@ -215,14 +316,11 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
 
   Widget _activityTile(Map<String, dynamic> log) {
     final name = memberDisplayName(log);
-    final created = DateTime.tryParse(log['created_at']?.toString() ?? '');
+    // v1.8.4 B 组：naive UTC → 本地时间（此前 23 点操作显示 15 点）
+    final created = parseServerTime(log['created_at']?.toString());
     final timeText = created == null
         ? ''
-        : (DateTime.now().difference(created).inMinutes < 1
-            ? '刚刚'
-            : DateTime.now().difference(created).inMinutes < 60
-                ? '${DateTime.now().difference(created).inMinutes} 分钟前'
-                : DateFormat('MM-dd HH:mm').format(created));
+        : DateFormat('HH:mm').format(created); // 日期由分节头表达，tile 只显示时刻
     final canUndo = _canUndo(log);
     return ListTile(
       leading: memberAvatar(name, size: 32),
@@ -280,29 +378,60 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
         ),
       );
     }
-    return NotificationListener<ScrollNotification>(
-      onNotification: (n) {
-        if (n.metrics.pixels > n.metrics.maxScrollExtent - 200) {
-          _loadMoreActivity();
-        }
-        return false;
-      },
-      child: RefreshIndicator(
-        onRefresh: _loadAll,
-        child: ListView.builder(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          itemCount: _activity.length + (_hasMoreActivity ? 1 : 0),
-          itemBuilder: (context, i) {
-            if (i >= _activity.length) {
-              return const Padding(
-                padding: EdgeInsets.all(16),
-                child: Center(child: CircularProgressIndicator()),
-              );
-            }
-            return _activityTile(_activity[i]);
-          },
+    // v1.8.4 B 组：筛选 + 日期分节头 + 条目，扁平成行交给 ListView
+    final filtered = _filteredActivity;
+    // 筛选后内容不足一屏且还有更多时，自动补一页（触发滚动事件才有加载是盲区）
+    if (filtered.length < 10 && _hasMoreActivity && !_activityLoadingMore) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadMoreActivity());
+    }
+    final rows = <Widget>[];
+    String? lastHeader;
+    for (final log in filtered) {
+      final t = parseServerTime(log['created_at']?.toString());
+      final header = t == null ? '未知时间' : _dateLabel(t);
+      if (header != lastHeader) {
+        rows.add(_dateHeader(header));
+        lastHeader = header;
+      }
+      rows.add(_activityTile(log));
+    }
+    return Column(
+      children: [
+        _filterBar(),
+        Expanded(
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (n) {
+              if (n.metrics.pixels > n.metrics.maxScrollExtent - 200) {
+                _loadMoreActivity();
+              }
+              return false;
+            },
+            child: RefreshIndicator(
+              onRefresh: _loadAll,
+              child: rows.isEmpty
+                  ? ListView(
+                      children: const [
+                        SizedBox(height: 120),
+                        Center(child: Text('当前筛选条件下没有动态')),
+                      ],
+                    )
+                  : ListView.builder(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                itemCount: rows.length + (_hasMoreActivity ? 1 : 0),
+                itemBuilder: (context, i) {
+                  if (i >= rows.length) {
+                    return const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  return rows[i];
+                },
+              ),
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
 }

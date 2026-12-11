@@ -5,7 +5,9 @@ import '../theme/app_text.dart';
 /// 破坏性 / 可逆操作的统一二次确认框（§2.3 / §4.8）。
 ///
 /// - 标题 titleLarge、正文 bodyMedium；正文必须已由调用方列出受影响对象与数量。
-/// - 不可逆操作 danger=true：主按钮 error/onError，文案含「无法撤销」语义标签。
+/// - 危险操作 danger=true：主按钮 error/onError。语义附注默认「无法撤销」，
+///   可恢复的危险动作（如移至回收站）传 `dangerNote` 覆盖为「可在回收站找回」
+///   （v1.8.4 J 组：颜色与「扔掉」按钮统一为 error，语义仍如实描述可恢复性）。
 /// - 取消为默认焦点（TextButton 置于 actions 首位，M3 对话框默认焦点在首按钮）。
 /// - 返回 true=确认 / false=取消 / null=被系统返回关闭（三者等价视为未确认）。
 Future<bool?> showActionConfirmDialog({
@@ -14,6 +16,7 @@ Future<bool?> showActionConfirmDialog({
   required String message,
   required String confirmLabel,
   bool danger = false,
+  String? dangerNote,
 }) {
   final colorScheme = Theme.of(context).colorScheme;
   return showDialog<bool>(
@@ -55,7 +58,8 @@ Future<bool?> showActionConfirmDialog({
           ),
           child: Text(
             confirmLabel,
-            semanticsLabel: danger ? '$confirmLabel，无法撤销' : null,
+            semanticsLabel:
+                danger ? '$confirmLabel，${dangerNote ?? '无法撤销'}' : null,
           ),
         ),
       ],

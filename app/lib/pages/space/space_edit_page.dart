@@ -111,11 +111,15 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
     super.dispose();
   }
 
+  /// v1.8.4 F 组：封面图入口不再按空间类型设门槛——一层 room 与容器一样
+  /// 支持封面照片（展示层 SpaceAvatar 与服务端 PUT /spaces 本就支持）。
+  /// 仅排除特殊空间（待整理/回收站/垃圾桶），正常空间一律可设封面。
   bool get _isContainer {
     if (widget.isAdd) {
-      return _selectedParentId != null;
+      return true; // 新建态（有 houseId 即可），一层/二层统一可传封面
     }
-    return widget.space?.type == 'container' || widget.space?.type == 'sub_container';
+    final type = widget.space?.type ?? '';
+    return type != 'pending' && type != 'recycle' && type != 'trash';
   }
 
   @override

@@ -7,6 +7,7 @@ import '../../providers/item_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../models/models.dart';
+import '../../utils/quantity_actions.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/item_thumbnail.dart';
 import '../../widgets/photo_preview.dart';
@@ -325,21 +326,21 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
               _showConfirmDialog(ctx, '移至回收站',
                   '确定将物品移至回收站吗？', () async {
                 await _moveToRecycleBin(ctx, item, itemProvider, spaceProvider);
-              });
+              }, danger: true, dangerNote: '可在回收站找回'); // v1.8.4 J 组红色化
             } else {
-              await _decrementQuantityWithoutPop(ctx, item, itemProvider);
+              await quickAdjustQuantity(ctx, item, itemProvider, delta: -1);
             }
           },
           backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
 
           foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
           label: '-1',
-          semanticsLabel: '减少数量',
+          semanticsLabel: item.quantity <= 1 ? '移入回收站' : '减少数量',
           borderRadius: BorderRadius.circular(12),
         ),
         SlidableActionButton(
           onPressed: (context) async {
-            await _incrementQuantityWithoutPop(context, item, itemProvider);
+            await quickAdjustQuantity(context, item, itemProvider, delta: 1);
           },
           backgroundColor: Theme.of(context).colorScheme.primaryContainer,
 
@@ -374,7 +375,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
             onPressed: (context) => _showConfirmDialog(context, '扔掉物品',
                 '确定将物品移至垃圾桶吗？', () async {
               await _moveToTrashOrDelete(context, item, itemProvider, spaceProvider, true);
-            }),
+            }, danger: true, dangerNote: '可在垃圾桶找回'), // v1.8.4 J 组红色化
             backgroundColor: Theme.of(context).colorScheme.error,
 
             foregroundColor: Theme.of(context).colorScheme.onError,
@@ -438,13 +439,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
     );
   }
 
-  Future<void> _decrementQuantityWithoutPop(BuildContext ctx, Item item, ItemProvider itemProvider) async {
-    await itemProvider.decrementQuantity(item);
-  }
-
-  Future<void> _incrementQuantityWithoutPop(BuildContext ctx, Item item, ItemProvider itemProvider) async {
-    await itemProvider.incrementQuantity(item);
-  }
+  // v1.8.4 J 组：±1 收敛到 utils/quantity_actions.dart（共享触感+SnackBar 反馈）
 
   Future<void> _moveToTrashOrDelete(BuildContext ctx, Item item, ItemProvider itemProvider, SpaceProvider spaceProvider, bool forceDelete) async {
     final trashSpace = spaceProvider.spaces.firstWhere(
@@ -473,13 +468,16 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
     await itemProvider.deleteItem(item);
   }
 
-  void _showConfirmDialog(BuildContext context, String title, String message, VoidCallback onConfirm) {
+  void _showConfirmDialog(BuildContext context, String title, String message, VoidCallback onConfirm, {bool danger = false, String? dangerNote}) {
     // 统一走 danger_confirm_dialog：动词主按钮 + 取消默认焦点（§2.3）。
+    // v1.8.4 J 组：danger 模式附注可自定义（回收站类「可在回收站找回」）。
     showActionConfirmDialog(
       context: context,
       title: title,
       message: message,
       confirmLabel: title,
+      danger: danger,
+      dangerNote: dangerNote,
     ).then((confirmed) {
       if (confirmed == true) onConfirm();
     });

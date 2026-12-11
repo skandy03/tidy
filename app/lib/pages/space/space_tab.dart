@@ -8,6 +8,7 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/models.dart';
 import '../../domain/expiry_semantics.dart';
+import '../../utils/quantity_actions.dart';
 import '../../widgets/remote_image.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/space_provider.dart';
@@ -1293,6 +1294,10 @@ class _SpaceTabState extends State<SpaceTab> {
     if (isExpired) {
       return null;
     }
+    // v1.8.4 E 组：查看角色无左滑写动作——与首页同款守卫（服务端仍裁决）
+    if (!context.read<HouseProvider>().canEdit) {
+      return null;
+    }
     return ActionPane(
       motion: const ScrollMotion(),
       extentRatio: 0.32,
@@ -1303,12 +1308,14 @@ class _SpaceTabState extends State<SpaceTab> {
               _showConfirmDialog(ctx, '移至回收站',
                   '确定将物品移至回收站吗？', () async {
                 await _moveToRecycleBin(context, item);
-              });
+              }, danger: true, dangerNote: '可在回收站找回'); // v1.8.4 J 组红色化
             } else {
-              await _decrementQuantity(item);
+              await quickAdjustQuantity(ctx, item, context.read<ItemProvider>(), delta: -1);
+              // 刷新数据以即时更新空间物品数量
+              if (mounted) await _refreshData();
             }
           },
-          backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
 
           foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
           label: '-1',
@@ -1318,7 +1325,9 @@ class _SpaceTabState extends State<SpaceTab> {
         ),
         SlidableActionButton(
           onPressed: (context) async {
-            await _incrementQuantity(item);
+            await quickAdjustQuantity(context, item, context.read<ItemProvider>(), delta: 1);
+            // 刷新数据以即时更新空间物品数量
+            if (mounted) await _refreshData();
           },
           backgroundColor: Theme.of(context).colorScheme.primaryContainer,
 
@@ -1332,6 +1341,10 @@ class _SpaceTabState extends State<SpaceTab> {
   }
 
   ActionPane _buildRightSlideActions(BuildContext context, Item item, bool isExpired) {
+    // v1.8.4 E 组：查看角色无右滑写动作——空 pane，与首页同款（服务端仍裁决）
+    if (!context.read<HouseProvider>().canEdit) {
+      return ActionPane(motion: const ScrollMotion(), extentRatio: 0, children: const []);
+    }
     if (isExpired) {
       // 恒定映射（§4.9）：过期物品右 = 补货/扔掉，与首页、过期页一致；
       // 扔掉固定右 2 位 + 二次确认。
@@ -1363,7 +1376,7 @@ class _SpaceTabState extends State<SpaceTab> {
               _showConfirmDialog(context, '扔掉物品',
                   '确定将物品移至垃圾桶吗？', () async {
                 await _moveItemToTrash(context, item);
-              });
+              }, danger: true, dangerNote: '可在垃圾桶找回'); // v1.8.4 J 组红色化
             },
             backgroundColor: Theme.of(context).colorScheme.error,
             foregroundColor: Theme.of(context).colorScheme.onError,
@@ -1393,7 +1406,7 @@ class _SpaceTabState extends State<SpaceTab> {
               await _refreshData();
             }
           },
-          backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
 
           foregroundColor: Theme.of(context).colorScheme.tertiary,
           icon: Icons.copy_outlined,
@@ -1414,7 +1427,7 @@ class _SpaceTabState extends State<SpaceTab> {
               await _refreshData();
             }
           },
-          backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
 
           foregroundColor: Theme.of(context).colorScheme.tertiary,
           icon: Icons.cut_outlined,
@@ -1485,30 +1498,22 @@ class _SpaceTabState extends State<SpaceTab> {
     );
   }
 
-  void _showConfirmDialog(BuildContext context, String title, String message, Future<void> Function() onConfirm, {bool danger = false}) {
+  void _showConfirmDialog(BuildContext context, String title, String message, Future<void> Function() onConfirm, {bool danger = false, String? dangerNote}) {
     // 统一走 danger_confirm_dialog：动词主按钮 + 取消默认焦点（§2.3）。
+    // dangerNote：可恢复危险动作的读屏附注（默认仍为「无法撤销」）。
     showActionConfirmDialog(
       context: context,
       title: title,
       message: message,
       confirmLabel: title,
       danger: danger,
+      dangerNote: dangerNote,
     ).then((confirmed) {
       if (confirmed == true) onConfirm();
     });
   }
 
-  Future<void> _incrementQuantity(Item item) async {
-    await context.read<ItemProvider>().incrementQuantity(item);
-    // 刷新数据以即时更新空间物品数量
-    await _refreshData();
-  }
-
-  Future<void> _decrementQuantity(Item item) async {
-    await context.read<ItemProvider>().decrementQuantity(item);
-    // 刷新数据以即时更新空间物品数量
-    await _refreshData();
-  }
+  // v1.8.4 J 组：±1 收敛到 utils/quantity_actions.dart（共享触感+SnackBar 反馈）
 
   Future<void> _moveToRecycleBin(BuildContext context, Item item) async {
     final itemProvider = context.read<ItemProvider>();
