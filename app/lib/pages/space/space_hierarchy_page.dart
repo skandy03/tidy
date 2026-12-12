@@ -98,12 +98,13 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
       children: children.map((space) {
         final hasChildren = spaces.any((s) => s.parentId == space.id);
         final isDragged = _draggedSpace?.id == space.id;
-        final isDropTarget = _dropTarget?.id == space.id;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildSpaceCard(context, space, hasChildren, level, isDragged, isDropTarget),
+            // v1.9.2 B/L6：高亮改由 _buildSpaceItem 内 DragTarget+ValueListenableBuilder
+            // 按 hoverId 局部渲染，isDropTarget 形参保留占位（恒 false）
+            _buildSpaceCard(context, space, hasChildren, level, isDragged, false),
             if (hasChildren && _isExpanded(space.id))
               Padding(
                 padding: EdgeInsets.only(left: 24),
