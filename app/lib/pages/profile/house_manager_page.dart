@@ -368,19 +368,6 @@ class HouseManagerPage extends StatelessWidget {
     );
   }
 
-  static const _avatarColors = [
-    Color(0xFFE57373), Color(0xFF64B5F6), Color(0xFF81C784),
-    Color(0xFFFFB74D), Color(0xFFBA68C8), Color(0xFF4DB6AC),
-  ];
-
-  static Color _colorFor(String name) {
-    var hash = 0;
-    for (final code in name.codeUnits) {
-      hash = (hash * 31 + code) & 0x7fffffff;
-    }
-    return _avatarColors[hash % _avatarColors.length];
-  }
-
   void _openMembersPage(BuildContext context, House house) {
     Navigator.push(
       context,
