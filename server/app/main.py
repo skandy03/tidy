@@ -35,6 +35,7 @@ async def _periodic_image_gc() -> None:
         except Exception:
             log.exception("image GC failed")
 from .routers import (
+    ai,
     attributes,
     auth,
     books,
@@ -89,6 +90,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(ai.router)
 app.include_router(houses.router)
 app.include_router(spaces.router)
 app.include_router(items.router)
