@@ -131,6 +131,23 @@ def summary_undo(db, user_id: str, target_name: str, action: str, house_id: str 
     return f"{who} 撤销了「{target_name}」的{action_names.get(action, action)}"
 
 
+def summary_member_leave(db, user_id: str, house_id: str, leaver_name: str | None = None) -> str:
+    """v1.9.1：成员自助退出。leaver_name 由调用方在删除 membership 前快照。
+
+    删除后 _display_name 查不到家庭显示名会回退 nickname/username，故必须传快照。
+    """
+    who = leaver_name or _display_name(db, user_id, house_id)
+    return f"{who} 退出了家庭"
+
+
+def summary_owner_transfer(db, old_id: str, new_id: str, house_id: str,
+                           old_name: str | None = None, new_name: str | None = None) -> str:
+    """v1.9.1：屋主转移。两人显示名由调用方在改角色前快照。"""
+    old = old_name or _display_name(db, old_id, house_id)
+    new = new_name or _display_name(db, new_id, house_id)
+    return f"屋主由 {old} 转移给 {new}"
+
+
 # ---------- 核心写入 ----------
 
 def log_activity(

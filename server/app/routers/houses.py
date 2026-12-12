@@ -13,7 +13,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from .. import models, schemas
+from .. import auth, models, schemas
 from ..deps import (
     bump_token_version,
     get_current_user,
@@ -22,6 +22,7 @@ from ..deps import (
     require_house_role,
 )
 from ..rate_limit import invite_limiter
+from ..services import activity as activity_svc
 from ..services.activity import log_activity, summary_undo
 from ..services.invites import (
     _check_not_locked,
@@ -302,9 +303,18 @@ def patch_member(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """改角色/改显示名（仅 owner）。改角色后目标用户旧 token 立即失效（决策 4-A）。"""
+    """改角色/改显示名（仅 owner）。改角色后目标用户旧 token 立即失效（决策 4-A）。
+
+    v1.9.1：成员可在自己条目上自助改家庭内显示名（不带 role、不改权限，不 bump token）；
+    其余改角色/改他人显示名仍 owner-only。
+    """
     m = get_membership(db, user, house_id)
-    if m.role != "owner":
+    self_rename = (
+        user_id == user.id
+        and body.role is None
+        and body.display_name is not None
+    )
+    if m.role != "owner" and not self_rename:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以管理成员")
     target = (
         db.query(models.HouseMembership)
@@ -373,6 +383,89 @@ def remove_member(
     bump_token_version(db, user_id)
     db.commit()
     return None
+
+
+@router.post("/{house_id}/leave", status_code=status.HTTP_204_NO_CONTENT)
+def leave_house(
+    house_id: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """v1.9.1：成员自助退出家庭（非 owner）。owner 禁止退出（防家庭无主）。
+
+    退出即 bump 本人 token（决策 4-A），独立 Session 写「XX 退出了家庭」动态。
+    """
+    m = get_membership(db, user, house_id)
+    if m.role == "owner":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="屋主请先转移屋主或删除家庭",
+        )
+    # 删除前快照家庭内显示名，否则 _display_name 删除后回退 nickname/username
+    leaver_name = activity_svc._display_name(db, user.id, house_id)
+    db.delete(m)
+    bump_token_version(db, user.id)
+    db.commit()
+    log_activity(
+        house_id, user.id, "member_leave", "member", leaver_name,
+        activity_svc.summary_member_leave(db, user.id, house_id, leaver_name),
+    )
+    return None
+
+
+@router.post("/{house_id}/transfer-owner", response_model=schemas.MemberOut)
+def transfer_owner(
+    house_id: str,
+    body: schemas.TransferOwnerIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """v1.9.1：屋主转移——须 owner 本人输入登录密码二次确认（防误触/越权）。
+
+    密码校验在任何角色改写之前，错误一律 403、不写角色、不 bump token、不留动态。
+    成功后两人各 bump token（操作者本人旧 token 也即刻失效，属预期）。
+    """
+    m = get_membership(db, user, house_id)
+    if m.role != "owner":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以转移屋主")
+    # 密码二次确认前置：必须在任何写操作之前
+    if not body.password or not auth.verify_password(body.password, user.hashed_password):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="登录密码错误，转移已取消")
+    if body.user_id == user.id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="不能转移给自己")
+    target = (
+        db.query(models.HouseMembership)
+        .filter(
+            models.HouseMembership.house_id == house_id,
+            models.HouseMembership.user_id == body.user_id,
+        )
+        .first()
+    )
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="目标成员不存在于本家庭")
+    # 改角色前快照两人显示名
+    old_name = activity_svc._display_name(db, user.id, house_id)
+    new_name = activity_svc._display_name(db, body.user_id, house_id)
+    target.role = "owner"
+    m.role = "editor"
+    bump_token_version(db, target.user_id)
+    bump_token_version(db, user.id)
+    db.commit()
+    log_activity(
+        house_id, user.id, "owner_transfer", "member", new_name,
+        activity_svc.summary_owner_transfer(db, user.id, body.user_id, house_id, old_name, new_name),
+    )
+    db.refresh(target)
+    u = db.get(models.User, target.user_id)
+    return schemas.MemberOut(
+        user_id=target.user_id,
+        username=u.username,
+        nickname=u.nickname,
+        display_name=target.display_name,
+        role=target.role,
+        avatar_file=u.avatar_file,
+        joined_at=target.joined_at,
+    )
 
 
 # ---------- 邀请码 ----------

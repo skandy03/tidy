@@ -94,6 +94,12 @@ class MemberPatchIn(BaseModel):
     display_name: Optional[str] = None
 
 
+class TransferOwnerIn(BaseModel):
+    """v1.9.1：owner 转移——目标成员 + owner 登录密码二次确认。"""
+    user_id: str
+    password: str
+
+
 class InviteIn(BaseModel):
     role: str = "editor"  # editor / viewer
     expires_hours: int = 72
