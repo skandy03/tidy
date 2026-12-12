@@ -60,6 +60,19 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
     return '提前$offset天';
   }
 
+  /// v1.9.3 G5：淡色圆底图标（F7/F8 `_tintedIcon` 同款规格）。
+  Widget _tintedIcon(IconData icon, Color color) {
+    return Container(
+      width: 34,
+      height: 34,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, size: 20, color: color),
+    );
+  }
+
   Future<void> _handleExpireNotificationToggle(bool value, SettingsProvider settingsProvider) async {
     if (value) {
       await _ensurePermissions();
@@ -183,13 +196,16 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              // v1.9.3 G5：卡头圆底图标；chip 与步进器分两行，基线对齐不拥挤
               Card(
+                margin: EdgeInsets.zero,
                 child: Column(
                   children: [
                     ListTile(
+                      leading: _tintedIcon(Icons.timer_outlined, Colors.teal),
                       title: const Text('即将过期阈值'),
                       subtitle: Text(
-                        '${settingsProvider.expiringThresholdDays} 天内过期视为即将过期。'
+                        '${settingsProvider.expiringThresholdDays} 天内过期视为即将过期，'
                         '仅影响列表档位与文案，不改变提醒时间。',
                       ),
                     ),
@@ -208,9 +224,17 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                                     .setExpiringThresholdDays(preset),
                               ),
                             ),
-                          const Spacer(),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
                           IconButton(
-                            icon: const Icon(Icons.remove_outlined),
+                            tooltip: '减少 1 天',
+                            icon: const Icon(Icons.remove_circle_outline),
                             onPressed: () {
                               if (settingsProvider.expiringThresholdDays > 1) {
                                 settingsProvider.setExpiringThresholdDays(settingsProvider.expiringThresholdDays - 1);
@@ -220,11 +244,15 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                           SizedBox(
                             width: 40,
                             child: Center(
-                              child: Text('${settingsProvider.expiringThresholdDays}'),
+                              child: Text(
+                                '${settingsProvider.expiringThresholdDays} 天',
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.add_outlined),
+                            tooltip: '增加 1 天',
+                            icon: const Icon(Icons.add_circle_outline),
                             onPressed: () {
                               settingsProvider.setExpiringThresholdDays(settingsProvider.expiringThresholdDays + 1);
                             },
@@ -236,20 +264,20 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                 ),
               ),
               const SizedBox(height: 16),
+              // v1.9.3 G5：卡头圆底图标 + 时间选择行统一 ListTile 节奏
               Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        '过期提前提醒',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text('选择提醒时间点（可多选）'),
-                      const SizedBox(height: 12),
-                      Wrap(
+                margin: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: _tintedIcon(
+                          Icons.notifications_active_outlined, Colors.amber.shade800),
+                      title: const Text('过期提前提醒'),
+                      subtitle: const Text('选择提醒时间点（可多选）'),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: Wrap(
                         spacing: 8,
                         children: _warningOffsetOptions.map((offset) {
                           final isSelected = settingsProvider.expireWarningOffsets.contains(offset);
@@ -272,45 +300,44 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                           );
                         }).toList(),
                       ),
-                      const SizedBox(height: 16),
-                      const Divider(),
-                      const SizedBox(height: 16),
-                      const Text(
-                        '过期提醒时间',
-                        style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      title: const Text('过期提醒时间'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${settingsProvider.expireNotificationTime.hour.toString().padLeft(2, '0')}:${settingsProvider.expireNotificationTime.minute.toString().padLeft(2, '0')}',
+                            style: AppText.titleMedium(context),
+                          ),
+                          const SizedBox(width: 8),
+                          Icon(Icons.access_time_outlined,
+                              color: Theme.of(context).colorScheme.primary),
+                        ],
                       ),
-                      const SizedBox(height: 8),
-                      InkWell(
-                        onTap: () async {
-                          final selectedTime = await showTimePicker(
-                            context: context,
-                            initialTime: settingsProvider.expireNotificationTime,
-                          );
-                          if (selectedTime != null) {
-                            settingsProvider.setExpireNotificationTime(selectedTime);
-                            _updateReminders();
-                          }
-                        },
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              '${settingsProvider.expireNotificationTime.hour.toString().padLeft(2, '0')}:${settingsProvider.expireNotificationTime.minute.toString().padLeft(2, '0')}',
-                              style: AppText.titleMedium(context),
-                            ),
-                            const Icon(Icons.access_time_outlined),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                      onTap: () async {
+                        final selectedTime = await showTimePicker(
+                          context: context,
+                          initialTime: settingsProvider.expireNotificationTime,
+                        );
+                        if (selectedTime != null) {
+                          settingsProvider.setExpireNotificationTime(selectedTime);
+                          _updateReminders();
+                        }
+                      },
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 16),
+              // v1.9.3 G5：开关项统一圆底图标，与系统设置页开关组同族
               Card(
+                margin: EdgeInsets.zero,
                 child: Column(
                   children: [
                     SwitchListTile(
+                      secondary: _tintedIcon(Icons.schedule_send_outlined, Colors.teal),
                       title: const Text('启用过期提醒'),
                       subtitle: const Text('在设置的提醒时间点通知'),
                       value: settingsProvider.enableExpireNotification,
@@ -318,8 +345,10 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                         _handleExpireNotificationToggle(value, settingsProvider);
                       },
                     ),
-                    const Divider(),
+                    const Divider(height: 1),
                     SwitchListTile(
+                      secondary: _tintedIcon(Icons.notifications_outlined,
+                          Theme.of(context).colorScheme.primary),
                       title: const Text('通知权限'),
                       subtitle: const Text('允许APP发送通知'),
                       value: _notificationPermissionGranted,
@@ -331,8 +360,9 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                         }
                       },
                     ),
-                    const Divider(),
+                    const Divider(height: 1),
                     SwitchListTile(
+                      secondary: _tintedIcon(Icons.alarm_on_outlined, Colors.amber.shade800),
                       title: const Text('闹钟与提醒权限'),
                       subtitle: const Text('需要手动授权，允许APP在指定时间发送提醒'),
                       value: _exactAlarmPermissionGranted,
@@ -345,13 +375,16 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
               // C 项（v1.7.14）：每日巡检汇总——一天一条概括通知，
               // 替代逐物品通知的碎片化；与逐物品过期提醒相互独立。
               Card(
+                margin: EdgeInsets.zero,
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                        secondary: _tintedIcon(Icons.fact_check_outlined,
+                            Theme.of(context).colorScheme.primary),
                         title: const Text('每日巡检汇总'),
                         subtitle: const Text(
                           '每天一条概括通知（内容可在下方挑选），'
@@ -367,7 +400,8 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                         // v1.8.1 F4：提醒内容三开关——只把勾选的维度进汇总文案，
                         // 推送时间点仍共用一个。
                         SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: 16),
                           dense: true,
                           title: const Text('过期到期'),
                           value: settingsProvider.summaryIncludeExpiry,
@@ -377,7 +411,8 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                           },
                         ),
                         SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: 16),
                           dense: true,
                           title: const Text('保修将至'),
                           value: settingsProvider.summaryIncludeWarranty,
@@ -387,7 +422,8 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                           },
                         ),
                         SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: 16),
                           dense: true,
                           title: const Text('库存待购（低库存/待耗尽）'),
                           value: settingsProvider.summaryIncludeStock,
@@ -398,7 +434,8 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                         ),
                         // A 组：家庭动态段（默认关）——24h 内家人动态条数进汇总
                         SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: 16),
                           dense: true,
                           title: const Text('家庭动态'),
                           subtitle: const Text('汇总近 24 小时家人动态条数'),
@@ -409,13 +446,27 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                           },
                         ),
                         const Divider(),
-                        const SizedBox(height: 8),
-                        const Text(
-                          '汇总时间',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        const SizedBox(height: 8),
-                        InkWell(
+                        const SizedBox(height: 4),
+                        // v1.9.3 G5：汇总时间行统一 ListTile 节奏（时间右置 + 时钟图标）
+                        ListTile(
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: 16),
+                          title: const Text(
+                            '汇总时间',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${settingsProvider.dailySummaryTime.hour.toString().padLeft(2, '0')}:${settingsProvider.dailySummaryTime.minute.toString().padLeft(2, '0')}',
+                                style: AppText.titleMedium(context),
+                              ),
+                              const SizedBox(width: 8),
+                              Icon(Icons.access_time_outlined,
+                                  color: Theme.of(context).colorScheme.primary),
+                            ],
+                          ),
                           onTap: () async {
                             final selectedTime = await showTimePicker(
                               context: context,
@@ -427,23 +478,15 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                               _refreshDailySummary();
                             }
                           },
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                '${settingsProvider.dailySummaryTime.hour.toString().padLeft(2, '0')}:${settingsProvider.dailySummaryTime.minute.toString().padLeft(2, '0')}',
-                                style: AppText.titleMedium(context),
-                              ),
-                              const Icon(Icons.access_time_outlined),
-                            ],
-                          ),
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          '通知计数为上次打开 App 时的快照，以 App 内为准。',
-                          style: AppText.bodySmall(context).copyWith(
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Text(
+                            '通知计数为上次打开 App 时的快照，以 App 内为准。',
+                            style: AppText.bodySmall(context).copyWith(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ],
@@ -463,50 +506,47 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
   }
 
   /// 备份提醒：上次完整备份时间 + 间隔设置（迁自备份与恢复页，文案去 ZIP）。
+  /// v1.9.3 G5：卡头圆底图标、上次备份单行化、说明精简、下拉 outlined 风。
   Widget _buildBackupReminderSection(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('备份提醒', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
-            Text(
+      margin: EdgeInsets.zero,
+      child: Column(
+        children: [
+          ListTile(
+            leading: _tintedIcon(Icons.backup_outlined, Colors.teal),
+            title: Text('备份提醒', style: Theme.of(context).textTheme.titleMedium),
+            subtitle: Text(
               '上次完整备份：${_lastBackupAt == null ? '从未' : DateFormat('yyyy-MM-dd HH:mm').format(_lastBackupAt!)}',
-              style: Theme.of(context).textTheme.bodyMedium,
             ),
-            const SizedBox(height: 6),
-            Text(
-              '提醒针对全量数据：所有家庭/空间/物品的 JSON 导出计入完整备份；'
-              'CSV 只导物品、不算。'
-              '本机设置（扫码/AI 配置）体量小、可随时重配，不纳入此提醒。',
-              style: Theme.of(context).textTheme.bodySmall,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text(
+              '提醒针对全量数据：JSON 导出计入，CSV 不算；本机设置体量小、可随时重配，不纳入此提醒。',
+              style: AppText.bodySmall(context)
+                  .copyWith(color: scheme.onSurfaceVariant),
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Text('提醒间隔',
-                    style: Theme.of(context).textTheme.bodyMedium),
-                const SizedBox(width: 16),
-                DropdownButton<int>(
-                  value: _reminderDays,
-                  items: const [
-                    DropdownMenuItem(value: 0, child: Text('关闭')),
-                    DropdownMenuItem(value: 7, child: Text('7 天')),
-                    DropdownMenuItem(value: 30, child: Text('30 天')),
-                    DropdownMenuItem(value: 90, child: Text('90 天')),
-                  ],
-                  onChanged: (value) async {
-                    if (value == null) return;
-                    await BackupReminderService().setIntervalDays(value);
-                    await _loadBackupInfo();
-                  },
-                ),
+          ),
+          ListTile(
+            title: const Text('提醒间隔'),
+            trailing: DropdownButton<int>(
+              value: _reminderDays,
+              underline: const SizedBox.shrink(),
+              items: const [
+                DropdownMenuItem(value: 0, child: Text('关闭')),
+                DropdownMenuItem(value: 7, child: Text('7 天')),
+                DropdownMenuItem(value: 30, child: Text('30 天')),
+                DropdownMenuItem(value: 90, child: Text('90 天')),
               ],
+              onChanged: (value) async {
+                if (value == null) return;
+                await BackupReminderService().setIntervalDays(value);
+                await _loadBackupInfo();
+              },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

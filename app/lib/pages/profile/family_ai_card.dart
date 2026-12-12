@@ -419,21 +419,34 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // v1.9.3 G4：卡头图标淡色圆底 + 「屋主可编辑/只读」改小号描边徽章
             Row(
               children: [
-                Icon(Icons.family_restroom_outlined, size: 20, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 8),
-                Text('家庭公用 AI', style: Theme.of(context).textTheme.titleMedium),
-                const Spacer(),
-                Chip(
-                  label: Text(_isOwner ? '屋主可编辑' : '只读'),
-                  visualDensity: VisualDensity.compact,
+                _tintedIcon(context, Icons.family_restroom_outlined, scheme.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('家庭公用 AI',
+                      style: Theme.of(context).textTheme.titleMedium),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: scheme.outlineVariant),
+                  ),
+                  child: Text(
+                    _isOwner ? '屋主可编辑' : '只读',
+                    style: AppText.bodySmall(context)
+                        .copyWith(color: scheme.onSurfaceVariant),
+                  ),
                 ),
               ],
             ),
@@ -477,6 +490,43 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
               _buildEditor(),
           ],
         ),
+      ),
+    );
+  }
+
+  /// v1.9.3 G4：淡色圆底图标（F7/F8 `_tintedIcon` 同款规格）。
+  Widget _tintedIcon(BuildContext context, IconData icon, Color color) {
+    return Container(
+      width: 34,
+      height: 34,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, size: 20, color: color),
+    );
+  }
+
+  /// v1.9.3 G4：统一 filled 圆角输入框风格（surfaceContainerLow 底、圆角 12、
+  /// 无边框、聚焦时主色描边），长说明移到 helperText 不再截断。
+  InputDecoration _fieldDec(BuildContext context, String label,
+      {String? hint, String? helper}) {
+    final scheme = Theme.of(context).colorScheme;
+    final round = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide.none,
+    );
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      helperText: helper,
+      helperMaxLines: 2,
+      filled: true,
+      fillColor: scheme.surfaceContainerLow,
+      enabledBorder: round,
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: scheme.primary),
       ),
     );
   }
@@ -533,46 +583,58 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
             label: const Text('从本地 AI 同步'),
           ),
         ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _baseCtrl,
-          decoration: const InputDecoration(labelText: '接口 Base URL', hintText: 'https://api.example.com/v1', border: OutlineInputBorder()),
+        const SizedBox(height: 12),
+        // v1.9.3 G4：Base URL + 接口路径合并一行，label 精简不再拥挤
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _baseCtrl,
+                decoration: _fieldDec(context, '接口地址',
+                    hint: 'https://api.example.com/v1'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            SizedBox(
+              width: 140,
+              child: TextField(
+                controller: _pathCtrl,
+                decoration: _fieldDec(context, '路径'),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _pathCtrl,
-          decoration: const InputDecoration(labelText: '接口路径', border: OutlineInputBorder()),
-        ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         TextField(
           controller: _keyCtrl,
           obscureText: true,
-          decoration: InputDecoration(
-            labelText: _hasKey ? 'API Key（已配置，留空则不修改）' : 'API Key',
-            border: const OutlineInputBorder(),
+          decoration: _fieldDec(
+            context,
+            _hasKey ? 'API Key（已配置，留空则不修改）' : 'API Key',
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         TextField(
           controller: _modelsCtrl,
           maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: '模型列表（每行：modelId|显示名|chat或vision）',
-            hintText: 'deepseek-chat|DeepSeek V3|chat',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _chatCtrl,
-          decoration: const InputDecoration(labelText: '默认聊天模型（填 modelId）', border: OutlineInputBorder()),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _visionCtrl,
-          decoration: const InputDecoration(labelText: '默认识图模型（填 modelId，可空）', border: OutlineInputBorder()),
+          // v1.9.3 G4：格式说明移到 helperText，label 不再超长截断
+          decoration: _fieldDec(context, '模型列表',
+              hint: 'deepseek-chat|DeepSeek V3|chat',
+              helper: '每行一个：modelId|显示名|chat或vision'),
         ),
         const SizedBox(height: 12),
+        TextField(
+          controller: _chatCtrl,
+          decoration: _fieldDec(context, '默认聊天模型', helper: '填 modelId'),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _visionCtrl,
+          decoration:
+              _fieldDec(context, '默认识图模型', helper: '填 modelId，可空'),
+        ),
+        const SizedBox(height: 14),
         Row(
           children: [
             Expanded(
@@ -582,7 +644,7 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
                 label: Text(_testing ? '测试中' : '测试连接'),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: FilledButton.icon(
                 onPressed: _saving ? null : _save,
