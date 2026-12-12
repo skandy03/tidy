@@ -285,13 +285,16 @@ class ApiClient {
   }
 
   /// multipart 上传，字段名 [fileField]（服务器图片上传固定为 file）。
+  /// v1.9.1 D：[fields] 附带额外表单字段（如 preserve_exif=true）。
   Future<dynamic> uploadFile(
     String path,
     File file, {
     String fileField = 'file',
+    Map<String, String> fields = const {},
   }) async {
     final request = http.MultipartRequest('POST', _uri(path))
       ..headers.addAll(_headers())
+      ..fields.addAll(fields)
       ..files.add(await http.MultipartFile.fromPath(fileField, file.path));
     final streamed = await _guard(_client.send(request));
     final response = await _guard(http.Response.fromStream(streamed));

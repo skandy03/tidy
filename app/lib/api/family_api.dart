@@ -31,6 +31,32 @@ class FamilyApi {
     await client.delete('/api/houses/$houseId/members/$userId');
   }
 
+  /// v1.9.1：成员自助退出当前家庭（owner 不可，服务端 400）。
+  Future<void> leaveHouse(String houseId) async {
+    await client.post('/api/houses/$houseId/leave', {});
+  }
+
+  /// v1.9.1：owner 转移——body 带目标 user_id + owner 登录密码二次确认。
+  /// 成功返回新 owner 的 MemberOut；密码错误服务端 403（detail「登录密码错误，转移已取消」）。
+  Future<Map<String, dynamic>> transferOwner(
+    String houseId,
+    String userId,
+    String password,
+  ) async {
+    final data = await client.post('/api/houses/$houseId/transfer-owner', {
+      'user_id': userId,
+      'password': password,
+    });
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  /// v1.9.1：成员给自己改家庭内显示名（复用 PATCH，不带 role）。
+  Future<void> patchSelfDisplayName(String houseId, String userId, String name) async {
+    await client.patch('/api/houses/$houseId/members/$userId', {
+      'display_name': name,
+    });
+  }
+
   Future<Map<String, dynamic>> createInvite(
     String houseId, {
     required String role,

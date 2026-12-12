@@ -15,6 +15,7 @@ import '../../models/models.dart';
 import '../../utils/app_info.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 import 'attribute_manager_page.dart';
 import 'category_manager_page.dart';
 import 'tag_manager_page.dart';
@@ -31,8 +32,73 @@ import 'ai_settings_page.dart';
 /// 头像操作来源（null = 用户关闭弹层，不视为移除）
 enum _AvatarAction { camera, gallery, remove }
 
-class ProfileTab extends StatelessWidget {
+class ProfileTab extends StatefulWidget {
   const ProfileTab({super.key});
+
+  @override
+  State<ProfileTab> createState() => _ProfileTabState();
+}
+
+class _ProfileTabState extends State<ProfileTab> {
+  bool _avatarSyncChecked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // v1.9.1 C：首帧后检查一次「本地有头像 + 服务端为空」→ 提示一次性同步
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkAvatarSync());
+  }
+
+  /// v1.9.1 C：升级后本地有头像但服务端 avatar_file 为空 → 弹一次确认（不静默上传）。
+  /// 取消/成功/无差异都置 avatar_sync_prompted=true；读取失败不置位（下次再试）。
+  Future<void> _checkAvatarSync() async {
+    if (_avatarSyncChecked || !mounted) return;
+    _avatarSyncChecked = true;
+    final settings = context.read<SettingsProvider>();
+    final api = ApiClient.instance;
+    final avatarPath = settings.avatarPath;
+    if (settings.avatarSyncPrompted ||
+        avatarPath == null ||
+        avatarPath.isEmpty ||
+        !api.hasToken) {
+      return;
+    }
+    // 读服务端头像状态
+    Map<String, dynamic>? me;
+    try {
+      final data = await api.get('/api/auth/me');
+      if (data is Map) me = Map<String, dynamic>.from(data);
+    } catch (_) {
+      _avatarSyncChecked = false; // 读取失败下次再试，不置标志位
+      return;
+    }
+    if (me == null || (me['avatar_file']?.toString().isNotEmpty ?? false)) {
+      await settings.setAvatarSyncPrompted(true); // 服务端已有头像，无需提示
+      return;
+    }
+    if (!mounted) return;
+    final upload = await showActionConfirmDialog(
+      context: context,
+      title: '同步头像到服务端',
+      message: '检测到本地头像尚未同步到服务端，其他设备看不到你的头像。现在上传？',
+      confirmLabel: '上传头像',
+      danger: false,
+    );
+    // 取消/确认都置标志位（只提示一次）
+    await settings.setAvatarSyncPrompted(true);
+    if (upload == true) {
+      try {
+        final original = await ImagesApi(api).uploadImage(File(avatarPath));
+        await api.put('/api/auth/me/avatar', {'original': original});
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('头像同步失败，可稍后手动更换头像重试')),
+          );
+        }
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

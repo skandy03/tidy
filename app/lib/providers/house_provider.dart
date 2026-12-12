@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../api/api_client.dart';
+import '../api/family_api.dart';
 import '../api/houses_api.dart';
 import '../api/meta_api.dart';
 import '../models/models.dart';
@@ -76,6 +77,17 @@ class HouseProvider extends ChangeNotifier {
       _isInitialized = true;
       notifyListeners();
     }
+  }
+
+  /// v1.9.1：成员自助退出后切换家庭。
+  /// 关键：先把 _currentHouse 置 null，_loadHouses 才会按 lastHouseId 重挑；
+  /// 直接 refresh 会停留在已退出家庭。有剩余家庭 → 自动切默认/第一个（_pickHouse 回退）；
+  /// 零家庭 → _currentHouse=null，由 UI 空态引导页接手（不自动建家）。
+  Future<void> leaveHouseAndSwitch(String houseId) async {
+    await FamilyApi(_api).leaveHouse(houseId);
+    _currentHouse = null;
+    await _loadHouses();
+    notifyListeners();
   }
 
   static House _pickHouse(List<House> houses, String? lastId) {

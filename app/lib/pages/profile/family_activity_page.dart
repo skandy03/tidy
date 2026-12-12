@@ -37,6 +37,8 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
   late final ItemsApi _itemsApi;
 
   List<Map<String, dynamic>> _activity = [];
+  // v1.9.1：user_id -> avatar_file，供动态 tile 本地 join 头像（服务端零改动）
+  final Map<String, String?> _memberAvatars = {};
   bool _loading = true;
   bool _activityLoadingMore = false;
   bool _hasMoreActivity = true;
@@ -65,6 +67,12 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
       final username = context.read<ServerSettingsProvider>().username;
       final mine = members.where((m) => m['username'] == username).toList();
       _myUserId = mine.isNotEmpty ? (mine.first['user_id']?.toString() ?? '') : '';
+      // v1.9.1：建 user_id -> avatar_file 索引；成员已退出时查不到 → tile 回退首字母
+      _memberAvatars.clear();
+      for (final m in members) {
+        final uid = m['user_id']?.toString();
+        if (uid != null) _memberAvatars[uid] = m['avatar_file']?.toString();
+      }
       _activity = await _familyApi.activity(widget.houseId);
       _hasMoreActivity = _activity.length >= 50;
     } catch (e) {
@@ -322,8 +330,9 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
         ? ''
         : DateFormat('HH:mm').format(created); // 日期由分节头表达，tile 只显示时刻
     final canUndo = _canUndo(log);
+    final avatarFile = _memberAvatars[log['user_id']?.toString()];
     return ListTile(
-      leading: memberAvatar(name, size: 32),
+      leading: memberAvatar(name, size: 32, avatarFile: avatarFile),
       title: Text(log['summary']?.toString() ?? '', style: AppText.bodyMedium(context)),
       subtitle: Text(timeText, style: AppText.bodySmall(context)),
       trailing: canUndo

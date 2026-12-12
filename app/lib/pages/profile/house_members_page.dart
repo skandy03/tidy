@@ -13,6 +13,7 @@ import '../../theme/app_spacing.dart';
 import '../../utils/server_time.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/member_avatar.dart';
+import '../../widgets/owner_transfer_confirm_dialog.dart';
 
 /// v6 家庭成员管理页（计划 5.3）：
 /// - 成员列表（全员可见；owner 可改角色/移除）
@@ -112,14 +113,76 @@ class _HouseMembersPageState extends State<HouseMembersPage>
 
   Future<void> _showMemberActions(Map<String, dynamic> m) async {
     final isOwner = context.read<HouseProvider>().isOwner;
-    if (!isOwner) return;
     final userId = m['user_id']?.toString() ?? '';
-    if (userId == _myUserId) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('这是你自己；角色由屋主管理，且屋主不能改自己的角色')),
+    final isSelf = userId == _myUserId;
+
+    // v1.9.1：非 owner 只能操作自己——自助改昵称 / 退出家庭；点他人无操作。
+    if (!isOwner) {
+      if (!isSelf) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('只有屋主可以管理其他成员')),
+        );
+        return;
+      }
+      final action = await showModalBottomSheet<String>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.badge_outlined),
+                title: const Text('修改我的家庭昵称'),
+                onTap: () => Navigator.pop(ctx, 'rename'),
+              ),
+              ListTile(
+                leading: Icon(Icons.logout_outlined, color: Theme.of(ctx).colorScheme.error),
+                title: Text('退出此家庭',
+                    style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+                onTap: () => Navigator.pop(ctx, 'leave'),
+              ),
+            ],
+          ),
+        ),
       );
+      if (action == 'rename') {
+        await _renameMember(m, userId);
+      } else if (action == 'leave') {
+        await _leaveHouse();
+      }
       return;
     }
+
+    // owner 点自己：改为「改我的家庭昵称」，角色由屋主管理不再提示。
+    if (isSelf) {
+      final action = await showModalBottomSheet<String>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.badge_outlined),
+                title: const Text('修改我的家庭昵称'),
+                onTap: () => Navigator.pop(ctx, 'rename'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.admin_panel_settings_outlined),
+                title: const Text('转移屋主给其他成员'),
+                onTap: () => Navigator.pop(ctx, 'pick_transfer'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (action == 'rename') {
+        await _renameMember(m, userId);
+      } else if (action == 'pick_transfer') {
+        await _pickTransferTarget();
+      }
+      return;
+    }
+
     final action = await showModalBottomSheet<String>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -135,6 +198,11 @@ class _HouseMembersPageState extends State<HouseMembersPage>
               leading: const Icon(Icons.badge_outlined),
               title: const Text('修改家庭内昵称'),
               onTap: () => Navigator.pop(ctx, 'rename'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.admin_panel_settings_outlined),
+              title: const Text('转移屋主给他'),
+              onTap: () => Navigator.pop(ctx, 'transfer'),
             ),
             ListTile(
               leading: Icon(Icons.person_remove_outlined,
@@ -157,23 +225,9 @@ class _HouseMembersPageState extends State<HouseMembersPage>
           SnackBar(content: Text('已改为${_roleText(newRole)}；对方下次操作将按新角色执行')),
         );
       } else if (action == 'rename') {
-        final controller = TextEditingController(text: m['display_name']?.toString() ?? '');
-        final name = await showDialog<String>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('家庭内昵称'),
-            content: TextField(controller: controller, autofocus: true),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-                child: const Text('保存'),
-              ),
-            ],
-          ),
-        );
-        if (name == null) return;
-        await _familyApi.patchMember(widget.houseId, userId, displayName: name);
+        await _renameMember(m, userId);
+      } else if (action == 'transfer') {
+        await _doTransfer(m);
       } else if (action == 'remove') {
         final ok = await showDialog<bool>(
           context: context,
@@ -200,6 +254,118 @@ class _HouseMembersPageState extends State<HouseMembersPage>
         );
       }
       await _loadAll();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+  }
+
+  /// v1.9.1：改显示名（本人自助 or owner 改他人，统一走 patchMember 的 display_name 分支）。
+  Future<void> _renameMember(Map<String, dynamic> m, String userId) async {
+    final controller = TextEditingController(text: m['display_name']?.toString() ?? '');
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('家庭内昵称'),
+        content: TextField(controller: controller, autofocus: true),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null) return;
+    try {
+      await _familyApi.patchMember(widget.houseId, userId, displayName: name);
+      if (mounted) await _loadAll();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+  }
+
+  /// v1.9.1：owner 点自己时先挑一个转移目标（排除自己）。
+  Future<void> _pickTransferTarget() async {
+    final targets = _members.where((m) => m['user_id']?.toString() != _myUserId).toList();
+    if (targets.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('家庭内暂无可接收屋主的成员，请先邀请成员')),
+        );
+      }
+      return;
+    }
+    final m = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('选择新屋主', style: AppText.titleMedium(ctx)),
+            ),
+            ...targets.map((t) => ListTile(
+                  leading: memberAvatar(memberDisplayName(t), size: 40),
+                  title: Text(memberDisplayName(t)),
+                  subtitle: Text(t['username']?.toString() ?? ''),
+                  onTap: () => Navigator.pop(ctx, t),
+                )),
+          ],
+        ),
+      ),
+    );
+    if (m != null) await _doTransfer(m);
+  }
+
+  /// v1.9.1：屋主转移——密码二次确认；成功后操作者本人 token 失效，提示重新登录。
+  Future<void> _doTransfer(Map<String, dynamic> m) async {
+    final userId = m['user_id']?.toString() ?? '';
+    final targetName = memberDisplayName(m);
+    final ok = await showOwnerTransferConfirmDialog(
+      context: context,
+      targetName: targetName,
+      verify: (password) async {
+        try {
+          await _familyApi.transferOwner(widget.houseId, userId, password);
+          return null; // 成功
+        } on ApiException catch (e) {
+          if (e.statusCode == 403) return '登录密码错误，转移已取消';
+          return e.message;
+        } catch (e) {
+          return e.toString().replaceFirst('Exception: ', '');
+        }
+      },
+    );
+    if (ok != true || !mounted) return;
+    // 服务端已 bump 操作者 token：不能再调 _loadAll（必 401），直接提示并退出页面。
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('屋主已转移，请重新登录以按新角色继续')),
+    );
+    Navigator.of(context).pop();
+  }
+
+  /// v1.9.1：成员自助退出——危险确认后切换家庭/空态引导。
+  Future<void> _leaveHouse() async {
+    final ok = await showActionConfirmDialog(
+      context: context,
+      title: '退出此家庭',
+      message: '退出后将失去本家庭全部访问权限，需重新邀请才能加入。确定退出？',
+      confirmLabel: '退出家庭',
+      danger: true,
+      dangerNote: '退出后需重新邀请才能加入',
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await context.read<HouseProvider>().leaveHouseAndSwitch(widget.houseId);
+      if (!mounted) return;
+      Navigator.of(context).pop(); // 退出当前家庭，成员页不再停留
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
@@ -435,7 +601,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
             return Padding(
               padding: const EdgeInsets.only(bottom: 8, left: 4),
               child: Text(
-                isOwner ? '点成员可改角色 / 移除' : '${_members.length} 位成员 · 只读列表',
+                isOwner ? '点成员可改角色 / 转移屋主 / 移除' : '${_members.length} 位成员 · 点自己可改昵称或退出家庭',
                 style: AppText.bodySmall(context),
               ),
             );

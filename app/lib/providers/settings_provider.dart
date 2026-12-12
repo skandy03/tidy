@@ -28,6 +28,10 @@ class SettingsProvider extends ChangeNotifier {
   static const String _keyDataSaverMode = 'data_saver_mode';
   static const String _keyListViewMode = 'list_view_mode';
   static const String _keyAvatarPath = 'avatar_path';
+  // v1.9.1 C：头像一次性同步提示标志（升级后本地有头像但服务端为空时提示一次）
+  static const String _keyAvatarSyncPrompted = 'avatar_sync_prompted';
+  // v1.9.1 D：EXIF 保留开关（默认关闭，仅原图档）
+  static const String _keyPreserveExif = 'preserve_exif';
 
   int _expiringThresholdDays = 7;
   List<int> _expireWarningOffsets = [0, 7];
@@ -48,6 +52,8 @@ class SettingsProvider extends ChangeNotifier {
   bool _dataSaverMode = false;
   String _listViewMode = 'list'; // 'list' | 'grid'
   String? _avatarPath;
+  bool _avatarSyncPrompted = false;
+  bool _preserveExif = false;
 
   int get expiringThresholdDays => _expiringThresholdDays;
   List<int> get expireWarningOffsets => _expireWarningOffsets;
@@ -72,6 +78,24 @@ class SettingsProvider extends ChangeNotifier {
 
   /// 本地头像文件路径；null = 未设置（显示默认人形图标）。
   String? get avatarPath => _avatarPath;
+
+  /// v1.9.1 C：头像同步提示是否已处理过（取消/成功都置 true）。
+  bool get avatarSyncPrompted => _avatarSyncPrompted;
+  Future<void> setAvatarSyncPrompted(bool value) async {
+    _avatarSyncPrompted = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyAvatarSyncPrompted, value);
+    notifyListeners();
+  }
+
+  /// v1.9.1 D：EXIF 保留开关（默认关闭，仅原图档保留上传字节）。
+  bool get preserveExif => _preserveExif;
+  Future<void> togglePreserveExif(bool value) async {
+    _preserveExif = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyPreserveExif, value);
+    notifyListeners();
+  }
 
   String getBarcodeApiKey(String provider) {
     switch (provider) {
@@ -141,6 +165,8 @@ class SettingsProvider extends ChangeNotifier {
     final savedViewMode = prefs.getString(_keyListViewMode);
     _listViewMode = savedViewMode == 'grid' ? 'grid' : 'list';
     _avatarPath = prefs.getString(_keyAvatarPath);
+    _avatarSyncPrompted = prefs.getBool(_keyAvatarSyncPrompted) ?? false;
+    _preserveExif = prefs.getBool(_keyPreserveExif) ?? false;
 
     notifyListeners();
   }

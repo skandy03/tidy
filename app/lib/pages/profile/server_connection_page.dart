@@ -145,6 +145,35 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                       },
                     ),
                     const Divider(height: 1),
+                    // v1.9.1 D：EXIF 保留开关（默认关闭，开启前隐私确认）
+                    Consumer<SettingsProvider>(
+                      builder: (context, settingsProvider, _) {
+                        return SwitchListTile(
+                          secondary: const Icon(Icons.photo_camera_back_outlined),
+                          title: const Text('保留照片拍摄信息（EXIF）'),
+                          subtitle: const Text('默认关闭；开启后上传的图片原图不再自动剥离拍摄信息'),
+                          value: settingsProvider.preserveExif,
+                          onChanged: (value) async {
+                            if (!value) {
+                              await settingsProvider.togglePreserveExif(false);
+                              return;
+                            }
+                            final ok = await showActionConfirmDialog(
+                              context: context,
+                              title: '保留照片拍摄信息？',
+                              message: '开启后上传的图片原图会保留 GPS 位置与设备信息，对能看到原图的家庭成员可见。详情图与缩略图仍会剥离。确定开启？',
+                              confirmLabel: '开启',
+                              danger: true,
+                              dangerNote: '原图将携带 GPS 与设备信息',
+                            );
+                            if (ok == true) {
+                              await settingsProvider.togglePreserveExif(true);
+                            }
+                          },
+                        );
+                      },
+                    ),
+                    const Divider(height: 1),
                     ListTile(
                       leading: const Icon(Icons.cleaning_services_outlined),
                       title: const Text('图片清理'),
