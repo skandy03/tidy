@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../api/api_client.dart';
 import '../../api/family_api.dart';
@@ -39,6 +40,8 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
   List<Map<String, dynamic>> _activity = [];
   // v1.9.1：user_id -> avatar_file，供动态 tile 本地 join 头像（服务端零改动）
   final Map<String, String?> _memberAvatars = {};
+  // A 组：user_id -> 显示名，供按成员筛选行（退出成员查不到 → 不进筛选行）
+  final Map<String, String> _memberNames = {};
   bool _loading = true;
   bool _activityLoadingMore = false;
   bool _hasMoreActivity = true;
@@ -47,6 +50,8 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
   // v1.8.4 B 组：行为/日期筛选（在已加载数据上过滤；分页「加载更多」不受影响）
   String _actionFilter = '全部';
   String _dateFilter = '全部';
+  // A 组：按成员筛选（null = 全员；与行为/日期筛选叠加，AND 语义）
+  String? _memberFilterUserId;
 
   @override
   void initState() {
@@ -68,13 +73,33 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
       final mine = members.where((m) => m['username'] == username).toList();
       _myUserId = mine.isNotEmpty ? (mine.first['user_id']?.toString() ?? '') : '';
       // v1.9.1：建 user_id -> avatar_file 索引；成员已退出时查不到 → tile 回退首字母
+      // A 组：同步建 user_id -> 显示名索引，供按成员筛选行
       _memberAvatars.clear();
+      _memberNames.clear();
       for (final m in members) {
         final uid = m['user_id']?.toString();
-        if (uid != null) _memberAvatars[uid] = m['avatar_file']?.toString();
+        if (uid != null) {
+          _memberAvatars[uid] = m['avatar_file']?.toString();
+          final nm = memberDisplayName(m);
+          if (nm != '?') _memberNames[uid] = nm;
+        }
       }
       _activity = await _familyApi.activity(widget.houseId);
       _hasMoreActivity = _activity.length >= 50;
+      // A 组：进页即记 last seen（当前页最大 log id），供「我的」页家庭动态红点判定
+      try {
+        int maxId = 0;
+        for (final log in _activity) {
+          final id = (log['id'] as num?)?.toInt() ?? 0;
+          if (id > maxId) maxId = id;
+        }
+        if (maxId > 0) {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setInt('activity_last_seen_${widget.houseId}', maxId);
+        }
+      } catch (_) {
+        // 写 last seen 失败不阻断浏览
+      }
     } catch (e) {
       _error = e.toString();
     } finally {
@@ -102,7 +127,10 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
   // ---------- v1.8.4 B 组：筛选 / 分组 ----------
 
   static const List<String> _actionFilters = ['全部', '添加', '编辑', '移动', '删除'];
-  static const List<String> _dateFilters = ['全部', '今天', '近 7 天'];
+  // v1.9.2 F3（13:37 用户定档）：全部/今天/昨天/近 3 天/近 7 天/近 30 天
+  static const List<String> _dateFilters = [
+    '全部', '今天', '昨天', '近 3 天', '近 7 天', '近 30 天',
+  ];
 
   static String _actionLabel(String action) {
     switch (action) {
@@ -136,24 +164,73 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
       if (_actionFilter != '全部' && _actionLabel(action) != _actionFilter) {
         return false;
       }
+      // A 组：按成员筛选（与行为/日期叠加，AND 语义）
+      if (_memberFilterUserId != null &&
+          (log['user_id']?.toString() ?? '') != _memberFilterUserId) {
+        return false;
+      }
       if (_dateFilter == '全部') return true;
       final t = parseServerTime(log['created_at']?.toString());
       if (t == null) return false;
+      final now = DateTime.now();
       if (_dateFilter == '今天') {
-        final now = DateTime.now();
         return t.year == now.year && t.month == now.month && t.day == now.day;
       }
-      // 近 7 天：以日历日计
-      return t.isAfter(DateTime.now().subtract(const Duration(days: 7)));
+      if (_dateFilter == '昨天') {
+        // 只含前一日历日（不与「近 N 天」重叠）
+        final y = now.subtract(const Duration(days: 1));
+        return t.year == y.year && t.month == y.month && t.day == y.day;
+      }
+      // 近 N 天：以日历日口径 now-Nd 之后（与现口径一致）
+      final n = _dateFilter == '近 3 天'
+          ? 3
+          : _dateFilter == '近 7 天'
+              ? 7
+              : 30;
+      return t.isAfter(now.subtract(Duration(days: n)));
     }).toList();
   }
 
   Widget _filterBar() {
+    // v1.9.2 F2：两组筛选前加「行为/时间」小节灰字标签，与时间线视觉协调
+    Widget sectionLabel(String text) => Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 2),
+          child: Text(
+            text,
+            style: AppText.bodySmall(context).copyWith(
+              color: Theme.of(context).colorScheme.outline,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        );
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // A 组：按成员筛选行（有成员索引才显示；退出成员查不到 → 不进行）
+          if (_memberNames.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  AppFilterChip(
+                    label: '全员',
+                    selected: _memberFilterUserId == null,
+                    onTap: () => setState(() => _memberFilterUserId = null),
+                  ),
+                  for (final entry in _memberNames.entries)
+                    AppFilterChip(
+                      label: entry.value,
+                      selected: _memberFilterUserId == entry.key,
+                      onTap: () =>
+                          setState(() => _memberFilterUserId = entry.key),
+                    ),
+                ],
+              ),
+            ),
+          sectionLabel('行为'),
           Wrap(
             spacing: 8,
             children: [
@@ -165,7 +242,8 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
                 ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
+          sectionLabel('时间'),
           Wrap(
             spacing: 8,
             children: [
@@ -322,25 +400,145 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
     }
   }
 
-  Widget _activityTile(Map<String, dynamic> log) {
-    final name = memberDisplayName(log);
+  // v1.9.2 F4：行为 → 彩色角标（添加绿 / 编辑蓝 / 移动橙 / 删除红），一眼分辨类型
+  (IconData, Color) _actionBadge(String action) {
+    switch (action) {
+      case 'item_add':
+        return (Icons.add, const Color(0xFF4CAF50));
+      case 'item_update':
+        return (Icons.edit_outlined, const Color(0xFF42A5F5));
+      case 'item_move':
+        return (Icons.open_with_outlined, const Color(0xFFFFA726));
+      case 'item_trash':
+        return (Icons.delete_outline, const Color(0xFFEF5350));
+      default:
+        return (Icons.sync_outlined, const Color(0xFF9E9E9E));
+    }
+  }
+
+  /// v1.9.2 F4：summary 里「」内目标名加粗强调，动词保持常规。
+  Widget _summaryView(String summary) {
+    final base = AppText.bodyMedium(context);
+    final bold = base.copyWith(fontWeight: FontWeight.w600);
+    final spans = <TextSpan>[];
+    final re = RegExp('「([^」]*)」');
+    var start = 0;
+    for (final m in re.allMatches(summary)) {
+      if (m.start > start) spans.add(TextSpan(text: summary.substring(start, m.start)));
+      spans.add(TextSpan(text: m.group(0), style: bold));
+      start = m.end;
+    }
+    if (start < summary.length) spans.add(TextSpan(text: summary.substring(start)));
+    return Text.rich(
+      TextSpan(children: spans, style: base),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+
+  /// v1.9.2 F5：相邻聚合——同成员 + 同行为 + 同目标且相邻 ≤5 分钟合并一条。
+  bool _canMerge(Map<String, dynamic> prev, Map<String, dynamic> next) {
+    if ((prev['user_id']?.toString()) != (next['user_id']?.toString())) return false;
+    if (prev['action']?.toString() != next['action']?.toString()) return false;
+    if ((prev['target_name']?.toString() ?? '') !=
+        (next['target_name']?.toString() ?? '')) {
+      return false;
+    }
+    final a = parseServerTime(prev['created_at']?.toString());
+    final b = parseServerTime(next['created_at']?.toString());
+    if (a == null || b == null) return false;
+    return b.difference(a).inMinutes.abs() <= 5;
+  }
+
+  List<List<Map<String, dynamic>>> _aggregate(List<Map<String, dynamic>> logs) {
+    final out = <List<Map<String, dynamic>>>[];
+    for (final log in logs) {
+      if (out.isNotEmpty && _canMerge(out.last.last, log)) {
+        out.last.add(log);
+      } else {
+        out.add([log]);
+      }
+    }
+    return out;
+  }
+
+  Widget _activityTile(List<Map<String, dynamic>> logs) {
+    final log = logs.last; // 展示与撤销均取组内最后一条
+    final count = logs.length;
+    final uid = log['user_id']?.toString() ?? '';
+    // v1.9.2 D 组取名链：成员索引（在册成员）> 日志内嵌字段 > target_name > '?'
+    // （此前在册成员查不到时直接落 '?'，四页头像/名字各自为政）
+    final joined = _memberNames[uid];
+    String name;
+    if (joined != null && joined.isNotEmpty) {
+      name = joined;
+    } else {
+      final embedded = memberDisplayName(log);
+      if (embedded != '?') {
+        name = embedded;
+      } else {
+        final target = log['target_name']?.toString() ?? '';
+        name = target.isNotEmpty ? target : '?';
+      }
+    }
     // v1.8.4 B 组：naive UTC → 本地时间（此前 23 点操作显示 15 点）
     final created = parseServerTime(log['created_at']?.toString());
     final timeText = created == null
         ? ''
-        : DateFormat('HH:mm').format(created); // 日期由分节头表达，tile 只显示时刻
+        : DateFormat('HH:mm').format(created); // 日期由分节头表达，时刻右置行尾（F4）
     final canUndo = _canUndo(log);
-    final avatarFile = _memberAvatars[log['user_id']?.toString()];
+    final avatarFile = _memberAvatars[uid];
+    final (badgeIcon, badgeColor) = _actionBadge(log['action']?.toString() ?? '');
+    final scheme = Theme.of(context).colorScheme;
     return ListTile(
-      leading: memberAvatar(name, size: 32, avatarFile: avatarFile),
-      title: Text(log['summary']?.toString() ?? '', style: AppText.bodyMedium(context)),
-      subtitle: Text(timeText, style: AppText.bodySmall(context)),
-      trailing: canUndo
-          ? TextButton(
+      leading: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          memberAvatar(name, size: 32, avatarFile: avatarFile, userId: uid),
+          Positioned(
+            right: -2,
+            bottom: -2,
+            child: Container(
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(
+                color: badgeColor,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 1.5),
+              ),
+              child: Icon(badgeIcon, size: 10, color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+      title: _summaryView(log['summary']?.toString() ?? ''),
+      // F4：时刻从独占 subtitle 行移到行尾；F5：多条合并显示「共 N 次」徽标
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (count > 1)
+            Container(
+              margin: const EdgeInsets.only(right: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: scheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '共 $count 次',
+                style: AppText.bodySmall(context)
+                    .copyWith(color: scheme.onSecondaryContainer),
+              ),
+            ),
+          Text(timeText,
+              style: AppText.bodySmall(context).copyWith(color: scheme.outline)),
+          if (canUndo)
+            TextButton(
               onPressed: () => _undo(log),
               child: const Text('撤销'),
-            )
-          : null,
+            ),
+        ],
+      ),
       dense: true,
     );
   }
@@ -395,15 +593,26 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
     }
     final rows = <Widget>[];
     String? lastHeader;
-    for (final log in filtered) {
-      final t = parseServerTime(log['created_at']?.toString());
+    // v1.9.2 F5：相邻同键动态先聚合，再按组渲染（分页加载与聚合共存不重不漏）
+    final groups = _aggregate(filtered);
+    for (final g in groups) {
+      final t = parseServerTime(g.last['created_at']?.toString());
       final header = t == null ? '未知时间' : _dateLabel(t);
       if (header != lastHeader) {
         rows.add(_dateHeader(header));
         lastHeader = header;
       }
-      rows.add(_activityTile(log));
+      rows.add(_activityTile(g));
+      // v1.9.2 F4：条目间细 divider（对齐头像缩进，末尾去除）
+      rows.add(Divider(
+        height: 1,
+        thickness: 0.6,
+        indent: 56,
+        endIndent: 16,
+        color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
+      ));
     }
+    if (rows.isNotEmpty && rows.last is Divider) rows.removeLast();
     return Column(
       children: [
         _filterBar(),

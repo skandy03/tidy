@@ -312,7 +312,9 @@ class _HouseMembersPageState extends State<HouseMembersPage>
               child: Text('选择新屋主', style: AppText.titleMedium(ctx)),
             ),
             ...targets.map((t) => ListTile(
-                  leading: memberAvatar(memberDisplayName(t), size: 40),
+                  leading: memberAvatar(memberDisplayName(t), size: 40,
+                      avatarFile: t['avatar_file']?.toString(),
+                      userId: t['user_id']?.toString()),
                   title: Text(memberDisplayName(t)),
                   subtitle: Text(t['username']?.toString() ?? ''),
                   onTap: () => Navigator.pop(ctx, t),
@@ -613,7 +615,8 @@ class _HouseMembersPageState extends State<HouseMembersPage>
             margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
               leading: memberAvatar(memberDisplayName(m), size: 44, owner: role == 'owner',
-                  avatarFile: m['avatar_file']?.toString()),
+                  avatarFile: m['avatar_file']?.toString(),
+                  userId: m['user_id']?.toString()),
               title: Text(memberDisplayName(m)),
               subtitle: Text(
                 '${joined != null ? DateFormat('yyyy-MM-dd 加入').format(joined) : ''}'

@@ -62,7 +62,16 @@ class AttributeManagerPage extends StatelessWidget {
   Widget _buildAttributeCard(BuildContext context, AttributeProvider provider, Attribute attribute) {
     final options = provider.getAttributeOptions(attribute);
     final typeName = _getAttributeTypeName(attribute.type);
-    final subtitle = options.isNotEmpty ? '$typeName（${options.join('、')}）' : typeName;
+    // v1.9.2 F6（B 计数化）：选项 >3 个时只展示类型 + 前 3 项 +「等多项」，
+    // 卡片高度稳定在两行；完整选项进编辑弹窗查看。
+    String subtitle;
+    if (options.isEmpty) {
+      subtitle = typeName;
+    } else if (options.length > 3) {
+      subtitle = '$typeName · ${options.take(3).join('、')} 等多项';
+    } else {
+      subtitle = '$typeName（${options.join('、')}）';
+    }
 
     return Card(
       key: ValueKey(attribute.id),
@@ -74,8 +83,11 @@ class AttributeManagerPage extends StatelessWidget {
           attribute.name,
           style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w500),
         ),
+        // v1.9.2 F6（A 兜底）：副标题一律不超两行，长文案省略截断
         subtitle: Text(
           subtitle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         trailing: Row(

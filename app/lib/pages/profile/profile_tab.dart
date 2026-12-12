@@ -1,10 +1,14 @@
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../api/api_client.dart';
+import '../../api/family_api.dart';
 import '../../api/images_api.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/category_provider.dart';
@@ -41,12 +45,73 @@ class ProfileTab extends StatefulWidget {
 
 class _ProfileTabState extends State<ProfileTab> {
   bool _avatarSyncChecked = false;
+  // A 组：家庭动态未读红点（best-effort，失败静默不显示）
+  bool _houseActivityUnread = false;
+  String? _checkedUnreadHouseId;
+  // v1.9.2 D 组：服务端头像文件名（> 本地 avatarPath > 默认人形 的取图优先级）
+  String? _serverAvatarFile;
+
+  /// v1.9.2 D 组：拉取 /api/auth/me 的 avatar_file，供用户卡与其他页头像同源。
+  /// 失败静默（保持上次值），上传/移除头像成功后重新拉取以联动刷新。
+  Future<void> _loadServerAvatar() async {
+    final api = ApiClient.instance;
+    if (!api.hasToken) return;
+    try {
+      final data = await api.get('/api/auth/me');
+      if (data is Map) {
+        final file = data['avatar_file']?.toString() ?? '';
+        if (mounted) setState(() => _serverAvatarFile = file.isEmpty ? null : file);
+      }
+    } catch (_) {
+      // 失败静默：沿用上次值
+    }
+  }
+
+  /// 红点判定：activity 最新一条 id > 本地 last_seen 且最新一条不是自己产生。
+  /// 需要我的 user_id（成员列表按用户名匹配）；任何请求失败都静默跳过。
+  Future<void> _checkActivityUnread(String houseId) async {
+    final api = ApiClient.instance;
+    if (!api.hasToken) return;
+    try {
+      final familyApi = FamilyApi(api);
+      final username = context.read<ServerSettingsProvider>().username;
+      String? myUserId;
+      try {
+        final members = await familyApi.members(houseId);
+        for (final m in members) {
+          if (m['username']?.toString() == username) {
+            myUserId = m['user_id']?.toString();
+            break;
+          }
+        }
+      } catch (_) {}
+      final logs = await familyApi.activity(houseId, limit: 1);
+      if (logs.isEmpty) return;
+      final maxId = (logs.first['id'] as num?)?.toInt() ?? 0;
+      if (maxId <= 0) return;
+      final prefs = await SharedPreferences.getInstance();
+      final lastSeen = prefs.getInt('activity_last_seen_$houseId') ?? 0;
+      final latestIsMine = myUserId != null &&
+          myUserId.isNotEmpty &&
+          logs.first['user_id']?.toString() == myUserId;
+      final unread = maxId > lastSeen && !latestIsMine;
+      if (mounted &&
+          _checkedUnreadHouseId == houseId &&
+          unread != _houseActivityUnread) {
+        setState(() => _houseActivityUnread = unread);
+      }
+    } catch (_) {
+      // 失败静默：不显示红点也不报错
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     // v1.9.1 C：首帧后检查一次「本地有头像 + 服务端为空」→ 提示一次性同步
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkAvatarSync());
+    // v1.9.2 D 组：拉服务端头像，用户卡与其他页同源联动
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadServerAvatar());
   }
 
   /// v1.9.1 C：升级后本地有头像但服务端 avatar_file 为空 → 弹一次确认（不静默上传）。
@@ -139,22 +204,7 @@ class _ProfileTabState extends State<ProfileTab> {
                   onTap: () => _changeAvatar(context),
                   child: Stack(
                     children: [
-                      CircleAvatar(
-                        radius: 32,
-                        backgroundColor:
-                            Theme.of(context).colorScheme.primaryContainer,
-                        backgroundImage:
-                            hasAvatar ? FileImage(File(avatarPath)) : null,
-                        child: hasAvatar
-                            ? null
-                            : Icon(
-                                Icons.person_outlined,
-                                size: 32,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onPrimaryContainer,
-                              ),
-                      ),
+                      _buildProfileAvatar(context, hasAvatar, avatarPath),
                       // 右下角小相机角标，提示可点击更换
                       Positioned(
                         right: 0,
@@ -219,6 +269,52 @@ class _ProfileTabState extends State<ProfileTab> {
     );
   }
 
+  /// v1.9.2 D 组：用户卡头像取图优先级——服务端 avatar_file（与其他页同源，
+  /// Bearer thumb）> 本地 avatarPath > 默认人形。加载失败回退本地/人形。
+  Widget _buildProfileAvatar(BuildContext context, bool hasLocal, String? avatarPath) {
+    final serverFile = _serverAvatarFile ?? '';
+    final api = ApiClient.instance;
+    if (serverFile.isNotEmpty && api.hasToken) {
+      final base = api.baseUrl.endsWith('/')
+          ? api.baseUrl.substring(0, api.baseUrl.length - 1)
+          : api.baseUrl;
+      return ClipOval(
+        child: CachedNetworkImage(
+          imageUrl: '$base/api/images/thumb/$serverFile',
+          httpHeaders: {'Authorization': 'Bearer ${api.token}'},
+          width: 64,
+          height: 64,
+          fit: BoxFit.cover,
+          placeholder: (_, __) => _defaultAvatar(context),
+          errorWidget: (_, __, ___) =>
+              hasLocal ? _localAvatar(avatarPath) : _defaultAvatar(context),
+        ),
+      );
+    }
+    if (hasLocal) return _localAvatar(avatarPath);
+    return _defaultAvatar(context);
+  }
+
+  Widget _localAvatar(String? path) {
+    return CircleAvatar(
+      radius: 32,
+      backgroundImage: path != null ? FileImage(File(path)) : null,
+      child: null,
+    );
+  }
+
+  Widget _defaultAvatar(BuildContext context) {
+    return CircleAvatar(
+      radius: 32,
+      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+      child: Icon(
+        Icons.person_outlined,
+        size: 32,
+        color: Theme.of(context).colorScheme.onPrimaryContainer,
+      ),
+    );
+  }
+
   /// 更换 / 移除头像：底部弹层选择来源，选图后压缩并复制到应用文档目录。
   Future<void> _changeAvatar(BuildContext context) async {
     final settings = context.read<SettingsProvider>();
@@ -268,6 +364,8 @@ class _ProfileTabState extends State<ProfileTab> {
       if (api.hasToken) {
         try {
           await api.delete('/api/auth/me/avatar');
+          // v1.9.2 D 组：移除成功即清服务端头像缓存，用户卡即时回退本地/人形
+          if (mounted) setState(() => _serverAvatarFile = null);
         } catch (_) {}
       }
       return;
@@ -282,8 +380,33 @@ class _ProfileTabState extends State<ProfileTab> {
       imageQuality: 85,
     );
     if (picked == null) return;
+    // v1.9.2 E1：微信式裁剪——1:1 方框 + 圆形遮罩预览，可拖动缩放选区；
+    // 取消裁剪则不落盘（与微信一致，头像必为方形）。仅头像走裁剪，
+    // 封面 / AI 识图等其他上传点不受影响。
+    final cropped = await ImageCropper().cropImage(
+      sourcePath: picked.path,
+      aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+      aspectRatioPresets: [CropAspectRatioPreset.square],
+      uiSettings: [
+        AndroidUiSettings(
+          toolbarTitle: '裁剪头像',
+          toolbarColor: Theme.of(context).colorScheme.primary,
+          toolbarWidgetColor: Theme.of(context).colorScheme.onPrimary,
+          cropGridColor: Theme.of(context).colorScheme.primary,
+          activeControlsWidgetColor: Theme.of(context).colorScheme.primary,
+          cropStyle: CropStyle.circle,
+          lockAspectRatio: true,
+        ),
+        IOSUiSettings(
+          title: '裁剪头像',
+          aspectRatioLockEnabled: true,
+          resetAspectRatioEnabled: false,
+        ),
+      ],
+    );
+    if (cropped == null) return; // 取消裁剪：头像不变
     final dir = await getApplicationDocumentsDirectory();
-    final saved = await File(picked.path)
+    final saved = await File(cropped.path)
         .copy('${dir.path}${Platform.pathSeparator}avatar.jpg');
     await settings.setAvatarPath(saved.path);
     // v7：已登录时上传三档图片并绑定服务端头像（离线/失败降级为仅本地，不阻断）
@@ -292,6 +415,8 @@ class _ProfileTabState extends State<ProfileTab> {
       try {
         final original = await ImagesApi(api).uploadImage(File(saved.path));
         await api.put('/api/auth/me/avatar', {'original': original});
+        // v1.9.2 D 组：上传成功即刷新服务端头像，用户卡与其他页同源
+        await _loadServerAvatar();
       } catch (_) {}
     }
   }
@@ -311,10 +436,17 @@ class _ProfileTabState extends State<ProfileTab> {
           Consumer<HouseProvider>(
             builder: (context, houseProvider, _) {
               final house = houseProvider.currentHouse;
+              // A 组：当前家庭变化时 best-effort 复查动态红点（postFrame，避免 build 内网络）
+              if (house != null && _checkedUnreadHouseId != house.id) {
+                _checkedUnreadHouseId = house.id;
+                WidgetsBinding.instance.addPostFrameCallback(
+                    (_) => _checkActivityUnread(house.id));
+              }
               return Column(
                 children: [
                   ListTile(
-                    leading: const Icon(Icons.home_outlined),
+                    leading: _tintedIcon(Icons.home_outlined,
+                        Theme.of(context).colorScheme.primary),
                     title: const Text('当前家庭'),
                     subtitle: Text(house?.name ?? '未选择'),
                     trailing: const Icon(Icons.chevron_right_outlined),
@@ -324,7 +456,8 @@ class _ProfileTabState extends State<ProfileTab> {
                   // 各自直达成员页对应 Tab。
                   if (house != null) ...[
                     ListTile(
-                      leading: const Icon(Icons.group_outlined),
+                      leading: _tintedIcon(Icons.group_outlined,
+                          Theme.of(context).colorScheme.primary),
                       title: const Text('成员管理'),
                       subtitle: Text(
                         house.memberCount > 0
@@ -335,11 +468,30 @@ class _ProfileTabState extends State<ProfileTab> {
                       onTap: () => _showHouseMembers(context, house, 0),
                     ),
                     ListTile(
-                      leading: const Icon(Icons.history_outlined),
+                      leading: _tintedIcon(Icons.history_outlined,
+                          Theme.of(context).colorScheme.primary),
                       title: const Text('家庭动态'),
                       subtitle: const Text('谁动了什么 · 支持一键撤销'),
-                      trailing: const Icon(Icons.chevron_right_outlined),
-                      // v1.8.3 C：独立动态页（不再混成员/邀请 tab）
+                      // A 组：有他人新动态时 trailing 叠小红点
+                      trailing: _houseActivityUnread
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context).colorScheme.error,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                const Icon(Icons.chevron_right_outlined),
+                              ],
+                            )
+                          : const Icon(Icons.chevron_right_outlined),
+                      // v1.8.3 C：独立动态页（不再混成员/邀请 tab）；
+                      // 返回后复检一次红点（进页已写 last seen，红点应消失）
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -348,7 +500,7 @@ class _ProfileTabState extends State<ProfileTab> {
                             houseName: house.name,
                           ),
                         ),
-                      ),
+                      ).then((_) => _checkActivityUnread(house.id)),
                     ),
                   ],
                 ],
@@ -384,21 +536,24 @@ class _ProfileTabState extends State<ProfileTab> {
               return Column(
                 children: [
                   ListTile(
-                    leading: const Icon(Icons.category_outlined),
+                    leading: _tintedIcon(Icons.category_outlined,
+                        const Color(0xFF4CAF50)),
                     title: const Text('分类管理'),
                     subtitle: Text('${categoryProvider.categories.length} 个分类'),
                     trailing: const Icon(Icons.chevron_right_outlined),
                     onTap: () => _showCategoryManager(context),
                   ),
                   ListTile(
-                    leading: const Icon(Icons.tune_outlined),
+                    leading: _tintedIcon(
+                        Icons.tune_outlined, const Color(0xFF4CAF50)),
                     title: const Text('属性管理'),
                     subtitle: const Text('管理动态扩展属性'),
                     trailing: const Icon(Icons.chevron_right_outlined),
                     onTap: () => _showAttributeManager(context),
                   ),
                   ListTile(
-                    leading: const Icon(Icons.label_outlined),
+                    leading: _tintedIcon(
+                        Icons.label_outlined, const Color(0xFF4CAF50)),
                     title: const Text('标签管理'),
                     subtitle: const Text('管理物品标签'),
                     trailing: const Icon(Icons.chevron_right_outlined),
@@ -431,7 +586,8 @@ class _ProfileTabState extends State<ProfileTab> {
               // v1.7.19 P3：改普通 tile——不再带「已配置」徽章（连接状态进页内看），
               // 省流量/图片清理已收编进「系统设置」页，副标题同步提示。
               ListTile(
-                leading: const Icon(Icons.dns_outlined),
+                leading: _tintedIcon(Icons.dns_outlined,
+                    Theme.of(context).colorScheme.onSurfaceVariant),
                 title: const Text('系统设置'),
                 subtitle: const Text('服务器连接 · 省流量 · 图片清理'),
                 trailing: const Icon(Icons.chevron_right_outlined),
@@ -460,7 +616,7 @@ class _ProfileTabState extends State<ProfileTab> {
                         context,
                         icon: Icons.qr_code_outlined,
                         title: '扫码设置',
-                        subtitle: '商品 API 配置 · 图书数据源',
+                        subtitle: '商品 API · 图书数据源',
                         configured: settingsProvider.isBarcodeConfigured,
                         statusText: settingsProvider.isBarcodeConfigured
                             ? settingsProvider.barcodeApiProvider
@@ -468,7 +624,8 @@ class _ProfileTabState extends State<ProfileTab> {
                         onTap: () => _showBarcodeSettings(context),
                       ),
                       ListTile(
-                        leading: const Icon(Icons.notifications_outlined),
+                        leading: _tintedIcon(Icons.notifications_outlined,
+                            const Color(0xFFFFA726)),
                         title: const Text('提醒设置'),
                         // v1.8.4 G 组：副标题与页内实际内容对齐（过期提前提醒 +
                         // 每日巡检汇总 + 备份提醒），阈值天数保留在页内说明里
@@ -481,7 +638,8 @@ class _ProfileTabState extends State<ProfileTab> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.import_export_outlined),
+                leading: _tintedIcon(
+                    Icons.import_export_outlined, const Color(0xFFFFA726)),
                 title: const Text('备份与恢复'),
                 subtitle: const Text('数据备份 · AI 与扫码配置备份'),
                 trailing: const Icon(Icons.chevron_right_outlined),
@@ -496,6 +654,20 @@ class _ProfileTabState extends State<ProfileTab> {
     );
   }
 
+  /// v1.9.2 F8：设置类 tile 图标淡色圆底（34px，分组配色——家庭蓝/物品绿/
+  /// 数据 amber/设置灰；与系统设置页 F7、属性/标签管理页同规格）。
+  Widget _tintedIcon(IconData icon, Color color) {
+    return Container(
+      width: 34,
+      height: 34,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, size: 20, color: color),
+    );
+  }
+
   Widget _buildSettingTile(
     BuildContext context, {
     required IconData icon,
@@ -503,10 +675,12 @@ class _ProfileTabState extends State<ProfileTab> {
     required String subtitle,
     bool configured = false,
     String? statusText,
+    Color? iconColor,
     required VoidCallback onTap,
   }) {
     return ListTile(
-      leading: Icon(icon),
+      leading: _tintedIcon(
+          icon, iconColor ?? Theme.of(context).colorScheme.onSurfaceVariant),
       title: Text(title),
       subtitle: Text(subtitle),
       trailing: Row(
@@ -570,7 +744,8 @@ class _ProfileTabState extends State<ProfileTab> {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.info_outline),
+            leading: _tintedIcon(Icons.info_outline,
+                Theme.of(context).colorScheme.onSurfaceVariant),
             title: const Text('关于应用'),
             subtitle: Text('版本 ${AppInfo.version}'),
             trailing: const Icon(Icons.chevron_right_outlined),

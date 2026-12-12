@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
+import '../../models/models.dart';
+import '../../providers/ai_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../theme/app_text.dart';
 
 /// 家庭公用 AI 卡（v1.9.0 D 组）：Key 只存服务端、永不下发。
 /// 屋主可编辑（Base URL / Key / 模型列表 / 默认模型 / 测试连接），成员只读。
 /// 与本地配置卡的优先级：本地自填 > 家庭公用 > 内置。
+/// v1.9.2 C 组：加「从本地 AI 同步」——本地已配置的多提供商整包带入家庭配置
+/// （服务端 house_ai_config 本就多 provider 结构，缺口只在 App UI）。
 class FamilyAiCard extends StatefulWidget {
   const FamilyAiCard({super.key});
 
@@ -27,6 +31,8 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
   String _defaultVision = '';
   List<dynamic> _models = const [];
   String _providerId = '';
+  // v1.9.2 C 组：服务端全部提供商概览（name + has_key），供概览化展示
+  List<Map<String, dynamic>> _providerInfos = const [];
 
   final TextEditingController _keyCtrl = TextEditingController();
   final TextEditingController _baseCtrl = TextEditingController();
@@ -68,6 +74,14 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
     try {
       final data = await _api.get('/api/houses/$houseId/ai-config') as Map<String, dynamic>;
       final providers = (data['providers'] as List<dynamic>? ?? []);
+      // v1.9.2 C 组：全部提供商概览（家庭卡概览化）
+      _providerInfos = providers
+          .whereType<Map<String, dynamic>>()
+          .map((p) => <String, dynamic>{
+                'name': p['name']?.toString() ?? '',
+                'has_key': p['has_key'] == true,
+              })
+          .toList();
       final first = providers.isNotEmpty && providers.first is Map<String, dynamic>
           ? providers.first as Map<String, dynamic>
           : <String, dynamic>{};
@@ -82,8 +96,13 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
         _defaultVision = data['default_vision_model_id']?.toString() ?? '';
         _baseCtrl.text = _baseUrl;
         _pathCtrl.text = _apiPath;
+        // v1.9.2 C 组：编辑框只回填主提供商的模型——多提供商同步后，其它提供商
+        // 的模型行不属于表单管辖，回填全部会让 _save 误把它们挂到主提供商下
+        final mainPid = _providerId.isNotEmpty ? _providerId : '';
         _modelsCtrl.text = _models
             .whereType<Map<String, dynamic>>()
+            .where((m) => mainPid.isEmpty ||
+                (m['provider_id']?.toString() ?? '') == mainPid)
             .map((m) => '${m['model_id'] ?? ''}|${m['name'] ?? ''}|${m['type'] ?? 'chat'}')
             .where((s) => !s.startsWith('|'))
             .join('\n');
@@ -140,24 +159,48 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
     }
     setState(() => _saving = true);
     try {
+      // v1.9.2 C 组 ⚠ 防丢配置：旧逻辑只提交一个 provider，整包同步后用本表单
+      // 保存会把其它提供商清掉。改为先 GET 当前全量配置，替换主提供商与其模型行
+      // （其余提供商/模型原样保留），再全量回写。
+      Map<String, dynamic> current = {};
+      try {
+        final data = await _api.get('/api/houses/$houseId/ai-config');
+        if (data is Map) current = Map<String, dynamic>.from(data);
+      } catch (_) {
+        // 取不到旧配置（如首配）按空处理，行为与旧版一致
+      }
+      final existingProviders = (current['providers'] as List<dynamic>? ?? [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+      final mainProvider = <String, dynamic>{
+        'id': providerId,
+        'name': '家庭公用',
+        'api_base_url': base,
+        'api_path': _pathCtrl.text.trim().isEmpty ? '/chat/completions' : _pathCtrl.text.trim(),
+        'api_key': _keyCtrl.text.isEmpty ? '******' : _keyCtrl.text.trim(),
+        'built_in_api_key': '',
+        'custom_headers': '{}',
+        'is_built_in': false,
+        'is_enabled': true,
+        'sort_order': 0,
+        'created_at': DateTime.now().toIso8601String(),
+        'updated_at': DateTime.now().toIso8601String(),
+      };
+      final others = existingProviders
+          .where((p) => (p['id']?.toString() ?? '') != providerId)
+          .map((p) => Map<String, dynamic>.from(p))
+          .toList();
+      // 其余提供商的模型原样保留（sort_order 顺延在主提供商模型之后）
+      final keptModels = (current['models'] as List<dynamic>? ?? [])
+          .whereType<Map<String, dynamic>>()
+          .where((m) =>
+              (m['provider_id']?.toString() ?? '') != providerId)
+          .map((m) => Map<String, dynamic>.from(m))
+          .toList();
+      final parsed = _parseModels();
       final body = {
-        'providers': [
-          {
-            'id': providerId,
-            'name': '家庭公用',
-            'api_base_url': base,
-            'api_path': _pathCtrl.text.trim().isEmpty ? '/chat/completions' : _pathCtrl.text.trim(),
-            'api_key': _keyCtrl.text.isEmpty ? '******' : _keyCtrl.text.trim(),
-            'built_in_api_key': '',
-            'custom_headers': '{}',
-            'is_built_in': false,
-            'is_enabled': true,
-            'sort_order': 0,
-            'created_at': DateTime.now().toIso8601String(),
-            'updated_at': DateTime.now().toIso8601String(),
-          }
-        ],
-        'models': _parseModels(),
+        'providers': [mainProvider, ...others],
+        'models': [...parsed, ...keptModels],
         'default_chat_model_id': _chatCtrl.text.trim(),
         'default_vision_model_id': _visionCtrl.text.trim(),
       };
@@ -195,6 +238,178 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
     } finally {
       if (mounted) setState(() => _testing = false);
     }
+  }
+
+  /// v1.9.2 C 组：从本地 AI 整包同步。
+  /// 本地已配置 Key 的提供商多选（默认全选）→ 整包替换家庭配置
+  /// （提供商 + 各自模型 + 默认聊天/识图模型），Key 一并写入服务端（只存服务端）。
+  Future<void> _syncFromLocal() async {
+    final houseId = _houseId;
+    if (houseId == null) return;
+    final ai = context.read<AiProviderProvider>();
+    // 只列“有可用 Key”的提供商（用户自填或内置 Key）——没 Key 带过去也用不了
+    final candidates =
+        ai.providers.where((p) => ai.getEffectiveApiKey(p).isNotEmpty).toList();
+    if (candidates.isEmpty) {
+      _toast('本地 AI 尚无可用提供商（需已启用且配置了 Key）');
+      return;
+    }
+    final selected = await _pickLocalProviders(candidates);
+    if (selected == null || selected.isEmpty) return; // 取消或一个没选
+
+    final picked = candidates.where((p) => selected.contains(p.id)).toList();
+    final now = DateTime.now().toIso8601String();
+    final providersPayload = <Map<String, dynamic>>[];
+    final modelsPayload = <Map<String, dynamic>>[];
+    for (var i = 0; i < picked.length; i++) {
+      final p = picked[i];
+      providersPayload.add({
+        'id': p.id,
+        'name': p.name,
+        'api_base_url': p.apiBaseUrl,
+        'api_path': p.apiPath,
+        // Key 只存服务端、永不下发：本地生效 Key（自填优先，否则内置）整包带入
+        'api_key': ai.getEffectiveApiKey(p),
+        'built_in_api_key': '',
+        'custom_headers': p.customHeaders.isEmpty ? '{}' : p.customHeaders,
+        'is_built_in': false,
+        'is_enabled': true,
+        'sort_order': i,
+        'created_at': now,
+        'updated_at': now,
+      });
+      // 该提供商下已启用的模型整包带入（保留 chat/vision 类型）
+      var order = 0;
+      for (final m in ai.models
+          .where((m) => m.providerId == p.id && m.isEnabled)
+          .toList()) {
+        modelsPayload.add({
+          'id': 'fam-sync-$i-$order',
+          'provider_id': p.id,
+          'model_id': m.modelId,
+          'name': m.name,
+          'type': m.type == 'vision' ? 'vision' : 'chat',
+          'is_built_in': false,
+          'is_enabled': true,
+          'sort_order': order++,
+          'created_at': now,
+          'updated_at': now,
+        });
+      }
+    }
+    // 默认模型：本地默认若在被带入的提供商内则沿用，否则取带入集合里第一个聊天模型
+    final pickedIds = picked.map((p) => p.id).toSet();
+    String defaultChat = '';
+    String defaultVision = '';
+    final localChat = ai.defaultChatModel;
+    final localVision = ai.defaultVisionModel;
+    if (localChat != null && pickedIds.contains(localChat.providerId)) {
+      defaultChat = localChat.modelId;
+    }
+    if (localVision != null && pickedIds.contains(localVision.providerId)) {
+      defaultVision = localVision.modelId;
+    }
+    if (defaultChat.isEmpty) {
+      for (final m in modelsPayload) {
+        if (m['type'] == 'chat') {
+          defaultChat = m['model_id'] as String;
+          break;
+        }
+      }
+    }
+    if (defaultVision.isEmpty) {
+      for (final m in modelsPayload) {
+        if (m['type'] == 'vision') {
+          defaultVision = m['model_id'] as String;
+          break;
+        }
+      }
+    }
+
+    setState(() => _saving = true);
+    try {
+      await _api.put('/api/houses/$houseId/ai-config', {
+        'providers': providersPayload,
+        'models': modelsPayload,
+        'default_chat_model_id': defaultChat,
+        'default_vision_model_id': defaultVision,
+      });
+      _keyCtrl.clear();
+      _toast('已同步 ${picked.length} 个提供商 · ${modelsPayload.length} 个模型（Key 仅存服务端）');
+      await _load();
+    } on ApiException catch (e) {
+      _toast(e.message);
+    } catch (_) {
+      _toast('同步失败，请检查网络');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// 本地提供商多选弹窗（checkbox 默认全选），返回选中的 providerId 集合。
+  Future<Set<String>?> _pickLocalProviders(List<AiProvider> candidates) async {
+    final ai = context.read<AiProviderProvider>();
+    final selected = candidates.map((p) => p.id).toSet();
+    return showDialog<Set<String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('从本地 AI 同步'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '勾选要带入家庭配置的提供商（Key 一并写入服务端，仅屋主可见）；同步将替换家庭当前全部提供商与模型。',
+                  style: AppText.bodySmall(context)
+                      .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: 8),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final p in candidates)
+                        CheckboxListTile(
+                          dense: true,
+                          value: selected.contains(p.id),
+                          title: Text(p.name),
+                          subtitle: Text(
+                            '${ai.models.where((m) => m.providerId == p.id && m.isEnabled).length} 个模型',
+                          ),
+                          onChanged: (checked) {
+                            setDialogState(() {
+                              if (checked == true) {
+                                selected.add(p.id);
+                              } else {
+                                selected.remove(p.id);
+                              }
+                            });
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, null),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: selected.isEmpty
+                  ? null
+                  : () => Navigator.pop(dialogContext, Set<String>.of(selected)),
+              child: Text('同步（${selected.length}）'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _toast(String msg) {
@@ -238,6 +453,17 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
               ],
             ),
             const SizedBox(height: 12),
+            // v1.9.2 C 组：概览化——家庭配置当前有几个提供商、几个模型
+            if (!_loading && _error == null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  '当前家庭配置：${_providerInfos.length} 个提供商 · ${_models.length} 个模型',
+                  style: AppText.bodySmall(context).copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             if (_loading)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 16),
@@ -281,7 +507,9 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
           children: [
             const Icon(Icons.check_circle_outline, size: 18),
             const SizedBox(width: 8),
-            Text(_hasKey ? '已配置（${_models.length} 个模型可用）' : '屋主尚未配置家庭 AI'),
+            Text(_hasKey
+                ? '已配置（${_providerInfos.length} 个提供商 · ${_models.length} 个模型）'
+                : '屋主尚未配置家庭 AI'),
           ],
         ),
         const SizedBox(height: 6),
@@ -296,6 +524,16 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
   Widget _buildEditor() {
     return Column(
       children: [
+        // v1.9.2 C 组：从本地 AI 整包同步入口（多提供商多选带入）
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _saving ? null : _syncFromLocal,
+            icon: const Icon(Icons.sync_alt_outlined),
+            label: const Text('从本地 AI 同步'),
+          ),
+        ),
+        const SizedBox(height: 10),
         TextField(
           controller: _baseCtrl,
           decoration: const InputDecoration(labelText: '接口 Base URL', hintText: 'https://api.example.com/v1', border: OutlineInputBorder()),

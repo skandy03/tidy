@@ -19,11 +19,14 @@ Color memberAvatarColor(String name) {
 
 /// 圆形头像：有 avatarFile 时走服务端 thumb（Bearer 鉴权），失败回退首字母。
 /// owner 时带屋主徽标。字号随 size 动态计算，无法走 AppText 字阶（动态字号豁免）。
-Widget memberAvatar(String name, {double size = 40, bool owner = false, String? avatarFile}) {
+/// v1.9.2 D 组：userId 非空时配色 hash 用 userId（改名不换色、同名人不同色）。
+Widget memberAvatar(String name,
+    {double size = 40, bool owner = false, String? avatarFile, String? userId}) {
   final ch = name.trim().isEmpty ? '?' : name.trim().characters.first;
+  final colorKey = (userId != null && userId.isNotEmpty) ? userId : name;
   final fallback = CircleAvatar(
     radius: size / 2,
-    backgroundColor: memberAvatarColor(name),
+    backgroundColor: memberAvatarColor(colorKey),
     child: Text(ch, style: TextStyle(color: Colors.white, fontSize: size * 0.42)),
   );
   Widget avatar = fallback;

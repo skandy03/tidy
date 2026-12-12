@@ -88,10 +88,14 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // v1.9.2 F7：卡顶连接状态行——绿点已连接 / 灰点未连接
+                      _connectionStatus(server.isConfigured),
+                      const SizedBox(height: 10),
                       _infoRow(Icons.dns_outlined, '服务器地址', server.serverUrl,
                           copyable: true),
-                      const SizedBox(height: 8),
-                      _infoRow(Icons.person_outline, '当前用户', server.username),
+                      const SizedBox(height: 10),
+                      _infoRow(Icons.person_outline, '当前用户',
+                          server.username.isEmpty ? '' : server.username),
                       const SizedBox(height: 16),
                       Row(
                         children: [
@@ -110,7 +114,18 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                           // v1.7.18 P7：退出登录后（未配置态）出现「重新登录」明路，
                           // 隐藏「退出登录」；已登录态维持原状。
                           if (server.isConfigured)
+                            // v1.9.2 F7：退出登录改 error 色描边，与「测试连接」视觉区分示警危险
                             OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor:
+                                    Theme.of(context).colorScheme.error,
+                                side: BorderSide(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .error
+                                      .withValues(alpha: 0.5),
+                                ),
+                              ),
                               onPressed: _logout,
                               icon: const Icon(Icons.logout_outlined, size: 18),
                               label: const Text('退出登录'),
@@ -135,7 +150,9 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                     Consumer<SettingsProvider>(
                       builder: (context, settingsProvider, _) {
                         return SwitchListTile(
-                          secondary: const Icon(Icons.data_saver_on_outlined),
+                          secondary: _tintedIcon(
+                              Icons.data_saver_on_outlined,
+                              Theme.of(context).colorScheme.primary),
                           title: const Text('省流量模式'),
                           subtitle: const Text('详情页只加载缩略图，节省流量'),
                           value: settingsProvider.dataSaverMode,
@@ -149,9 +166,12 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                     Consumer<SettingsProvider>(
                       builder: (context, settingsProvider, _) {
                         return SwitchListTile(
-                          secondary: const Icon(Icons.photo_camera_back_outlined),
-                          title: const Text('保留照片拍摄信息（EXIF）'),
-                          subtitle: const Text('默认关闭；开启后上传的图片原图不再自动剥离拍摄信息'),
+                          secondary: _tintedIcon(
+                              Icons.photo_camera_back_outlined,
+                              Theme.of(context).colorScheme.primary),
+                          // v1.9.2 F7：标题收敛单行、副标题精简
+                          title: const Text('保留拍摄信息（EXIF）'),
+                          subtitle: const Text('开启后上传原图保留 EXIF（默认关）'),
                           value: settingsProvider.preserveExif,
                           onChanged: (value) async {
                             if (!value) {
@@ -175,9 +195,12 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                     ),
                     const Divider(height: 1),
                     ListTile(
-                      leading: const Icon(Icons.cleaning_services_outlined),
+                      leading: _tintedIcon(
+                          Icons.cleaning_services_outlined,
+                          Theme.of(context).colorScheme.primary),
                       title: const Text('图片清理'),
-                      subtitle: const Text('预览并手动删除无引用的孤儿图片'),
+                      // v1.9.2 F7：语义明确——清的是服务器孤儿图，不含 App 本地缓存
+                      subtitle: const Text('预览并清理服务器上无引用的孤儿图片'),
                       trailing: const Icon(Icons.chevron_right_outlined),
                       onTap: () => Navigator.push(
                         context,
@@ -201,24 +224,69 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
     );
   }
 
-  /// 信息行。copyable：地址等多行展示 + tap 复制完整内容
-  /// （v1.7.18 P6：NAS 内网地址超宽不再截断丢失）。
-  Widget _infoRow(IconData icon, String label, String value,
-      {bool copyable = false}) {
-    final text = Text(
-      value.isEmpty ? '未配置' : value,
-      style: Theme.of(context).textTheme.bodyMedium,
-      maxLines: copyable ? 3 : 1,
-      overflow: TextOverflow.ellipsis,
-    );
+  /// v1.9.2 F7：卡顶连接状态行（绿点已连接 / 灰点未连接）。
+  Widget _connectionStatus(bool connected) {
+    final color = connected ? const Color(0xFF4CAF50) : Colors.grey;
     return Row(
       children: [
-        Icon(icon, size: 18, color: Theme.of(context).colorScheme.outline),
-        const SizedBox(width: 8),
-        Text('$label：', style: Theme.of(context).textTheme.bodyMedium),
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          connected ? '已连接' : '未连接',
+          style: Theme.of(context)
+              .textTheme
+              .bodySmall
+              ?.copyWith(fontWeight: FontWeight.w600, color: color),
+        ),
+      ],
+    );
+  }
+
+  /// v1.9.2 F7：通用 tile 图标淡色圆底（与属性/标签管理页同规格）。
+  Widget _tintedIcon(IconData icon, Color color) {
+    return Container(
+      width: 34,
+      height: 34,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, size: 20, color: color),
+    );
+  }
+
+  /// 信息行。v1.9.2 F7：改两行式——标签灰小字在上、值在下；
+  /// copyable：值改等宽字体小一号 + 点击复制完整内容 + 超长省略截断
+  /// （IPv6 长地址不再与标签挤一行折三行；完整地址点击复制可得）。
+  Widget _infoRow(IconData icon, String label, String value,
+      {bool copyable = false}) {
+    final shown = value.isEmpty ? '未配置' : value;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 18, color: Theme.of(context).colorScheme.outline),
+        ),
+        const SizedBox(width: 10),
         Expanded(
-          child: copyable && value.isNotEmpty
-              ? InkWell(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: Theme.of(context).colorScheme.outline),
+              ),
+              const SizedBox(height: 2),
+              if (copyable && value.isNotEmpty)
+                InkWell(
                   onTap: () async {
                     await Clipboard.setData(ClipboardData(text: value));
                     if (!mounted) return;
@@ -226,9 +294,33 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                       const SnackBar(content: Text('已复制完整地址')),
                     );
                   },
-                  child: text,
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          shown,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                fontFamily: 'monospace',
+                              ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(Icons.copy_outlined,
+                          size: 14, color: Theme.of(context).colorScheme.outline),
+                    ],
+                  ),
                 )
-              : text,
+              else
+                Text(
+                  shown,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+            ],
+          ),
         ),
       ],
     );

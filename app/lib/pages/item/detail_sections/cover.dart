@@ -77,9 +77,76 @@ mixin ItemDetailCover on State<ItemDetailPage> {
                 onPressed: _removeImage,
               ),
             ),
+          // v1.9.2 E4：右上角旋转 90°（有图才显示）——详情页此前无处旋转已上传封面
+          if (hasImage)
+            Positioned(
+              right: 6,
+              top: 6,
+              child: _coverBadge(
+                icon: Icons.rotate_right_outlined,
+                tooltip: _isRotatingDetailCover ? '旋转中…' : '旋转 90°',
+                onPressed: _isRotatingDetailCover ? () {} : _rotateDetailCover,
+              ),
+            ),
         ],
       ),
     );
+  }
+
+  // v1.9.2 E4：详情页封面旋转状态（mixin 自有字段，不占宿主抽象声明）
+  bool _isRotatingDetailCover = false;
+
+  /// v1.9.2 E4：详情页封面顺时针旋转 90°——复用表单页 `_rotateCover` 同款流程
+  /// （服务器图下载原图 → 字节级旋转 → 重新上传 → 切 imagePath，旧图孤儿 GC 收走）。
+  Future<void> _rotateDetailCover() async {
+    if (_isRotatingDetailCover) return;
+    setState(() => _isRotatingDetailCover = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final imagesApi = ImagesApi(ApiClient.instance);
+      String sourcePath;
+      if (_localPickedFile != null) {
+        sourcePath = _localPickedFile!.path;
+      } else if (_imagePath != null && _imagePath!.isNotEmpty) {
+        // 下载服务器原图字节到临时文件
+        final uri = Uri.parse(imagesApi.originalUrl(_imagePath!));
+        final resp = await http.get(uri, headers: imagesApi.authHeaders);
+        if (resp.statusCode != 200) {
+          throw ApiException(resp.statusCode, '原图下载失败（${resp.statusCode}）');
+        }
+        final appDir = await getApplicationDocumentsDirectory();
+        sourcePath = (await ImageRotate.writeBytes(resp.bodyBytes,
+                '${appDir.path}/rotate_src_${DateTime.now().millisecondsSinceEpoch}.jpg'))
+            .path;
+      } else {
+        return;
+      }
+      final appDir = await getApplicationDocumentsDirectory();
+      final targetPath =
+          '${appDir.path}/rotated_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await ImageRotate.rotate90(sourcePath: sourcePath, targetPath: targetPath);
+      final serverFile = await imagesApi.uploadImage(File(targetPath));
+      if (!mounted) return;
+      setState(() {
+        _imagePath = serverFile;
+        _localPickedFile = null;
+      });
+      // 清理旋转中间文件
+      for (final p in [sourcePath, targetPath]) {
+        try {
+          if (p.contains('rotate_src_') || p.contains('rotated_')) {
+            final f = File(p);
+            if (await f.exists()) await f.delete();
+          }
+        } catch (_) {}
+      }
+    } catch (e) {
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text('旋转失败：${e.toString()}')));
+      }
+    } finally {
+      if (mounted) setState(() => _isRotatingDetailCover = false);
+    }
   }
 
   /// #148 P2a：角标改为 24×24 半透明黑纱底 + 白色小图标，
