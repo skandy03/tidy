@@ -15,7 +15,7 @@
 import io
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 from PIL import Image, ImageOps
 
@@ -55,9 +55,24 @@ def _derive(img: Image.Image, long_edge: int, out_path: str, quality: int) -> No
     img.save(out_path, format="WEBP", quality=quality, method=4)
 
 
+# v1.9.1 D：仅这四类源格式允许「原图保留原始字节」并带真实后缀
+# （与 images_utils._SAFE_NAME 正则一致，头像 PUT 校验才能通过）
+_PRESERVABLE_EXTS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
+
+
+def _source_ext(data: bytes) -> str | None:
+    """探测源格式对应的真实后缀；非可保留格式返回 None（回落 WebP 重编）。"""
+    try:
+        with Image.open(io.BytesIO(data)) as img:
+            return _PRESERVABLE_EXTS.get((img.format or "").upper())
+    except Exception:
+        return None
+
+
 @router.post("/upload", status_code=status.HTTP_201_CREATED)
 async def upload_image(
     file: UploadFile,
+    preserve_exif: bool = Form(False),
     user: models.User = Depends(get_current_user),
 ):
     data = await file.read()
@@ -67,17 +82,29 @@ async def upload_image(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="文件为空")
 
     stem = str(uuid.uuid4())
-    original_path = IMAGES_DIR / f"{stem}{ORIGINAL_EXT}"
     medium_path = MEDIUM_DIR / f"{stem}_m.webp"
     thumb_path = THUMBS_DIR / f"{stem}_t.webp"
 
-    img = _load_rgb(data)
-    # 全档位统一 WebP；method=4 在质量/速度间取平衡。
-    img.save(original_path, format="WEBP", quality=88, method=4)
+    img = _load_rgb(data)  # 方向兜底 + 转 RGB；衍生图始终由此重编、不带 EXIF
+
+    # 默认关闭路径：完全维持 v1.9.0 行为（全档 WebP 重编剥离），存量与现有调用零变化。
+    # 开启路径：仅原图档写原始字节（保留 EXIF/GPS），后缀按真实格式；非四类源回落 WebP 重编。
+    original_ext = ORIGINAL_EXT
+    if preserve_exif:
+        real_ext = _source_ext(data)
+        if real_ext is not None:
+            original_ext = real_ext
+            (IMAGES_DIR / f"{stem}{original_ext}").write_bytes(data)
+        else:
+            img.save(IMAGES_DIR / f"{stem}{ORIGINAL_EXT}", format="WEBP", quality=88, method=4)
+    else:
+        img.save(IMAGES_DIR / f"{stem}{ORIGINAL_EXT}", format="WEBP", quality=88, method=4)
+
+    original_name = f"{stem}{original_ext}"
     _derive(img.copy(), 1080, str(medium_path), 75)
     _derive(img.copy(), 200, str(thumb_path), 70)
 
-    return {"original": f"{stem}{ORIGINAL_EXT}", "medium": f"{stem}_m.webp", "thumb": f"{stem}_t.webp"}
+    return {"original": original_name, "medium": f"{stem}_m.webp", "thumb": f"{stem}_t.webp"}
 
 
 def _serve(path, media_type: str, user: models.User) -> FileResponse:
