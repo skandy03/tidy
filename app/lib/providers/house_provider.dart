@@ -39,7 +39,8 @@ class HouseProvider extends ChangeNotifier {
     } catch (e) {
       // 之前没有 try/catch：异常会让 _isLoading 永远为真，所有以它为条件的
       // 页面就永久转圈。失败时保留已有 _houses，只记录错误。
-      _loadError = e.toString();
+      // v1.9.0 L3：错误态只给友好文案，原始异常只进日志（9 处 ErrorStateView.detail 消费）
+      _loadError = '加载家庭数据失败，请检查网络后重试';
       debugPrint('HouseProvider.init failed: $e');
     } finally {
       _isLoading = false;

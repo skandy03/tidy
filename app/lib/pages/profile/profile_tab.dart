@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import '../../api/api_client.dart';
+import '../../api/images_api.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/settings_provider.dart';
@@ -195,6 +197,13 @@ class ProfileTab extends StatelessWidget {
         } catch (_) {}
       }
       await settings.setAvatarPath(null);
+      // v7：已登录时清空服务端头像（失败不阻断本地移除）
+      final api = ApiClient.instance;
+      if (api.hasToken) {
+        try {
+          await api.delete('/api/auth/me/avatar');
+        } catch (_) {}
+      }
       return;
     }
 
@@ -211,6 +220,14 @@ class ProfileTab extends StatelessWidget {
     final saved = await File(picked.path)
         .copy('${dir.path}${Platform.pathSeparator}avatar.jpg');
     await settings.setAvatarPath(saved.path);
+    // v7：已登录时上传三档图片并绑定服务端头像（离线/失败降级为仅本地，不阻断）
+    final api = ApiClient.instance;
+    if (api.hasToken) {
+      try {
+        final original = await ImagesApi(api).uploadImage(File(saved.path));
+        await api.put('/api/auth/me/avatar', {'original': original});
+      } catch (_) {}
+    }
   }
 
   Widget _buildHouseManagement(BuildContext context) {

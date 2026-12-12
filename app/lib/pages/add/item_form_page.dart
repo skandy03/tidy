@@ -16,6 +16,7 @@ import '../../api/book_transport.dart';
 import '../../widgets/remote_image.dart';
 import '../../widgets/duplicate_check.dart';
 import 'package:http/http.dart' as http;
+import '../../services/ai_gateway.dart';
 import 'dart:convert';
 import 'dart:io';
 import '../../providers/house_provider.dart';
@@ -487,14 +488,15 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
     }
 
     final provider = aiProvider.getProvider(visionModel.providerId);
-    if (provider == null || aiProvider.getEffectiveApiKey(provider).isEmpty) {
+    if (provider == null) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('提供商未配置 API Key，请先配置')),
+          const SnackBar(content: Text('提供商不存在，请重新配置')),
         );
       }
       return;
     }
+    final houseId = context.read<HouseProvider>().currentHouse?.id;
 
     bool dialogOpen = true;
     showDialog(
@@ -576,7 +578,16 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
         'max_tokens': 500,
       });
 
-      final response = await http.post(url, headers: headers, body: body).timeout(const Duration(seconds: 60));
+      final response = await AiGateway.postCompletion(
+        url: url,
+        headers: headers,
+        body: body,
+        timeout: const Duration(seconds: 60),
+        provider: provider,
+        houseId: houseId,
+        builtInKey: provider.builtInApiKey,
+        client: http.Client(),
+      );
 
       if (dialogOpen && mounted) {
         dialogOpen = false;

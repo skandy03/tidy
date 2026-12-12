@@ -9,8 +9,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
+import '../../services/ai_gateway.dart';
 import '../../providers/ai_provider.dart';
 import '../../providers/category_provider.dart';
+import '../../providers/house_provider.dart';
 import 'item_form_page.dart';
 import 'entry_mode.dart';
 import '../profile/ai_settings_page.dart';
@@ -445,12 +447,13 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
     }
 
     final provider = aiProvider.getProvider(visionModel.providerId);
-    if (provider == null || aiProvider.getEffectiveApiKey(provider).isEmpty) {
+    if (provider == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('提供商未配置 API Key，请先配置')),
+        const SnackBar(content: Text('提供商不存在，请重新配置')),
       );
       return;
     }
+    final houseId = context.read<HouseProvider>().currentHouse?.id;
 
     setState(() {
       _isProcessing = true;
@@ -527,7 +530,16 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
         'max_tokens': 500,
       });
 
-      final response = await http.post(url, headers: headers, body: body).timeout(aiInferenceTimeout);
+      final response = await AiGateway.postCompletion(
+        url: url,
+        headers: headers,
+        body: body,
+        timeout: aiInferenceTimeout,
+        provider: provider,
+        houseId: houseId,
+        builtInKey: provider.builtInApiKey,
+        client: http.Client(),
+      );
 
       if (response.statusCode != 200) {
         String errorMsg = 'HTTP ${response.statusCode}';

@@ -4,6 +4,7 @@ import '../../models/models.dart';
 import '../../providers/ai_provider.dart';
 import 'ai_provider_detail_page.dart';
 import 'ai_provider_edit_page.dart';
+import 'family_ai_card.dart';
 import '../../theme/app_text.dart';
 
 class AiSettingsPage extends StatelessWidget {
@@ -20,6 +21,8 @@ class AiSettingsPage extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              const FamilyAiCard(),
+              const SizedBox(height: 16),
               _buildDefaultModelSection(context, aiProvider),
               const SizedBox(height: 16),
               _buildProviderSection(context, aiProvider),

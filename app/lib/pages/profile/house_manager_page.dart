@@ -8,6 +8,7 @@ import '../../providers/space_provider.dart';
 import '../../providers/tag_provider.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/danger_confirm_dialog.dart';
+import '../../widgets/member_avatar.dart';
 import '../../widgets/no_house_guide_view.dart';
 import 'house_members_page.dart';
 
@@ -318,7 +319,9 @@ class HouseManagerPage extends StatelessWidget {
   Widget _buildAvatarStack(BuildContext context, House house, {double size = 24}) {
     const maxShow = 3;
     final avatars = house.memberAvatars;
+    final files = house.memberAvatarFiles;
     final shown = avatars.length > maxShow ? avatars.sublist(0, maxShow) : avatars;
+    final shownFiles = files.length >= shown.length ? files.sublist(0, shown.length) : const <String>[];
     final extra = avatars.length - shown.length;
     const overlap = 8.0;
     return SizedBox(
@@ -329,7 +332,7 @@ class HouseManagerPage extends StatelessWidget {
           for (var i = 0; i < shown.length; i++)
             Positioned(
               left: i * (size - overlap),
-              child: _circleAvatar(shown[i], size),
+              child: _circleAvatar(shown[i], size, avatarFile: i < shownFiles.length ? shownFiles[i] : null),
             ),
           if (extra > 0)
             Positioned(
@@ -356,21 +359,12 @@ class HouseManagerPage extends StatelessWidget {
     );
   }
 
-  Widget _circleAvatar(String name, double size) {
-    final ch = name.trim().isEmpty ? '?' : name.trim().characters.first;
+  Widget _circleAvatar(String name, double size, {String? avatarFile}) {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: _colorFor(name),
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 1),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        ch,
-        style: TextStyle(color: Colors.white, fontSize: size * 0.42),
-      ),
+      decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1)),
+      child: ClipOval(child: memberAvatar(name, size: size, avatarFile: avatarFile)),
     );
   }
 

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
+import '../../services/ai_gateway.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:path_provider/path_provider.dart';
@@ -178,8 +179,8 @@ class _AiChatPageState extends State<AiChatPage> {
     }
 
     final provider = aiProvider.getProvider(chatModel.providerId);
-    if (provider == null || aiProvider.getEffectiveApiKey(provider).isEmpty) {
-      throw Exception('提供商未配置 API Key');
+    if (provider == null) {
+      throw Exception('提供商不存在，请重新配置');
     }
 
     // 判断是否使用识图模型：有图片且当前模型支持vision
@@ -328,7 +329,16 @@ class _AiChatPageState extends State<AiChatPage> {
       });
     }
 
-    final response = await http.post(url, headers: headers, body: body).timeout(aiInferenceTimeout);
+    final response = await AiGateway.postCompletion(
+      url: url,
+      headers: headers,
+      body: body,
+      timeout: aiInferenceTimeout,
+      provider: provider,
+      houseId: currentHouse?.id,
+      builtInKey: provider.builtInApiKey,
+      client: http.Client(),
+    );
 
     if (response.statusCode != 200) {
       String errorMsg = 'HTTP ${response.statusCode}';

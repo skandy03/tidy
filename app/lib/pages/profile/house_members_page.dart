@@ -446,7 +446,8 @@ class _HouseMembersPageState extends State<HouseMembersPage>
           return Card(
             margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
-              leading: memberAvatar(memberDisplayName(m), size: 44, owner: role == 'owner'),
+              leading: memberAvatar(memberDisplayName(m), size: 44, owner: role == 'owner',
+                  avatarFile: m['avatar_file']?.toString()),
               title: Text(memberDisplayName(m)),
               subtitle: Text(
                 '${joined != null ? DateFormat('yyyy-MM-dd 加入').format(joined) : ''}'

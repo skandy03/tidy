@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/ai_provider.dart';
+import '../../providers/house_provider.dart';
 import '../../services/order_extract_service.dart';
 import '../../services/xlsx_reader.dart';
 import '../../theme/app_spacing.dart';
@@ -216,6 +217,7 @@ class _OrderImportPageState extends State<OrderImportPage> {
           final items = await service.extractFromImage(
             imageFile: File(compressed),
             aiProvider: aiProvider,
+            houseId: context.read<HouseProvider>().currentHouse?.id,
           );
           drafts.addAll(items);
         } on OrderExtractException {

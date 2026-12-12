@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../providers/ai_provider.dart';
+import 'ai_gateway.dart';
 
 /// 订单草稿行：双通道（截图 AI 提取 / CSV·Excel 列映射）的统一输出模型，
 /// 经批量预览确认页人工逐行确认后，组装 manifest 单事务入库
@@ -72,14 +73,15 @@ class OrderExtractService {
   Future<List<OrderDraftItem>> extractFromImage({
     required File imageFile,
     required AiProviderProvider aiProvider,
+    String? houseId,
   }) async {
     final visionModel = aiProvider.getModel(aiProvider.defaultVisionModelId);
     if (visionModel == null) {
       throw OrderExtractException('识图模型不存在，请重新配置');
     }
     final provider = aiProvider.getProvider(visionModel.providerId);
-    if (provider == null || aiProvider.getEffectiveApiKey(provider).isEmpty) {
-      throw OrderExtractException('提供商未配置 API Key，请先配置');
+    if (provider == null) {
+      throw OrderExtractException('提供商不存在，请重新配置');
     }
 
     final bytes = await imageFile.readAsBytes();
@@ -120,9 +122,16 @@ class OrderExtractService {
 
     late final http.Response response;
     try {
-      response = await _client
-          .post(Uri.parse('$baseUrl$path'), headers: headers, body: body)
-          .timeout(aiInferenceTimeout);
+      response = await AiGateway.postCompletion(
+        url: Uri.parse('$baseUrl$path'),
+        headers: headers,
+        body: body,
+        timeout: aiInferenceTimeout,
+        provider: provider,
+        houseId: houseId,
+        builtInKey: provider.builtInApiKey,
+        client: _client,
+      );
     } catch (_) {
       throw OrderExtractException('网络异常，请检查网络后重试');
     }

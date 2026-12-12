@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../api/api_client.dart';
 
 /// 成员头像与显示名工具（v1.8.3 C：成员管理页与家庭动态页共用）。
 
@@ -15,18 +17,36 @@ Color memberAvatarColor(String name) {
   return _memberAvatarColors[hash % _memberAvatarColors.length];
 }
 
-/// 圆形首字头像；owner 时带屋主徽标。
-/// 字号随 size 动态计算，无法走 AppText 字阶（动态字号豁免）。
-Widget memberAvatar(String name, {double size = 40, bool owner = false}) {
+/// 圆形头像：有 avatarFile 时走服务端 thumb（Bearer 鉴权），失败回退首字母。
+/// owner 时带屋主徽标。字号随 size 动态计算，无法走 AppText 字阶（动态字号豁免）。
+Widget memberAvatar(String name, {double size = 40, bool owner = false, String? avatarFile}) {
   final ch = name.trim().isEmpty ? '?' : name.trim().characters.first;
+  final fallback = CircleAvatar(
+    radius: size / 2,
+    backgroundColor: memberAvatarColor(name),
+    child: Text(ch, style: TextStyle(color: Colors.white, fontSize: size * 0.42)),
+  );
+  Widget avatar = fallback;
+  final file = avatarFile ?? '';
+  final api = ApiClient.instance;
+  if (file.isNotEmpty && api.hasToken) {
+    final base = api.baseUrl.endsWith('/') ? api.baseUrl.substring(0, api.baseUrl.length - 1) : api.baseUrl;
+    avatar = ClipOval(
+      child: CachedNetworkImage(
+        imageUrl: '$base/api/images/thumb/$file',
+        httpHeaders: {'Authorization': 'Bearer ${api.token}'},
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        placeholder: (_, __) => fallback,
+        errorWidget: (_, __, ___) => fallback,
+      ),
+    );
+  }
   return Stack(
     clipBehavior: Clip.none,
     children: [
-      CircleAvatar(
-        radius: size / 2,
-        backgroundColor: memberAvatarColor(name),
-        child: Text(ch, style: TextStyle(color: Colors.white, fontSize: size * 0.42)),
-      ),
+      avatar,
       if (owner)
         Positioned(
           right: -2,

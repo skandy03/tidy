@@ -12,6 +12,7 @@ import '../../providers/category_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../widgets/remote_image.dart';
 import '../../widgets/category_icon.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 import '../qr/qr_label_page.dart';
 import '../../theme/app_text.dart';
 
@@ -133,22 +134,15 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
           if (context.mounted) Navigator.of(context).pop(result);
           return;
         }
-        final leave = await showDialog<bool>(
+        // v1.9.0 L1：统一危险确认组件——「放弃」红色危险按钮 + 不可恢复语义；
+        // 默认焦点仍在「取消」（=继续编辑），离开语义不变（true 才放行 pop）。
+        final leave = await showActionConfirmDialog(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('放弃修改？'),
-            content: const Text('当前修改尚未保存，确定要离开吗？'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('继续编辑'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('放弃'),
-              ),
-            ],
-          ),
+          title: '放弃修改？',
+          message: '当前修改尚未保存，确定要离开吗？',
+          confirmLabel: '放弃修改',
+          danger: true,
+          dangerNote: '未保存的修改将丢失，无法恢复',
         );
         if (leave == true && context.mounted) Navigator.of(context).pop();
       },

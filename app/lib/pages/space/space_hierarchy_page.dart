@@ -11,6 +11,7 @@ import '../../widgets/icon_round_button.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../qr/qr_print_center_page.dart';
+import 'space_edit_page.dart';
 
 class SpaceHierarchyPage extends StatefulWidget {
   const SpaceHierarchyPage({super.key});
@@ -43,6 +44,16 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
       final allSpaces = spaceProvider.getAllSpacesExceptSpecial(currentHouse.id);
       _initExpandedNodes(allSpaces, null, 1);
     }
+  }
+
+  /// v1.9.0 L4：叶子卡编辑返回后重新拉取层级数据（改名/封面即时生效）。
+  Future<void> _refreshAfterEdit() async {
+    final spaceProvider = context.read<SpaceProvider>();
+    final houseProvider = context.read<HouseProvider>();
+    final hid = houseProvider.currentHouse?.id;
+    if (hid == null) return;
+    await spaceProvider.loadSpaces(hid);
+    if (mounted) setState(() {});
   }
 
   void _initExpandedNodes(List<Space> spaces, String? parentId, int level) {
@@ -212,9 +223,17 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
             elevation: 0,
             // v1.7.26 P2-10：删本地 shape，继承全局 cardTheme（AppRadius.lg=16）
             child: InkWell(
-              onTap: () {
+              onTap: () async {
                 if (hasChildren) {
                   _toggleExpand(space.id);
+                } else {
+                  // v1.9.0 L4：叶子卡点击进入编辑页（可改名/传封面），返回后刷新层级
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => SpaceEditPage(isAdd: false, space: space),
+                    ),
+                  );
+                  if (context.mounted) _refreshAfterEdit();
                 }
               },
               borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -222,26 +241,28 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                 padding: const EdgeInsets.all(12),
                 child: Row(
                   children: [
-                    // v1.7.26 P3-V12：展开箭头命中区 24→48dp（视觉图标仍 18）
+                    // v1.9.0 L7：收紧左侧视觉留白 48→40dp（命中区仍 48dp，§4.3 契约不破）。
+                    // 叶子卡保留同宽占位，保证有/无子空间的文字左缘对齐。
                     SizedBox(
-                      width: 48,
+                      width: 40,
                       height: 48,
                       child: hasChildren
-                          ? IconButton(
-                              icon: Icon(
-                                _isExpanded(space.id)
-                                    ? Icons.expand_more_outlined
-                                    : Icons.chevron_right_outlined,
-                                size: 18,
+                          ? Align(
+                              alignment: Alignment.centerLeft,
+                              child: IconButton(
+                                icon: Icon(
+                                  _isExpanded(space.id)
+                                      ? Icons.expand_more_outlined
+                                      : Icons.chevron_right_outlined,
+                                  size: 18,
+                                ),
+                                tooltip: _isExpanded(space.id)
+                                    ? '收起 ${space.name} 的子空间'
+                                    : '展开 ${space.name} 的子空间',
+                                onPressed: () => _toggleExpand(space.id),
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                               ),
-                              // v1.7.25 P2-2：展开按钮补 tooltip（IconButton 无 semanticsLabel 参数，
-                              // tooltip 即读屏语义来源，动态反映展开状态）
-                              tooltip: _isExpanded(space.id)
-                                  ? '收起 ${space.name} 的子空间'
-                                  : '展开 ${space.name} 的子空间',
-                              onPressed: () => _toggleExpand(space.id),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                             )
                           : null,
                     ),
@@ -354,7 +375,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
     if (confirmed != true || !context.mounted) return;
 
     try {
-      final (spacesMoved, itemsMoved) =
+      final (spacesMoved, itemsMoved, resetCodes) =
           await spaceProvider.moveHouseToHouse(space.id, targetHouse.id);
       // v1.8.1 U4：转移与切换分两段 try——切换失败不再误报"转移失败"
       // （转移其实已成功，重试会造成二次转移）。
@@ -371,7 +392,8 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
         SnackBar(
           content: Text(
             switchError ??
-                '已转移到「${targetHouse.name}」：$spacesMoved 个空间、$itemsMoved 件物品',
+                '已转移到「${targetHouse.name}」：$spacesMoved 个空间、$itemsMoved 件物品'
+                    '${resetCodes > 0 ? '（$resetCodes 个短码因冲突已重置，可重新绑码）' : ''}',
           ),
         ),
       );

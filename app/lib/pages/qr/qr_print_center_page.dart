@@ -212,7 +212,8 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
       final codesApi = CodesApi(ApiClient.instance);
       final rendered = <Uint8List>[];
       var degraded = 0; // v1.7.25 D-6：绑码失败降级计数，不再静默
-      var processed = 0; // v1.7.25 P2-4：实际处理张数（取消汇总用）
+      var processed = 0; // v1.7.25 P2-4：实际成功生成张数（取消汇总用）
+      var renderFailed = 0; // v1.9.0 L2：预览渲染失败张数（不计入已生成）
       var cancelled = false;
       for (var i = 0; i < specs.length; i++) {
         if (progress.isCancelled) {
@@ -246,15 +247,21 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
         setState(() => _previewSpec = spec);
         await WidgetsBinding.instance.endOfFrame;
         final bytes = await _capturePreview();
-        if (bytes != null) rendered.add(bytes);
-        processed++;
+        if (bytes != null) {
+          rendered.add(bytes);
+          processed++;
+        } else {
+          // v1.9.0 L2：预览渲染失败不计入已生成张数
+          renderFailed++;
+        }
         progress.update(i + 1);
       }
       progress.dismiss();
       // v1.7.25 P2-4（D-4 A）：取消即停，不再用部分结果生成 PDF
       if (cancelled) {
         final hint = degraded > 0 ? '；其中 $degraded 张未能生成短码' : '';
-        messenger.showSnackBar(SnackBar(content: Text('已生成 $processed 张后取消，未继续打印$hint')));
+        final failHint = renderFailed > 0 ? '；$renderFailed 张预览渲染失败' : '';
+        messenger.showSnackBar(SnackBar(content: Text('已生成 $processed 张后取消，未继续打印$hint$failHint')));
         return;
       }
       if (rendered.isEmpty) {
@@ -264,9 +271,12 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
       final doc = await _buildPdf(rendered);
       await Printing.layoutPdf(onLayout: (_) => doc.save());
       // v1.7.25 D-6：打印完成后汇总降级情况
-      if (degraded > 0) {
+      if (degraded > 0 || renderFailed > 0) {
+        final parts = <String>['已生成 $processed 张标签'];
+        if (degraded > 0) parts.add('$degraded 张未能生成短码，已用可扫深链替代，可在详情页重新生成标签');
+        if (renderFailed > 0) parts.add('$renderFailed 张预览渲染失败，未计入已生成');
         messenger.showSnackBar(SnackBar(
-          content: Text('已生成 $processed 张标签；$degraded 张未能生成短码，已用可扫深链替代，可在详情页重新生成标签'),
+          content: Text(parts.join('；')),
           duration: const Duration(seconds: 6),
         ));
       }

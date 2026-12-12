@@ -57,6 +57,8 @@ class House {
   final String? myRole;
   final int memberCount;
   final List<String> memberAvatars;
+  // v7 服务端头像：与 memberAvatars 同序的 avatar_file（空串=回退首字母）
+  final List<String> memberAvatarFiles;
 
   const House({
     required this.id,
@@ -67,6 +69,7 @@ class House {
     this.myRole,
     this.memberCount = 0,
     this.memberAvatars = const [],
+    this.memberAvatarFiles = const [],
   });
 
   factory House.fromJson(Map<String, dynamic> json) => House(
@@ -81,6 +84,10 @@ class House {
                 ?.map((e) => e.toString())
                 .toList() ??
             const [],
+        memberAvatarFiles: (json['member_avatar_files'] as List?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
       );
 
   Map<String, dynamic> toJson() => {
@@ -92,6 +99,7 @@ class House {
         'my_role': myRole,
         'member_count': memberCount,
         'member_avatars': memberAvatars,
+        'member_avatar_files': memberAvatarFiles,
       };
 
   House copyWith({
@@ -103,6 +111,7 @@ class House {
     String? myRole,
     int? memberCount,
     List<String>? memberAvatars,
+    List<String>? memberAvatarFiles,
   }) =>
       House(
         id: id ?? this.id,
@@ -113,6 +122,7 @@ class House {
         myRole: myRole ?? this.myRole,
         memberCount: memberCount ?? this.memberCount,
         memberAvatars: memberAvatars ?? this.memberAvatars,
+        memberAvatarFiles: memberAvatarFiles ?? this.memberAvatarFiles,
       );
 
   /// 角色中文显示

@@ -254,8 +254,8 @@ class SpaceProvider extends ChangeNotifier {
   }
 
   /// H2 空间（含整棵子树）跨家庭转移：服务端 move-house 整树改写 house_id，
-  /// 返回 (迁移空间数, 迁移物品数)；旧家庭与目标家庭的空间列表都刷新。
-  Future<(int, int)> moveHouseToHouse(String spaceId, String targetHouseId) async {
+  /// 返回 (迁移空间数, 迁移物品数, 重置短码数)；旧家庭与目标家庭的空间列表都刷新。
+  Future<(int, int, int)> moveHouseToHouse(String spaceId, String targetHouseId) async {
     final space = _spaces.firstWhere((s) => s.id == spaceId);
     final stats = await _spacesApi.moveHouse(spaceId, targetHouseId);
     // 后加载目标家庭：_spaces 最终与当前浏览家庭一致
