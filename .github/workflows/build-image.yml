@@ -14,12 +14,13 @@ name: build-image
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths:
-      - 'server/**'
-      - 'Dockerfile'
-      - 'docker-entrypoint.sh'
-      - '.github/workflows/build-image.yml'
+    tags:
+      - 'v*'
+
+# 2026-12-12 额度治理：不再由 server/** push 触发（施工批中途白跑 docker
+# 多架构构建，单次 10-40 分钟）。改为仅版本 tag 触发——release.py 发版时打
+# tag，镜像与 APK 同时产出，latest 严格对齐发版时点；NAS 升级时序不变。
+# 施工批中途的 server 代码由 build-apk 的 pytest 门禁把守。
 
 permissions:
   contents: read

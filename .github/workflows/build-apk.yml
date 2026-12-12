@@ -3,9 +3,12 @@
 # 要点：
 # - 不用 android-actions/setup-android@v3（'tools' 包已被 Google 下架，必红），
 #   ubuntu-latest 镜像自带 Android SDK，只需要 flutter-action 装 Flutter
-# - push 到 main 且 app/** 有改动 → analyze + debug APK → Artifacts（日常迭代）
+# - push 到 main → pytest + analyze + test 门禁（2026-12-12 额度治理：push 不再
+#   构建 debug APK——日常迭代没人装 debug 包，分析单测已够拦编译/逻辑错；
+#   Actions 分钟额度吃紧，每次 push 省 5-8 分钟）
 # - 手动触发选 release → 仅 arm64-v8a + 混淆（自用安装包，fat APK 约 38MB；
 #   禁用 --split-per-abi：split APK 在 Redmi K80/HyperOS2 上卡死启动图）
+#   手动触发选 debug = 补一个试验包的逃生门，保留不动
 #
 # 注意：flutter-version 要和 app/pubspec.yaml 的 SDK 约束匹配，升级 Flutter 时同步改
 
@@ -119,8 +122,9 @@ jobs:
         working-directory: app
         run: flutter test
 
-      - name: Build (debug, 日常迭代)
-        if: ${{ inputs.build_mode != 'release' }}
+      # 2026-12-12 额度治理：push 只做门禁不出包；试验包走手动 dispatch（debug 模式）
+      - name: Build (debug, 仅手动 dispatch 选 debug 时出试验包)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_mode == 'debug' }}
         working-directory: app
         run: flutter build apk --debug
 
@@ -136,7 +140,9 @@ jobs:
           flutter build apk --release --target-platform android-arm64
 
       # 假绿守卫：APK 产物存在 + 大小下限（防 0 字节/截断产物进 Release）
+      # 仅手动 dispatch 执行（push 门禁无 APK 产物）
       - name: Assert APK artifacts
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -212,7 +218,9 @@ jobs:
       # 日常迭代产物（7 天保留）。与 Releases 共享 500MB 存储配额，
       # 配额满时 GitHub 会拒绝上传并重算（6-12h）；这里降级为非致命，
       # 保证 Analyze/构建/发版流程不因此变红（正式 APK 走 Releases，不占此配额）
+      # 仅手动 dispatch 执行（push 门禁无 APK 产物）
       - name: Upload APK (debug / release)
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
