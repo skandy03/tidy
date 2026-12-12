@@ -88,6 +88,18 @@ mixin ItemDetailCover on State<ItemDetailPage> {
                 onPressed: _isRotatingDetailCover ? () {} : _rotateDetailCover,
               ),
             ),
+          // v1.9.3 H4：左上角裁剪（有图才显示，与旋转角标对称）——
+          // 背景太大突出不了主要物品，自由比例矩形选区拖动/缩放裁剪。
+          if (hasImage)
+            Positioned(
+              left: 6,
+              top: 6,
+              child: _coverBadge(
+                icon: Icons.crop_outlined,
+                tooltip: _isCroppingDetailCover ? '裁剪中…' : '裁剪封面',
+                onPressed: _isCroppingDetailCover ? () {} : _cropDetailCover,
+              ),
+            ),
         ],
       ),
     );
@@ -146,6 +158,79 @@ mixin ItemDetailCover on State<ItemDetailPage> {
       }
     } finally {
       if (mounted) setState(() => _isRotatingDetailCover = false);
+    }
+  }
+
+  // v1.9.3 H4：详情页封面裁剪状态（mixin 自有字段，不占宿主抽象声明）
+  bool _isCroppingDetailCover = false;
+
+  /// v1.9.3 H4：详情页封面裁剪——复用 E4 旋转链路（本地已选文件直用 /
+  /// 服务器封面下载原图 → ImageCropper 自由比例矩形裁剪 → 重新上传 →
+  /// 切 imagePath，旧图孤儿 GC 收走）。裁剪不锁比例，与头像 1:1 区分。
+  Future<void> _cropDetailCover() async {
+    if (_isCroppingDetailCover) return;
+    setState(() => _isCroppingDetailCover = true);
+    final messenger = ScaffoldMessenger.of(context);
+    // AndroidUiSettings 的主题色在异步下载前取好，避免 await 后用 context
+    final scheme = Theme.of(context).colorScheme;
+    try {
+      final imagesApi = ImagesApi(ApiClient.instance);
+      String sourcePath;
+      bool isTempSource = false;
+      if (_localPickedFile != null) {
+        sourcePath = _localPickedFile!.path;
+      } else if (_imagePath != null && _imagePath!.isNotEmpty) {
+        // 下载服务器原图字节到临时文件
+        final uri = Uri.parse(imagesApi.originalUrl(_imagePath!));
+        final resp = await http.get(uri, headers: imagesApi.authHeaders);
+        if (resp.statusCode != 200) {
+          throw ApiException(resp.statusCode, '原图下载失败（${resp.statusCode}）');
+        }
+        final appDir = await getApplicationDocumentsDirectory();
+        sourcePath = (await ImageRotate.writeBytes(resp.bodyBytes,
+                '${appDir.path}/crop_src_${DateTime.now().millisecondsSinceEpoch}.jpg'))
+            .path;
+        isTempSource = true;
+      } else {
+        return;
+      }
+      final cropped = await ImageCropper().cropImage(
+        sourcePath: sourcePath,
+        uiSettings: [
+          AndroidUiSettings(
+            toolbarTitle: '裁剪封面',
+            toolbarColor: scheme.primary,
+            toolbarWidgetColor: scheme.onPrimary,
+            cropStyle: CropStyle.rectangle,
+            lockAspectRatio: false,
+          ),
+          IOSUiSettings(
+            title: '裁剪封面',
+            aspectRatioLockEnabled: false,
+            resetAspectRatioEnabled: true,
+          ),
+        ],
+      );
+      if (cropped == null) return; // 取消裁剪：封面不变
+      final serverFile = await imagesApi.uploadImage(File(cropped.path));
+      if (!mounted) return;
+      setState(() {
+        _imagePath = serverFile;
+        _localPickedFile = null;
+      });
+      // 清理裁剪中间文件（仅本方法生成的 crop_src_*）
+      if (isTempSource) {
+        try {
+          final f = File(sourcePath);
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+      }
+    } catch (e) {
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text('裁剪失败：${e.toString()}')));
+      }
+    } finally {
+      if (mounted) setState(() => _isCroppingDetailCover = false);
     }
   }
 
