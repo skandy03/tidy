@@ -133,7 +133,7 @@ void main() {
       // 模拟换机：清空后恢复
       final sp = await SharedPreferences.getInstance();
       await sp.clear();
-      final (ok, msg) = await service.importSettings(backup);
+      final (ok, msg, _, _) = await service.importSettings(backup);
       expect(ok, isTrue, reason: msg);
 
       final providers = await prefs.loadAiProviders();
@@ -183,7 +183,7 @@ void main() {
       });
 
       final service = SettingsBackupService();
-      final (ok, msg) = await service.importSettings(backup);
+      final (ok, msg, _, _) = await service.importSettings(backup);
       expect(ok, isTrue, reason: msg);
 
       final models = await prefs.loadAiModels();
