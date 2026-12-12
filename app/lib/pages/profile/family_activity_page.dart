@@ -192,16 +192,12 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
   }
 
   Widget _filterBar() {
-    // v1.9.2 F2：两组筛选前加「行为/时间」小节灰字标签，与时间线视觉协调
-    Widget sectionLabel(String text) => Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 2),
-          child: Text(
-            text,
-            style: AppText.bodySmall(context).copyWith(
-              color: Theme.of(context).colorScheme.outline,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+    // v1.9.3 G1b/G1c：三行筛选改单行横滑（Wrap 会把 6 档时间折到第二行），
+    // 并移除 v1.9.2 F2 的「行为/时间」小节标签（chip 内容自明，标签反而突兀）。
+    Widget scrollRow(List<Widget> chips) => SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const ClampingScrollPhysics(),
+          child: Row(children: chips),
         );
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
@@ -212,49 +208,38 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
           if (_memberNames.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
-              child: Wrap(
-                spacing: 8,
-                children: [
+              child: scrollRow([
+                AppFilterChip(
+                  label: '全员',
+                  selected: _memberFilterUserId == null,
+                  onTap: () => setState(() => _memberFilterUserId = null),
+                ),
+                for (final entry in _memberNames.entries)
                   AppFilterChip(
-                    label: '全员',
-                    selected: _memberFilterUserId == null,
-                    onTap: () => setState(() => _memberFilterUserId = null),
+                    label: entry.value,
+                    selected: _memberFilterUserId == entry.key,
+                    onTap: () =>
+                        setState(() => _memberFilterUserId = entry.key),
                   ),
-                  for (final entry in _memberNames.entries)
-                    AppFilterChip(
-                      label: entry.value,
-                      selected: _memberFilterUserId == entry.key,
-                      onTap: () =>
-                          setState(() => _memberFilterUserId = entry.key),
-                    ),
-                ],
-              ),
+              ]),
             ),
-          sectionLabel('行为'),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final f in _actionFilters)
-                AppFilterChip(
-                  label: f,
-                  selected: _actionFilter == f,
-                  onTap: () => setState(() => _actionFilter = f),
-                ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          sectionLabel('时间'),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final f in _dateFilters)
-                AppFilterChip(
-                  label: f,
-                  selected: _dateFilter == f,
-                  onTap: () => setState(() => _dateFilter = f),
-                ),
-            ],
-          ),
+          scrollRow([
+            for (final f in _actionFilters)
+              AppFilterChip(
+                label: f,
+                selected: _actionFilter == f,
+                onTap: () => setState(() => _actionFilter = f),
+              ),
+          ]),
+          const SizedBox(height: 4),
+          scrollRow([
+            for (final f in _dateFilters)
+              AppFilterChip(
+                label: f,
+                selected: _dateFilter == f,
+                onTap: () => setState(() => _dateFilter = f),
+              ),
+          ]),
         ],
       ),
     );
@@ -613,7 +598,10 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
       ));
     }
     if (rows.isNotEmpty && rows.last is Divider) rows.removeLast();
+    // v1.9.3 G1a：显式左对齐——Column 默认 center 会把不满宽的筛选条整体居中，
+    // 左右各多出 ~34dp（真机截图逐像素闭环定位），导致筛选区左缘明显大于时间线。
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _filterBar(),
         Expanded(
