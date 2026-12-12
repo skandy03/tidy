@@ -396,6 +396,18 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                             _refreshDailySummary();
                           },
                         ),
+                        // A 组：家庭动态段（默认关）——24h 内家人动态条数进汇总
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: const Text('家庭动态'),
+                          subtitle: const Text('汇总近 24 小时家人动态条数'),
+                          value: settingsProvider.summaryIncludeActivity,
+                          onChanged: (value) {
+                            settingsProvider.setSummaryIncludeActivity(value);
+                            _refreshDailySummary();
+                          },
+                        ),
                         const Divider(),
                         const SizedBox(height: 8),
                         const Text(

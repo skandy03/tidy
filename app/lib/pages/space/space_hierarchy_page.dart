@@ -23,7 +23,16 @@ class SpaceHierarchyPage extends StatefulWidget {
 class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
   final Map<String, bool> _expandedNodes = {};
   Space? _draggedSpace;
-  Space? _dropTarget;
+  // v1.9.2 B/L6：hover 目标 id 改 ValueNotifier——拖拽过程中的高频 onWillAccept/
+  // onLeave 不再整页 setState，只由 DragTarget builder 内的
+  // ValueListenableBuilder 局部 rebuild（拖拽数据结构与放置行为不变）。
+  final ValueNotifier<String?> _hoverTargetId = ValueNotifier<String?>(null);
+
+  @override
+  void dispose() {
+    _hoverTargetId.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -117,8 +126,9 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
       onDragEnd: (details) {
         setState(() {
           _draggedSpace = null;
-          _dropTarget = null;
         });
+        // v1.9.2 B/L6：hover 高亮经 ValueNotifier 清理（不走 setState）
+        _hoverTargetId.value = null;
       },
       feedback: Material(
         // v1.8.2 G6：elevation 不走 4（契约 L1/L2 之外），改 0 + outline 描边呈现抬升
@@ -186,31 +196,28 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
         if (draggedSpace.id != space.id && !forbidden.contains(space.id)) {
           _handleDrop(context, draggedSpace, space);
         }
-        setState(() {
-          _dropTarget = null;
-        });
+        _hoverTargetId.value = null;
       },
       onLeave: (data) {
-        setState(() {
-          _dropTarget = null;
-        });
+        _hoverTargetId.value = null;
       },
       onWillAccept: (data) {
         if (data != null && data.id != space.id) {
           // v1.7.26 P2-6：拖到自身后代时拒绝（拖放高亮也不显示）
           final forbidden = spaceProvider.collectSubtreeIds(data.id);
           if (forbidden.contains(space.id)) return false;
-          setState(() {
-            _dropTarget = space;
-          });
+          _hoverTargetId.value = space.id;
           return true;
         }
         return false;
       },
       builder: (context, candidateData, rejectedData) {
-        final isDropTarget = _dropTarget?.id == space.id;
-        
-        return Container(
+        // v1.9.2 B/L6：仅本卡监听 hover id——hover 变化只 rebuild 该卡容器描边
+        return ValueListenableBuilder<String?>(
+          valueListenable: _hoverTargetId,
+          builder: (context, hoverId, _) {
+            final isDropTarget = hoverId == space.id;
+            return Container(
           margin: const EdgeInsets.symmetric(vertical: 4),
           decoration: isDropTarget 
               ? BoxDecoration(
@@ -309,6 +316,8 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
               ),
             ),
           ),
+        );
+          },
         );
       },
     );

@@ -8,11 +8,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:android_intent_plus/android_intent.dart';
 import '../api/api_client.dart';
+import '../api/family_api.dart';
 import '../api/houses_api.dart';
 import '../api/items_api.dart';
 import '../api/meta_api.dart';
 import '../models/models.dart';
 import '../providers/settings_provider.dart';
+import '../utils/server_time.dart';
 import '../main.dart';
 
 class NotificationService {
@@ -599,6 +601,25 @@ class NotificationService {
         }
       }
 
+      // A 组：家庭动态段（默认关）——对每个 house best-effort 统计 24h 内条数；
+      // 请求失败跳过该段，不影响其余计数（对齐「失败不阻塞主流程」）。
+      int activityCount = 0;
+      if (settings.summaryIncludeActivity) {
+        final familyApi = FamilyApi(api);
+        final since = now.subtract(const Duration(hours: 24));
+        for (final house in houses) {
+          try {
+            final logs = await familyApi.activity(house.id, limit: 100);
+            for (final log in logs) {
+              final t = parseServerTime(log['created_at']?.toString());
+              if (t != null && t.isAfter(since)) activityCount++;
+            }
+          } catch (_) {
+            // 单个 house 拉取失败跳过
+          }
+        }
+      }
+
       final parts = <String>[
         if (settings.summaryIncludeExpiry && expiring > 0)
           '即将过期 $expiring 件',
@@ -607,6 +628,8 @@ class NotificationService {
         if (settings.summaryIncludeStock && lowStock > 0) '低库存 $lowStock 件',
         if (settings.summaryIncludeStock && depleting > 0)
           '待耗尽 $depleting 件',
+        if (settings.summaryIncludeActivity && activityCount > 0)
+          '家庭动态 $activityCount 条',
       ];
       final body = parts.isEmpty
           ? '各项指标正常，点击查看详情（以 App 内为准）'

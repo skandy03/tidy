@@ -18,6 +18,11 @@ class HouseProvider extends ChangeNotifier {
   /// 最近一次加载失败的原因（null 表示没有错误），供页面显示错误态与重试。
   String? _loadError;
 
+  /// v1.9.2 B/L5：切换家庭成功后的联动钩子（main.dart 注入）——
+  /// 显式触发 item/space provider 按新家庭重载，消除消费侧刷新口径不一
+  /// 导致的旧家庭数据残留（首页列表/层级树/网格卡）。钩子内自带容错。
+  void Function(House house)? onHouseSwitched;
+
   HouseProvider(this._api) {
     _housesApi = HousesApi(_api);
     _metaApi = MetaApi(_api);
@@ -307,6 +312,9 @@ class HouseProvider extends ChangeNotifier {
     _currentHouse = house;
     await _saveLastHouseId(house.id);
     notifyListeners();
+    // v1.9.2 B/L5：切换成功后显式触发 item/space 重载（fire-and-forget，
+    // 钩子内自带容错，失败不影响切换本身）
+    onHouseSwitched?.call(house);
   }
 
   Future<void> updateHouse(String houseId, String newName) async {

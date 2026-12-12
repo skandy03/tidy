@@ -274,6 +274,16 @@ class _BootFlowState extends State<_BootFlow> {
     final attributeProvider = AttributeProvider(api);
     final itemProvider = ItemProvider(api);
     final spaceProvider = SpaceProvider(api);
+    // v1.9.2 B/L5：切换家庭后显式重载 item/space（此前各消费页刷新口径不一，
+    // 跨家庭切换后首页列表/层级树/网格卡可能残留旧家庭数据）。
+    houseProvider.onHouseSwitched = (house) {
+      unawaited(spaceProvider.loadSpaces(house.id).catchError((e) {
+        debugPrint('切换家庭后重载空间失败: $e');
+      }));
+      unawaited(itemProvider.loadItems(house.id).catchError((e) {
+        debugPrint('切换家庭后重载物品失败: $e');
+      }));
+    };
     final categoryProvider = CategoryProvider(api);
     final tagProvider = TagProvider(api);
     final settingsProvider = SettingsProvider();

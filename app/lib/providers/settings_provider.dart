@@ -18,6 +18,8 @@ class SettingsProvider extends ChangeNotifier {
   static const String _keySummaryIncludeExpiry = 'summary_include_expiry';
   static const String _keySummaryIncludeWarranty = 'summary_include_warranty';
   static const String _keySummaryIncludeStock = 'summary_include_stock';
+  // A 组：巡检内容开关——家庭动态段（默认关，与其余内容开关矩阵对齐）
+  static const String _keySummaryIncludeActivity = 'summary_include_activity';
   static const String _keyBarcodeApiProvider = 'barcode_api_provider';
   static const String _keyBarcodeApiKeyApizero = 'barcode_api_key_apizero';
   static const String _keyBarcodeApiKeyApizeroPro = 'barcode_api_key_apizero_pro';
@@ -41,6 +43,7 @@ class SettingsProvider extends ChangeNotifier {
   bool _summaryIncludeExpiry = true;
   bool _summaryIncludeWarranty = true;
   bool _summaryIncludeStock = true;
+  bool _summaryIncludeActivity = false;
   TimeOfDay _dailySummaryTime = const TimeOfDay(hour: 8, minute: 0);
   String _barcodeApiProvider = 'apizero';
   String _barcodeApiKeyApizero = '';
@@ -64,6 +67,8 @@ class SettingsProvider extends ChangeNotifier {
   bool get summaryIncludeExpiry => _summaryIncludeExpiry;
   bool get summaryIncludeWarranty => _summaryIncludeWarranty;
   bool get summaryIncludeStock => _summaryIncludeStock;
+  // A 组：家庭动态段开关（默认关）
+  bool get summaryIncludeActivity => _summaryIncludeActivity;
   TimeOfDay get dailySummaryTime => _dailySummaryTime;
   String get barcodeApiProvider => _barcodeApiProvider;
   String get barcodeApiKeyApizero => _barcodeApiKeyApizero;
@@ -149,6 +154,7 @@ class SettingsProvider extends ChangeNotifier {
     _summaryIncludeExpiry = prefs.getBool(_keySummaryIncludeExpiry) ?? true;
     _summaryIncludeWarranty = prefs.getBool(_keySummaryIncludeWarranty) ?? true;
     _summaryIncludeStock = prefs.getBool(_keySummaryIncludeStock) ?? true;
+    _summaryIncludeActivity = prefs.getBool(_keySummaryIncludeActivity) ?? false;
     final dsHour = prefs.getInt(_keyDailySummaryHour) ?? 8;
     final dsMinute = prefs.getInt(_keyDailySummaryMinute) ?? 0;
     _dailySummaryTime = TimeOfDay(hour: dsHour, minute: dsMinute);
@@ -235,6 +241,14 @@ class SettingsProvider extends ChangeNotifier {
     _summaryIncludeStock = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keySummaryIncludeStock, value);
+    notifyListeners();
+  }
+
+  /// A 组：巡检内容开关——家庭动态段。
+  Future<void> setSummaryIncludeActivity(bool value) async {
+    _summaryIncludeActivity = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keySummaryIncludeActivity, value);
     notifyListeners();
   }
 
