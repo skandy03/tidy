@@ -12,7 +12,7 @@ from uuid import uuid4
 from .database import DB_PATH, Base, engine
 from . import models  # noqa: F401  确保模型已注册到 Base.metadata
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 _BACKUP_KEEP = 3
 
 
@@ -53,6 +53,7 @@ def _migrations():
         4: [_v4_quantity_logs],
         5: [_v5_short_codes],
         6: [_v6_house_sharing],
+        7: [_v7_user_avatar, _v7_house_ai_config],
     }
 
 
@@ -213,6 +214,34 @@ def _v6_house_sharing(conn) -> None:
             f"[migrate] v6 回填失败：{len(orphan)} 个家庭无 owner membership，中止升级 "
             f"(house_ids={[r[0] for r in orphan]})——请从备份恢复后排查用户数据"
         )
+
+
+def _v7_user_avatar(conn) -> None:
+    """v7: users 增加 avatar_file（服务端头像文件名，指向 images 三档）。
+
+    幂等 ALTER；新增字段、旧字段保留，半升级期旧 App 不受影响。
+    """
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+    if "avatar_file" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN avatar_file VARCHAR(200)")
+
+
+def _v7_house_ai_config(conn) -> None:
+    """v7: 家庭 AI 配置单表 JSON blob（Key 只落此表，不进 export 包）。
+
+    config_json 存 providers(含 api_key)/models/默认模型；house_id 主键天然一户一行。
+    IF NOT EXISTS 幂等：新装库 create_all 已建（B 组模型），此处兜底旧库升级。
+    """
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS house_ai_config (
+            house_id VARCHAR(36) PRIMARY KEY REFERENCES houses (id) ON DELETE CASCADE,
+            config_json TEXT NOT NULL DEFAULT '{}',
+            updated_at DATETIME NOT NULL,
+            updated_by VARCHAR(36)
+        )
+        """
+    )
 
 
 def run_migrations() -> list[str]:

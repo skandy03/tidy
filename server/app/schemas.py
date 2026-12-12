@@ -23,11 +23,17 @@ class TokenOut(BaseModel):
     token_type: str = "bearer"
 
 
+class AvatarIn(BaseModel):
+    """v7：头像引用已上传图片的原图文件名（<uuid>.webp）。"""
+    original: str
+
+
 class UserOut(ORMModel):
     id: str
     username: str
     email: Optional[str] = None
     nickname: Optional[str] = None
+    avatar_file: Optional[str] = None  # v7 服务端头像，NULL=回退首字母
     created_at: datetime
 
 
@@ -48,6 +54,8 @@ class HouseOut(ORMModel):
     my_role: Optional[str] = None
     member_count: int = 0
     member_avatars: list[str] = []
+    # v7 头像堆叠：与 member_avatars 同序的 avatar_file 列表（NULL 项为空串，App 回退首字母）
+    member_avatar_files: list[str] = []
 
 
 # ---------- v6 家庭共享 ----------
@@ -77,6 +85,7 @@ class MemberOut(ORMModel):
     nickname: Optional[str] = None
     display_name: Optional[str] = None
     role: str
+    avatar_file: Optional[str] = None  # v7 服务端头像
     joined_at: datetime
 
 
@@ -241,6 +250,49 @@ class MoveIn(BaseModel):
     house_id: Optional[str] = None
 
 
+# ---------- v7 家庭 AI 配置 ----------
+
+class AiConfigIn(BaseModel):
+    """家庭 AI 配置写入：结构沿用 App AiProvider/AiModel.toJson（snake_case）。
+
+    providers/models 为完整 list[dict]；api_key 为 "******" 占位时不覆盖原值。
+    """
+    providers: list[dict]
+    models: list[dict]
+    default_chat_model_id: str = ""
+    default_vision_model_id: str = ""
+
+
+class AiConfigOut(BaseModel):
+    house_id: str
+    is_owner: bool
+    providers: list[dict]  # 脱敏：api_key 换成 "******"（有值）或 ""（无值）；base_url/headers 仅 owner 可见
+    models: list[dict]
+    default_chat_model_id: str = ""
+    default_vision_model_id: str = ""
+    updated_at: Optional[datetime] = None
+
+
+class AiTestIn(BaseModel):
+    provider_id: str
+    model_id: str  # 上游模型名（modelId）
+
+
+class AiTestOut(BaseModel):
+    ok: bool
+    message: str
+
+
+class AiProxyIn(BaseModel):
+    model_config = ConfigDict(extra="allow")  # 其余 OpenAI 字段（top_p 等）原样透传
+
+    house_id: str
+    model: str  # 上游模型名，按 config.models[].model_id 匹配 provider
+    messages: list[dict]
+    temperature: Optional[float] = None
+    max_tokens: Optional[int] = None
+
+
 class MoveHouseIn(BaseModel):
     house_id: str
 
@@ -248,6 +300,7 @@ class MoveHouseIn(BaseModel):
 class MoveHouseOut(BaseModel):
     spaces: int
     items: int
+    reset_short_codes: int = 0  # F1：因与目标家庭冲突被清空的短码数（向后兼容）
 
 
 class BindCodeIn(BaseModel):

@@ -46,6 +46,8 @@ class User(Base):
     nickname: Mapped[str | None] = mapped_column(String(50), nullable=True)
     # v6 权限撤销：改角色/移除成员时 +1，旧 JWT 立即失效（决策 4-A）
     token_version: Mapped[int] = mapped_column(Integer, default=0)
+    # v7 服务端头像：images 三档的原图文件名（<uuid>.webp），NULL 回退首字母
+    avatar_file: Mapped[str | None] = mapped_column(String(200), nullable=True)
     created_at: Mapped[datetime] = mapped_column(default=_now)
 
 
@@ -306,3 +308,21 @@ class HouseActivityLog(Base):
     meta: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON：移动/编辑旧值——供撤销
     is_undo: Mapped[bool] = mapped_column(Boolean, default=False)  # 撤销产生的日志不再可撤销
     created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class HouseAiConfig(Base):
+    """家庭 AI 配置（v7）：单表 JSON blob，一户一行，Key 只落此表、永不下发。
+
+    config_json 结构：{"providers":[...], "models":[...], "default_chat_model_id":...,
+    "default_vision_model_id":...}；providers 内 api_key 明文存库（自用系统信任级别同 token）。
+    不进 export 导出包（TABLES 不含本表），备份只在数据库层。
+    """
+
+    __tablename__ = "house_ai_config"
+
+    house_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("houses.id", ondelete="CASCADE"), primary_key=True
+    )
+    config_json: Mapped[str] = mapped_column(Text, default="{}")
+    updated_at: Mapped[datetime] = mapped_column(default=_now, onupdate=_now)
+    updated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)

@@ -47,6 +47,7 @@ def _house_out(db: Session, house: models.House, user: models.User) -> schemas.H
     )
     my_role = None
     avatars: list[str] = []
+    avatar_files: list[str] = []
     for m in memberships:
         if m.user_id == user.id:
             my_role = m.role
@@ -55,6 +56,7 @@ def _house_out(db: Session, house: models.House, user: models.User) -> schemas.H
             name = m.display_name or (u.nickname if u else None) or (u.username if u else "") or "?"
             ch = name.strip()[:1] or "?"
             avatars.append(ch)
+            avatar_files.append(u.avatar_file if u and u.avatar_file else "")
     return schemas.HouseOut(
         id=house.id,
         name=house.name,
@@ -64,6 +66,7 @@ def _house_out(db: Session, house: models.House, user: models.User) -> schemas.H
         my_role=my_role,
         member_count=len(memberships),
         member_avatars=avatars,
+        member_avatar_files=avatar_files,
     )
 
 
@@ -284,6 +287,7 @@ def list_members(
             nickname=u.nickname,
             display_name=m.display_name,
             role=m.role,
+            avatar_file=u.avatar_file,
             joined_at=m.joined_at,
         )
         for m, u in rows
@@ -334,6 +338,7 @@ def patch_member(
         nickname=u.nickname,
         display_name=target.display_name,
         role=target.role,
+        avatar_file=u.avatar_file,
         joined_at=target.joined_at,
     )
 

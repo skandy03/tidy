@@ -21,7 +21,11 @@ from ..deps import get_current_user, get_db, user_owned_house_ids
 
 router = APIRouter(prefix="/api", tags=["export"])
 
-MAX_IMPORT_BYTES = 200 * 1024 * 1024  # 200MB（含图 zip）
+MAX_IMPORT_BYTES = 200 * 1024 * 1024  # 200MB（含图 zip 压缩后）
+# F2 解压预算（纵深防御：压缩后 200MB 仍可能解开成 GB 级）：单条 / 累计 / 条目数
+MAX_UNCOMPRESSED_PER_FILE = 100 * 1024 * 1024  # 单条解压上限 100MB
+MAX_UNCOMPRESSED_TOTAL = 400 * 1024 * 1024  # 全部条目解压总量 400MB
+MAX_ZIP_ENTRIES = 2000  # 条目数上限（防目录膨胀）
 
 TABLES = [
     ("houses", models.House),
@@ -240,10 +244,30 @@ async def import_data(
     if name.endswith(".zip") or raw[:2] == b"PK":
         try:
             with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+                infos = zf.infolist()
+                # F2 三重预算：条目数 / 单条解压 / 累计解压，超限统一 400 中文文案。
+                if len(infos) > MAX_ZIP_ENTRIES:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"zip 条目数超过 {MAX_ZIP_ENTRIES}，请拆分后再导入",
+                    )
+                total = 0
+                for info in infos:
+                    if info.file_size > MAX_UNCOMPRESSED_PER_FILE:
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"zip 中单个文件解压后超过 100MB：{info.filename}",
+                        )
+                    total += info.file_size
+                    if total > MAX_UNCOMPRESSED_TOTAL:
+                        raise HTTPException(
+                            status_code=400,
+                            detail="zip 解压后总量超过 400MB，请拆分后再导入",
+                        )
                 manifest = json.loads(zf.read("manifest.json"))
                 image_files = {
                     info.filename: zf.read(info.filename)
-                    for info in zf.infolist()
+                    for info in infos
                     if info.filename.startswith(("images/", "medium/", "thumbs/"))
                 }
         except (zipfile.BadZipFile, KeyError, json.JSONDecodeError):

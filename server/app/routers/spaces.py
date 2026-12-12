@@ -6,6 +6,7 @@
   写操作 commit 后 best-effort 留痕家庭动态（决策 7）
 """
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
@@ -164,9 +165,11 @@ def move_space_house(
     - 特殊空间（pending/trash/recycle）本身、其子树及祖先链上的空间均不可转移
     - 子树内物品 space_id 不变（空间 id 跟着走），只改 house_id
     - v6：源家庭与目标家庭都要过 editor 闸
+    - F1：目标家庭同码条目先解绑短码（含并发重试），动态留痕 + 响应返回重置数
     """
     space = _get_space_or_404(db, space_id)
     _gate_space(db, user, space, min_role="editor")
+    source_house_id = space.house_id  # bulk update 后 ORM 对象可能仍持旧值，留痕用此快照
     if space.type in models.Space.SPECIAL_TYPES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="特殊空间不支持跨家庭转移"
@@ -211,18 +214,93 @@ def move_space_house(
                 detail="该空间挂载在特殊空间下，不支持跨家庭转移",
             )
         cur = parent.parent_id if parent else None
-    items_count = (
-        db.query(models.Item)
-        .filter(models.Item.space_id.in_(subtree))
-        .update({models.Item.house_id: body.house_id}, synchronize_session=False)
+    # F1：目标家庭已占用的短码（spaces/items 各自命名空间独立），转移前先解绑冲突短码，
+    # 避免 (house_id, short_code) 唯一索引 IntegrityError → 500。
+    def _conflicting_codes(model) -> dict[str, str]:
+        """返回 {id: short_code}：子树里 short_code 会与目标家庭同码冲突的条目。"""
+        occupied = {
+            row[0]
+            for row in db.query(model.short_code)
+            .filter(
+                model.house_id == body.house_id,
+                model.short_code.isnot(None),
+            )
+            .all()
+        }
+        if not occupied:
+            return {}
+        return {
+            row[0]: row[1]
+            for row in db.query(model.id, model.short_code)
+            .filter(
+                model.id.in_(subtree if model is models.Space else item_ids),
+                model.short_code.in_(occupied),
+            )
+            .all()
+        }
+
+    item_ids = [
+        row[0]
+        for row in db.query(models.Item.id).filter(models.Item.space_id.in_(subtree)).all()
+    ]
+
+    def _clear_codes(conflicts: dict[str, str], model) -> int:
+        if not conflicts:
+            return 0
+        db.query(model).filter(model.id.in_(conflicts.keys())).update(
+            {model.short_code: None}, synchronize_session=False
+        )
+        return len(conflicts)
+
+    space_conflicts = _conflicting_codes(models.Space)
+    item_conflicts = _conflicting_codes(models.Item)
+    reset_count = _clear_codes(space_conflicts, models.Space) + _clear_codes(item_conflicts, models.Item)
+
+    def _do_transfer() -> tuple[int, int]:
+        items_count = (
+            db.query(models.Item)
+            .filter(models.Item.space_id.in_(subtree))
+            .update({models.Item.house_id: body.house_id}, synchronize_session=False)
+        )
+        spaces_count = (
+            db.query(models.Space)
+            .filter(models.Space.id.in_(subtree))
+            .update({models.Space.house_id: body.house_id}, synchronize_session=False)
+        )
+        db.commit()
+        return spaces_count, items_count
+
+    try:
+        spaces_count, items_count = _do_transfer()
+    except IntegrityError:
+        # 并发窗口：他人在我们预检后绑了同码 → rollback、重新解绑、再试一次。
+        db.rollback()
+        space_conflicts = _conflicting_codes(models.Space)
+        item_conflicts = _conflicting_codes(models.Item)
+        reset_count += _clear_codes(space_conflicts, models.Space) + _clear_codes(item_conflicts, models.Item)
+        try:
+            spaces_count, items_count = _do_transfer()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="转移时短码冲突，请重试或先解绑相关标签码",
+            )
+
+    # 留痕：动态摘要注明被重置的短码数（源家庭动态，告知为何标签失效）。
+    if reset_count:
+        who = activity._display_name(db, user.id, source_house_id)
+        summary = (
+            f"{who} 把空间「{space.name}」转移到其他家庭，"
+            f"{reset_count} 个条目的短码因与目标家庭冲突已重置，可重新绑码"
+        )
+        activity.log_activity(
+            source_house_id, user.id, "space_update", "space", space.name,
+            summary, target_id=space.id,
+        )
+    return schemas.MoveHouseOut(
+        spaces=spaces_count, items=items_count, reset_short_codes=reset_count
     )
-    spaces_count = (
-        db.query(models.Space)
-        .filter(models.Space.id.in_(subtree))
-        .update({models.Space.house_id: body.house_id}, synchronize_session=False)
-    )
-    db.commit()
-    return schemas.MoveHouseOut(spaces=spaces_count, items=items_count)
 
 
 def _descendant_ids(db: Session, root_id: str) -> set[str]:

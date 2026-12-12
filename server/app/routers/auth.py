@@ -15,7 +15,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import auth, models, schemas
+from ..database import IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR
 from ..deps import get_current_user, get_db
+from ..images_utils import is_safe_filename
 from ..rate_limit import invite_limiter
 from ..services.invites import claim_invite, clear_failures, validate_invite, _check_not_locked
 
@@ -78,6 +80,45 @@ def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
 
 @router.get("/me", response_model=schemas.UserOut)
 def me(user: models.User = Depends(get_current_user)):
+    return user
+
+
+@router.put("/me/avatar", response_model=schemas.UserOut)
+def set_avatar(
+    body: schemas.AvatarIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """v7：把用户头像指向已上传的三档图片。
+
+    body.original 是 /api/images/upload 返回的 original 文件名；校验 uuid 命名 + 原图存在。
+    medium/thumb 由 images.thumb 接口按需懒生成（_ensure_derived），此处不强校验。
+    旧图片文件交 image GC 清理（换头像不主动删，避免误删被其他记录引用）。
+    """
+    name = body.original
+    if not is_safe_filename(name):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="头像文件名格式非法")
+    stem = name.rsplit(".", 1)[0]
+    original = IMAGES_DIR / name
+    medium = MEDIUM_DIR / f"{stem}_m.webp"
+    thumb = THUMBS_DIR / f"{stem}_t.webp"
+    if not original.is_file() or not medium.is_file() or not thumb.is_file():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="头像图片不存在，请先上传")
+    user.avatar_file = name
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@router.delete("/me/avatar", response_model=schemas.UserOut)
+def clear_avatar(
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """v7：置空头像，成员头像回退首字母；旧文件交 image GC。"""
+    user.avatar_file = None
+    db.commit()
+    db.refresh(user)
     return user
 
 

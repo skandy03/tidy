@@ -587,8 +587,8 @@ def test_12_migration_v5_to_v6_replay_and_idempotent(monkeypatch):
 
     conn = sqlite3.connect(db_path)
     try:
-        # 版本号 + 三张新表 + token_version 列
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 6
+        # 版本号 + 三张新表 + token_version 列（v1.9.0 起 SCHEMA_VERSION=7）
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 7
         tables = {
             r[0] for r in conn.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'"
@@ -597,6 +597,9 @@ def test_12_migration_v5_to_v6_replay_and_idempotent(monkeypatch):
         assert {"house_memberships", "house_invites", "house_activity_logs"} <= tables
         cols = {r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
         assert "token_version" in cols
+        # v7：头像列 + AI 配置表
+        assert "avatar_file" in cols
+        assert "house_ai_config" in tables
 
         # 回填：owner_id 优先；无 owner_id 的取唯一用户；每 house 至少一条 owner membership
         rows = conn.execute(
@@ -623,7 +626,7 @@ def test_12_migration_v5_to_v6_replay_and_idempotent(monkeypatch):
     mig.run_migrations()
     conn = sqlite3.connect(db_path)
     try:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 6
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 7
         assert conn.execute("SELECT count(*) FROM house_memberships").fetchone()[0] == 2
     finally:
         conn.close()
