@@ -58,6 +58,17 @@ class HouseProvider extends ChangeNotifier {
   List<House> get houses => _houses;
   bool get isInitialized => _isInitialized;
 
+  /// v1.9.3 H2：公开刷新——头像上传/移除成功后调用，重新拉取 /api/houses
+  /// 的 member_avatar_files，家庭管理页成员堆叠即时更新（此前从不重拉，
+  /// 显示的是旧缓存，上传头像后家庭页头像不变）。
+  Future<void> refresh() async {
+    try {
+      await _loadHouses();
+    } catch (_) {
+      // 静默：刷新失败保留旧缓存，不影响头像上传主流程
+    }
+  }
+
   Future<void> _loadHouses() async {
     _houses = await _housesApi.list();
     // v1.8.4 A 组：应用本地拖动排序（设备级偏好，新家庭无记录 → 追加尾部）

@@ -16,6 +16,8 @@ import '../../providers/settings_provider.dart';
 import '../../providers/ai_provider.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../models/models.dart';
+// v1.9.3 H1：默认头像与其他页统一——首字母彩圆
+import '../../widgets/member_avatar.dart';
 import '../../utils/app_info.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
@@ -304,6 +306,20 @@ class _ProfileTabState extends State<ProfileTab> {
   }
 
   Widget _defaultAvatar(BuildContext context) {
+    // v1.9.3 H1：已登录默认头像与其他页统一——首字母彩圆（与 memberAvatar
+    // 同款规格，色键=首字母，跨页必然同色）；未登录保留人形图标。
+    if (ApiClient.instance.hasToken) {
+      final nickname = context.read<ServerSettingsProvider>().nickname;
+      final name = nickname.isNotEmpty ? nickname : '简物';
+      final ch =
+          name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase();
+      return CircleAvatar(
+        radius: 32,
+        backgroundColor: memberAvatarColor(ch),
+        child: Text(ch,
+            style: const TextStyle(color: Colors.white, fontSize: 27)),
+      );
+    }
     return CircleAvatar(
       radius: 32,
       backgroundColor: Theme.of(context).colorScheme.primaryContainer,
@@ -366,6 +382,8 @@ class _ProfileTabState extends State<ProfileTab> {
           await api.delete('/api/auth/me/avatar');
           // v1.9.2 D 组：移除成功即清服务端头像缓存，用户卡即时回退本地/人形
           if (mounted) setState(() => _serverAvatarFile = null);
+          // v1.9.3 H2：家庭管理页成员堆叠同步回退首字母
+          if (mounted) await context.read<HouseProvider>().refresh();
         } catch (_) {}
       }
       return;
@@ -416,6 +434,9 @@ class _ProfileTabState extends State<ProfileTab> {
         await api.put('/api/auth/me/avatar', {'original': original});
         // v1.9.2 D 组：上传成功即刷新服务端头像，用户卡与其他页同源
         await _loadServerAvatar();
+        // v1.9.3 H2：重新拉取家庭列表——家庭管理页成员堆叠头像即时更新
+        // （/api/houses 的 member_avatar_files 随 user.avatar_file 带回）
+        if (mounted) await context.read<HouseProvider>().refresh();
       } catch (_) {}
     }
   }
