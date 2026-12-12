@@ -13,6 +13,8 @@ import '../../providers/space_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/tag_provider.dart';
 import '../../providers/attribute_provider.dart';
+// v1.9.3 G2：导入设置后必须重载 AI 内存态（页面显示与防旧内存覆盖）
+import '../../providers/ai_provider.dart';
 import '../../services/import_export_service.dart';
 import '../../services/backup_reminder_service.dart';
 import '../../services/settings_backup_service.dart';
@@ -90,86 +92,68 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
     );
   }
 
+  /// v1.9.3 G3：淡色圆底图标（F7/F8 `_tintedIcon` 同款规格，34dp 圆底 alpha 0.15）。
+  Widget _tintedIcon(IconData icon, Color color) {
+    return Container(
+      width: 34,
+      height: 34,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, size: 20, color: color),
+    );
+  }
+
+  /// v1.9.3 G3：提示卡收敛为单 ListTile——图标圆底、文案一句、点击直达指引。
   Widget _buildBackupHint(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Card(
-      color: Theme.of(context).colorScheme.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.info_outline,
-                    color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 8),
-                Text(
-                  '大量图片怎么备份？',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '照片都存放在服务器上。照片较多时，推荐直接备份服务器数据目录'
-              '（一次打包数据库 + 图片，不受 200MB 限制）。',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => const BackupGuidePage()),
-              ),
-              icon: const Icon(Icons.menu_book_outlined),
-              label: const Text('查看服务器备份指引'),
-            ),
-          ],
+      color: scheme.primaryContainer,
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: _tintedIcon(Icons.cloud_sync_outlined, scheme.primary),
+        title: const Text('大量图片怎么备份？'),
+        subtitle: Text(
+          '照片存放在服务器，较多时推荐直接备份服务器数据目录（一次打包数据库 + 图片）。',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        trailing: Icon(Icons.chevron_right_outlined, color: scheme.onPrimaryContainer),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const BackupGuidePage()),
         ),
       ),
     );
   }
 
   Widget _buildExportSection(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Card(
+      margin: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Icon(Icons.upload_file_outlined,
-                    color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('导出物品数据',
-                          style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 4),
-                      Text(
-                        '推荐用 JSON 做日常备份；图片由服务器自身负责',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+          // v1.9.3 G3：卡头与 tile 统一节奏（图标圆底 + 副标题，间距收紧）
+          ListTile(
+            leading: _tintedIcon(Icons.upload_file_outlined, Colors.teal),
+            title: Text('导出物品数据',
+                style: Theme.of(context).textTheme.titleMedium),
+            subtitle: Text(
+              '推荐用 JSON 做日常备份；图片由服务器自身负责',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
           const Divider(height: 1),
           ListTile(
-            leading: const Icon(Icons.code_outlined),
+            leading: _tintedIcon(Icons.code_outlined, scheme.primary),
             title: const Text('导出为 JSON（推荐）'),
             subtitle: const Text('完整数据，不含图片，适合日常备份'),
             trailing: const Icon(Icons.chevron_right_outlined),
             onTap: _isProcessing ? null : () => _handleExport('json'),
           ),
           ListTile(
-            leading: const Icon(Icons.table_chart_outlined),
+            leading: _tintedIcon(Icons.table_chart_outlined, scheme.primary),
             title: const Text('导出为 CSV'),
             subtitle: const Text('物品列表，可用 Excel 打开查看'),
             trailing: const Icon(Icons.chevron_right_outlined),
@@ -181,44 +165,31 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
   }
 
   Widget _buildImportSection(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Card(
+      margin: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Icon(Icons.download_outlined,
-                    color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('导入物品数据',
-                          style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 4),
-                      Text(
-                        'JSON 为全量恢复（含所有家庭）；CSV 在当前家庭下新增物品',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+          ListTile(
+            leading: _tintedIcon(Icons.download_outlined, Colors.amber.shade800),
+            title: Text('导入物品数据',
+                style: Theme.of(context).textTheme.titleMedium),
+            subtitle: Text(
+              'JSON 为全量恢复（含所有家庭）；CSV 在当前家庭下新增物品',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
           const Divider(height: 1),
           ListTile(
-            leading: const Icon(Icons.code_outlined),
+            leading: _tintedIcon(Icons.code_outlined, scheme.primary),
             title: const Text('导入 JSON'),
             subtitle: const Text('全量恢复：按文件内容重建所有家庭/空间/物品，已存在的按 id 复用'),
             trailing: const Icon(Icons.chevron_right_outlined),
             onTap: _isProcessing ? null : () => _handleImport('json'),
           ),
           ListTile(
-            leading: const Icon(Icons.table_chart_outlined),
+            leading: _tintedIcon(Icons.table_chart_outlined, scheme.primary),
             title: const Text('导入 CSV'),
             subtitle: const Text('在当前家庭下新增物品（单事务，失败自动回滚不留半截数据）'),
             trailing: const Icon(Icons.chevron_right_outlined),
@@ -230,9 +201,10 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
   }
 
   /// 本地设置备份（迁自 BackupSettingsPage）：仅扫码/AI 配置，不含物品数据。
-  /// v1.7.20 P7e：标题加分割号与功能图标；副标题明示商品/图书两类扫码配置。
+  /// v1.9.3 G3：图标圆底化、说明精简两行、两个按钮等宽排布。
   Widget _buildSettingsBackupSection(BuildContext context) {
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -240,46 +212,55 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
           children: [
             Row(
               children: [
-                Icon(Icons.settings_backup_restore,
-                    size: 20, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 8),
-                Text('本机设置 · 备份与恢复',
-                    style: Theme.of(context).textTheme.titleMedium),
+                _tintedIcon(Icons.settings_backup_restore, Colors.blueGrey),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('本机设置 · 备份与恢复',
+                          style: Theme.of(context).textTheme.titleMedium),
+                      const SizedBox(height: 4),
+                      Text(
+                        '仅扫码 API（商品/图书）与 AI 提供商/模型配置，不含物品数据',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
               ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '仅导出/恢复本机设置：扫码 API 配置（商品/图书）、AI 提供商与大模型配置。'
-              '不含物品数据（物品数据请用上方「导出」或服务器备份）。',
-              style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 16),
             Row(
               children: [
-                FilledButton.icon(
-                  onPressed:
-                      _isExportingSettings ? null : _exportSettings,
-                  icon: _isExportingSettings
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.upload_file_outlined, size: 18),
-                  label: const Text('导出设置'),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed:
+                        _isExportingSettings ? null : _exportSettings,
+                    icon: _isExportingSettings
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.upload_file_outlined, size: 18),
+                    label: const Text('导出设置'),
+                  ),
                 ),
                 const SizedBox(width: 12),
-                OutlinedButton.icon(
-                  onPressed:
-                      _isImportingSettings ? null : _importSettings,
-                  icon: _isImportingSettings
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.download_outlined, size: 18),
-                  label: const Text('恢复设置'),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed:
+                        _isImportingSettings ? null : _importSettings,
+                    icon: _isImportingSettings
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.download_outlined, size: 18),
+                    label: const Text('恢复设置'),
+                  ),
                 ),
               ],
             ),
@@ -333,9 +314,17 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
 
       final content = await file.readAsString();
       final service = SettingsBackupService();
-      final (success, message) = await service.importSettings(content);
+      final (success, message, providerCount, modelCount) =
+          await service.importSettings(content);
 
       if (!mounted) return;
+      if (success) {
+        // v1.9.3 G2：导入只写了 SharedPreferences，AI 设置页读的是内存态——
+        // 不重载则界面纹丝不动；且之后 AI 页任何一次保存会把旧内存态整包
+        // 写回，覆盖抹掉刚导入的配置。init() 重读 prefs 并 notifyListeners。
+        await context.read<AiProviderProvider>().init();
+        if (!mounted) return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message), backgroundColor: success ? null : Theme.of(context).colorScheme.error),
       );

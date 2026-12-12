@@ -53,8 +53,13 @@ class SettingsBackupService {
     return const JsonEncoder.withIndent('  ').convert(data);
   }
 
-  /// 导入设置从 JSON 字符串，返回 (success, message)
-  Future<(bool, String)> importSettings(String jsonStr) async {
+  /// 导入设置从 JSON 字符串。
+  /// v1.9.3 G2：返回 (success, message, providers, models)——后两项为本次
+  /// 恢复的 AI 提供商/模型数量（备份无对应段时为 -1），供页面结构化提示，
+  /// 导入内容可见可核对。
+  Future<(bool, String, int, int)> importSettings(String jsonStr) async {
+    int providerCount = -1;
+    int modelCount = -1;
     try {
       final data = jsonDecode(jsonStr) as Map<String, dynamic>;
 
@@ -95,6 +100,7 @@ class SettingsBackupService {
       // 导入 AI 提供商 - 按 name 匹配，更新已有或新增
       if (data.containsKey('aiProviders')) {
         final providerList = data['aiProviders'] as List<dynamic>;
+        providerCount = providerList.length;
         final existingProviders = await _prefs.loadAiProviders();
         final existingByName = {for (var p in existingProviders) p.name: p};
         final now = DateTime.now();
@@ -138,6 +144,7 @@ class SettingsBackupService {
       // 导入 AI 模型 - 按 providerId + modelId 匹配
       if (data.containsKey('aiModels')) {
         final modelList = data['aiModels'] as List<dynamic>;
+        modelCount = modelList.length;
         final existingModels = await _prefs.loadAiModels();
         final now = DateTime.now();
 
@@ -212,10 +219,17 @@ class SettingsBackupService {
         }
       }
 
-      return (true, '设置已恢复');
+      // v1.9.3 G2：结构化成功提示——恢复内容可核对
+      final parts = <String>[];
+      if (providerCount >= 0) parts.add('$providerCount 个 AI 提供商');
+      if (modelCount >= 0) parts.add('$modelCount 个模型');
+      final message = parts.isEmpty
+          ? '设置已恢复'
+          : '已恢复 ${parts.join(' · ')}';
+      return (true, message, providerCount, modelCount);
     } catch (e) {
       debugPrint('设置备份导入失败: ' + e.toString());
-      return (false, '导入失败：文件格式或内容不符合要求');
+      return (false, '导入失败：文件格式或内容不符合要求', providerCount, modelCount);
     }
   }
 }
