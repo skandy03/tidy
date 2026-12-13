@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/models.dart';
 import '../../providers/ai_provider.dart';
+import '../../widgets/app_section_title.dart';
 import 'ai_provider_detail_page.dart';
 import 'ai_provider_edit_page.dart';
 import 'family_ai_card.dart';
@@ -21,14 +22,41 @@ class AiSettingsPage extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              // v1.9.4 I8：两小节明确作用域——家庭公用（服务端）vs 仅本机（设备）
+              const AppSectionTitle(
+                '家庭公用 AI',
+                subtitle: '配置存于服务器 · 全家共享 · 屋主维护',
+                first: true,
+              ),
               const FamilyAiCard(),
-              const SizedBox(height: 16),
+              const AppSectionTitle(
+                '本机 AI',
+                subtitle: '仅本设备生效 · 识图录入与默认模型走这里，与家人互不影响',
+              ),
               _buildDefaultModelSection(context, aiProvider),
               const SizedBox(height: 16),
               _buildProviderSection(context, aiProvider),
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// v1.9.4 I8：本机作用域徽章（灰描边，与家庭卡 teal 徽章区分）
+  Widget _localScopeBadge(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Text(
+        '仅本机',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
       ),
     );
   }
@@ -52,6 +80,8 @@ class AiSettingsPage extends StatelessWidget {
                   '默认模型',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
+                const Spacer(),
+                _localScopeBadge(context),
               ],
             ),
             const SizedBox(height: 16),
@@ -111,20 +141,30 @@ class AiSettingsPage extends StatelessWidget {
             contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             hintText: '未选择',
           ),
-          items: models.map((model) {
-            final provider = providers.where((p) => p.id == model.providerId).firstOrNull;
-            final providerName = provider?.name.split(' / ').first ?? '';
-            return DropdownMenuItem(
-              value: model.id,
-              child: Text(
-                providerName.isNotEmpty ? '${model.name} ($providerName)' : model.name,
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
-                softWrap: false,
-              ),
-            );
-          }).toList(),
-          onChanged: models.isEmpty ? null : onChanged,
+          // v1.9.4 I5：首项「未配置」哨兵——选中即清空默认模型（此前选过无法回退）
+          items: [
+            const DropdownMenuItem(value: '__none__', child: Text('未配置')),
+            ...models.map((model) {
+              final provider = providers.where((p) => p.id == model.providerId).firstOrNull;
+              final providerName = provider?.name.split(' / ').first ?? '';
+              return DropdownMenuItem(
+                value: model.id,
+                child: Text(
+                  providerName.isNotEmpty ? '${model.name} ($providerName)' : model.name,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                  softWrap: false,
+                ),
+              );
+            }),
+          ],
+          onChanged: (value) {
+            if (value == '__none__') {
+              onChanged(''); // 哨兵 → 清空默认（setDefaultXxxModelId('') 内部已有此用法）
+            } else if (value != null) {
+              onChanged(value);
+            }
+          },
         ),
         if (models.isEmpty) ...[
           const SizedBox(height: 4),
@@ -157,6 +197,8 @@ class AiSettingsPage extends StatelessWidget {
                   '大模型提供商',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
+                const Spacer(),
+                _localScopeBadge(context),
               ],
             ),
           ),

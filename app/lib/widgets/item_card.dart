@@ -198,17 +198,21 @@ Widget itemListCard({
     );
   }
 
-  return Slidable(
-    groupTag: 'tidy_item_cards',
-    startActionPane: startActionPane,
-    endActionPane: endActionPane,
-    // F1：Card 白底放进 SlideSquish 内一起压缩——白底留在 Slidable 直接子层时
-    // 按钮区会被全宽白底遮住（贴着看像按钮浮在内容上、宽度变宽）。
-    child: SlideSquish(
-      child: Card(
-        margin: const EdgeInsets.only(bottom: 12),
-        child: ListTile(
-          leading: itemCardImage(context, item),
+  // v1.9.4 I6：卡片 12dp 间距移到 Slidable 外层——按钮区（SizedBox.expand）
+  // 只撑满 Slidable 高度，卡片 margin 留在外层才与卡片本体等高。
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Slidable(
+      groupTag: 'tidy_item_cards',
+      startActionPane: startActionPane,
+      endActionPane: endActionPane,
+      // F1：Card 白底放进 SlideSquish 内一起压缩——白底留在 Slidable 直接子层时
+      // 按钮区会被全宽白底遮住（贴着看像按钮浮在内容上、宽度变宽）。
+      child: SlideSquish(
+        child: Card(
+          margin: EdgeInsets.zero,
+          child: ListTile(
+            leading: itemCardImage(context, item),
           title: Text(
             item.name,
             maxLines: 2,
@@ -243,7 +247,8 @@ Widget itemListCard({
             // 返回后刷新数据
             await onDetailClosed();
           },
-          onLongPress: onLongPress,
+            onLongPress: onLongPress,
+          ),
         ),
       ),
     ),
@@ -286,15 +291,18 @@ Widget _priceListCard({
             .add('¥${item.price?.toStringAsFixed(2) ?? "0.00"} × ${item.quantity}件');
       }
 
-      return Slidable(
-        groupTag: 'tidy_item_cards',
-        startActionPane: startActionPane,
-        endActionPane: endActionPane,
-        // F1：Card 白底放进 SlideSquish 内一起压缩（理由同上）。
-        child: SlideSquish(
-          child: Card(
-            margin: const EdgeInsets.only(bottom: 12),
-            child: InkWell(
+      // v1.9.4 I6：同普通列表卡——12dp 间距外移到 Slidable 外层，按钮与卡片等高
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Slidable(
+          groupTag: 'tidy_item_cards',
+          startActionPane: startActionPane,
+          endActionPane: endActionPane,
+          // F1：Card 白底放进 SlideSquish 内一起压缩（理由同上）。
+          child: SlideSquish(
+            child: Card(
+              margin: EdgeInsets.zero,
+              child: InkWell(
             onTap: () async {
               await Navigator.push(
                 context,
@@ -351,6 +359,7 @@ Widget _priceListCard({
                 ],
               ),
             ),
+              ),
             ),
           ),
         ),
