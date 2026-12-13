@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
+import '../models/models.dart';
 import '../services/prefs_store.dart';
 
 /// 服务器连接状态：serverUrl / token / username / 登录登出 / 测试连接。
@@ -19,11 +20,17 @@ class ServerSettingsProvider extends ChangeNotifier {
   String _nickname = '';
   bool _initialized = false;
 
+  // v1.9.4 I10：多服务器档案
+  List<ServerProfile> _profiles = [];
+  ServerProfile? _currentProfile;
+
   String get serverUrl => _serverUrl;
   String get username => _username;
   String get nickname => _nickname.isNotEmpty ? _nickname : _username;
   bool get isConfigured => _serverUrl.isNotEmpty && _token.isNotEmpty;
   bool get isInitialized => _initialized;
+  List<ServerProfile> get profiles => List.unmodifiable(_profiles);
+  ServerProfile? get currentProfile => _currentProfile;
 
   /// 启动时从 shared_preferences 读取配置到 ApiClient。
   Future<void> init() async {
@@ -31,7 +38,123 @@ class ServerSettingsProvider extends ChangeNotifier {
     _serverUrl = _api.baseUrl;
     _token = _api.hasToken ? _api.token : '';
     _username = await _prefs.getUsername();
+    // v1.9.4 I10：迁移旧单地址为首条档案，并定位当前使用的档案
+    _profiles = await _prefs.migrateLegacyServer();
+    _currentProfile = _findProfileByUrl(_serverUrl);
     _initialized = true;
+    notifyListeners();
+  }
+
+  ServerProfile? _findProfileByUrl(String url) {
+    final key = _normalizeKey(url);
+    if (key.isEmpty) return null;
+    for (final p in _profiles) {
+      if (p.key == key) return p;
+    }
+    return null;
+  }
+
+  String _normalizeKey(String url) {
+    var u = url.trim();
+    while (u.endsWith('/')) u = u.substring(0, u.length - 1);
+    return u.toLowerCase();
+  }
+
+  /// 切换服务器档案：先把当前凭证存回档案，再整套载入目标档案的地址/凭证。
+  /// 不同服务器 token 独立，避免 401 反复掉登录。
+  Future<void> switchTo(ServerProfile profile) async {
+    // 先把当前登录态写回当前档案（若地址匹配）
+    await _upsertProfile(
+      label: _currentProfile?.label ?? '默认服务器',
+      url: _serverUrl,
+      username: _username,
+      token: _token,
+      touch: false,
+    );
+    final target = _findProfileByUrl(profile.url) ?? profile;
+    await _api.switchServer(
+      url: target.url, token: target.token, username: target.username);
+    _serverUrl = _api.baseUrl;
+    _token = target.token;
+    _username = target.username;
+    _currentProfile = _findProfileByUrl(_serverUrl);
+    // 最近使用时间更新
+    if (_currentProfile != null) {
+      final idx = _profiles.indexWhere((p) => p.key == _currentProfile!.key);
+      if (idx >= 0) {
+        _profiles[idx] = _profiles[idx].copyWith(lastUsed: DateTime.now());
+        await _prefs.saveServerProfiles(_profiles);
+      }
+    }
+    notifyListeners();
+  }
+
+  /// 新增或按地址更新档案（登录成功后调用，token 按地址隔离）。
+  Future<void> _upsertProfile({
+    required String label,
+    required String url,
+    required String username,
+    required String token,
+    bool touch = true,
+  }) async {
+    final key = _normalizeKey(url);
+    if (key.isEmpty) return;
+    final idx = _profiles.indexWhere((p) => p.key == key);
+    final profile = ServerProfile(
+      label: label,
+      url: _api.baseUrl.isNotEmpty ? _api.baseUrl : url,
+      username: username,
+      token: token,
+      lastUsed: touch ? DateTime.now() : (_profiles.isEmpty ? DateTime.now() : _profiles[idx >= 0 ? idx : 0].lastUsed),
+    );
+    if (idx >= 0) {
+      _profiles[idx] = profile;
+    } else {
+      _profiles.add(profile);
+    }
+    _currentProfile = profile;
+    await _prefs.saveServerProfiles(_profiles);
+  }
+
+  /// 手动新增档案（不切换当前连接）
+  Future<void> addProfile(String label, String url) async {
+    final key = _normalizeKey(url);
+    if (key.isEmpty) return;
+    if (_findProfileByUrl(url) != null) return; // 已存在则不重复
+    _profiles.add(ServerProfile(
+      label: label.trim().isEmpty ? '未命名服务器' : label.trim(),
+      url: url.trim(),
+      username: '',
+      token: '',
+      lastUsed: DateTime.now(),
+    ));
+    await _prefs.saveServerProfiles(_profiles);
+    notifyListeners();
+  }
+
+  /// 删除档案；至少保留一条，删除当前使用时切到下一条。
+  Future<bool> removeProfile(ServerProfile profile) async {
+    if (_profiles.length <= 1) return false;
+    final idx = _profiles.indexWhere((p) => p.key == profile.key);
+    if (idx < 0) return false;
+    final wasCurrent = _currentProfile?.key == profile.key;
+    _profiles.removeAt(idx);
+    if (wasCurrent) {
+      final next = _profiles.isEmpty ? null : _profiles[idx.clamp(0, _profiles.length - 1)];
+      if (next != null) await switchTo(next);
+    }
+    await _prefs.saveServerProfiles(_profiles);
+    notifyListeners();
+    return true;
+  }
+
+  /// 重命名档案
+  Future<void> renameProfile(ServerProfile profile, String newLabel) async {
+    final idx = _profiles.indexWhere((p) => p.key == profile.key);
+    if (idx < 0) return;
+    _profiles[idx] = _profiles[idx].copyWith(
+        label: newLabel.trim().isEmpty ? profile.label : newLabel.trim());
+    await _prefs.saveServerProfiles(_profiles);
     notifyListeners();
   }
 
@@ -49,6 +172,10 @@ class ServerSettingsProvider extends ChangeNotifier {
     _serverUrl = _api.baseUrl;
     _token = token;
     _username = username;
+    // v1.9.4 I10：登录成功 upsert 档案（token 按地址隔离）
+    await _upsertProfile(
+        label: _currentProfile?.label ?? '默认服务器',
+        url: _serverUrl, username: username, token: token);
     notifyListeners();
   }
 
@@ -67,6 +194,9 @@ class ServerSettingsProvider extends ChangeNotifier {
     _serverUrl = _api.baseUrl;
     _token = token;
     _username = username;
+    await _upsertProfile(
+        label: _currentProfile?.label ?? '默认服务器',
+        url: _serverUrl, username: username, token: token);
     notifyListeners();
   }
 
@@ -129,6 +259,9 @@ class ServerSettingsProvider extends ChangeNotifier {
     _token = token;
     _username = username;
     _nickname = nickname;
+    await _upsertProfile(
+        label: _currentProfile?.label ?? '默认服务器',
+        url: _serverUrl, username: username, token: token);
     notifyListeners();
   }
 
@@ -148,6 +281,14 @@ class ServerSettingsProvider extends ChangeNotifier {
     await _prefs.clearAuth();
     _token = '';
     _username = '';
+    // v1.9.4 I10：档案里的 token 也清掉，地址与列表保留
+    if (_currentProfile != null) {
+      final idx = _profiles.indexWhere((p) => p.key == _currentProfile!.key);
+      if (idx >= 0) {
+        _profiles[idx] = _profiles[idx].copyWith(token: '', username: '');
+        await _prefs.saveServerProfiles(_profiles);
+      }
+    }
     notifyListeners();
   }
 

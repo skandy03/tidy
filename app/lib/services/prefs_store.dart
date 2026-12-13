@@ -12,6 +12,8 @@ class PrefsStore {
   static const String keyServerUrl = 'serverUrl';
   static const String keyToken = 'token';
   static const String keyUsername = 'username';
+  // v1.9.4 I10：多服务器档案（旧单键保留兼容与回滚）
+  static const String _keyServerProfiles = 'serverProfiles';
 
   Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
 
@@ -95,5 +97,48 @@ class PrefsStore {
     final prefs = await _prefs();
     await prefs.remove(keyToken);
     await prefs.remove(keyUsername);
+  }
+
+  // ---------- v1.9.4 I10：多服务器档案 ----------
+
+  Future<List<ServerProfile>> loadServerProfiles() async {
+    final prefs = await _prefs();
+    final raw = prefs.getString(_keyServerProfiles);
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final list = jsonDecode(raw) as List;
+      return list
+          .map((e) => ServerProfile.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> saveServerProfiles(List<ServerProfile> profiles) async {
+    final prefs = await _prefs();
+    await prefs.setString(
+        _keyServerProfiles, jsonEncode(profiles.map((p) => p.toJson()).toList()));
+  }
+
+  /// 首次迁移：旧单份 serverUrl/token/username → 一条「默认服务器」档案。
+  /// 仅当档案为空且旧地址存在时生成，老用户零感知。
+  Future<List<ServerProfile>> migrateLegacyServer() async {
+    var profiles = await loadServerProfiles();
+    if (profiles.isNotEmpty) return profiles;
+    final prefs = await _prefs();
+    final url = prefs.getString(keyServerUrl) ?? '';
+    if (url.isEmpty) return profiles;
+    profiles = [
+      ServerProfile(
+        label: '默认服务器',
+        url: url,
+        token: prefs.getString(keyToken) ?? '',
+        username: prefs.getString(keyUsername) ?? '',
+        lastUsed: DateTime.now(),
+      ),
+    ];
+    await saveServerProfiles(profiles);
+    return profiles;
   }
 }

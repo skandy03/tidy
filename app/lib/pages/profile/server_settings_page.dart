@@ -199,6 +199,98 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
     });
   }
 
+  /// v1.9.4 I10：已保存服务器档案下拉——选中即填入地址 + 切换该地址的凭证。
+  /// 若目标档案已有 token（曾登录过），直接 switchTo 免重输；否则只填地址待登录。
+  Future<void> _showServerProfilesMenu(ServerSettingsProvider provider) async {
+    final selected = await showMenu<ServerProfile>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        24, kToolbarHeight + 180, 24, MediaQuery.of(context).size.height - 180),
+      items: [
+        for (final p in provider.profiles)
+          PopupMenuItem<ServerProfile>(
+            value: p,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.dns_outlined, size: 16,
+                        color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(p.label, overflow: TextOverflow.ellipsis)),
+                    if (provider.currentProfile?.key == p.key)
+                      const Icon(Icons.check, size: 16),
+                  ],
+                ),
+                Text(
+                  p.url.replaceFirst(RegExp(r'^https?://'), ''),
+                  style: Theme.of(context).textTheme.bodySmall,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+    if (selected == null || !mounted) return;
+    if (selected.token.isNotEmpty) {
+      // 已登录过的档案：整套切换地址+凭证，无串号/401
+      await provider.switchTo(selected);
+      if (!mounted) return;
+      setState(() {
+        _serverUrlController.text = provider.serverUrl;
+        _usernameController.text = provider.username;
+        _testResult = null;
+      });
+      _probeInitialized();
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('已切换到「${selected.label}」')));
+    } else {
+      // 未登录过的档案：只填地址，等用户输账号密码登录
+      setState(() {
+        _serverUrlController.text = selected.url;
+        _testResult = null;
+      });
+      _probeInitialized();
+    }
+  }
+
+  /// v1.9.4 I10：保存当前输入框地址为一个档案（弹窗填别名）
+  Future<void> _saveCurrentServer() async {
+    final url = _serverUrlController.text.trim();
+    final error = _validateServerUrl(url);
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    final labelCtrl = TextEditingController(text: '');
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('保存服务器地址'),
+        content: TextField(
+          controller: labelCtrl,
+          decoration: const InputDecoration(
+            labelText: '别名（如：家里 WiFi / 外网）',
+            hintText: '留空则使用地址',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('保存')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final provider = context.read<ServerSettingsProvider>();
+    await provider.addProfile(labelCtrl.text, url);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('地址已保存')));
+  }
+
   String? _validateServerUrl(String? v) {
     if (v == null || v.trim().isEmpty) return '请输入服务器地址';
     final url = v.trim();
@@ -212,6 +304,8 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
   Widget build(BuildContext context) {
     final isJoin = _mode == _EntryMode.join;
     final isRegister = _mode == _EntryMode.register;
+    // v1.9.4 I10：已保存的服务器档案（inner Content 下拉用）
+    final serverProvider = context.watch<ServerSettingsProvider>();
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -252,11 +346,19 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                   const SizedBox(height: 24),
                   TextFormField(
                     controller: _serverUrlController,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: '服务器地址',
                       hintText: 'http://192.168.1.10:8630',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.link_outlined),
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.link_outlined),
+                      // v1.9.4 I10：已保存地址下拉（内网/公网快速切换）
+                      suffixIcon: serverProvider.profiles.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: '选择已保存的服务器',
+                              icon: const Icon(Icons.arrow_drop_down_circle_outlined),
+                              onPressed: () => _showServerProfilesMenu(serverProvider),
+                            ),
                     ),
                     validator: _validateServerUrl,
                     keyboardType: TextInputType.url,
@@ -266,7 +368,16 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                       _probeInitialized();
                     },
                   ),
-                  const SizedBox(height: 8),
+                  // v1.9.4 I10：保存此地址（别名可编辑），与登录凭证按地址隔离
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: _saveCurrentServer,
+                      icon: const Icon(Icons.bookmark_add_outlined, size: 16),
+                      label: const Text('保存此地址'),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
                       OutlinedButton.icon(

@@ -1018,3 +1018,61 @@ class QuantityLog {
         createdAt: _parseDate(json['created_at']),
       );
 }
+
+/// v1.9.4 I10：一条已保存的服务器连接档案（内网 / 公网等多地址）。
+/// 地址与登录凭证（token/username）绑定存储——不同服务器账号体系独立，
+/// 切换时必须整套换，否则会拿 A 的 token 请求 B 导致 401 反复掉登录。
+class ServerProfile {
+  final String label;
+  final String url;
+  final String username;
+  final String token;
+  final DateTime lastUsed;
+
+  const ServerProfile({
+    required this.label,
+    required this.url,
+    required this.username,
+    required this.token,
+    required this.lastUsed,
+  });
+
+  /// 地址规范化比较键：去首尾空格、去尾部斜杠（与 ApiClient._normalize 对齐）
+  String get key {
+    var u = url.trim();
+    while (u.endsWith('/')) u = u.substring(0, u.length - 1);
+    return u.toLowerCase();
+  }
+
+  ServerProfile copyWith({
+    String? label,
+    String? url,
+    String? username,
+    String? token,
+    DateTime? lastUsed,
+  }) =>
+      ServerProfile(
+        label: label ?? this.label,
+        url: url ?? this.url,
+        username: username ?? this.username,
+        token: token ?? this.token,
+        lastUsed: lastUsed ?? this.lastUsed,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'label': label,
+        'url': url,
+        'username': username,
+        'token': token,
+        'last_used': lastUsed.toIso8601String(),
+      };
+
+  factory ServerProfile.fromJson(Map<String, dynamic> json) => ServerProfile(
+        label: (json['label'] ?? '').toString(),
+        url: (json['url'] ?? '').toString(),
+        username: (json['username'] ?? '').toString(),
+        token: (json['token'] ?? '').toString(),
+        lastUsed: DateTime.tryParse((json['last_used'] ?? '').toString()) ??
+            DateTime.fromMillisecondsSinceEpoch(0),
+      );
+}

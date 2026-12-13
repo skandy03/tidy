@@ -74,6 +74,28 @@ class ApiClient {
     await prefs.remove('username');
   }
 
+  /// v1.9.4 I10：切换服务器时整套换地址/凭证（多服务器档案），一次写入避免中间态。
+  Future<void> switchServer({
+    required String url,
+    required String token,
+    required String username,
+  }) async {
+    _baseUrl = _normalize(url);
+    _token = token;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('serverUrl', _baseUrl);
+    if (token.isNotEmpty) {
+      await prefs.setString('token', token);
+    } else {
+      await prefs.remove('token');
+    }
+    if (username.isNotEmpty) {
+      await prefs.setString('username', username);
+    } else {
+      await prefs.remove('username');
+    }
+  }
+
   String _normalize(String url) {
     var u = url.trim();
     if (u.isNotEmpty && !u.endsWith('/')) u = '$u/';
