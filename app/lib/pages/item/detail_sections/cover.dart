@@ -56,50 +56,16 @@ mixin ItemDetailCover on State<ItemDetailPage> {
                         ),
             ),
           ),
-          // 右下角：添加/更换封面（#148 P2：内嵌图内，半透明 scrim 不遮画面）
+          // v1.9.4 I4：四角标合并为右下单一「编辑」入口，点开底部菜单四项
           Positioned(
             right: 6,
             bottom: 6,
             child: _coverBadge(
-              icon: hasImage ? Icons.edit_outlined : Icons.add_a_photo_outlined,
-              tooltip: hasImage ? '更换封面' : '添加封面',
-              onPressed: _showImagePicker,
+              icon: Icons.edit_outlined,
+              tooltip: '编辑封面',
+              onPressed: _showCoverEditSheet,
             ),
           ),
-          // 左下角：删除封面（有图才显示）
-          if (hasImage)
-            Positioned(
-              left: 6,
-              bottom: 6,
-              child: _coverBadge(
-                icon: Icons.delete_outline,
-                tooltip: '删除封面',
-                onPressed: _removeImage,
-              ),
-            ),
-          // v1.9.2 E4：右上角旋转 90°（有图才显示）——详情页此前无处旋转已上传封面
-          if (hasImage)
-            Positioned(
-              right: 6,
-              top: 6,
-              child: _coverBadge(
-                icon: Icons.rotate_right_outlined,
-                tooltip: _isRotatingDetailCover ? '旋转中…' : '旋转 90°',
-                onPressed: _isRotatingDetailCover ? () {} : _rotateDetailCover,
-              ),
-            ),
-          // v1.9.3 H4：左上角裁剪（有图才显示，与旋转角标对称）——
-          // 背景太大突出不了主要物品，自由比例矩形选区拖动/缩放裁剪。
-          if (hasImage)
-            Positioned(
-              left: 6,
-              top: 6,
-              child: _coverBadge(
-                icon: Icons.crop_outlined,
-                tooltip: _isCroppingDetailCover ? '裁剪中…' : '裁剪封面',
-                onPressed: _isCroppingDetailCover ? () {} : _cropDetailCover,
-              ),
-            ),
         ],
       ),
     );
@@ -236,6 +202,79 @@ mixin ItemDetailCover on State<ItemDetailPage> {
 
   /// #148 P2a：角标改为 24×24 半透明黑纱底 + 白色小图标，
   /// 「印在图上」不遮挡画面（原 30×30 不透明白底圆钮悬出图外）。
+  /// v1.9.4 I4：封面编辑统一入口——底部菜单四项（更换/裁剪/旋转/删除）。
+  /// 无图时仅「更换」可用；旋转/裁剪进行中对应项禁用并显示进度文案。
+  void _showCoverEditSheet() {
+    final scheme = Theme.of(context).colorScheme;
+    final hasImage = _localPickedFile != null ||
+        (_imagePath != null && _imagePath!.isNotEmpty);
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Row(
+                children: [
+                  Icon(Icons.edit_outlined, size: 20, color: scheme.primary),
+                  const SizedBox(width: 10),
+                  Text('编辑封面', style: Theme.of(context).textTheme.titleMedium),
+                ],
+              ),
+            ),
+            ListTile(
+              leading: Icon(Icons.add_a_photo_outlined, color: scheme.primary),
+              title: const Text('更换图片'),
+              subtitle: Text(hasImage ? '从相机或相册重新选择' : '添加一张封面图片'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _showImagePicker();
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.crop_outlined, color: scheme.primary),
+              title: Text(_isCroppingDetailCover ? '裁剪中…' : '裁剪封面'),
+              subtitle: const Text('选取需要的区域，自由比例'),
+              enabled: hasImage && !_isCroppingDetailCover && !_isRotatingDetailCover,
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _cropDetailCover();
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.rotate_right_outlined, color: scheme.primary),
+              title: Text(_isRotatingDetailCover ? '旋转中…' : '旋转 90°'),
+              subtitle: const Text('顺时针旋转九十度'),
+              enabled: hasImage && !_isRotatingDetailCover && !_isCroppingDetailCover,
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _rotateDetailCover();
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.delete_outline, color: scheme.error),
+              title: Text(
+                '删除封面',
+                style: TextStyle(color: scheme.error),
+              ),
+              enabled: hasImage,
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _removeImage();
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _coverBadge({
     required IconData icon,
     required String tooltip,
