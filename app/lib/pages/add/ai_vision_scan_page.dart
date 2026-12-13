@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_cropper/image_cropper.dart';
 
 import '../../theme/app_colors.dart';
 import 'package:image_picker/image_picker.dart';
@@ -9,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
+import '../../api/api_client.dart';
 import '../../services/ai_gateway.dart';
 import '../../providers/ai_provider.dart';
 import '../../providers/category_provider.dart';
@@ -38,6 +40,10 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
   String? _successHint;
   Timer? _successHintTimer;
 
+  /// v1.9.4 I3：家庭公用 AI 识图模型名（仅用于提示分级，不参与识图链路）。
+  /// null=未探测/未配置；''=有配置但无识图模型；非空=识图模型显示名。
+  String? _familyVisionModelName;
+
   @override
   void initState() {
     super.initState();
@@ -46,6 +52,41 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
       _successHintTimer = Timer(const Duration(milliseconds: 2500), () {
         if (mounted) setState(() => _successHint = null);
       });
+    }
+    _probeFamilyVisionModel();
+  }
+
+  /// v1.9.4 I3：拉一次家庭公用 AI 概览，仅用于把「暂无识图模型」提示分三态说清。
+  /// 家庭 AI 不参与识图录入链路（识图只读本机 AiProviderProvider）。
+  Future<void> _probeFamilyVisionModel() async {
+    final houseId = context.read<HouseProvider>().currentHouse?.id;
+    final api = ApiClient.instance;
+    if (houseId == null || !api.hasToken) return;
+    try {
+      final data = await api.get('/api/houses/$houseId/ai-config') as Map<String, dynamic>;
+      final providers = data['providers'] as List<dynamic>? ?? const [];
+      final models = data['models'] as List<dynamic>? ?? const [];
+      final defaultVision = data['default_vision_model_id']?.toString() ?? '';
+      String name = '';
+      if (defaultVision.isNotEmpty) {
+        for (final m in models) {
+          if (m is Map<String, dynamic> &&
+              m['model_id']?.toString() == defaultVision) {
+            name = m['name']?.toString() ?? defaultVision;
+            break;
+          }
+        }
+      }
+      if (mounted) {
+        setState(() {
+          // 有提供商配置才分级；无配置维持原提示（null）
+          if (providers.isNotEmpty) {
+            _familyVisionModelName = name.isNotEmpty ? name : '';
+          }
+        });
+      }
+    } catch (_) {
+      // 拉取失败不影响识图主流程，维持原提示
     }
   }
 
@@ -116,6 +157,20 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
     );
   }
 
+  /// v1.9.4 I3：本机无识图模型时的三态提示（家庭公用 AI 不参与识图）
+  String get _noVisionModelHint {
+    final family = _familyVisionModelName;
+    if (family == null) {
+      return '暂无可用识图模型，请先在"我的 → AI设置"中配置';
+    }
+    if (family.isEmpty) {
+      return '识图使用本机 AI 设置。家庭公用 AI 未配置识图模型；'
+          '请在我的一AI设置中配置默认识图模型';
+    }
+    return '识图使用本机 AI 设置。家庭公用 AI（识图：$family）不用于此页；'
+        '如需识图请在我的一AI设置添加提供商与识图模型';
+  }
+
   Widget _buildVisionModelSelector(BuildContext context) {
     final aiProvider = context.watch<AiProviderProvider>();
     final visionModels = aiProvider.visionModels;
@@ -141,7 +196,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
             const SizedBox(height: 8),
             if (visionModels.isEmpty)
               Text(
-                '暂无可用识图模型，请先在"我的 → AI设置"中配置',
+                _noVisionModelHint,
                 style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               )
             else
@@ -206,6 +261,20 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
               width: double.infinity,
               height: 300,
               fit: BoxFit.contain,
+            ),
+            // v1.9.4 I11：裁剪角标（与删除并排），裁后自动重新识别
+            Positioned(
+              top: 8,
+              right: 52,
+              child: IconButton(
+                onPressed: _isProcessing ? null : _cropSelectedImage,
+                icon: const Icon(Icons.crop_outlined),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.black54,
+                  foregroundColor: Colors.white,
+                ),
+                tooltip: '裁剪图片',
+              ),
             ),
             Positioned(
               top: 8,
@@ -338,7 +407,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              '1. 请先在"我的 → AI设置"中配置识图模型\n'
+              '1. 识图模型在"我的 → AI设置"中配置（家庭公用 AI 不用于识图）\n'
               '2. 拍照时请确保物品在画面中清晰可见\n'
               '3. 单个物品识别效果最佳\n'
               '4. 识别结果可手动修改\n'
@@ -349,6 +418,46 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
         ),
       ),
     );
+  }
+
+  /// v1.9.4 I11：裁剪识图输入图片（自由比例矩形选区），成功后自动重新识别。
+  /// 使用 v1.9.3 H3 的 UCropTheme，顶栏 ✓/✕ 不顶进状态栏。
+  Future<void> _cropSelectedImage() async {
+    final source = _compressedImagePath;
+    if (source == null || source.isEmpty || _isProcessing) return;
+    final scheme = Theme.of(context).colorScheme;
+    CroppedFile? cropped;
+    try {
+      cropped = await ImageCropper().cropImage(
+        sourcePath: source,
+        uiSettings: [
+          AndroidUiSettings(
+            toolbarTitle: '裁剪图片',
+            toolbarColor: scheme.primary,
+            toolbarWidgetColor: scheme.onPrimary,
+            cropStyle: CropStyle.rectangle,
+            lockAspectRatio: false,
+          ),
+          IOSUiSettings(
+            title: '裁剪图片',
+            aspectRatioLockEnabled: false,
+            resetAspectRatioEnabled: true,
+          ),
+        ],
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('裁剪失败：${e.toString()}')));
+      }
+      return;
+    }
+    if (cropped == null || !mounted) return; // 取消裁剪：原图与结果不变
+    setState(() {
+      _compressedImagePath = cropped.path;
+      _selectedImage = File(cropped.path);
+    });
+    await _startRecognition();
   }
 
   Future<void> _pickImage(ImageSource source) async {
