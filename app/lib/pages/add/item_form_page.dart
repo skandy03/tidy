@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_cropper/image_cropper.dart';
 
 import '../../theme/app_colors.dart';
 import 'package:provider/provider.dart';
@@ -129,6 +130,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
   // 刚拍照/选图后尚未上传成功时的本地预览文件
   File? _localPickedFile;
   bool _isRotatingCover = false;
+  bool _isCroppingCover = false; // v1.9.4 I11：表单封面裁剪中
 
   // ISBN 查书兜底状态
   bool _showBookNotFoundHint = false;

@@ -14,6 +14,8 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
   set _isRetryingBook(bool v);
   bool get _isRotatingCover;
   set _isRotatingCover(bool v);
+  bool get _isCroppingCover;
+  set _isCroppingCover(bool v);
   set _showBookNotFoundHint(bool v);
   String? get _selectedCategoryId;
   set _selectedCategoryId(String? v);
@@ -65,6 +67,17 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
                     child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.rotate_right_outlined),
             label: const Text('旋转 90°'),
+          ),
+        // v1.9.4 I11：封面裁剪（自由比例选区，本地图直裁/服务器图下载后重传）
+        if (_imagePath != null || _localPickedFile != null)
+          TextButton.icon(
+            onPressed: _isCroppingCover || _isRotatingCover ? null : _cropCover,
+            icon: _isCroppingCover
+                ? const SizedBox(
+                    width: 14, height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.crop_outlined),
+            label: const Text('裁剪'),
           ),
         if (_imagePath != null || _localPickedFile != null)
           TextButton(
@@ -190,6 +203,72 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
       }
     } catch (e) {
       await File(sourcePath).copy(targetPath);
+    }
+  }
+
+  /// v1.9.4 I11：表单封面裁剪——本地已选图直接裁；服务器图先下载原图再裁，
+  /// 结果重新上传并切换 imagePath（旧图由孤儿 GC 收走）。自由比例矩形选区。
+  Future<void> _cropCover() async {
+    if (_isCroppingCover) return;
+    setState(() => _isCroppingCover = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    try {
+      final imagesApi = ImagesApi(ApiClient.instance);
+      String sourcePath;
+      bool isTempSource = false;
+      if (_localPickedFile != null) {
+        sourcePath = _localPickedFile!.path;
+      } else if (_imagePath != null && _imagePath!.isNotEmpty) {
+        final uri = Uri.parse(imagesApi.originalUrl(_imagePath!));
+        final resp = await http.get(uri, headers: imagesApi.authHeaders);
+        if (resp.statusCode != 200) {
+          throw ApiException(resp.statusCode, '原图下载失败（${resp.statusCode}）');
+        }
+        final appDir = await getApplicationDocumentsDirectory();
+        sourcePath = (await ImageRotate.writeBytes(resp.bodyBytes,
+                '${appDir.path}/crop_src_${DateTime.now().millisecondsSinceEpoch}.jpg'))
+            .path;
+        isTempSource = true;
+      } else {
+        return;
+      }
+      final cropped = await ImageCropper().cropImage(
+        sourcePath: sourcePath,
+        uiSettings: [
+          AndroidUiSettings(
+            toolbarTitle: '裁剪封面',
+            toolbarColor: scheme.primary,
+            toolbarWidgetColor: scheme.onPrimary,
+            cropStyle: CropStyle.rectangle,
+            lockAspectRatio: false,
+          ),
+          IOSUiSettings(
+            title: '裁剪封面',
+            aspectRatioLockEnabled: false,
+            resetAspectRatioEnabled: true,
+          ),
+        ],
+      );
+      if (cropped == null || !mounted) return; // 取消：封面不变
+      final serverFile = await imagesApi.uploadImage(File(cropped.path));
+      if (!mounted) return;
+      setState(() {
+        _imagePath = serverFile;
+        _localPickedFile = null;
+      });
+      if (isTempSource) {
+        try {
+          final f = File(sourcePath);
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+      }
+    } catch (e) {
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text('裁剪失败：${e.toString()}')));
+      }
+    } finally {
+      if (mounted) setState(() => _isCroppingCover = false);
     }
   }
 
