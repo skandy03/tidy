@@ -76,6 +76,8 @@ class AiProviderProvider extends ChangeNotifier {
       await _seedMissingProviders();
       // 升级场景：更新内置提供商的 API 地址、内置密钥等配置
       await _updateBuiltInProviderConfigs();
+      // v1.9.4 I9：清理已下线的内置模型（旧设备只补缺不删旧会一直残留）
+      await _removeRetiredBuiltInModels();
     }
     notifyListeners();
   }
@@ -137,6 +139,45 @@ class AiProviderProvider extends ChangeNotifier {
       // 如果默认模型未设置，尝试设置
       await _setDefaultModelsIfFirstLaunch();
     }
+  }
+
+  /// v1.9.4 I9：清理已确认下线/过时的内置模型。
+  /// 只删 isBuiltIn=true 且 modelId 命中清单的项；用户自建的同名模型不动。
+  /// 若被清理模型正好是默认聊天/识图模型，同步清空默认设置（回退到未配置）。
+  static const Set<String> _retiredBuiltInModelIds = {
+    'gpt-4o-free',
+    'gemini-3-flash-preview-free',
+    'step-3.7-flash-free',
+    'xiaomi-mimo-v2.5-pro-free',
+    'kimi-k3',
+    'glm-5.2',
+    'deepseek-v4-flash', // 商汤裸名；ModelScope/NVIDIA 带命名空间版本不在清单
+    'GLM-4-Flash',
+    'GLM-4V-Flash',
+  };
+
+  Future<void> _removeRetiredBuiltInModels() async {
+    final retiredIds = _models
+        .where((m) => m.isBuiltIn && _retiredBuiltInModelIds.contains(m.modelId))
+        .map((m) => m.id)
+        .toSet();
+    if (retiredIds.isEmpty) return;
+
+    final defaultChatHit = retiredIds.contains(_defaultChatModelId);
+    final defaultVisionHit = retiredIds.contains(_defaultVisionModelId);
+    _models.removeWhere((m) => retiredIds.contains(m.id));
+
+    final prefs = await SharedPreferences.getInstance();
+    if (defaultChatHit) {
+      _defaultChatModelId = '';
+      await prefs.setString(_keyDefaultChatModelId, '');
+    }
+    if (defaultVisionHit) {
+      _defaultVisionModelId = '';
+      await prefs.setString(_keyDefaultVisionModelId, '');
+    }
+    await _prefs.saveAiModels(_models);
+    await _loadModels();
   }
 
   /// APP 升级后更新内置提供商的配置（API 地址、内置密钥等）
@@ -621,9 +662,7 @@ class AiProviderProvider extends ChangeNotifier {
       {'name': 'THUDM/GLM-Z1-9B-0414', 'type': 'chat'},
     ],
     'bigmodel': [
-      {'name': 'GLM-4-Flash', 'type': 'chat'},
       {'name': 'GLM-4-Flash-250414', 'type': 'chat'},
-      {'name': 'GLM-4V-Flash', 'type': 'vision'},
       {'name': 'GLM-4.1V-Thinking-Flash', 'type': 'vision'},
       {'name': 'GLM-4.6V-Flash', 'type': 'vision'},
       {'name': 'GLM-4.7-Flash', 'type': 'chat'},
@@ -642,13 +681,10 @@ class AiProviderProvider extends ChangeNotifier {
     ],
     'aihubmix': [
       {'name': 'gpt-5.5-free', 'type': 'vision'},
-      {'name': 'gpt-4o-free', 'type': 'vision'},
-      {'name': 'gemini-3-flash-preview-free', 'type': 'vision'},
       {'name': 'coding-glm-5.1-free', 'type': 'chat'},
+      {'name': 'xiaomi-mimo-v2.6-pro-free', 'type': 'vision'},
       {'name': 'coding-glm-5-free', 'type': 'chat'},
-      {'name': 'xiaomi-mimo-v2.5-pro-free', 'type': 'vision'},
       {'name': 'k2.6-code-preview-free', 'type': 'chat'},
-      {'name': 'step-3.7-flash-free', 'type': 'vision'},
       {'name': 'coding-minimax-m3-free', 'type': 'chat'},
     ],
     'nvidia': [
@@ -682,9 +718,6 @@ class AiProviderProvider extends ChangeNotifier {
     ],
     'sensenova': [
       {'name': 'sensenova-6.8-flash-lite', 'type': 'vision'},
-      {'name': 'kimi-k3', 'type': 'chat'},
-      {'name': 'glm-5.2', 'type': 'chat'},
-      {'name': 'deepseek-v4-flash', 'type': 'chat'},
     ],
   };
 
