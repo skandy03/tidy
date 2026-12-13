@@ -81,6 +81,12 @@ class HouseProvider extends ChangeNotifier {
         final prefs = await SharedPreferences.getInstance();
         final lastId = prefs.getString('lastHouseId');
         _currentHouse = _pickHouse(_houses, lastId);
+      } else {
+        // v1.9.4 I2：refresh 后按 id 从新列表同步最新 House 对象
+        // （头像上传后 member_avatar_files 等字段更新，当前家庭卡吃旧引用会不刷新）
+        final id = _currentHouse!.id;
+        _currentHouse =
+            _houses.firstWhere((h) => h.id == id, orElse: () => _currentHouse!);
       }
       if (_currentHouse != null) {
         await _saveLastHouseId(_currentHouse!.id);

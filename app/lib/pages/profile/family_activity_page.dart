@@ -194,10 +194,19 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
   Widget _filterBar() {
     // v1.9.3 G1b/G1c：三行筛选改单行横滑（Wrap 会把 6 档时间折到第二行），
     // 并移除 v1.9.2 F2 的「行为/时间」小节标签（chip 内容自明，标签反而突兀）。
+    // v1.9.4 I1：与首页分类行同款 8dp 间距（G1b Wrap→Row 迁移时曾丢失）
     Widget scrollRow(List<Widget> chips) => SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           physics: const ClampingScrollPhysics(),
-          child: Row(children: chips),
+          child: Row(
+            children: [
+              for (final c in chips)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: c,
+                ),
+            ],
+          ),
         );
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
