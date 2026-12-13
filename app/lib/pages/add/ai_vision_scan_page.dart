@@ -454,7 +454,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
     }
     if (cropped == null || !mounted) return; // 取消裁剪：原图与结果不变
     final croppedPath = cropped.path;
-    if (croppedPath == null || croppedPath.isEmpty) return;
+    if (croppedPath.isEmpty) return;
     setState(() {
       _compressedImagePath = croppedPath;
       _selectedImage = File(croppedPath);
