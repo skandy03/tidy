@@ -10,6 +10,7 @@ import '../../providers/house_provider.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/app_section_title.dart';
 
 /// 购物清单聚合页（A 项 / v1.7.14）：
 /// 把低库存物品汇成一张可勾选的出门清单，按分类分组。
@@ -377,10 +378,8 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
           padding: const EdgeInsets.all(16),
           children: [
             for (final key in sortedKeys) ...[
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8, left: 4),
-                child: Text(key, style: AppText.titleMedium(context)),
-              ),
+              // v1.9.4 I7：统一小节标题（first:true 保持 bottom-only，组间距仍由下方 SizedBox 提供）
+              AppSectionTitle(key, first: true),
               Card(
                 child: Column(
                   children: [
@@ -391,10 +390,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
               const SizedBox(height: 12),
             ],
             if (_manualItems.isNotEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8, left: 4),
-                child: Text('手动添加', style: AppText.titleMedium(context)),
-              ),
+              AppSectionTitle('手动添加', first: true),
               Card(
                 child: Column(
                   children: [

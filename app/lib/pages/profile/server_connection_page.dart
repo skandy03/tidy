@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/models.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import 'image_gc_page.dart';
 import 'server_settings_page.dart';
+import '../../widgets/app_section_title.dart';
 
 /// 服务器设置页（原「服务器与备份」瘦身，F 项 / v1.7.14）：
 /// - 只管连接：服务器信息展示、测试连接、退出登录
@@ -69,6 +71,158 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
     );
   }
 
+  /// v1.9.4 I10：管理已保存服务器地址——切换 / 重命名 / 删除。
+  Future<void> _manageServerProfiles(ServerSettingsProvider server) async {
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Row(
+                children: [
+                  Icon(Icons.bookmarks_outlined,
+                      size: 20, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 10),
+                  Text('已保存的服务器',
+                      style: Theme.of(context).textTheme.titleMedium),
+                  const Spacer(),
+                  TextButton.icon(
+                    onPressed: () => _addServerProfile(sheetContext, server),
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text('新增'),
+                  ),
+                ],
+              ),
+            ),
+            if (server.profiles.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Text('暂无已保存地址', style: TextStyle(color: Colors.grey)),
+              )
+            else
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final p in server.profiles)
+                      ListTile(
+                        leading: Icon(
+                          server.currentProfile?.key == p.key
+                              ? Icons.check_circle
+                              : Icons.dns_outlined,
+                          color: server.currentProfile?.key == p.key
+                              ? Theme.of(context).colorScheme.primary
+                              : null,
+                        ),
+                        title: Text(p.label),
+                        subtitle: Text(p.url.replaceFirst(RegExp(r'^https?://'), '')),
+                        onTap: () async {
+                          if (server.currentProfile?.key == p.key) {
+                            Navigator.pop(sheetContext);
+                            return;
+                          }
+                          await server.switchTo(p);
+                          if (mounted) {
+                            Navigator.pop(sheetContext);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('已切换到「${p.label}」')));
+                          }
+                        },
+                        trailing: PopupMenuButton<String>(
+                          onSelected: (action) async {
+                            if (action == 'rename') {
+                              await _renameServerProfile(sheetContext, server, p);
+                            } else if (action == 'delete') {
+                              final ok = await server.removeProfile(p);
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text(ok ? '已删除' : '至少保留一条地址')),
+                                );
+                              }
+                            }
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'rename', child: Text('重命名')),
+                            PopupMenuItem(value: 'delete', child: Text('删除')),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _addServerProfile(
+      BuildContext sheetContext, ServerSettingsProvider server) async {
+    final labelCtrl = TextEditingController();
+    final urlCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: sheetContext,
+      builder: (ctx) => AlertDialog(
+        title: const Text('新增服务器地址'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: labelCtrl,
+              decoration: const InputDecoration(labelText: '别名（如：家里 WiFi）'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: urlCtrl,
+              decoration: const InputDecoration(
+                  labelText: '地址', hintText: 'http://192.168.1.10:8630'),
+              keyboardType: TextInputType.url,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('保存')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final url = urlCtrl.text.trim();
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('地址需以 http:// 或 https:// 开头')));
+      }
+      return;
+    }
+    await server.addProfile(labelCtrl.text, url);
+  }
+
+  Future<void> _renameServerProfile(BuildContext sheetContext,
+      ServerSettingsProvider server, ServerProfile profile) async {
+    final ctrl = TextEditingController(text: profile.label);
+    final ok = await showDialog<bool>(
+      context: sheetContext,
+      builder: (ctx) => AlertDialog(
+        title: const Text('重命名服务器'),
+        content: TextField(controller: ctrl, decoration: const InputDecoration(labelText: '别名')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('保存')),
+        ],
+      ),
+    );
+    if (ok == true) await server.renameProfile(profile, ctrl.text);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -81,7 +235,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              _sectionTitle('服务器'),
+              const AppSectionTitle('服务器', first: true),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -93,11 +247,24 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                       const SizedBox(height: 10),
                       _infoRow(Icons.dns_outlined, '服务器地址', server.serverUrl,
                           copyable: true),
+                      // v1.9.4 I10：当前档案别名（内网/公网一眼可辨）
+                      if (server.currentProfile != null)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 28, top: 4),
+                          child: Text(
+                            '当前：${server.currentProfile!.label}',
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                          ),
+                        ),
                       const SizedBox(height: 10),
                       _infoRow(Icons.person_outline, '当前用户',
                           server.username.isEmpty ? '' : server.username),
                       const SizedBox(height: 16),
-                      Row(
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
                         children: [
                           OutlinedButton.icon(
                             onPressed: _isTesting ? null : _testConnection,
@@ -110,7 +277,6 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                                 : const Icon(Icons.wifi_tethering, size: 18),
                             label: const Text('测试连接'),
                           ),
-                          const SizedBox(width: 12),
                           // v1.7.18 P7：退出登录后（未配置态）出现「重新登录」明路，
                           // 隐藏「退出登录」；已登录态维持原状。
                           if (server.isConfigured)
@@ -136,6 +302,12 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                               icon: const Icon(Icons.login_outlined, size: 18),
                               label: const Text('重新登录'),
                             ),
+                          // v1.9.4 I10：多服务器地址管理入口
+                          OutlinedButton.icon(
+                            onPressed: () => _manageServerProfiles(server),
+                            icon: const Icon(Icons.bookmarks_outlined, size: 18),
+                            label: const Text('管理地址'),
+                          ),
                         ],
                       ),
                     ],
@@ -143,7 +315,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                 ),
               ),
               // v1.7.19 P3：「通用」区块——省流量/图片清理自「我的」页收编于此。
-              _sectionTitle('通用'),
+              const AppSectionTitle('通用'),
               Card(
                 child: Column(
                   children: [
@@ -214,13 +386,6 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
           );
         },
       ),
-    );
-  }
-
-  Widget _sectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8, left: 4),
-      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
     );
   }
 

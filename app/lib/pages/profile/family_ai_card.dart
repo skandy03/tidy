@@ -420,7 +420,12 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // v1.9.4 I8：teal 淡描边作为「家庭共用」色彩锚点（与我的页家庭卡呼应）
     return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: scheme.primary.withValues(alpha: 0.35)),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -431,10 +436,27 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
               children: [
                 _tintedIcon(context, Icons.family_restroom_outlined, scheme.primary),
                 const SizedBox(width: 10),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Text('家庭公用 AI',
                       style: Theme.of(context).textTheme.titleMedium),
                 ),
+                // v1.9.4 I8：teal 底「家庭共用」徽章——与本机卡灰描边徽章区分
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    color: scheme.primaryContainer,
+                  ),
+                  child: Text(
+                    '家庭共用',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: scheme.onPrimaryContainer,
+                        ),
+                  ),
+                ),
+                const SizedBox(width: 6),
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

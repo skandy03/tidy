@@ -20,6 +20,7 @@ import '../../services/backup_reminder_service.dart';
 import '../../services/settings_backup_service.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import 'backup_guide_page.dart';
+import '../../widgets/app_section_title.dart';
 
 /// 备份与恢复（v1.7.20 P7：页内分「服务器数据 / 物品数据 / 本机设置」三块）：
 /// - 服务器数据：服务器备份指引（数据库+图片打包）
@@ -57,16 +58,16 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         padding: const EdgeInsets.all(16),
         children: [
           if (isOwner) ...[
-            _sectionTitle(context, '服务器数据'),
+            const AppSectionTitle('服务器数据', first: true),
             _buildBackupHint(context),
             const SizedBox(height: 24),
-            _sectionTitle(context, '物品数据'),
+            const AppSectionTitle('物品数据'),
             _buildExportSection(context),
             const SizedBox(height: 16),
             _buildImportSection(context),
             const SizedBox(height: 24),
           ],
-          _sectionTitle(context, '本机设置'),
+          const AppSectionTitle('本机设置'),
           _buildSettingsBackupSection(context),
           if (_isProcessing) ...[
             const SizedBox(height: 24),
@@ -82,16 +83,6 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
   }
 
   /// v1.7.20 P7d：区块标题（titleMedium，与扫码设置页/系统设置页同款视觉）。
-  Widget _sectionTitle(BuildContext context, String title) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8, left: 4),
-      child: Text(
-        title,
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
-    );
-  }
-
   /// v1.9.3 G3：淡色圆底图标（F7/F8 `_tintedIcon` 同款规格，34dp 圆底 alpha 0.15）。
   Widget _tintedIcon(IconData icon, Color color) {
     return Container(

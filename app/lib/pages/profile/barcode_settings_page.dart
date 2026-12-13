@@ -11,6 +11,7 @@ import '../../api/api_client.dart';
 import '../../api/book_transport.dart';
 import '../../api/books_api.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/app_section_title.dart';
 
 class BarcodeSettingsPage extends StatefulWidget {
   const BarcodeSettingsPage({super.key});
@@ -161,14 +162,14 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               // v1.7.19 P2：分「商品扫码 / 图书扫码」两大块——
               // 页面早有图书能力（ISBN 走主服务器 + 豆瓣/OpenLibrary 源），
               // 此前平铺无分组，商品与图书边界不清。
-              _sectionTitle('商品扫码'),
+              const AppSectionTitle('商品扫码', first: true),
               _buildProviderCard(settingsProvider),
               const SizedBox(height: 16),
               _buildApiKeyCard(settingsProvider),
               const SizedBox(height: 16),
               _buildTestCard(settingsProvider),
               const SizedBox(height: 24),
-              _sectionTitle('图书扫码'),
+              const AppSectionTitle('图书扫码'),
               _buildBookSvcCard(settingsProvider),
             ],
           );
@@ -178,13 +179,6 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   }
 
   /// v1.7.19 P2：区块标题（titleMedium，与备份页/系统设置页同款视觉）。
-  Widget _sectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8, left: 4),
-      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-    );
-  }
-
   /// v1.7.20 P8a：「选择服务商」与「服务商信息」合并一卡（两块强绑定——
   /// 选完服务商紧接着看申请地址与额度；换服务商下方密钥/信息联动不变）。
   Widget _buildProviderCard(SettingsProvider settingsProvider) {
