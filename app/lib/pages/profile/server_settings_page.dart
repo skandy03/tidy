@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
+import '../../models/models.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../theme/app_text.dart';
 import 'invite_scanner_page.dart';

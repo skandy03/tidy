@@ -453,9 +453,11 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
       return;
     }
     if (cropped == null || !mounted) return; // 取消裁剪：原图与结果不变
+    final croppedPath = cropped.path;
+    if (croppedPath == null || croppedPath.isEmpty) return;
     setState(() {
-      _compressedImagePath = cropped.path;
-      _selectedImage = File(cropped.path);
+      _compressedImagePath = croppedPath;
+      _selectedImage = File(croppedPath);
     });
     await _startRecognition();
   }
