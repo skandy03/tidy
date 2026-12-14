@@ -176,7 +176,7 @@ class _AiChatPageState extends State<AiChatPage> {
       throw Exception('请先在"我的 → AI设置"中配置默认聊天模型（本机或家庭公用）');
     }
 
-    AiProvider provider;
+    models.AiProvider provider;
     String modelId;
     bool isVisionModel;
     final localChatModel = aiProvider.getModel(effectiveModelId);
@@ -193,7 +193,7 @@ class _AiChatPageState extends State<AiChatPage> {
       modelId = effectiveModelId;
       isVisionModel = false; // 家庭模型 type 不下发，保守按文字模型（图片仅作封面）
       final now = DateTime.now();
-      provider = AiProvider(
+      provider = models.AiProvider(
         id: 'family-proxy',
         name: '家庭公用',
         apiBaseUrl: '',

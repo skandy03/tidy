@@ -490,7 +490,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
       }
       return;
     }
-    AiProvider provider;
+    models.AiProvider provider;
     String modelId;
     final localVisionModel = aiProvider.getModel(effectiveModelId);
     if (localVisionModel != null) {
@@ -509,7 +509,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
       // 家庭公用 AI：轻量 provider（apiKey 空 → AiGateway 走 /api/ai/proxy）
       modelId = effectiveModelId;
       final now = DateTime.now();
-      provider = AiProvider(
+      provider = models.AiProvider(
         id: 'family-proxy',
         name: '家庭公用',
         apiBaseUrl: '',

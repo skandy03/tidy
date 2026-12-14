@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../models/models.dart';
 import '../providers/ai_provider.dart';
 import 'ai_gateway.dart';
 

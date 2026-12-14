@@ -584,6 +584,7 @@ class NestBackApp extends StatelessWidget {
     required this.settingsProvider,
     required this.notificationProvider,
     required this.aiProviderProvider,
+    required this.familyAiProvider,
     required this.onUnauthorized,
   });
 

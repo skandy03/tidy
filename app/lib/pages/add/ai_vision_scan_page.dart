@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
 import '../../services/ai_gateway.dart';
 import '../../services/image_rotate.dart';
+import '../../models/models.dart';
 import '../../providers/ai_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/house_provider.dart';
