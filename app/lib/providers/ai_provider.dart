@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../models/models.dart';
+import '../providers/family_ai_provider.dart';
 import '../services/prefs_store.dart';
 
 /// AI 供应商推理请求超时（LLM 生成慢，长于普通 API——与 ApiClient 的家服务端 20s 口径是两回事）。
@@ -14,6 +15,16 @@ const Duration aiProbeTimeout = Duration(seconds: 30);
 
 class AiProviderProvider extends ChangeNotifier {
   final PrefsStore _prefs;
+
+  /// v1.9.5 K1/K2：家庭公用 AI 只读概览（本机优先、家庭回退）。
+  /// 用 attach 而非构造参数注入，避免改动构造签名波及所有调用点。
+  FamilyAiProvider? _family;
+  void attachFamily(FamilyAiProvider family) {
+    _family = family;
+    // 家庭配置刷新时，本机 provider 也跟着 notify，让 select/watch 本 provider 的页面重建
+    family.addListener(notifyListeners);
+  }
+
   static const _uuid = Uuid();
 
   static const String _keyDefaultChatModelId = 'default_chat_model_id';
@@ -308,6 +319,38 @@ class AiProviderProvider extends ChangeNotifier {
   bool get isAiConfigured {
     return _defaultChatModelId.isNotEmpty && getModel(_defaultChatModelId) != null;
   }
+
+  // ===== v1.9.5 K2/K5.1：有效配置判定（本机优先、家庭回退）+ 来源 getter =====
+
+  /// 本机是否已配置聊天模型（存在且找得到对象）
+  bool get localChatConfigured =>
+      _defaultChatModelId.isNotEmpty && getModel(_defaultChatModelId) != null;
+
+  /// 本机是否已配置识图模型
+  bool get localVisionConfigured =>
+      _defaultVisionModelId.isNotEmpty && getModel(_defaultVisionModelId) != null;
+
+  /// 家庭公用 AI 是否已配置（聊天 / 识图）
+  bool get familyChatConfigured => _family?.chatConfigured ?? false;
+  bool get familyVisionConfigured => _family?.visionConfigured ?? false;
+
+  /// 有效配置：本机优先，家庭回退
+  bool get effectiveChatConfigured => localChatConfigured || familyChatConfigured;
+  bool get effectiveVisionConfigured => localVisionConfigured || familyVisionConfigured;
+
+  /// 实际生效的模型 ID：本机优先，否则取家庭默认
+  String get effectiveChatModelId =>
+      localChatConfigured ? _defaultChatModelId : (_family?.defaultChatModelId ?? '');
+  String get effectiveVisionModelId =>
+      localVisionConfigured ? _defaultVisionModelId : (_family?.defaultVisionModelId ?? '');
+
+  /// K5.1 来源短标（本机 / 家庭 / 未配置）——本机有 Key 直连即「本机」，否则家庭回退
+  bool get chatUsesLocal => localChatConfigured;
+  bool get visionUsesLocal => localVisionConfigured;
+  String get chatSourceLabel =>
+      effectiveChatConfigured ? (chatUsesLocal ? '本机' : '家庭') : '未配置';
+  String get visionSourceLabel =>
+      effectiveVisionConfigured ? (visionUsesLocal ? '本机' : '家庭') : '未配置';
 
   Future<void> setDefaultChatModelId(String modelId) async {
     _defaultChatModelId = modelId;

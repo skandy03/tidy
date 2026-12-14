@@ -15,7 +15,9 @@ import 'providers/settings_provider.dart';
 import 'providers/attribute_provider.dart';
 import 'providers/notification_provider.dart';
 import 'providers/ai_provider.dart';
+import 'providers/family_ai_provider.dart';
 import 'services/prefs_store.dart';
+import 'services/update_service.dart';
 import 'widgets/error_state_view.dart';
 import 'pages/home_page.dart';
 import 'pages/home/expired_items_page.dart';
@@ -276,6 +278,9 @@ class _BootFlowState extends State<_BootFlow> {
     final spaceProvider = SpaceProvider(api);
     // v1.9.2 B/L5：切换家庭后显式重载 item/space（此前各消费页刷新口径不一，
     // 跨家庭切换后首页列表/层级树/网格卡可能残留旧家庭数据）。
+    // v1.9.5 K1：familyAiProvider 在 onHouseSwitched 之后创建，这里用 late 持有引用，
+    // 回调触发时（用户切家庭，必然晚于创建）一定已赋值。
+    late final FamilyAiProvider familyForSwitch;
     houseProvider.onHouseSwitched = (house) {
       unawaited(spaceProvider.loadSpaces(house.id).catchError((e) {
         debugPrint('切换家庭后重载空间失败: $e');
@@ -283,12 +288,20 @@ class _BootFlowState extends State<_BootFlow> {
       unawaited(itemProvider.loadItems(house.id).catchError((e) {
         debugPrint('切换家庭后重载物品失败: $e');
       }));
+      // v1.9.5 K1：切换家庭后刷新家庭 AI 概览（验收 9：角标随家庭变化）
+      unawaited(familyForSwitch.load(house.id).catchError((e) {
+        debugPrint('切换家庭后重载家庭 AI 概览失败: $e');
+      }));
     };
     final categoryProvider = CategoryProvider(api);
     final tagProvider = TagProvider(api);
     final settingsProvider = SettingsProvider();
     final notificationProvider = NotificationProvider(api);
     final aiProviderProvider = AiProviderProvider(prefsStore);
+    // v1.9.5 K1：家庭公用 AI 只读概览，注入本机 provider 供有效判定使用
+    final familyAiProvider = FamilyAiProvider(api);
+    familyForSwitch = familyAiProvider;
+    aiProviderProvider.attachFamily(familyAiProvider);
 
     await Future.wait([
       houseProvider.init().timeout(const Duration(seconds: 15)),
@@ -308,6 +321,8 @@ class _BootFlowState extends State<_BootFlow> {
         categoryProvider.loadCategories().timeout(const Duration(seconds: 15)),
         tagProvider.loadTags().timeout(const Duration(seconds: 15)),
         notificationProvider.loadNotifications().timeout(const Duration(seconds: 15)),
+        // v1.9.5 K1：家庭 AI 概览随主数据一起加载（失败静默，不阻塞进入主界面）
+        familyAiProvider.load(houseId).timeout(const Duration(seconds: 15)),
       ]);
     }
 
@@ -344,8 +359,23 @@ class _BootFlowState extends State<_BootFlow> {
       debugPrint('Daily summary schedule error: $e');
     }));
 
-    // D 项（v1.7.19 P5 移除）：更新自动检查已删除——仓库私有时匿名
-    // releases API 404，检查永远失败；版本升级改由发版公告触达。
+    // v1.9.5 L4：恢复更新自动检查（仓库已 Public，匿名 releases API 200）。
+    // fire-and-forget、24h 缓存内不打网络；发现新版写一条应用内通知（type=update），
+    // 与过期提醒同一通道；网络失败由 UpdateService 静默吞掉，绝不阻塞进入主界面。
+    unawaited(() async {
+      try {
+        final r = await UpdateService.checkAuto();
+        if (r.ok && r.hasUpdate) {
+          await notificationProvider.addNotification(
+            title: '发现新版本 ${r.latestVersion}',
+            body: '当前版本 ${AppInfo.version}，可前往「我的 → 关于 → 检查更新」获取',
+            type: 'update',
+          );
+        }
+      } catch (_) {
+        // 静默：更新检查失败不影响主流程
+      }
+    }());
 
     return NestBackApp(
       api: api,
@@ -360,6 +390,7 @@ class _BootFlowState extends State<_BootFlow> {
       settingsProvider: settingsProvider,
       notificationProvider: notificationProvider,
       aiProviderProvider: aiProviderProvider,
+      familyAiProvider: familyAiProvider,
     );
   }
 
@@ -537,6 +568,7 @@ class NestBackApp extends StatelessWidget {
   final SettingsProvider settingsProvider;
   final NotificationProvider notificationProvider;
   final AiProviderProvider aiProviderProvider;
+  final FamilyAiProvider familyAiProvider;
   final VoidCallback onUnauthorized;
 
   const NestBackApp({
@@ -570,6 +602,8 @@ class NestBackApp extends StatelessWidget {
         ChangeNotifierProvider.value(value: tagProvider),
         ChangeNotifierProvider.value(value: notificationProvider),
         ChangeNotifierProvider.value(value: aiProviderProvider),
+        // v1.9.5 K1：家庭 AI 概览（FamilyAiCard 保存后由 K6 触发 reload）
+        ChangeNotifierProvider.value(value: familyAiProvider),
       ],
       child: _AuthGate(
         // v1.7.18 P7：401 处理回调由根状态机（_BootFlowState）传入。
