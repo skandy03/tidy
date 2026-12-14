@@ -3,8 +3,8 @@
 # 面壁智能 / OpenBMB
 - API地址: https://api.modelbest.co/v1
 - 调用地址: https://api.modelbest.co/v1/chat/completions
-- API密钥: lis_sk_298cf78155f231c7_DkrDcNLHnK8dJRnfFrJCd4JGDbBLMkHrC3T-wLpvC9zy0BPemsyFuQ
-- 免费额度：官方公开免费的 API 密钥
+- API密钥: 请在面壁智能控制台自行注册获取（<你的 API Key>）
+- 免费额度：官方公开的免费模型可零成本调用，需用自己的 Key
 - 速率限制: 未知
 - 模型列表:
     - MiniCPM-V-4.6-Instruct （支持识图）
