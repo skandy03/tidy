@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
 import '../../utils/app_info.dart';
+import '../../services/update_service.dart';
 
 class AboutAppPage extends StatefulWidget {
   const AboutAppPage({super.key});
@@ -13,6 +14,20 @@ class AboutAppPage extends StatefulWidget {
 }
 
 class _AboutAppPageState extends State<AboutAppPage> {
+  // v1.9.5 L4：恢复检查更新（仓库已 Public，匿名 releases API 200）
+  bool _isChecking = false;
+  bool _hasUpdate = false;
+  String? _latestVersion;
+
+  @override
+  void initState() {
+    super.initState();
+    // 读缓存结论（不打网络）：有已知新版时在入口挂红点
+    UpdateService.cachedHasUpdate().then((v) {
+      if (mounted && v) setState(() => _hasUpdate = true);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -20,12 +35,13 @@ class _AboutAppPageState extends State<AboutAppPage> {
         title: const Text('关于应用'),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        // v1.9.5 L2：裸 16/24 收敛为 AppSpacing token
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           children: [
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.xl),
             _buildAppInfo(context),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.xl),
             _buildActionsSection(context),
           ],
         ),
@@ -67,14 +83,27 @@ class _AboutAppPageState extends State<AboutAppPage> {
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.md),
+            // v1.9.5 L1：文案按当前实际功能重写，三段分层（不堆一块 Text）
             Text(
-              '万物至简，生活 Tidy。\n\n'
-              '一款数据存于自家 NAS 的家庭物品收纳应用。\n\n'
-              '支持AI录入、扫码录入、层级空间、过期提醒、数据统计、导入导出、数据备份、实时同步等功能。',
+              '万物至简，生活 Tidy。',
               textAlign: TextAlign.center,
-              // V8：走 token 自带行高（bodyMedium 22/14），不再裸写 height。
+              style: AppText.titleLarge(context),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              '一款数据存放在自己服务器（NAS）上的家庭物品收纳应用，全家共用一套物品库。',
+              textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              '支持 AI 识图 / 聊天录入、扫码录入、空间层级管理、过期提醒、'
+              '数据统计、家庭动态、数据备份与恢复、多设备实时同步。',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
             ),
           ],
         ),
@@ -83,13 +112,41 @@ class _AboutAppPageState extends State<AboutAppPage> {
   }
 
   Widget _buildActionsSection(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Card(
       child: Column(
         children: [
-          // v1.7.19 P5：「检查更新」已移除——仓库私有时匿名 releases API 404，
-          // 该入口永远显示「无法检查更新」；版本升级随发版公告/群通知触达。
+          // v1.9.5 L4：恢复「检查更新」（v1.7.19 因仓库私有移除，现已 Public）
           ListTile(
-            leading: const Icon(Icons.code_outlined),
+            leading: _tintedIcon(Icons.system_update_outlined, scheme.primary),
+            title: const Text('检查更新'),
+            subtitle: Text(
+              _hasUpdate && _latestVersion != null
+                  ? '发现新版本 $_latestVersion（当前 ${AppInfo.version}）'
+                  : '当前版本 ${AppInfo.version}',
+            ),
+            trailing: _hasUpdate && !_isChecking
+                ? Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      shape: BoxShape.circle,
+                    ),
+                  )
+                : _isChecking
+                    ? SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.chevron_right_outlined),
+            onTap: _isChecking ? null : _checkForUpdates,
+          ),
+          const Divider(),
+          // v1.9.5 L2：淡色圆底图标（全库 v1.9.3 基准）
+          ListTile(
+            leading: _tintedIcon(Icons.code_outlined, scheme.primary),
             title: const Text('开源代码'),
             subtitle: const Text('查看 GitHub 仓库'),
             trailing: const Icon(Icons.chevron_right_outlined),
@@ -97,11 +154,75 @@ class _AboutAppPageState extends State<AboutAppPage> {
           ),
           const Divider(),
           ListTile(
-            leading: const Icon(Icons.share_outlined),
+            leading: _tintedIcon(Icons.share_outlined, Colors.teal),
             title: const Text('分享应用'),
             subtitle: const Text('推荐给朋友'),
             trailing: const Icon(Icons.chevron_right_outlined),
             onTap: _shareApp,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// v1.9.5 L2：淡色圆底图标（34dp 圆底 alpha 0.15，与「我的」页/备份页同款）
+  Widget _tintedIcon(IconData icon, Color color) {
+    return Container(
+      width: 34,
+      height: 34,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
+      child: Icon(icon, size: 18, color: color),
+    );
+  }
+
+  /// v1.9.5 L4：手动检查更新（绕过 24h 缓存），只提示不下载
+  Future<void> _checkForUpdates() async {
+    setState(() => _isChecking = true);
+    UpdateCheckResult r;
+    try {
+      r = await UpdateService.checkManual();
+    } finally {
+      if (mounted) setState(() => _isChecking = false);
+    }
+    if (!mounted) return;
+    if (!r.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('无法检查更新，请稍后再试')),
+      );
+      return;
+    }
+    setState(() {
+      _hasUpdate = r.hasUpdate;
+      _latestVersion = r.latestVersion;
+    });
+    if (!r.hasUpdate) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已是最新版本（${AppInfo.version}）')),
+      );
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('发现新版本 ${r.latestVersion}'),
+        content: Text(
+          '当前版本 ${AppInfo.version}。\n\n'
+          '更新前建议先在「备份与恢复」中导出数据备份。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('稍后再说'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _launchUrl('https://github.com/skandy03/tidy/releases/latest');
+            },
+            child: const Text('前往下载'),
           ),
         ],
       ),
@@ -118,7 +239,7 @@ class _AboutAppPageState extends State<AboutAppPage> {
   Future<void> _shareApp() async {
     await SharePlus.instance.share(
       ShareParams(
-        text: '万物至简，生活 Tidy —— 简物（Tidy），家庭物品收纳管理工具',
+        text: '万物至简，生活 Tidy —— 简物（Tidy），数据存在自己服务器上的家庭物品收纳应用',
       ),
     );
   }
