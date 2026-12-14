@@ -389,12 +389,13 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
 
   Future<void> _navigateToAiVision(BuildContext context) async {
     final aiProvider = context.read<AiProviderProvider>();
-    if (aiProvider.defaultVisionModelId.isEmpty) {
+    // v1.9.5 K4：本机优先、家庭回退——有效模型 ID 为空才拦
+    if (aiProvider.effectiveVisionModelId.isEmpty) {
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: const Text('请先在"我的 → AI设置"中配置默认识图模型'),
+            content: const Text('请先在"我的 → AI设置"中配置默认识图模型（本机或家庭公用）'),
             duration: const Duration(seconds: 4),
             action: SnackBarAction(
               label: '去设置',
@@ -479,24 +480,49 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
     final aiProvider = context.read<AiProviderProvider>();
     final categoryProvider = context.read<CategoryProvider>();
 
-    final visionModel = aiProvider.getModel(aiProvider.defaultVisionModelId);
-    if (visionModel == null) {
+    // v1.9.5 K4：本机优先、家庭回退
+    final effectiveModelId = aiProvider.effectiveVisionModelId;
+    if (effectiveModelId.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('识图模型不存在，请重新配置')),
+          const SnackBar(content: Text('请先在"我的 → AI设置"中配置默认识图模型（本机或家庭公用）')),
         );
       }
       return;
     }
-
-    final provider = aiProvider.getProvider(visionModel.providerId);
-    if (provider == null) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('提供商不存在，请重新配置')),
-        );
+    AiProvider provider;
+    String modelId;
+    final localVisionModel = aiProvider.getModel(effectiveModelId);
+    if (localVisionModel != null) {
+      modelId = localVisionModel.modelId;
+      final localProvider = aiProvider.getProvider(localVisionModel.providerId);
+      if (localProvider == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('提供商不存在，请重新配置')),
+          );
+        }
+        return;
       }
-      return;
+      provider = localProvider;
+    } else {
+      // 家庭公用 AI：轻量 provider（apiKey 空 → AiGateway 走 /api/ai/proxy）
+      modelId = effectiveModelId;
+      final now = DateTime.now();
+      provider = AiProvider(
+        id: 'family-proxy',
+        name: '家庭公用',
+        apiBaseUrl: '',
+        apiPath: '/chat/completions',
+        apiKey: '',
+        builtInApiKey: '',
+        customHeaders: '{}',
+        isBuiltIn: false,
+        isEnabled: true,
+        sortOrder: 0,
+        createdAt: now,
+        updatedAt: now,
+      );
     }
     final houseId = context.read<HouseProvider>().currentHouse?.id;
 
@@ -564,7 +590,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
           '注意：若某字段无信息，其值应为null，不要返回"无品牌"、"无厂商"等文字，也不要返回空字符串。';
 
       final body = jsonEncode({
-        'model': visionModel.modelId,
+        'model': modelId,
         'messages': [
           {
             'role': 'user',

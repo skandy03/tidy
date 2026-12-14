@@ -186,8 +186,9 @@ class _OrderImportPageState extends State<OrderImportPage> {
     if (_extracting) return;
 
     final aiProvider = context.read<AiProviderProvider>();
-    if (aiProvider.defaultVisionModelId.isEmpty) {
-      _showNeedAiConfigSnack('请先在"我的 → AI设置"中配置默认识图模型');
+    // v1.9.5 K4：本机优先、家庭回退——有效模型 ID 为空才拦
+    if (aiProvider.effectiveVisionModelId.isEmpty) {
+      _showNeedAiConfigSnack('请先在"我的 → AI设置"中配置默认识图模型（本机或家庭公用）');
       return;
     }
 

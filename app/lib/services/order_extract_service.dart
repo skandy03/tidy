@@ -75,13 +75,39 @@ class OrderExtractService {
     required AiProviderProvider aiProvider,
     String? houseId,
   }) async {
-    final visionModel = aiProvider.getModel(aiProvider.defaultVisionModelId);
-    if (visionModel == null) {
-      throw OrderExtractException('识图模型不存在，请重新配置');
+    // v1.9.5 K4：本机优先、家庭回退——有效模型 ID 为空才拦
+    final effectiveModelId = aiProvider.effectiveVisionModelId;
+    if (effectiveModelId.isEmpty) {
+      throw OrderExtractException('请先在"我的 → AI设置"中配置默认识图模型（本机或家庭公用）');
     }
-    final provider = aiProvider.getProvider(visionModel.providerId);
-    if (provider == null) {
-      throw OrderExtractException('提供商不存在，请重新配置');
+    AiProvider provider;
+    String modelId;
+    final localVisionModel = aiProvider.getModel(effectiveModelId);
+    if (localVisionModel != null) {
+      modelId = localVisionModel.modelId;
+      final localProvider = aiProvider.getProvider(localVisionModel.providerId);
+      if (localProvider == null) {
+        throw OrderExtractException('提供商不存在，请重新配置');
+      }
+      provider = localProvider;
+    } else {
+      // 家庭公用 AI：轻量 provider（apiKey 空 → AiGateway 走 /api/ai/proxy）
+      modelId = effectiveModelId;
+      final now = DateTime.now();
+      provider = AiProvider(
+        id: 'family-proxy',
+        name: '家庭公用',
+        apiBaseUrl: '',
+        apiPath: '/chat/completions',
+        apiKey: '',
+        builtInApiKey: '',
+        customHeaders: '{}',
+        isBuiltIn: false,
+        isEnabled: true,
+        sortOrder: 0,
+        createdAt: now,
+        updatedAt: now,
+      );
     }
 
     final bytes = await imageFile.readAsBytes();
@@ -103,7 +129,7 @@ class OrderExtractService {
     }
 
     final body = jsonEncode({
-      'model': visionModel.modelId,
+      'model': modelId,
       'messages': [
         {
           'role': 'user',

@@ -82,8 +82,9 @@ class _AiChatPageState extends State<AiChatPage> {
     // 聊天模型（非识图模型）下，不能只发图片不发文字
     if (hasImage && text.isEmpty) {
       final aiProvider = context.read<AiProviderProvider>();
-      final chatModel = aiProvider.getModel(aiProvider.defaultChatModelId);
-      final isVisionModel = chatModel?.type == 'vision';
+      final chatModel = aiProvider.getModel(aiProvider.effectiveChatModelId);
+      // 家庭模型 type 不下发，保守按文字模型处理（图片仅作封面）
+      final isVisionModel = chatModel != null && chatModel.type == 'vision';
       if (!isVisionModel) {
         setState(() {
           _addAiMessage('当前使用的是文字聊天模型，无法识别图片内容。请用文字描述一下这个物品。');
@@ -169,22 +170,46 @@ class _AiChatPageState extends State<AiChatPage> {
     final categoryProvider = context.read<CategoryProvider>();
     final hasImage = imagePath != null && imagePath.isNotEmpty;
 
-    if (aiProvider.defaultChatModelId.isEmpty) {
-      throw Exception('请先在"我的 → AI设置"中配置默认聊天模型');
+    // v1.9.5 K4：本机优先、家庭回退——有效模型 ID 为空才拦
+    final effectiveModelId = aiProvider.effectiveChatModelId;
+    if (effectiveModelId.isEmpty) {
+      throw Exception('请先在"我的 → AI设置"中配置默认聊天模型（本机或家庭公用）');
     }
 
-    final chatModel = aiProvider.getModel(aiProvider.defaultChatModelId);
-    if (chatModel == null) {
-      throw Exception('聊天模型不存在，请重新配置');
-    }
-
-    final provider = aiProvider.getProvider(chatModel.providerId);
-    if (provider == null) {
-      throw Exception('提供商不存在，请重新配置');
+    AiProvider provider;
+    String modelId;
+    bool isVisionModel;
+    final localChatModel = aiProvider.getModel(effectiveModelId);
+    if (localChatModel != null) {
+      modelId = localChatModel.modelId;
+      isVisionModel = localChatModel.type == 'vision';
+      final localProvider = aiProvider.getProvider(localChatModel.providerId);
+      if (localProvider == null) {
+        throw Exception('提供商不存在，请重新配置');
+      }
+      provider = localProvider;
+    } else {
+      // 家庭公用 AI：轻量 provider（apiKey 空 → AiGateway 走 /api/ai/proxy）
+      modelId = effectiveModelId;
+      isVisionModel = false; // 家庭模型 type 不下发，保守按文字模型（图片仅作封面）
+      final now = DateTime.now();
+      provider = AiProvider(
+        id: 'family-proxy',
+        name: '家庭公用',
+        apiBaseUrl: '',
+        apiPath: '/chat/completions',
+        apiKey: '',
+        builtInApiKey: '',
+        customHeaders: '{}',
+        isBuiltIn: false,
+        isEnabled: true,
+        sortOrder: 0,
+        createdAt: now,
+        updatedAt: now,
+      );
     }
 
     // 判断是否使用识图模型：有图片且当前模型支持vision
-    final isVisionModel = chatModel.type == 'vision';
     final useVision = hasImage && isVisionModel;
 
     // 获取分类列表
@@ -298,7 +323,7 @@ class _AiChatPageState extends State<AiChatPage> {
       final base64Image = base64Encode(imageBytes);
 
       body = jsonEncode({
-        'model': chatModel.modelId,
+        'model': modelId,
         'messages': [
           {'role': 'system', 'content': systemPrompt},
           {
@@ -320,7 +345,7 @@ class _AiChatPageState extends State<AiChatPage> {
     } else {
       // 聊天模型：只发送文字（图片作为封面，不发给AI）
       body = jsonEncode({
-        'model': chatModel.modelId,
+        'model': modelId,
         'messages': [
           {'role': 'system', 'content': systemPrompt},
           {'role': 'user', 'content': userMessage.isNotEmpty ? userMessage : '请识别图片中的物品'},
@@ -1176,12 +1201,16 @@ class _AiChatPageState extends State<AiChatPage> {
   @override
   Widget build(BuildContext context) {
     final aiProvider = context.watch<AiProviderProvider>();
-    final currentModel = aiProvider.defaultChatModelId.isNotEmpty
-        ? aiProvider.getModel(aiProvider.defaultChatModelId)
+    final currentModel = aiProvider.effectiveChatModelId.isNotEmpty
+        ? aiProvider.getModel(aiProvider.effectiveChatModelId)
         : null;
     final providerName = currentModel != null
         ? aiProvider.getProvider(currentModel.providerId)?.name.split('/').first ?? ''
         : '';
+    // v1.9.5 K5.1：家庭公用 AI 时标题栏显示来源而非「选择模型」
+    final modelLabel = currentModel != null
+        ? '$providerName / ${currentModel.name}'
+        : (aiProvider.familyChatConfigured ? '家庭公用 AI' : '选择模型');
 
     return Scaffold(
       appBar: AppBar(
@@ -1191,7 +1220,7 @@ class _AiChatPageState extends State<AiChatPage> {
             onPressed: _showModelPicker,
             icon: Icon(Icons.auto_awesome, size: 18, color: Theme.of(context).colorScheme.primary),
             label: Text(
-              currentModel != null ? '$providerName / ${currentModel.name}' : '选择模型',
+              modelLabel,
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.primary),
               overflow: TextOverflow.ellipsis,
             ),

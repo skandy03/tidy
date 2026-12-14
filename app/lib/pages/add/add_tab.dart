@@ -107,13 +107,15 @@ class _AddTabState extends State<AddTab> {
       );
     }
 
-    // G1：select 只订阅两个默认模型是否已配置（record 相等性比较），
+    // G1：select 只订阅两个默认模型的有效配置（record 相等性比较），
     // AI 提供商其它字段（如模型列表增删）变化不再整页重建。
-    // watch：AI 默认模型配置变化（首次加载/去设置配置后返回）时角标即时刷新
-    final (visionConfigured, chatConfigured) =
-        context.select<AiProviderProvider, (bool, bool)>((p) => (
-              p.defaultVisionModelId.isNotEmpty,
-              p.defaultChatModelId.isNotEmpty,
+    // v1.9.5 K4/K5.1：本机优先、家庭回退；来源短标（本机/家庭/未配置）。
+    final (visionConfigured, chatConfigured, visionSource, chatSource) =
+        context.select<AiProviderProvider, (bool, bool, String, String)>((p) => (
+              p.effectiveVisionConfigured,
+              p.effectiveChatConfigured,
+              p.visionSourceLabel,
+              p.chatSourceLabel,
             ));
 
     // P2-4 录入页配色收敛：页内彩色种类 ≤3（契约 §0/P1）。
@@ -142,6 +144,7 @@ class _AddTabState extends State<AddTab> {
                       Theme.of(context).colorScheme.tertiary,
                       () => _navigateToAiVision(context),
                       isConfigured: visionConfigured,
+                      sourceLabel: visionSource,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     _buildAIInputCard(
@@ -151,6 +154,7 @@ class _AddTabState extends State<AddTab> {
                       Theme.of(context).colorScheme.tertiary,
                       () => _navigateToAiChat(context),
                       isConfigured: chatConfigured,
+                      sourceLabel: chatSource,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     _buildInputCard(
@@ -192,6 +196,7 @@ class _AddTabState extends State<AddTab> {
   /// 不再用渐变白字（redesign-vision.md §1.5 / §3：禁手写渐变与 Colors.white）。
   /// [isConfigured] 为 false 时右上角显示「未配置」角标
   /// （warning 提示点 + bodySmall，ux-spec §6.1 P1-5），不再点击后才提示。
+  /// v1.9.5 K5.1：配好时显示来源短标（本机/家庭），沿用 badge 规格、语义色。
   Widget _buildAIInputCard(
     IconData icon,
     String title,
@@ -199,6 +204,7 @@ class _AddTabState extends State<AddTab> {
     Color accentColor,
     VoidCallback onTap, {
     required bool isConfigured,
+    required String sourceLabel,
   }) {
     return InkWell(
       onTap: onTap,
@@ -247,7 +253,38 @@ class _AddTabState extends State<AddTab> {
               ],
             ),
           ),
-          if (!isConfigured) Positioned(top: 12, right: 14, child: _buildUnconfiguredBadge()),
+          // v1.9.5 K5.1：配好显示来源短标（本机/家庭），未配才红点「未配置」
+          Positioned(
+            top: 12,
+            right: 14,
+            child: isConfigured
+                ? _buildSourceBadge(sourceLabel)
+                : _buildUnconfiguredBadge(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// v1.9.5 K5.1：AI 来源短标（本机/家庭）——tertiary 语义色淡底 + 小圆点。
+  Widget _buildSourceBadge(String label) {
+    final color = Theme.of(context).colorScheme.tertiary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 4),
+          Text(label, style: AppText.bodySmall(context).copyWith(color: color)),
         ],
       ),
     );
@@ -396,7 +433,8 @@ class _AddTabState extends State<AddTab> {
 
   void _navigateToAiVision(BuildContext context) {
     final aiProvider = context.read<AiProviderProvider>();
-    if (aiProvider.defaultVisionModelId.isEmpty) {
+    // v1.9.5 K4：本机优先、家庭回退——有效模型 ID 为空才拦
+    if (aiProvider.effectiveVisionModelId.isEmpty) {
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
         ..showSnackBar(
@@ -430,7 +468,8 @@ class _AddTabState extends State<AddTab> {
 
   void _navigateToAiChat(BuildContext context) {
     final aiProvider = context.read<AiProviderProvider>();
-    if (aiProvider.defaultChatModelId.isEmpty) {
+    // v1.9.5 K4：本机优先、家庭回退——有效模型 ID 为空才拦
+    if (aiProvider.effectiveChatModelId.isEmpty) {
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
         ..showSnackBar(

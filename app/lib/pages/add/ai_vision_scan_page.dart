@@ -10,8 +10,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
-import '../../api/api_client.dart';
 import '../../services/ai_gateway.dart';
+import '../../services/image_rotate.dart';
 import '../../providers/ai_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/house_provider.dart';
@@ -40,10 +40,6 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
   String? _successHint;
   Timer? _successHintTimer;
 
-  /// v1.9.4 I3：家庭公用 AI 识图模型名（仅用于提示分级，不参与识图链路）。
-  /// null=未探测/未配置；''=有配置但无识图模型；非空=识图模型显示名。
-  String? _familyVisionModelName;
-
   @override
   void initState() {
     super.initState();
@@ -53,41 +49,8 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
         if (mounted) setState(() => _successHint = null);
       });
     }
-    _probeFamilyVisionModel();
-  }
-
-  /// v1.9.4 I3：拉一次家庭公用 AI 概览，仅用于把「暂无识图模型」提示分三态说清。
-  /// 家庭 AI 不参与识图录入链路（识图只读本机 AiProviderProvider）。
-  Future<void> _probeFamilyVisionModel() async {
-    final houseId = context.read<HouseProvider>().currentHouse?.id;
-    final api = ApiClient.instance;
-    if (houseId == null || !api.hasToken) return;
-    try {
-      final data = await api.get('/api/houses/$houseId/ai-config') as Map<String, dynamic>;
-      final providers = data['providers'] as List<dynamic>? ?? const [];
-      final models = data['models'] as List<dynamic>? ?? const [];
-      final defaultVision = data['default_vision_model_id']?.toString() ?? '';
-      String name = '';
-      if (defaultVision.isNotEmpty) {
-        for (final m in models) {
-          if (m is Map<String, dynamic> &&
-              m['model_id']?.toString() == defaultVision) {
-            name = m['name']?.toString() ?? defaultVision;
-            break;
-          }
-        }
-      }
-      if (mounted) {
-        setState(() {
-          // 有提供商配置才分级；无配置维持原提示（null）
-          if (providers.isNotEmpty) {
-            _familyVisionModelName = name.isNotEmpty ? name : '';
-          }
-        });
-      }
-    } catch (_) {
-      // 拉取失败不影响识图主流程，维持原提示
-    }
+    // v1.9.5 K：家庭 AI 概览改由全局 FamilyAiProvider 提供（main.dart 启动即加载），
+    // 旧的页内 _probeFamilyVisionModel 探测已移除。
   }
 
   @override
@@ -157,18 +120,16 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
     );
   }
 
-  /// v1.9.4 I3：本机无识图模型时的三态提示（家庭公用 AI 不参与识图）
+  /// v1.9.5 K5：识图模型来源三态提示（本机优先、家庭回退——家庭公用 AI 现可参与识图）
   String get _noVisionModelHint {
-    final family = _familyVisionModelName;
-    if (family == null) {
-      return '暂无可用识图模型，请先在"我的 → AI设置"中配置';
+    final ai = context.read<AiProviderProvider>();
+    if (ai.visionUsesLocal) {
+      return '识图使用本机 AI 设置';
     }
-    if (family.isEmpty) {
-      return '识图使用本机 AI 设置。家庭公用 AI 未配置识图模型；'
-          '请在我的一AI设置中配置默认识图模型';
+    if (ai.familyVisionConfigured) {
+      return '识图使用家庭公用 AI（服务端代理，Key 仅存服务端）';
     }
-    return '识图使用本机 AI 设置。家庭公用 AI（识图：$family）不用于此页；'
-        '如需识图请在我的一AI设置添加提供商与识图模型';
+    return '暂无可用识图模型，请先在"我的 → AI设置"中配置（本机或家庭公用）';
   }
 
   Widget _buildVisionModelSelector(BuildContext context) {
@@ -262,35 +223,21 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
               height: 300,
               fit: BoxFit.contain,
             ),
-            // v1.9.4 I11：裁剪角标（与删除并排），裁后自动重新识别
+            // v1.9.5 J1-A：裁剪/旋转/删除合并为右下单一「编辑」角标（对齐 I4 详情页封面）
             Positioned(
-              top: 8,
-              right: 52,
-              child: IconButton(
-                onPressed: _isProcessing ? null : _cropSelectedImage,
-                icon: const Icon(Icons.crop_outlined),
-                style: IconButton.styleFrom(
-                  backgroundColor: Colors.black54,
-                  foregroundColor: Colors.white,
-                ),
-                tooltip: '裁剪图片',
-              ),
-            ),
-            Positioned(
-              top: 8,
               right: 8,
-              child: IconButton(
-                onPressed: _isProcessing ? null : () {
-                  setState(() {
-                    _selectedImage = null;
-                    _compressedImagePath = null;
-                    _statusText = '';
-                  });
-                },
-                icon: const Icon(Icons.close_outlined),
-                style: IconButton.styleFrom(
-                  backgroundColor: Colors.black54,
-                  foregroundColor: Colors.white,
+              bottom: 8,
+              child: Material(
+                color: Colors.black54,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: _isProcessing ? null : _showImageEditSheet,
+                  child: const SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: Icon(Icons.edit_outlined, size: 20, color: Colors.white),
+                  ),
                 ),
               ),
             ),
@@ -420,7 +367,91 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
     );
   }
 
-  /// v1.9.4 I11：裁剪识图输入图片（自由比例矩形选区），成功后自动重新识别。
+  /// 裁剪识图输入图片（自由比例矩形选区）。
+  /// v1.9.5 J1-B：只更新预览、不再自动识别（手动点「识别」才发请求）。
+  /// v1.9.5 J1-A：单一「编辑」角标 → 底部菜单（照搬 I4 详情页封面结构）
+  void _showImageEditSheet() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Row(
+                children: [
+                  Icon(Icons.edit_outlined,
+                      size: 20, color: Theme.of(sheetContext).colorScheme.primary),
+                  const SizedBox(width: 8),
+                  Text('编辑图片', style: AppText.titleLarge(sheetContext)),
+                ],
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.crop_outlined),
+              title: const Text('裁剪图片'),
+              subtitle: const Text('选取需要的区域，自由比例'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _cropSelectedImage();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.rotate_right_outlined),
+              title: const Text('旋转 90°'),
+              subtitle: const Text('顺时针旋转九十度'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _rotateSelectedImage();
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.delete_outline,
+                  color: Theme.of(sheetContext).colorScheme.error),
+              title: Text('移除图片',
+                  style: TextStyle(color: Theme.of(sheetContext).colorScheme.error)),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                setState(() {
+                  _selectedImage = null;
+                  _compressedImagePath = null;
+                  _statusText = '';
+                });
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// v1.9.5 J1-B：旋转识图输入图片 90°（顺时针），只更新预览，不自动识别。
+  Future<void> _rotateSelectedImage() async {
+    final source = _compressedImagePath;
+    if (source == null || source.isEmpty || _isProcessing) return;
+    final dir = await getApplicationDocumentsDirectory();
+    final target = '${dir.path}/${DateTime.now().millisecondsSinceEpoch}_rot.jpg';
+    try {
+      final rotated = await ImageRotate.rotate90(sourcePath: source, targetPath: target);
+      if (!mounted) return;
+      setState(() {
+        _compressedImagePath = rotated;
+        _selectedImage = File(rotated);
+        _statusText = '图片已更新，点「识别」重新识别';
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('旋转失败：${e.toString()}')));
+      }
+    }
+  }
+
   /// 使用 v1.9.3 H3 的 UCropTheme，顶栏 ✓/✕ 不顶进状态栏。
   Future<void> _cropSelectedImage() async {
     final source = _compressedImagePath;
@@ -455,11 +486,12 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
     if (cropped == null || !mounted) return; // 取消裁剪：原图与结果不变
     final croppedPath = cropped.path;
     if (croppedPath.isEmpty) return;
+    // v1.9.5 J1-B：裁剪只更新预览，不自动识别（用户拍板推翻 I11 的裁后自动识别）
     setState(() {
       _compressedImagePath = croppedPath;
       _selectedImage = File(croppedPath);
+      _statusText = '图片已更新，点「识别」重新识别';
     });
-    await _startRecognition();
   }
 
   Future<void> _pickImage(ImageSource source) async {
@@ -526,12 +558,14 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
 
     final aiProvider = context.read<AiProviderProvider>();
 
-    if (aiProvider.defaultVisionModelId.isEmpty) {
+    // v1.9.5 K4：本机优先、家庭回退——有效模型 ID 为空才拦
+    final effectiveModelId = aiProvider.effectiveVisionModelId;
+    if (effectiveModelId.isEmpty) {
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: const Text('请先在"我的 → AI设置"中配置默认识图模型'),
+            content: const Text('请先在"我的 → AI设置"中配置默认识图模型（本机或家庭公用）'),
             duration: const Duration(seconds: 4),
             action: SnackBarAction(
               label: '去设置',
@@ -549,20 +583,40 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
       return;
     }
 
-    final visionModel = aiProvider.getModel(aiProvider.defaultVisionModelId);
-    if (visionModel == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('识图模型不存在，请重新配置')),
+    // 本机场景：取本地模型对象 + 其提供商（直连或内置 Key）
+    // 家庭场景：本机取不到模型对象 → 构造轻量 provider（apiKey 空触发 AiGateway 代理分支），
+    //           modelId 用家庭 ID，服务端按它匹配 provider 注入 Key（Key 不下发）
+    AiProvider provider;
+    String modelId;
+    final localVisionModel = aiProvider.getModel(effectiveModelId);
+    if (localVisionModel != null) {
+      modelId = localVisionModel.modelId;
+      final localProvider = aiProvider.getProvider(localVisionModel.providerId);
+      if (localProvider == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('提供商不存在，请重新配置')),
+        );
+        return;
+      }
+      provider = localProvider;
+    } else {
+      // 家庭公用 AI：轻量 provider，apiKey/apiBaseUrl 留空 → AiGateway 走 /api/ai/proxy
+      modelId = effectiveModelId;
+      final now = DateTime.now();
+      provider = AiProvider(
+        id: 'family-proxy',
+        name: '家庭公用',
+        apiBaseUrl: '',
+        apiPath: '/chat/completions',
+        apiKey: '',
+        builtInApiKey: '',
+        customHeaders: '{}',
+        isBuiltIn: false,
+        isEnabled: true,
+        sortOrder: 0,
+        createdAt: now,
+        updatedAt: now,
       );
-      return;
-    }
-
-    final provider = aiProvider.getProvider(visionModel.providerId);
-    if (provider == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('提供商不存在，请重新配置')),
-      );
-      return;
     }
     final houseId = context.read<HouseProvider>().currentHouse?.id;
 
@@ -625,7 +679,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
           '注意：若某字段无信息，其值应为null，不要返回"无品牌"、"无厂商"等文字，也不要返回空字符串。';
 
       final body = jsonEncode({
-        'model': visionModel.modelId,
+        'model': modelId,
         'messages': [
           {
             'role': 'user',
