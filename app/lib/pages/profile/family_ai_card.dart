@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../models/models.dart';
 import '../../providers/ai_provider.dart';
+import '../../providers/family_ai_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../theme/app_text.dart';
 
@@ -61,6 +62,12 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
   }
 
   String? get _houseId => context.read<HouseProvider>().currentHouse?.id;
+
+  /// v1.9.5 K6：保存/同步成功后刷新全局家庭 AI 概览，让录入页/我的页角标即时更新。
+  Future<void> _refreshGlobalOverview(String houseId) async {
+    if (!mounted) return;
+    await context.read<FamilyAiProvider>().load(houseId);
+  }
 
   Future<void> _load() async {
     final houseId = _houseId;
@@ -208,6 +215,7 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
       _keyCtrl.clear();
       _toast('家庭 AI 配置已保存（Key 仅存服务端）');
       await _load();
+      await _refreshGlobalOverview(houseId);
     } on ApiException catch (e) {
       _toast(e.message);
     } catch (_) {
@@ -337,6 +345,7 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
       _keyCtrl.clear();
       _toast('已同步 ${picked.length} 个提供商 · ${modelsPayload.length} 个模型（Key 仅存服务端）');
       await _load();
+      await _refreshGlobalOverview(houseId);
     } on ApiException catch (e) {
       _toast(e.message);
     } catch (_) {
