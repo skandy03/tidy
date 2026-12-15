@@ -3,7 +3,7 @@ import '../models/models.dart';
 import '../providers/house_provider.dart';
 import '../providers/space_provider.dart';
 import '../theme/app_text.dart';
-import 'theme/app_spacing.dart';
+import '../theme/app_spacing.dart';
 
 /// 可复用的空间目标选择器。
 ///

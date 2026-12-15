@@ -10,7 +10,7 @@ import '../../widgets/empty_state_view.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../theme/app_text.dart';
-import '../theme/app_spacing.dart';
+import '../../theme/app_spacing.dart';
 
 /// 断舍离助手（B 项 / v1.7.14，统计 Tab 第四张子页）：
 /// 聚合「购买超过 X 天 且 使用次数 ≤ Y」的物品，辅助冷静决策。

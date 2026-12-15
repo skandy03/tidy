@@ -7,7 +7,7 @@ import '../../theme/app_text.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/reorder_item_proxy.dart';
 import '../../widgets/empty_state_view.dart';
-import '../theme/app_spacing.dart';
+import '../../theme/app_spacing.dart';
 
 class TagManagerPage extends StatefulWidget {
   const TagManagerPage({super.key});

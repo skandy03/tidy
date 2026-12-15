@@ -10,7 +10,7 @@ import 'image_gc_page.dart';
 import 'server_settings_page.dart';
 import '../../widgets/app_section_title.dart';
 import '../../theme/app_text.dart';
-import '../theme/app_spacing.dart';
+import '../../theme/app_spacing.dart';
 
 /// 服务器设置页（原「服务器与备份」瘦身，F 项 / v1.7.14）：
 /// - 只管连接：服务器信息展示、测试连接、退出登录

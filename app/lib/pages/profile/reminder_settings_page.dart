@@ -9,7 +9,7 @@ import '../../services/notification_service.dart';
 import '../../services/backup_reminder_service.dart';
 import '../../utils/alarm_settings.dart';
 import '../../theme/app_text.dart';
-import '../theme/app_spacing.dart';
+import '../../theme/app_spacing.dart';
 
 class ReminderSettingsPage extends StatefulWidget {
   const ReminderSettingsPage({super.key});

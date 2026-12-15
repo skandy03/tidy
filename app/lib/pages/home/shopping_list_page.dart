@@ -11,7 +11,7 @@ import '../../widgets/empty_state_view.dart';
 import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/app_section_title.dart';
-import '../theme/app_spacing.dart';
+import '../../theme/app_spacing.dart';
 
 /// 购物清单聚合页（A 项 / v1.7.14）：
 /// 把低库存物品汇成一张可勾选的出门清单，按分类分组。

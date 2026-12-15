@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/ai_provider.dart';
 import '../../theme/app_text.dart';
-import '../theme/app_spacing.dart';
+import '../../theme/app_spacing.dart';
 
 class AiProviderEditPage extends StatefulWidget {
   const AiProviderEditPage({super.key});

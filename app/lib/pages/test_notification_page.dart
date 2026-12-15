@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/notification_service.dart';
 import '../theme/app_text.dart';
-import 'theme/app_spacing.dart';
+import '../theme/app_spacing.dart';
 
 class TestNotificationPage extends StatelessWidget {
   const TestNotificationPage({super.key});

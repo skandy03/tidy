@@ -10,7 +10,7 @@ import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/reorder_item_proxy.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/empty_state_view.dart';
-import '../theme/app_spacing.dart';
+import '../../theme/app_spacing.dart';
 
 class CategoryManagerPage extends StatefulWidget {
   const CategoryManagerPage({super.key});

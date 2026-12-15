@@ -18,7 +18,7 @@ import '../../models/models.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../widgets/qr_label_card.dart';
-import '../theme/app_spacing.dart';
+import '../../theme/app_spacing.dart';
 
 /// 二维码标签页：物品码 / 空间码共用（v1.7.22 D-7 Y 重构）。
 ///

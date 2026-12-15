@@ -21,7 +21,7 @@ import '../../services/settings_backup_service.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import 'backup_guide_page.dart';
 import '../../widgets/app_section_title.dart';
-import '../theme/app_spacing.dart';
+import '../../theme/app_spacing.dart';
 
 /// 备份与恢复（v1.7.20 P7：页内分「服务器数据 / 物品数据 / 本机设置」三块）：
 /// - 服务器数据：服务器备份指引（数据库+图片打包）

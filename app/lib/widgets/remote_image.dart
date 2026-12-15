@@ -7,7 +7,7 @@ import '../api/api_client.dart';
 import '../api/images_api.dart';
 import '../providers/settings_provider.dart';
 import '../services/image_cache_repository.dart';
-import 'theme/app_spacing.dart';
+import '../theme/app_spacing.dart';
 
 /// 网络图片公共组件：imageFile 为服务端文件名。
 /// tier: thumb（列表/省流量）/ medium（详情与全屏预览）。
