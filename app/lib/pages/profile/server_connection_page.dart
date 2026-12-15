@@ -104,8 +104,8 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
               ),
             ),
             if (server.profiles.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
                 child: Text('暂无已保存地址', style: AppText.bodyMedium(context).copyWith(color: Colors.grey)),
               )
             else

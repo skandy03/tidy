@@ -530,8 +530,8 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.all(AppSpacing.lg),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Text('选择版本', style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600)),
             ),
             Flexible(
