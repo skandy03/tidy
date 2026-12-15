@@ -322,13 +322,27 @@ class AiProviderProvider extends ChangeNotifier {
 
   // ===== v1.9.5 K2/K5.1：有效配置判定（本机优先、家庭回退）+ 来源 getter =====
 
-  /// 本机是否已配置聊天模型（存在且找得到对象）
-  bool get localChatConfigured =>
-      _defaultChatModelId.isNotEmpty && getModel(_defaultChatModelId) != null;
+  /// 本机是否已配置聊天模型（v1.9.6 hotfix）。
+  ///
+  /// 判定必须与 AiGateway「本机直连」优先级严格一致：**仅自填 apiKey 算本机配置**。
+  /// 旧判定只看「默认模型 ID 非空 + 模型对象存在」，而首次启动会 seed 面壁
+  /// MiniCPM-V-4.6（内置 Key 已下线）作为默认模型——导致用户明明没填 Key，
+  /// 却显示「本机」，且 effectiveChatModelId 误取本机 seed 的 modelId 去匹配
+  /// 家庭配置。改为：默认模型 + 其 provider 均启用，且 provider 有自填 Key。
+  bool get localChatConfigured {
+    final model = getModel(_defaultChatModelId);
+    if (model == null || !model.isEnabled) return false;
+    final provider = getProvider(model.providerId);
+    return provider != null && provider.isEnabled && provider.apiKey.isNotEmpty;
+  }
 
-  /// 本机是否已配置识图模型
-  bool get localVisionConfigured =>
-      _defaultVisionModelId.isNotEmpty && getModel(_defaultVisionModelId) != null;
+  /// 本机是否已配置识图模型（同 localChatConfigured 口径：自填 Key 才算本机）。
+  bool get localVisionConfigured {
+    final model = getModel(_defaultVisionModelId);
+    if (model == null || !model.isEnabled) return false;
+    final provider = getProvider(model.providerId);
+    return provider != null && provider.isEnabled && provider.apiKey.isNotEmpty;
+  }
 
   /// 家庭公用 AI 是否已配置（聊天 / 识图）
   bool get familyChatConfigured => _family?.chatConfigured ?? false;
