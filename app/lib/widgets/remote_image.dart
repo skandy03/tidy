@@ -24,6 +24,11 @@ class RemoteImage extends StatelessWidget {
   /// 默认 true：省流量开启时把 medium 降级为 thumb（200px）。
   final bool respectDataSaver;
 
+  /// v1.9.7 O 组：自定义 URL 生成器。传入时覆盖默认 /api/images 路径，
+  /// 用于孤儿图走 owner-only 端点。默认 null——全库其它调用点零感知。
+  /// Bearer headers 仍走 _imagesApi.authHeaders（与端点无关）。
+  final String Function(String file, ImageTier tier)? urlBuilder;
+
   static final ImagesApi _imagesApi = ImagesApi(ApiClient.instance);
 
   const RemoteImage({
@@ -36,6 +41,7 @@ class RemoteImage extends StatelessWidget {
     this.placeholder,
     this.borderRadius,
     this.respectDataSaver = true,
+    this.urlBuilder,
   });
 
   String _urlFor(bool dataSaver) {
@@ -44,6 +50,7 @@ class RemoteImage extends StatelessWidget {
     final effective = dataSaver && respectDataSaver && tier == ImageTier.medium
         ? ImageTier.thumb
         : tier;
+    if (urlBuilder != null) return urlBuilder!(file, effective);
     switch (effective) {
       case ImageTier.thumb:
         return _imagesApi.thumbUrl(file);

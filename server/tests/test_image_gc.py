@@ -6,11 +6,13 @@ v6 注：maintenance 端点已 owner-only、物品物理删除已 owner-only，
 import os
 import time
 
+from fastapi import HTTPException
+
 from app import models
 from app.database import IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR, SessionLocal
 from app.image_gc import scan_orphans
 from app.routers.items import delete_item
-from app.routers.maintenance import preview_image_gc, run_image_gc
+from app.routers.maintenance import get_orphan_image, preview_image_gc, run_image_gc
 
 ORPHAN = "aaaaaaaa-1111-2222-3333-444444444444.webp"
 RECENT = "bbbbbbbb-1111-2222-3333-444444444444_m.webp"
@@ -135,3 +137,53 @@ def test_shared_image_survives_item_delete():
     _cleanup_identity(SessionLocal(), user_id, house_id)
     if shared.exists():
         shared.unlink()
+
+
+def test_orphan_image_owner_only_and_whitelist():
+    """v1.9.7 O 组：孤儿图端点仅屋主可读，且文件名必须在孤儿清单内。
+
+    三闸：非屋主 403 / 屋主 + 非孤儿名 404 / 屋主 + 合法孤儿名 200 图片字节。
+    复用 _make_owner/_cleanup_identity，finally 清理文件与身份，不污染共享库。
+    """
+    orphan = _old_file(IMAGES_DIR, ORPHAN)
+    # 预建 thumb 派生文件：get_thumb 命中已存在文件会短路懒生成，避免 PIL 打开假字节报错。
+    thumb_name = ORPHAN.replace(".webp", "_t.webp")
+    thumb_file = _old_file(THUMBS_DIR, thumb_name)
+    outsider_id = "gc-outsider-img"
+    owner_id, house_id = "gc-owner-img", "gc-house-img"
+    try:
+        with SessionLocal() as db:
+            owner = _make_owner(db, owner_id)
+            outsider = _make_owner(db, outsider_id)  # 无任何 membership → 非屋主
+            house = models.House(id=house_id, name="GC家IMG")
+            db.add(house)
+            db.flush()
+            db.add(models.HouseMembership(house_id=house_id, user_id=owner_id, role="owner"))
+            db.commit()
+
+            # 1) 非屋主 → 403
+            try:
+                get_orphan_image(name=ORPHAN, tier="thumb", db=db, user=outsider)
+                assert False, "非屋主不应读到孤儿图"
+            except HTTPException as e:
+                assert e.status_code == 403
+
+            # 2) 屋主 + 不在孤儿清单的文件名 → 404（防探测任意 uuid）
+            try:
+                get_orphan_image(name="does-not-exist.webp", tier="thumb", db=db, user=owner)
+                assert False, "非孤儿文件名不应被服务"
+            except HTTPException as e:
+                assert e.status_code == 404
+
+            # 3) 屋主 + 合法孤儿名 → 图片字节（FileResponse）
+            resp = get_orphan_image(name=ORPHAN, tier="thumb", db=db, user=owner)
+            assert resp.status_code == 200
+            assert resp.media_type == "image/webp"
+            assert resp.path.exists()
+    finally:
+        for f in (orphan, thumb_file):
+            if f.exists():
+                f.unlink()
+        with SessionLocal() as db:
+            _cleanup_identity(db, outsider_id, "")
+            _cleanup_identity(db, owner_id, house_id)
