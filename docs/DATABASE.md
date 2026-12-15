@@ -1,6 +1,6 @@
 # tidy 数据库说明
 
-后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，共 **12 张表**：`users`（服务端新增）+ 11 张业务表（从 NestBack Drift schema v17 翻译；NestBack 的 AiProviders/AiModels 两张表留在客户端，不上服务端；`quantity_logs` 为服务端新增的 v4 流水表）。
+后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，当前 **schema v7，共 16 张表**：`users` + 11 张 NestBack Drift schema v17 业务表（AiProviders/AiModels 留在客户端不上服务端）+ 服务端陆续新增的 `quantity_logs`（v4 流水）、`house_memberships` / `house_invites` / `house_activity_logs`（v6 家庭协作）、`house_ai_config`（v7 家庭 AI 配置）。
 
 ## 连接与 PRAGMA 配置
 
@@ -43,9 +43,11 @@
 | email | String(255) unique, nullable | 可选 |
 | hashed_password | String(255) | bcrypt 哈希 |
 | nickname | String(50) nullable | 昵称，注册缺省取 username |
+| avatar_file | String(200) nullable | **v7 新增**：服务端头像文件名 `<uuid>.webp`，指向 images/medium/thumbs 三档；已计入图片 GC 引用集，不会被清理 |
+| token_version | Integer | **v6 新增**：退出家庭/改密时自增，作废旧 token |
 | created_at | datetime | |
 
-无外键。首用户注册制在应用层实现（users 表 count > 0 时关闭注册）。
+无外键。首用户注册制在应用层实现（users 表 count > 0 时关闭注册；v6 起新用户须凭家庭邀请码注册）。
 
 ### 2. houses（家庭）
 
@@ -176,6 +178,50 @@
 
 **只追加不修改**（流水语义）；索引 `idx_qty_logs_item(item_id)`、`idx_qty_logs_created(created_at)`，支撑消耗统计 `/api/stats/consumption`。
 
+### 13. house_memberships（家庭成员，v6 新增）
+
+| 字段 | 说明 |
+| --- | --- |
+| house_id / user_id String(36) | 复合主键 |
+| role String(20) | `owner` / `member` |
+| joined_at datetime | 加入时间 |
+
+屋主转移、自助退出、移除成员均改此表；权限撤销同时递增 `users.token_version` 让旧 JWT 失效。
+
+### 14. house_invites（家庭邀请码，v6 新增）
+
+| 字段 | 说明 |
+| --- | --- |
+| id / code String(36) | code 唯一，供 `POST /api/auth/join` 与 `POST /api/houses/{id}/join` 使用 |
+| house_id String(36) | 所属家庭 |
+| used_count / max_uses Integer | 使用次数 / 上限 |
+| expires_at / created_at datetime | 过期与创建时间 |
+
+并发安全：used_count 自增走条件 UPDATE，rowcount==1 才继续建号/入会。
+
+### 15. house_activity_logs（家庭动态流水，v6 新增）
+
+| 字段 | 说明 |
+| --- | --- |
+| id PK | |
+| house_id / actor_id String(36) | 家庭 / 操作者 |
+| action String | 动作类型 |
+| summary String | 摘要文本 |
+| created_at datetime | |
+
+只追加不修改；支撑 `GET /api/houses/{id}/activity` 家庭动态页。
+
+### 16. house_ai_config（家庭 AI 配置，v7 新增）
+
+| 字段 | 说明 |
+| --- | --- |
+| house_id String(36) PK | 一户一行，外键引用 houses(id)，ON DELETE CASCADE |
+| config_json TEXT NOT NULL | JSON blob：providers（含 **api_key 原文**）/ models / 默认模型 |
+| updated_at datetime | 最后更新 |
+| updated_by String(36) | 最后更新者 |
+
+**安全约束**：api_key 原文只存本表，GET 时掩码返回；**本表不进 `/api/export` 导出包**，防止 Key 随备份外泄。仅屋主可写。
+
 ## 外键与级联汇总
 
 | 外键 | ondelete | 备注 |
@@ -190,9 +236,15 @@
 见 `server/app/migrations.py`，启动时（FastAPI lifespan）自动执行：
 
 1. `Base.metadata.create_all` —— 新库直接建全部表；旧库只补缺的表（create_all 幂等）。
-2. 读 `PRAGMA user_version` 与代码内 `SCHEMA_VERSION`（当前为 **4**）比较：
+2. 读 `PRAGMA user_version` 与代码内 `SCHEMA_VERSION`（当前为 **7**）比较：
    - 新库（user_version=0 且为空）：建表后直接写 `user_version = SCHEMA_VERSION`；
-   - 旧库且版本落后：**先自动备份** `tidy.db.pre-vN-<时间戳>.bak`（保留最近 3 份，旧的删除），再按版本号顺序执行 `_migrations()` 中注册的迁移函数（v2：categories 加 `description` 列；v3：items 加 `original_space_id`/`original_house_id` 回收站原位置列；v4：新增 `quantity_logs` 数量流水表），最后写 user_version。
+   - 旧库且版本落后：**先自动备份** `tidy.db.pre-vN-<时间戳>.bak`（保留最近 3 份，旧的删除），再按版本号顺序执行 `_migrations()` 中注册的迁移函数，最后写 user_version。已注册迁移：
+     - v2：categories 加 `description` 列；
+     - v3：items 加 `original_space_id` / `original_house_id` 回收站原位置列；
+     - v4：新增 `quantity_logs` 数量流水表；
+     - v5：spaces/items 加 `short_code` 列 + `(house_id, short_code)` 联合唯一索引；
+     - v6：users 加 `token_version`，兜底建 `house_memberships` / `house_invites` / `house_activity_logs` 三表，幂等回填 owner membership；
+     - v7：users 加 `avatar_file`，兜底建 `house_ai_config` 表。
 3. 迁移日志以 `[migrate]` 前缀打印到 stdout，`docker logs tidy | grep migrate` 可查。
 
 ## 与 NestBack 客户端 schema 的差异

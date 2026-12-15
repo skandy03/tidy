@@ -1,6 +1,8 @@
 # tidy REST API 参考
 
-适用版本：server `0.1.0`（schema **v4**）。所有路径均以 `/api` 为前缀，JSON 请求/响应（除登录与图片上传外）。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI）。
+适用版本：schema **v7**（镜像版本 tag 见 GitHub Releases；服务端 `/api/health` 返回实际版本）。所有路径均以 `/api` 为前缀，JSON 请求/响应（除登录与图片上传外）。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI）。
+
+> 镜像 tag 自 S0-B2 起不再固定为 `0.1.0`：正式发版由版本 tag 驱动，镜像 tag = 去掉 `v` 的发布版本号（如 `1.9.9`）；仅手动 dispatch 触发时回退到 `main.py` 的 `version` 字段。
 
 ## 认证
 
@@ -77,6 +79,31 @@ username=admin&password=secret123
 请求体（POST/PUT）：`{"name": "我的家", "is_default": false}`；`name` 去首尾空白后不能为空。设 `is_default: true` 时其他家庭的默认标记被清除。
 
 响应：`{"id", "name", "is_default", "created_at", "updated_at"}`
+
+### v6 新增：家庭成员 / 邀请 / 屋主转移（家庭私有）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/houses/{house_id}/members` | 列出家庭成员 |
+| POST | `/api/houses/{house_id}/invites` | 创建邀请码 |
+| GET | `/api/houses/{house_id}/invites/{code}` | 邀请码详情（加入前预览） |
+| DELETE | `/api/houses/{house_id}/invites/{code}` | 撤销邀请 |
+| DELETE | `/api/houses/{house_id}/leave` | 当前用户自助退出家庭 |
+| POST | `/api/houses/{house_id}/transfer-owner` | 屋主转移（仅当前屋主） |
+| GET | `/api/houses/{house_id}/activity` | 家庭动态流水 |
+
+成员/邀请/退出/转移均为 **v6 起新增**，`house_memberships` / `house_invites` / `house_activity_logs` 三表支撑。配套的邀请码入口在 auth/houses 两处：`POST /api/auth/join`（凭邀请码注册首个账号，**无需登录**）、`POST /api/houses/{house_id}/join`（已登录用户凭邀请码加入家庭）。
+
+### v7 新增：家庭 AI 配置（Key 只存服务端）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/houses/{house_id}/ai-config` | 读取家庭 AI 配置（成员可读，Key 掩码） |
+| PUT | `/api/houses/{house_id}/ai-config` | 写入配置（仅屋主） |
+| POST | `/api/houses/{house_id}/ai-config/test` | 用当前配置试连（仅屋主） |
+| POST | `/api/ai/proxy` | 家庭 AI 代理转发（成员可用，服务端持 Key） |
+
+家庭 AI 的 providers/models/默认模型以 JSON blob 存在 `house_ai_config.config_json`，**含 api_key 的原文只在服务端**；GET 返回时对 Key 掩码。该表**不进 `/api/export` 导出包**（防止 Key 随备份外泄）。
 
 ## spaces（空间，树形）
 
@@ -271,7 +298,8 @@ username=admin&password=secret123
 
 **GET /api/export**
 
-- `include_images=false`（默认）：返回 `tidy-export.json`——`{"schema_version": 1, "exported_at", "tables": {houses: [...], spaces: [...], items: [...], categories, subcategories, tags, attributes, category_attributes, item_attributes, app_notifications}}`（datetime 序列化为字符串）。
+- `include_images=false`（默认）：返回 `tidy-export.json`——`{"schema_version": 1, "exported_at", "tables": {...}}`（datetime 序列化为字符串）。
+- **导出表范围**（`export.py` 的 `TABLES`）：houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications 共 10 张。**安全排除**：`users`（含密码哈希与头像）、`house_ai_config`（含明文 AI Key）、house_memberships / house_invites / house_activity_logs / quantity_logs 均不进导出包——**Key 与凭据不随备份外泄**。
 - `include_images=true`：返回 `tidy-export.zip`——`manifest.json` + `images/`、`medium/`、`thumbs/` 三个目录全部文件。
 
 **POST /api/import**
@@ -285,15 +313,16 @@ username=admin&password=secret123
 
 ## maintenance（图片 GC）
 
-均需 Bearer JWT。
+均需 Bearer JWT，且**仅屋主可用**（owner-only）。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/api/maintenance/image-gc/preview?grace_hours=24` | 预览孤儿文件，不删除 |
 | POST | `/api/maintenance/image-gc/run?grace_hours=24` | 手动执行清理（不可撤销） |
+| GET | `/api/maintenance/image-gc/image?name=&tier=thumb\|medium` | 读取孤儿图缩略图/中图（**owner-only**，name 必须在当前孤儿清单内，否则 `404`） |
 
 - `grace_hours` 默认 24，范围 `1~720`，越界 → `422`。
-- 只处理三档目录中超过宽限期、且 `items` / `spaces` 两表都不引用的 `uuid[_m|_t]` 图片；其他文件一律跳过。
+- 只处理三档目录中超过宽限期、且 `items` / `spaces` / `users.avatar_file` 都不引用的 `uuid[_m|_t]` 图片；其他文件一律跳过。**S0-B1 起用户头像计入引用集，不会被误清理。**
 - 响应：`dry_run, grace_hours, scanned{kind:n}, orphan_count, orphan_bytes, skipped_non_uuid, skipped_recent, orphans[], deleted_count, deleted_bytes`；`orphans[]` 每项含 `name / kind / bytes / path`。
 - 服务端定时扫描默认关闭，可用 `TIDY_GC_ENABLED=true` 开启；详见 `docs/DEPLOY.md`。
 - 导出与清理并发时，个别图片可能刚好消失：`/api/export?include_images=true` 会静默跳过不可读文件，备份 zip 可能缺图。

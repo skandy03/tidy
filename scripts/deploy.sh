@@ -37,12 +37,53 @@ case "$1" in
     echo "restarted: $CONTAINER"
     ;;
   upgrade)
-    docker pull "$IMAGE"
+    # S0-B3：升级安全网——升级前先备份 + 记录旧镜像 ID；拉新后轮询 healthy，
+    # 失败自动把 latest 标回旧镜像并重建容器，避免"升级失败 = 服务半途停止 + 无旧包可退"。
+    DATA_DIR="${2:-/volume1/docker/tidy}"
+    SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+    OLD_ID=$(docker inspect --format '{{.Image}}' "$CONTAINER" 2>/dev/null || echo "")
+
+    echo "[1/4] 升级前备份 $DATA_DIR ..."
+    sh "$SCRIPT_DIR/backup.sh" "$DATA_DIR" 14 "$CONTAINER" || {
+      echo "备份失败，已中止升级（镜像未动、容器未停）。" >&2
+      exit 1
+    }
+
+    echo "[2/4] 拉取新镜像 $IMAGE ..."
+    if ! docker pull "$IMAGE"; then
+      echo "拉镜像失败，镜像未改动，容器保持原状。" >&2
+      exit 1
+    fi
+
+    echo "[3/4] 重建容器 ..."
     # compose 用户用 compose 重建（保持挂载/环境一致）；docker run 用户自行重建原命令
     if [ -f docker-compose.yml ]; then
       docker compose up -d --force-recreate
     else
-      echo "当前目录无 docker-compose.yml，请用你原来的 docker run 命令重建容器。"
+      echo "当前目录无 docker-compose.yml，请用你原来的 docker run 命令重建容器。" >&2
+      exit 1
+    fi
+
+    echo "[4/4] 等 healthy（最多 120s）..."
+    HEALTHY=0
+    for i in $(seq 1 40); do
+      st=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$CONTAINER" 2>/dev/null || echo none)
+      echo "  [$i] $st"
+      if [ "$st" = "healthy" ]; then HEALTHY=1; break; fi
+      if [ "$st" = "unhealthy" ]; then break; fi
+      sleep 3
+    done
+
+    if [ "$HEALTHY" != "1" ]; then
+      echo "新版本未达 healthy，自动回滚 ..." >&2
+      docker logs --tail 40 "$CONTAINER" >&2 2>/dev/null || true
+      if [ -n "$OLD_ID" ]; then
+        docker tag "$OLD_ID" "$IMAGE"
+        docker compose up -d --force-recreate
+        echo "已回滚到旧镜像 $OLD_ID，用 'sh $0 status' 确认。" >&2
+      else
+        echo "无旧镜像 ID 可回滚，请手动处理。" >&2
+      fi
       exit 1
     fi
     echo "upgraded. 用 'sh $0 status' 验收。"

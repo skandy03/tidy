@@ -15,16 +15,31 @@ BACKUP_DIR="$(dirname "$DATA_DIR")/tidy-backups"
 STAMP="$(date +%F-%H%M)"
 OUT="$BACKUP_DIR/tidy-backup-$STAMP.tar.gz"
 
+# S0-B3：trap 兜底——stop 之后若 tar 失败/磁盘满/被中断，容器必须被起回来，
+# 否则 NAS 上服务会停在 stopped 状态。只用 EXIT trap：SIGINT/TERM 未捕获时
+# shell 退出同样会触发它，且正常结束时 STOPPED=0 不会重复 start。
+STOPPED=0
+restore_container() {
+  if [ "$STOPPED" = "1" ]; then
+    echo "[$(date '+%F %T')] 异常退出，正在恢复容器 $CONTAINER ..." >&2
+    docker start "$CONTAINER" >/dev/null 2>&1 || true
+    STOPPED=0
+  fi
+}
+trap restore_container EXIT
+
 mkdir -p "$BACKUP_DIR"
 
 echo "[$(date '+%F %T')] stopping $CONTAINER ..."
 docker stop "$CONTAINER" >/dev/null
+STOPPED=1
 
 echo "[$(date '+%F %T')] packing $DATA_DIR -> $OUT ..."
 tar czf "$OUT" -C "$(dirname "$DATA_DIR")" "$(basename "$DATA_DIR")"
 
 echo "[$(date '+%F %T')] starting $CONTAINER ..."
 docker start "$CONTAINER" >/dev/null
+STOPPED=0
 
 # 轮转：只留最近 KEEP 份
 ls -1t "$BACKUP_DIR"/tidy-backup-*.tar.gz 2>/dev/null | tail -n +$((KEEP + 1)) | while read -r old; do

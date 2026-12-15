@@ -18,6 +18,7 @@ ORPHAN = "aaaaaaaa-1111-2222-3333-444444444444.webp"
 RECENT = "bbbbbbbb-1111-2222-3333-444444444444_m.webp"
 RANDOM = "not-a-uuid.txt"
 SHARED = "cccccccc-1111-2222-3333-444444444444.jpg"
+AVATAR = "dddddddd-1111-2222-3333-444444444444.webp"
 
 
 def _old_file(folder, name, hours=48):
@@ -187,3 +188,30 @@ def test_orphan_image_owner_only_and_whitelist():
         with SessionLocal() as db:
             _cleanup_identity(db, outsider_id, "")
             _cleanup_identity(db, owner_id, house_id)
+
+
+def test_avatar_file_survives_gc():
+    """S0-B1：用户头像 <uuid>.webp 必须计入引用集，不被当孤儿误删。
+
+    修复前 _referenced_stems 只查 Item/Space，头像会被清理 —— 真实数据丢失。
+    """
+    avatar = _old_file(IMAGES_DIR, AVATAR)
+    user_id = "gc-avatar-user"
+    try:
+        with SessionLocal() as db:
+            user = _make_owner(db, user_id)
+            user.avatar_file = AVATAR
+            db.commit()
+
+            # dry-run：头像不该出现在孤儿清单
+            preview = scan_orphans(db, grace_hours=24, dry_run=True)
+            assert AVATAR not in [o["name"] for o in preview["orphans"]]
+
+            # 真跑清理：头像文件必须仍然存在（二次查库走新会话，也要能看到引用）
+            scan_orphans(db, grace_hours=24, dry_run=False)
+        assert avatar.exists(), "用户头像被 GC 误删"
+    finally:
+        if avatar.exists():
+            avatar.unlink()
+        with SessionLocal() as db:
+            _cleanup_identity(db, user_id, "")

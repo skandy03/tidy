@@ -79,7 +79,9 @@ services:
 3. 注册账号：**首个注册的用户即管理员**。用户名 2~50 字符、密码至少 6 位。
 4. 登录使用（JWT 有效期 30 天，过期后重新登录即可）。
 
-**首用户注册制规则**：`users` 表为空时注册接口才放行；一旦有用户，`POST /api/auth/register` 一律返回 403"系统已初始化，注册已关闭"。家庭自用模型下如需再加账号，需在服务器侧处理（清空 users 表或直接操作数据库），多用户邀请制在 Roadmap。
+**邀请码注册制规则（v6 起）**：`users` 表为空时可直接 `POST /api/auth/register` 注册首个账号（自动成为屋主）；此后新用户**必须凭家庭邀请码**走 `POST /api/auth/join` 注册，公开注册接口返回 403"系统已初始化"。已登录用户凭邀请码 `POST /api/houses/{house_id}/join` 加入家庭。
+
+> ⚠️ 不要通过「清空 users 表」来加账号——这会连带使 house_memberships / 邀请码 / AI 配置失去归属，且已发 JWT 的签名密钥仍在，易造成悬空数据。正确做法是在 App 内由屋主生成邀请码（「家庭管理 → 邀请成员」）。
 
 ## 远程访问（内网穿透/安全建议）
 
@@ -159,6 +161,8 @@ docker compose up -d   # compose 用户
 
 数据在卷里，删容器不丢数据。新版本若包含数据库结构变更，启动日志会看到 `[migrate]` 记录（迁移前自动 .bak）。
 
+**镜像版本 tag（S0-B2 起）**：正式发版的镜像除 `latest` 外还带**真实版本 tag**（如 `ghcr.io/skandy03/tidy:1.9.9`），可按需回退到指定版本——`docker pull ghcr.io/skandy03/tidy:1.9.8` 后改 compose 的 `image:` 指向该 tag 即可。旧版全部是 `0.1.0`、`latest` 互相覆盖，无法精准回滚；新机制修掉了这一点。手动 dispatch 触发的构建仍用 `main.py` 的 `version` 兜底。
+
 ### GHCR 镜像拉取说明
 
 tidy 仓库已设为 Public；GHCR 包可见性**独立于仓库**单独设置，包仍为 Private 时匿名拉取会 403。两种解法任选：
@@ -198,13 +202,17 @@ tidy 仓库已设为 Public；GHCR 包可见性**独立于仓库**单独设置�
 sh scripts/deploy.sh status    # 容器状态 + 健康自检结果 + 数据目录占用
 sh scripts/deploy.sh logs      # 跟踪日志
 sh scripts/deploy.sh restart   # 重启
-sh scripts/deploy.sh upgrade   # 拉新镜像 + compose 重建（数据在卷里不丢）
+sh scripts/deploy.sh upgrade   # 升级：先备份 → 拉新 → 重建 → 等 healthy，失败自动回滚
 ```
 
+**upgrade 安全网（S0-B3 起）**：执行顺序为 ① 调 `backup.sh` 备份数据目录（失败即中止、镜像不动）→ ② `docker pull` 新镜像 → ③ compose 重建 → ④ 轮询 healthy 最多 120s；**未达 healthy 自动把 latest 标回旧镜像并重建**，`docker logs` 留痕。`backup.sh` 另加 EXIT trap：tar 中途失败也会把停下的容器起回来，不会卡在 stopped。
+
 > **⚠️ v1.8.0+ 客户端强前置**：家庭共享版本（v1.8.0 起）要求服务端数据库 schema v6。
-> 服务端升级由本命令自动完成（迁移前自动备份 `tidy.db.pre-v6-*.bak`）；
+> 服务端升级由本命令自动完成（迁移前自动备份 `tidy.db.pre-v<N>-*.bak`）；
 > **新 APK 必须与服务端同时升级**——旧服务端（≤v5）配新 APK 时成员管理、邀请加入、
 > 家庭动态等接口不可用。先 `upgrade` 服务端，再更新手机 APK。
+
+> **⚠️ v1.9.0+ / schema v7 前置**：家庭 AI（Key 存服务端）与服务端头像需 schema v7（`users.avatar_file` + `house_ai_config`）。旧库升级自动跑 v5→v7 迁移并备份；**S0-B1 起头像文件已计入 GC 引用集，升级后不会被清理**。
 
 ## AI 部署助手提示词
 

@@ -42,6 +42,12 @@ def _referenced_stems(db: Session) -> set[str]:
             stem = _stem_of(name)
             if stem:
                 refs.add(stem.lower())
+    # S0-B1：用户头像存的是 <uuid>.webp，同样落在图片目录内。
+    # 旧实现只查 Item/Space，头像会被当成孤儿误删（真实数据丢失），必须纳入引用集。
+    for (name,) in db.query(models.User.avatar_file).filter(models.User.avatar_file.isnot(None)):
+        stem = _stem_of(name)
+        if stem:
+            refs.add(stem.lower())
     return refs
 
 

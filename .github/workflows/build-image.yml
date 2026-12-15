@@ -42,12 +42,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # 版本号从 server/app/main.py 的 version="x.y.z" 提取，镜像 tag 跟服务端版本走
-      - name: 提取服务端版本
+      # S0-B2：版本优先取触发 tag（真相源，零同步成本）；此前固定读 main.py 的
+      # version="0.1.0"，导致所有镜像 tag 都是 0.1.0，无法区分版本/精准回滚。
+      # tag push（正式发版）→ 用 tag 名；workflow_dispatch 手动触发 → 回退 main.py。
+      - name: 提取镜像版本
         id: ver
         run: |
-          VERSION=$(grep -oP '(?<=version=")[^"]+' server/app/main.py | head -1)
-          [ -n "$VERSION" ] || { echo "未能从 server/app/main.py 提取版本号" >&2; exit 1; }
+          case "$GITHUB_REF" in
+            refs/tags/*)
+              VERSION="${GITHUB_REF#refs/tags/}"
+              VERSION="${VERSION#v}"
+              ;;
+            *)
+              VERSION=$(grep -oP '(?<=version=")[^"]+' server/app/main.py | head -1)
+              ;;
+          esac
+          [ -n "$VERSION" ] || { echo "未能提取版本号（ref=$GITHUB_REF）" >&2; exit 1; }
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "镜像版本 tag: $VERSION"
 
