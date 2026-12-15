@@ -107,7 +107,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
             _buildSpaceCard(context, space, hasChildren, level, isDragged, false),
             if (hasChildren && _isExpanded(space.id))
               Padding(
-                padding: EdgeInsets.only(left: 24),
+                padding: EdgeInsets.only(left: AppSpacing.xl),
                 child: _buildTree(context, spaces, space.id, level + 1),
               ),
           ],
@@ -136,7 +136,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
         elevation: 0,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         child: Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpacing.md),
           width: 200,
           decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
@@ -148,7 +148,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
           child: Row(
             children: [
               Icon(spaceIcon(space.icon, space.type), size: 20),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
                   space.name,
@@ -219,7 +219,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
           builder: (context, hoverId, _) {
             final isDropTarget = hoverId == space.id;
             return Container(
-          margin: const EdgeInsets.symmetric(vertical: 4),
+          margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
           decoration: isDropTarget 
               ? BoxDecoration(
                   border: Border.all(color: Theme.of(context).colorScheme.primary, width: 2),
@@ -227,7 +227,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                 )
               : null,
           child: Card(
-            margin: const EdgeInsets.symmetric(vertical: 4),
+            margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
             elevation: 0,
             // v1.7.26 P2-10：删本地 shape，继承全局 cardTheme（AppRadius.lg=16）
             child: InkWell(
@@ -246,7 +246,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
               },
               borderRadius: BorderRadius.circular(AppRadius.lg),
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(AppSpacing.md),
                 child: Row(
                   children: [
                     // v1.9.0 L7：收紧左侧视觉留白 48→40dp（命中区仍 48dp，§4.3 契约不破）。
@@ -275,7 +275,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                           : null,
                     ),
                     _buildSpaceAvatar(context, space),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -346,7 +346,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
               child: Row(
                 children: [
                   const Icon(Icons.home_outlined, size: 20),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                   Text(h.name),
                 ],
               ),
@@ -493,7 +493,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Text('把「${draggedSpace.name}」移到',
                     style: AppText.titleMedium(sheetContext)),
               ),
@@ -501,7 +501,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                 child: ListView(
                   shrinkWrap: true,
                   // 底部预留间距，末项不被手势条/边缘遮挡
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                   children: [
                     // 顶层选项（targetId=null）
                     ListTile(
@@ -606,7 +606,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
             ],
           ),
           body: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: ListView(
               children: [
                 _buildTree(context, allSpaces, null, 0),
@@ -615,10 +615,10 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
           ),
           bottomSheet: Container(
             padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
-              top: 16,
-              bottom: 16 + MediaQuery.of(context).viewPadding.bottom,
+              left: AppSpacing.lg,
+              right: AppSpacing.lg,
+              top: AppSpacing.lg,
+              bottom: AppSpacing.lg + MediaQuery.of(context).viewPadding.bottom,
             ),
             color: Theme.of(context).scaffoldBackgroundColor,
             child: Text(

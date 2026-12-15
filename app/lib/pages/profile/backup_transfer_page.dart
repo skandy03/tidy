@@ -21,6 +21,7 @@ import '../../services/settings_backup_service.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import 'backup_guide_page.dart';
 import '../../widgets/app_section_title.dart';
+import '../theme/app_spacing.dart';
 
 /// 备份与恢复（v1.7.20 P7：页内分「服务器数据 / 物品数据 / 本机设置」三块）：
 /// - 服务器数据：服务器备份指引（数据库+图片打包）
@@ -55,26 +56,26 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         title: const Text('备份与恢复'),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
           if (isOwner) ...[
             const AppSectionTitle('服务器数据', first: true),
             _buildBackupHint(context),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.xl),
             const AppSectionTitle('物品数据'),
             _buildExportSection(context),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildImportSection(context),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.xl),
           ],
           const AppSectionTitle('本机设置'),
           _buildSettingsBackupSection(context),
           if (_isProcessing) ...[
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.xl),
             _buildProgressIndicator(),
           ],
           if (_statusMessage.isNotEmpty) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildStatusMessage(),
           ],
         ],
@@ -197,21 +198,21 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 _tintedIcon(Icons.settings_backup_restore, Colors.blueGrey),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('本机设置 · 备份与恢复',
                           style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xs),
                       Text(
                         '仅扫码 API（商品/图书）与 AI 提供商/模型配置，不含物品数据',
                         style: Theme.of(context).textTheme.bodySmall,
@@ -221,7 +222,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             Row(
               children: [
                 Expanded(
@@ -230,7 +231,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
                         _isExportingSettings ? null : _exportSettings,
                     icon: _isExportingSettings
                         ? const SizedBox(
-                            width: 16,
+                            width: AppSpacing.lg,
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
@@ -238,14 +239,14 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
                     label: const Text('导出设置'),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed:
                         _isImportingSettings ? null : _importSettings,
                     icon: _isImportingSettings
                         ? const SizedBox(
-                            width: 16,
+                            width: AppSpacing.lg,
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
@@ -335,11 +336,11 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
   Widget _buildProgressIndicator() {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           children: [
             LinearProgressIndicator(value: _progress > 0 ? _progress : null),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             Text(
               _isProcessing ? '正在处理...' : '处理完成',
               style: Theme.of(context).textTheme.bodyMedium,
@@ -354,14 +355,14 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
     final isSuccess = _statusIsSuccess;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Row(
           children: [
             Icon(
               isSuccess ? Icons.check_circle : Icons.error,
               color: isSuccess ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.error,
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(
                 _statusMessage,

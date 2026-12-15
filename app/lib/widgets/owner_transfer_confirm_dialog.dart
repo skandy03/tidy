@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_text.dart';
+import '../theme/app_spacing.dart';
 
 /// v1.9.1：屋主转移的登录密码二次确认弹窗。
 ///
@@ -43,7 +44,7 @@ Future<bool?> showOwnerTransferConfirmDialog({
           }
 
           return AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
             title: Text('转移屋主给「$targetName」', style: AppText.titleLarge(ctx)),
             content: ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 280),
@@ -55,7 +56,7 @@ Future<bool?> showOwnerTransferConfirmDialog({
                     '转移后你将立即失去管理权限并需要重新登录。请输入你的登录密码确认这是本人操作：',
                     style: AppText.bodyMedium(ctx).copyWith(color: Theme.of(ctx).colorScheme.onSurfaceVariant),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                   TextField(
                     controller: controller,
                     obscureText: true,

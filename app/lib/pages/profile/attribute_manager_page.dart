@@ -8,6 +8,7 @@ import '../../theme/app_text.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/reorder_item_proxy.dart';
 import '../../widgets/empty_state_view.dart';
+import '../../theme/app_spacing.dart';
 
 class AttributeManagerPage extends StatelessWidget {
   const AttributeManagerPage({super.key});
@@ -39,7 +40,7 @@ class AttributeManagerPage extends StatelessWidget {
           }
 
           return ReorderableListView.builder(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             itemCount: attributeProvider.attributes.length,
             proxyDecorator: reorderItemProxy,
             itemBuilder: (context, index) {
@@ -75,9 +76,9 @@ class AttributeManagerPage extends StatelessWidget {
 
     return Card(
       key: ValueKey(attribute.id),
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
         leading: _buildAttributeIcon(attribute.type),
         title: Text(
           attribute.name,
@@ -88,7 +89,7 @@ class AttributeManagerPage extends StatelessWidget {
           subtitle,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -164,7 +165,7 @@ class AttributeManagerPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w500)),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         Wrap(
           spacing: 8,
           runSpacing: 4,
@@ -181,7 +182,7 @@ class AttributeManagerPage extends StatelessWidget {
             );
           }).toList(),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         Row(
           children: [
             Expanded(
@@ -191,7 +192,7 @@ class AttributeManagerPage extends StatelessWidget {
                   labelText: '添加${label.replaceAll('（必填）', '').replaceAll('（至少1个）', '')}',
                   isDense: true,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                 ),
                 onSubmitted: (value) {
@@ -203,7 +204,7 @@ class AttributeManagerPage extends StatelessWidget {
                 },
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             IconButton.filled(
               onPressed: () {
                 final trimmed = controller.text.trim();
@@ -252,7 +253,7 @@ class AttributeManagerPage extends StatelessWidget {
                     }
                   },
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.lg),
                 DropdownButtonFormField<String>(
                   value: selectedType,
                   decoration: const InputDecoration(labelText: '类型'),
@@ -275,13 +276,13 @@ class AttributeManagerPage extends StatelessWidget {
                     });
                   },
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.lg),
                 TextField(
                   controller: hintController,
                   decoration: const InputDecoration(labelText: '提示文字（选填）'),
                 ),
                 if (selectedType == 'select' || selectedType == 'multi_select') ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                   _buildOptionsEditor(
                     context: context,
                     options: options,
@@ -295,12 +296,12 @@ class AttributeManagerPage extends StatelessWidget {
                   ),
                   if (optionsError != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.only(top: AppSpacing.sm),
                       child: Text(optionsError!, style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.error)),
                     ),
                 ],
                 if (selectedType == 'duration') ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                   _buildOptionsEditor(
                     context: context,
                     options: options,
@@ -314,7 +315,7 @@ class AttributeManagerPage extends StatelessWidget {
                   ),
                   if (optionsError != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.only(top: AppSpacing.sm),
                       child: Text(optionsError!, style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.error)),
                     ),
                 ],
@@ -410,7 +411,7 @@ class AttributeManagerPage extends StatelessWidget {
                       }
                     },
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                   DropdownButtonFormField<String>(
                     value: selectedType,
                     decoration: const InputDecoration(labelText: '类型'),
@@ -433,13 +434,13 @@ class AttributeManagerPage extends StatelessWidget {
                       });
                     },
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                   TextField(
                     controller: hintController,
                     decoration: const InputDecoration(labelText: '提示文字'),
                   ),
                   if (selectedType == 'select' || selectedType == 'multi_select') ...[
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     _buildOptionsEditor(
                       context: context,
                       options: options,
@@ -453,12 +454,12 @@ class AttributeManagerPage extends StatelessWidget {
                     ),
                     if (optionsError != null)
                       Padding(
-                        padding: const EdgeInsets.only(top: 8),
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
                         child: Text(optionsError!, style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.error)),
                       ),
                   ],
                   if (selectedType == 'duration') ...[
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     _buildOptionsEditor(
                       context: context,
                       options: options,
@@ -472,7 +473,7 @@ class AttributeManagerPage extends StatelessWidget {
                     ),
                     if (optionsError != null)
                       Padding(
-                        padding: const EdgeInsets.only(top: 8),
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
                         child: Text(optionsError!, style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.error)),
                       ),
                   ],

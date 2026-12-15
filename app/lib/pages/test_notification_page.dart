@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/notification_service.dart';
 import '../theme/app_text.dart';
+import 'theme/app_spacing.dart';
 
 class TestNotificationPage extends StatelessWidget {
   const TestNotificationPage({super.key});
@@ -12,13 +13,13 @@ class TestNotificationPage extends StatelessWidget {
         title: const Text('测试通知功能'),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
           Text(
             '测试工具',
             style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w600),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           ElevatedButton(
             onPressed: () async {
               await NotificationService().testNotification();
@@ -28,7 +29,7 @@ class TestNotificationPage extends StatelessWidget {
             },
             child: const Text('发送即时测试通知'),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           ElevatedButton(
             onPressed: () async {
               await NotificationService().testScheduledNotification();
@@ -38,7 +39,7 @@ class TestNotificationPage extends StatelessWidget {
             },
             child: const Text('发送5秒后定时测试通知'),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           ElevatedButton(
             onPressed: () async {
               await NotificationService().cancelAllNotifications();
@@ -48,22 +49,22 @@ class TestNotificationPage extends StatelessWidget {
             },
             child: const Text('取消所有通知'),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpacing.xl),
           Text(
             '排查步骤',
             style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w600),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           const Text('1. 确保已授予通知权限'),
           const Text('2. 确保已授予精确闹钟权限'),
           const Text('3. 检查AndroidManifest.xml中的权限配置'),
           const Text('4. 查看Logcat日志，搜索 [NotificationService]'),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpacing.xl),
           Text(
             '日志说明',
             style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w600),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           const Text('- [NotificationService] Timezone initialized: 时区初始化'),
           const Text('- [NotificationService] Notification service initialized: 服务初始化'),
           const Text('- [NotificationService] Scheduling notification: 开始调度'),

@@ -92,9 +92,9 @@ class _AddTabState extends State<AddTab> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.visibility_outlined, size: 56, color: cs.outline),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               Text('查看角色仅可浏览', style: AppText.titleLarge(context)),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Text(
                 '录入、编辑与删除物品需要「成员」或「屋主」权限，\n请联系屋主调整角色。',
                 textAlign: TextAlign.center,
@@ -228,7 +228,7 @@ class _AddTabState extends State<AddTab> {
                   ),
                   child: Icon(icon, size: 28, color: accentColor),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: AppSpacing.lg),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -237,7 +237,7 @@ class _AddTabState extends State<AddTab> {
                         title,
                         style: AppText.titleMedium(context),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xs),
                       Text(
                         description,
                         style: AppText.bodyMedium(context).copyWith(
@@ -270,10 +270,10 @@ class _AddTabState extends State<AddTab> {
   Widget _buildSourceBadge(String label) {
     final color = Theme.of(context).colorScheme.tertiary;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 3),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -283,7 +283,7 @@ class _AddTabState extends State<AddTab> {
             height: 6,
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           Text(label, style: AppText.bodySmall(context).copyWith(color: color)),
         ],
       ),
@@ -294,10 +294,10 @@ class _AddTabState extends State<AddTab> {
   Widget _buildUnconfiguredBadge() {
     final warning = AppColors.of(context).warning;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 3),
       decoration: BoxDecoration(
         color: warning.withValues(alpha: 0.14), // alpha: 动态警示色淡填充
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -307,7 +307,7 @@ class _AddTabState extends State<AddTab> {
             height: 6,
             decoration: BoxDecoration(color: warning, shape: BoxShape.circle),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           Text(
             '未配置',
             style: AppText.bodySmall(context).copyWith(color: warning),
@@ -344,7 +344,7 @@ class _AddTabState extends State<AddTab> {
               ),
               child: Icon(icon, size: 28, color: iconColor),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: AppSpacing.lg),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -353,7 +353,7 @@ class _AddTabState extends State<AddTab> {
                     title,
                     style: AppText.titleMedium(context),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     description,
                     style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),

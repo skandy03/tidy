@@ -34,6 +34,7 @@ import 'barcode_settings_page.dart';
 import 'backup_transfer_page.dart';
 import 'server_connection_page.dart';
 import 'ai_settings_page.dart';
+import '../../theme/app_text.dart';
 
 /// 头像操作来源（null = 用户关闭弹层，不视为移除）
 enum _AvatarAction { camera, gallery, remove }
@@ -174,16 +175,16 @@ class _ProfileTabState extends State<ProfileTab> {
         title: const Text('我的'),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
           _buildUserCard(context),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           _buildHouseManagement(context),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           _buildItemManagement(context),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           _buildDataManagementSection(context),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           _buildAboutSection(context),
         ],
       ),
@@ -193,7 +194,7 @@ class _ProfileTabState extends State<ProfileTab> {
   Widget _buildUserCard(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Row(
           children: [
             Consumer<SettingsProvider>(
@@ -212,7 +213,7 @@ class _ProfileTabState extends State<ProfileTab> {
                         right: 0,
                         bottom: 0,
                         child: Container(
-                          padding: const EdgeInsets.all(4),
+                          padding: const EdgeInsets.all(AppSpacing.xs),
                           decoration: BoxDecoration(
                             color: Theme.of(context).colorScheme.primary,
                             shape: BoxShape.circle,
@@ -233,7 +234,7 @@ class _ProfileTabState extends State<ProfileTab> {
                 );
               },
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: AppSpacing.lg),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -248,7 +249,7 @@ class _ProfileTabState extends State<ProfileTab> {
                       );
                     },
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xs),
                   // v6 5.5：所属家庭 · 角色（未登录/未加入家庭时保留原副标题）
                   Consumer<HouseProvider>(
                     builder: (context, houseProvider, _) {
@@ -317,6 +318,7 @@ class _ProfileTabState extends State<ProfileTab> {
         radius: 32,
         backgroundColor: memberAvatarColor(ch),
         child: Text(ch,
+            // AppText 保留：头像首字母固定 27sp 配 radius32，与 member_avatar 同类
             style: const TextStyle(color: Colors.white, fontSize: 27)),
       );
     }
@@ -357,8 +359,7 @@ class _ProfileTabState extends State<ProfileTab> {
                 leading: Icon(Icons.delete_outline,
                     color: Theme.of(sheetContext).colorScheme.error),
                 title: Text('移除头像',
-                    style: TextStyle(
-                        color: Theme.of(sheetContext).colorScheme.error)),
+                    style: AppText.bodyLarge(sheetContext).copyWith(color: Theme.of(sheetContext).colorScheme.error)),
                 onTap: () => Navigator.pop(sheetContext, _AvatarAction.remove),
               ),
           ],
@@ -447,7 +448,7 @@ class _ProfileTabState extends State<ProfileTab> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Text(
               '家庭管理',
               style: Theme.of(context).textTheme.titleMedium,
@@ -538,7 +539,7 @@ class _ProfileTabState extends State<ProfileTab> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Text(
               '物品管理',
               style: Theme.of(context).textTheme.titleMedium,
@@ -594,7 +595,7 @@ class _ProfileTabState extends State<ProfileTab> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Text(
               // v1.7.19 P4：用户拍板「通用设置」——与系统设置 tile 错开不撞名。
               '通用设置',
@@ -747,7 +748,7 @@ class _ProfileTabState extends State<ProfileTab> {
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           const Icon(Icons.chevron_right_outlined),
         ],
       ),
@@ -761,7 +762,7 @@ class _ProfileTabState extends State<ProfileTab> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Text(
               '关于',
               style: Theme.of(context).textTheme.titleMedium,

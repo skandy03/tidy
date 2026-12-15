@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_text.dart';
+import '../theme/app_spacing.dart';
 
 /// 破坏性 / 可逆操作的统一二次确认框（§2.3 / §4.8）。
 ///
@@ -25,7 +26,7 @@ Future<bool?> showActionConfirmDialog({
     // 解决真机反馈「确认框字小、框小」。
     builder: (ctx) => AlertDialog(
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       title: Text(title, style: AppText.titleLarge(ctx)),
       content: ConstrainedBox(

@@ -38,7 +38,7 @@ class AppFilterChip extends StatelessWidget {
           // 命中区撑到 48：视觉 32 + 上下各 8；不用 alignment（有界约束下
           // Container 会撑满可用宽——打印中心 Wrap 曾竖排成一列，F7）；
           // Row(mainAxisSize.min) 收缩到内容宽，高度由 constraints 锁死并垂直居中。
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
           child: Container(
             constraints: const BoxConstraints(minHeight: 32, maxHeight: 32),
             padding: const EdgeInsets.symmetric(horizontal: 10),

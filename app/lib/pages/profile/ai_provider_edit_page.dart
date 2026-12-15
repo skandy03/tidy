@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/ai_provider.dart';
+import '../../theme/app_text.dart';
+import '../theme/app_spacing.dart';
 
 class AiProviderEditPage extends StatefulWidget {
   const AiProviderEditPage({super.key});
@@ -47,19 +49,19 @@ class _AiProviderEditPageState extends State<AiProviderEditPage> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       '基本信息',
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                      style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     TextFormField(
                       controller: _nameController,
                       decoration: const InputDecoration(
@@ -74,7 +76,7 @@ class _AiProviderEditPageState extends State<AiProviderEditPage> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     TextFormField(
                       controller: _apiBaseUrlController,
                       decoration: const InputDecoration(
@@ -89,7 +91,7 @@ class _AiProviderEditPageState extends State<AiProviderEditPage> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     TextFormField(
                       controller: _apiPathController,
                       decoration: const InputDecoration(
@@ -99,7 +101,7 @@ class _AiProviderEditPageState extends State<AiProviderEditPage> {
                         helperText: '拼接到 API 地址后的路径',
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     TextFormField(
                       controller: _apiKeyController,
                       decoration: InputDecoration(
@@ -117,18 +119,18 @@ class _AiProviderEditPageState extends State<AiProviderEditPage> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       '补充信息（可选）',
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                      style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     TextFormField(
                       controller: _rateLimitController,
                       decoration: const InputDecoration(
@@ -137,7 +139,7 @@ class _AiProviderEditPageState extends State<AiProviderEditPage> {
                         border: OutlineInputBorder(),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     TextFormField(
                       controller: _registerUrlController,
                       decoration: const InputDecoration(
@@ -147,7 +149,7 @@ class _AiProviderEditPageState extends State<AiProviderEditPage> {
                       ),
                       keyboardType: TextInputType.url,
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     TextFormField(
                       controller: _freeQuotaController,
                       decoration: const InputDecoration(

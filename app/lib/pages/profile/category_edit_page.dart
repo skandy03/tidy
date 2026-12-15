@@ -8,6 +8,7 @@ import '../../models/models.dart' as models;
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_spacing.dart';
 
 class CategoryEditPage extends StatefulWidget {
   final models.Category category;
@@ -121,13 +122,13 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                   onRetry: _loadData,
                 )
               : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(AppSpacing.lg),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -135,14 +136,14 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                             '基本信息',
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: AppSpacing.lg),
                           TextField(
                             controller: _nameController,
                             enabled: !isOther,
                             decoration: InputDecoration(
                               labelText: '分类名称',
                               border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(AppRadius.md),
                               ),
                               hintText: isOther ? '"其他"分类名称不可修改' : null,
                             ),
@@ -151,10 +152,10 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                   Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(AppSpacing.lg),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -162,12 +163,12 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                             '涵盖内容',
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: AppSpacing.sm),
                           Text(
                             '说明该分类下通常收纳哪些物品',
                             style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: AppSpacing.lg),
                           TextField(
                             controller: _descriptionController,
                             maxLines: 4,
@@ -175,7 +176,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                             decoration: InputDecoration(
                               labelText: '涵盖内容',
                               border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(AppRadius.md),
                               ),
                               hintText: '例如：米面粮油、零食饮料、干货调料及保健品',
                             ),
@@ -184,10 +185,10 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                   Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(AppSpacing.lg),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -205,12 +206,12 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: AppSpacing.sm),
                           Text(
                             '添加该分类下的二级分类',
                             style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: AppSpacing.lg),
                           Consumer<CategoryProvider>(
                             builder: (context, provider, child) {
                               final subcategories = provider.getSubcategoriesForCategory(widget.category.id);
@@ -220,9 +221,9 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                                     children: [
                                       Icon(Icons.category_outlined,
                                           size: 48, color: Theme.of(context).colorScheme.outline),
-                                      const SizedBox(height: 8),
+                                      const SizedBox(height: AppSpacing.sm),
                                       Text('暂无二级分类，点击上方添加按钮创建',
-                                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                                          style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                                     ],
                                   ),
                                 );
@@ -266,10 +267,10 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                   Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(AppSpacing.lg),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -277,12 +278,12 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                             '扩展属性',
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: AppSpacing.sm),
                           Text(
                             '选择该分类物品的扩展属性',
                             style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: AppSpacing.lg),
                           FutureBuilder<List<models.Attribute>>(
                             future: _attributesFuture,
                             builder: (context, snapshot) {
@@ -306,9 +307,9 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                                     children: [
                                       Icon(Icons.settings_applications_outlined,
                                           size: 48, color: Theme.of(context).colorScheme.outline),
-                                      const SizedBox(height: 8),
+                                      const SizedBox(height: AppSpacing.sm),
                                       Text('暂无属性，请先添加属性',
-                                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                                          style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                                     ],
                                   ),
                                 );
@@ -340,7 +341,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
@@ -348,9 +349,9 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                       icon: const Icon(Icons.save_outlined),
                       label: const Text('保存修改'),
                       style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
                         ),
                       ),
                     ),
@@ -413,7 +414,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
           decoration: InputDecoration(
             labelText: '分类名称',
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
           ),
           autofocus: true,
@@ -467,7 +468,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
           decoration: InputDecoration(
             labelText: '分类名称',
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
           ),
           autofocus: true,

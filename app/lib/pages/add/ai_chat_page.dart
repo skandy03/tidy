@@ -20,6 +20,7 @@ import 'item_form_page.dart';
 import '../../widgets/duplicate_check.dart';
 import 'entry_mode.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_spacing.dart';
 
 class AiChatPage extends StatefulWidget {
   const AiChatPage({super.key});
@@ -834,7 +835,7 @@ class _AiChatPageState extends State<AiChatPage> {
                 _pickImage(ImageSource.gallery);
               },
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
           ],
         ),
       ),
@@ -1155,7 +1156,7 @@ class _AiChatPageState extends State<AiChatPage> {
             const Divider(height: 1),
             if (chatModels.isEmpty)
               const Padding(
-                padding: EdgeInsets.all(24),
+                padding: EdgeInsets.all(AppSpacing.xl),
                 child: Text('暂无可用聊天模型，请先在"我的 → AI设置"中配置'),
               )
             else
@@ -1225,7 +1226,7 @@ class _AiChatPageState extends State<AiChatPage> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
         ],
       ),
       body: Column(
@@ -1241,7 +1242,7 @@ class _AiChatPageState extends State<AiChatPage> {
   Widget _buildChatList() {
     return ListView.builder(
       controller: _scrollController,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       itemCount: _messages.length + (_isProcessing ? 1 : 0),
       itemBuilder: (context, index) {
         if (index == _messages.length) {
@@ -1256,17 +1257,17 @@ class _AiChatPageState extends State<AiChatPage> {
   Widget _buildMessageBubble(_ChatMessage message) {
     if (message.isSystem) {
       return Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(12),
+        margin: const EdgeInsets.only(bottom: AppSpacing.md),
+        padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3), // alpha: 聊天气泡浅底（设计值，覆盖层豁免）
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(Icons.info_outline, size: 18, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
                 message.text,
@@ -1282,7 +1283,7 @@ class _AiChatPageState extends State<AiChatPage> {
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
+        margin: const EdgeInsets.only(bottom: AppSpacing.md),
         constraints: BoxConstraints(
           maxWidth: MediaQuery.of(context).size.width * 0.8,
         ),
@@ -1312,7 +1313,7 @@ class _AiChatPageState extends State<AiChatPage> {
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
+        margin: const EdgeInsets.only(bottom: AppSpacing.md),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.secondaryContainer,
@@ -1326,11 +1327,11 @@ class _AiChatPageState extends State<AiChatPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              width: 16,
+              width: AppSpacing.lg,
               height: 16,
               child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onSecondaryContainer),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Text(
               '正在分析...',
               style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSecondaryContainer),
@@ -1343,7 +1344,7 @@ class _AiChatPageState extends State<AiChatPage> {
 
   Widget _buildConfirmBar() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 10),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         border: Border(top: BorderSide(color: Theme.of(context).colorScheme.surfaceContainerLow)),
@@ -1356,7 +1357,7 @@ class _AiChatPageState extends State<AiChatPage> {
             Row(
               children: [
                 Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary, size: 20),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Text(
                   '已识别物品信息，请选择操作',
                   style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
@@ -1377,7 +1378,7 @@ class _AiChatPageState extends State<AiChatPage> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: _navigateToForm,
@@ -1389,7 +1390,7 @@ class _AiChatPageState extends State<AiChatPage> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: TextButton.icon(
                     onPressed: _discardResult,
@@ -1415,7 +1416,7 @@ class _AiChatPageState extends State<AiChatPage> {
 
     return SafeArea(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
           border: Border(top: BorderSide(color: Theme.of(context).colorScheme.surfaceContainerLow)),
@@ -1426,14 +1427,14 @@ class _AiChatPageState extends State<AiChatPage> {
             // 图片预览
             if (hasImage)
               Container(
-                margin: const EdgeInsets.only(bottom: 8),
+                margin: const EdgeInsets.only(bottom: AppSpacing.sm),
                 height: 80,
                 child: Stack(
                   alignment: Alignment.topRight,
                   children: [
                     // 本地图片仅用于刚挑选的待识别图片（AI 推理输入），非业务存储图片
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                       child: Image.file(
                         File(_compressedImagePath!),
                         height: 80,
@@ -1479,7 +1480,7 @@ class _AiChatPageState extends State<AiChatPage> {
                     padding: EdgeInsets.zero,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 // 文本输入框
                 Expanded(
                   child: TextField(
@@ -1492,13 +1493,13 @@ class _AiChatPageState extends State<AiChatPage> {
                       ),
                       filled: true,
                       fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 10),
                     ),
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => _sendMessage(),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 // 发送按钮
                 Container(
                   width: 40,

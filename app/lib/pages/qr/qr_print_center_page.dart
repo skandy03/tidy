@@ -19,6 +19,7 @@ import '../../widgets/batch_progress.dart';
 import '../../widgets/filter_chip.dart';
 import '../../widgets/qr_label_card.dart';
 import 'qr_label_page.dart';
+import '../../theme/app_spacing.dart';
 
 /// 标签打印中心（v1.7.22 B3）：范围（全家庭/空间子树/多选）× 标签类型
 /// （空间/物品/全部）筛选，纸张四档排版，逐张绑码渲染出 PDF 打印。
@@ -375,7 +376,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
               ),
               icon: _isPrinting
                   ? const SizedBox(
-                      width: 16,
+                      width: AppSpacing.lg,
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
@@ -386,27 +387,27 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // F7：组标题——chip 竖排修复后补层次感（与「纸张」行同款灰字）
             Text('范围', style: AppText.bodySmall(context)),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             _buildRangeRow(),
             if (_range != _RangeMode.multi) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               Text('标签类型', style: AppText.bodySmall(context)),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               _buildTagTypeRow(),
             ],
             if (_range == _RangeMode.subtree) _buildSubtreePicker(),
             if (_range == _RangeMode.multi) _buildMultiList(),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildPaperRow(),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             Text('已选 $count 张', style: AppText.bodySmall(context)),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             // 预览区：平时展示第一张标签，生成期间逐张翻（兼做截图载体）
             // v1.7.26 P3-V11：浅色下白纸加淡边框区分页面；边框在 RepaintBoundary
             // 外层，不进截图像素（QrLabelCard 印刷白底仍保持纯白）
@@ -430,7 +431,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               '打印后贴在实物或收纳箱外侧，App 内扫码即可直达',
               style: AppText.bodySmall(context).copyWith(
@@ -456,7 +457,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: scheme.outlineVariant),
         ),
         child: Text('暂无标签',
@@ -527,7 +528,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
         ? null
         : context.read<SpaceProvider>().getSpaceById(_subtreeRootId!);
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
       // v1.7.25 P2-2：子树选择器补 button 语义（含当前选中值）
       child: Semantics(
         button: true,
@@ -536,18 +537,18 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
         onTap: () => _pickSubtreeRoot(spaces),
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
             // v1.8.2 G7：描边+淡填充（对齐 chip 未选态）
             color: Theme.of(context).colorScheme.surfaceContainerLow,
             border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           child: Row(
             children: [
               Icon(Icons.account_tree_outlined,
                   color: Theme.of(context).colorScheme.outline),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(child: Text(root?.name ?? '选择子树根空间')),
               Icon(Icons.arrow_drop_down_outlined,
                   color: Theme.of(context).colorScheme.outline),
@@ -586,13 +587,13 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
     final spaces = _nonSpecialSpaces;
     final items = _houseItems;
     return Container(
-      margin: const EdgeInsets.only(top: 8),
+      margin: const EdgeInsets.only(top: AppSpacing.sm),
       constraints: const BoxConstraints(maxHeight: 320),
       decoration: BoxDecoration(
         // v1.8.2 G7：描边+淡填充（对齐 chip 未选态）
         color: Theme.of(context).colorScheme.surfaceContainerLow,
         border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: ListView(
         shrinkWrap: true,
@@ -635,7 +636,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
           button: true,
           label: '纸张规格，当前：$_paper',
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
             child: DropdownButton<String>(
               value: _paper,
               items: const [
@@ -649,7 +650,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
           ),
         ),
         if (_paper == 'custom') ...[
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.md),
           SizedBox(
             width: 64,
             child: TextField(
@@ -658,7 +659,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
               decoration: const InputDecoration(labelText: '宽 mm'),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           SizedBox(
             width: 64,
             child: TextField(

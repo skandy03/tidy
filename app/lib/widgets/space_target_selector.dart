@@ -3,6 +3,7 @@ import '../models/models.dart';
 import '../providers/house_provider.dart';
 import '../providers/space_provider.dart';
 import '../theme/app_text.dart';
+import 'theme/app_spacing.dart';
 
 /// 可复用的空间目标选择器。
 ///
@@ -323,7 +324,7 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
         children: [
           ListTile(
             dense: true,
-            contentPadding: EdgeInsets.only(left: 16.0 * level + 16, right: 16),
+            contentPadding: EdgeInsets.only(left: 16.0 * level + 16, right: AppSpacing.lg),
             leading: Icon(
               isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
               color: isExcluded
@@ -334,16 +335,11 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
             ),
             title: Text(
               space.name,
-              style: TextStyle(
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                color: isExcluded ? Theme.of(context).colorScheme.outline : null,
-              ),
+              style: AppText.bodyLarge(context).copyWith(fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal, color: isExcluded ? Theme.of(context).colorScheme.outline : null),
             ),
             subtitle: Text(
               SpaceTargetSelector._getSpaceTypeName(space.type),
-              style: TextStyle(
-                color: isExcluded ? Theme.of(context).colorScheme.outline : null,
-              ),
+              style: AppText.bodyMedium(context).copyWith(color: isExcluded ? Theme.of(context).colorScheme.outline : null),
             ),
             trailing: subChildren.isNotEmpty
                 ? Icon(
@@ -408,12 +404,12 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
           Expanded(
             child: ListView(
               controller: scrollController,
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(AppSpacing.sm),
               children: [
                 if (pendingSpace != null)
                   ListTile(
                     dense: true,
-                    contentPadding: const EdgeInsets.only(left: 16, right: 16),
+                    contentPadding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg),
                     leading: Icon(
                       isPendingSelected
                           ? Icons.radio_button_checked
@@ -424,11 +420,7 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
                     ),
                     title: Text(
                       '待整理',
-                      style: TextStyle(
-                        fontWeight: isPendingSelected
-                            ? FontWeight.w600
-                            : FontWeight.normal,
-                      ),
+                      style: AppText.bodyLarge(context).copyWith(fontWeight: isPendingSelected ? FontWeight.w600 : FontWeight.normal),
                     ),
                     trailing: Icon(Icons.inbox_outlined, size: 18, color: Theme.of(context).colorScheme.outline),
                     onTap: _selectPendingSpace,

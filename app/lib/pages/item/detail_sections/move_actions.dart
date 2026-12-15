@@ -15,9 +15,9 @@ mixin ItemDetailMoveActions on State<ItemDetailPage> {
         label: const Text('恢复到原位置'),
         style: FilledButton.styleFrom(
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
         ),
       ),
     );
@@ -61,9 +61,9 @@ mixin ItemDetailMoveActions on State<ItemDetailPage> {
         label: const Text('移动到其他空间'),
         style: OutlinedButton.styleFrom(
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
         ),
       ),
     );
@@ -78,9 +78,9 @@ mixin ItemDetailMoveActions on State<ItemDetailPage> {
         label: const Text('移动到其他家庭'),
         style: OutlinedButton.styleFrom(
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
         ),
       ),
     );

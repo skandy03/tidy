@@ -19,6 +19,7 @@ import '../../widgets/batch_feedback.dart';
 import '../../widgets/batch_progress.dart';
 import '../../domain/expiry_semantics.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_spacing.dart';
 
 class ExpiredItemsPage extends StatefulWidget {
   final bool isExpiring;
@@ -232,7 +233,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
           icon: Icons.refresh_outlined,
           label: '补货',
           semanticsLabel: '补货',
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         SlidableActionButton(
           onPressed: (context) => _moveToTrash(context, item, itemProvider, spaceProvider),
@@ -242,7 +243,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
           icon: Icons.delete_outlined,
           label: '扔掉',
           semanticsLabel: '扔掉，移至垃圾桶，可在垃圾桶找回',
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
       ],
     );
@@ -298,9 +299,9 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
 
     if (_isSelectionMode) {
       return Card(
-        margin: const EdgeInsets.only(bottom: 12),
+        margin: const EdgeInsets.only(bottom: AppSpacing.md),
         color: isSelected ? Theme.of(context).colorScheme.primaryContainer : null,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
         child: ListTile(
           leading: Checkbox(
             value: isSelected,
@@ -316,7 +317,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
                   style: AppText.bodySmall(context),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Text(
                 '×${item.quantity}',
                 style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w500),
@@ -330,8 +331,8 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
     }
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
       child: Slidable(
         groupTag: 'tidy_expired_items',
         endActionPane: _buildEndSlideActions(context, item, itemProvider, spaceProvider),
@@ -347,7 +348,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
                   style: AppText.bodySmall(context),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Text(
                 '×${item.quantity}',
                 style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w500),
@@ -486,7 +487,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
                   )
                 : SlidableAutoCloseBehavior(
                     child: ListView.builder(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(AppSpacing.lg),
                       itemCount: items.length,
                       itemBuilder: (context, index) {
                         return _buildItemCard(context, items[index], itemProvider, spaceProvider);

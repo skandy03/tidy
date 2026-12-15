@@ -502,7 +502,7 @@ class _SpaceTabState extends State<SpaceTab> {
                     size: 18, color: Theme.of(context).colorScheme.primary)
               else
                 const SizedBox(width: 18),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Text(entry.value),
             ],
           ),
@@ -631,7 +631,7 @@ class _SpaceTabState extends State<SpaceTab> {
 
   Widget _buildBreadcrumb(BuildContext context, List<dynamic> breadcrumb, String houseName) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
       alignment: Alignment.centerLeft,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -648,7 +648,7 @@ class _SpaceTabState extends State<SpaceTab> {
                 }
               },
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
                 child: Row(
                   children: [
                     Icon(Icons.home_outlined, size: 22, color: Theme.of(context).colorScheme.primary),
@@ -679,7 +679,7 @@ class _SpaceTabState extends State<SpaceTab> {
                       }
                     },
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
                       child: Text(space.name),
                     ),
                   ),
@@ -738,7 +738,7 @@ class _SpaceTabState extends State<SpaceTab> {
         );
       }
       return ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
           ...topItems,
           if (hasItems) _buildItemsTitle(context, currentSpaceItems.length),
@@ -754,7 +754,7 @@ class _SpaceTabState extends State<SpaceTab> {
           if (topItems.isNotEmpty)
             SliverList(delegate: SliverChildListDelegate(topItems)),
           SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             sliver: SliverGrid(
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
@@ -773,7 +773,7 @@ class _SpaceTabState extends State<SpaceTab> {
           if (hasItems) _buildItemGridSliver(context, currentSpaceItems, currentSpace!.type),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.only(top: 16, bottom: 80),
+              padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: 80),
               child: Text(
                 '拖住卡片右上角手柄调整空间顺序\n滑动空间卡片可编辑删除',
                 style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
@@ -820,7 +820,7 @@ class _SpaceTabState extends State<SpaceTab> {
           ),
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.only(top: 16, bottom: 80),
+            padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: 80),
             child: Text(
               '长按空间卡片可拖拽排序\n滑动空间卡片可编辑删除',
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
@@ -838,9 +838,9 @@ class _SpaceTabState extends State<SpaceTab> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Icons.folder_open_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           Text('暂无空间', style: AppText.titleMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           Text('点击右下角"+"添加空间',
               style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ],
@@ -850,7 +850,7 @@ class _SpaceTabState extends State<SpaceTab> {
 
   Widget _buildItemsTitle(BuildContext context, int count) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
       child: Text('物品 ($count)', style: Theme.of(context).textTheme.titleMedium),
     );
   }
@@ -906,7 +906,7 @@ class _SpaceTabState extends State<SpaceTab> {
             foregroundColor: Theme.of(context).colorScheme.onPrimary,
             icon: Icons.edit_outlined,
             label: '编辑',
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           SlidableActionButton(
             onPressed: (ctx) => _deleteSpace(ctx, spaceProvider, space),
@@ -915,7 +915,7 @@ class _SpaceTabState extends State<SpaceTab> {
             foregroundColor: Theme.of(context).colorScheme.onError,
             icon: Icons.delete_outlined,
             label: '删除',
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ],
       ),
@@ -929,7 +929,7 @@ class _SpaceTabState extends State<SpaceTab> {
               onTap: () => _navigateToSpace(context, space),
               borderRadius: BorderRadius.circular(AppRadius.lg),
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(AppSpacing.md),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -945,14 +945,14 @@ class _SpaceTabState extends State<SpaceTab> {
                             : null,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.sm),
                     Text(
                       space.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
                       childCount > 0
                           ? '$childCount 个子空间 · $itemCountText'
@@ -1014,16 +1014,16 @@ class _SpaceTabState extends State<SpaceTab> {
           scale: 0.9,
           child: Material(
             elevation: 4,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
               constraints: const BoxConstraints(maxWidth: 180),
               color: Theme.of(context).cardColor,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(spaceIcon(space.icon, space.type), size: 20),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                   Flexible(
                     child: Text(
                       space.name,
@@ -1038,7 +1038,7 @@ class _SpaceTabState extends State<SpaceTab> {
           ),
         ),
       ),
-      childWhenDragging: const SizedBox(width: 32, height: 32),
+      childWhenDragging: const SizedBox(width: AppSpacing.xxl, height: 32),
       onDragStarted: () => setState(() => _isGridDragging = true),
       onDragEnd: (_) => setState(() {
         _isGridDragging = false;
@@ -1048,7 +1048,7 @@ class _SpaceTabState extends State<SpaceTab> {
         behavior: HitTestBehavior.opaque,
         onTap: () {}, // 吞掉轻点，避免误触发整卡进入子空间
         child: const Padding(
-          padding: EdgeInsets.all(4),
+          padding: EdgeInsets.all(AppSpacing.xs),
           child: Icon(Icons.drag_handle_outlined, size: 24),
         ),
       ),
@@ -1149,7 +1149,7 @@ class _SpaceTabState extends State<SpaceTab> {
     // ActionPane 高度=Slidable 高度 > Card 高度，按钮上下溢出；
     // ③ 按钮圆角成对：首按钮左圆、末按钮右圆。
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Slidable(
         groupTag: 'tidy_space_cards',
         endActionPane: ActionPane(
@@ -1191,11 +1191,11 @@ class _SpaceTabState extends State<SpaceTab> {
           onTap: () => _navigateToSpace(context, space),
           borderRadius: BorderRadius.circular(AppRadius.lg),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Row(
               children: [
                 _buildSpaceAvatar(context, space),
-                const SizedBox(width: 16),
+                const SizedBox(width: AppSpacing.lg),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1236,7 +1236,7 @@ class _SpaceTabState extends State<SpaceTab> {
         ? '$directItemCount ($totalCount) 个物品'
         : '$directItemCount 个物品';
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
       // P3：卡底回正语义色（默认 surfaceContainerLow 承托，颜色信号留给图标），
       // 不再手调 15% 透明度。
       elevation: 0,
@@ -1244,7 +1244,7 @@ class _SpaceTabState extends State<SpaceTab> {
         onTap: () => _navigateToSpace(context, space),
         borderRadius: BorderRadius.circular(AppRadius.lg),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Row(
             children: [
               CircleAvatar(
@@ -1252,7 +1252,7 @@ class _SpaceTabState extends State<SpaceTab> {
                 radius: 20,
                 child: Icon(icon, color: color, size: 24),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: AppSpacing.lg),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1321,7 +1321,7 @@ class _SpaceTabState extends State<SpaceTab> {
           label: '-1',
           // v1.8.2 B4：语义与实际行为一致——库存 1 时该动作触发回收站确认
           semanticsLabel: item.quantity <= 1 ? '移入回收站' : '减少数量',
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         SlidableActionButton(
           onPressed: (context) async {
@@ -1334,7 +1334,7 @@ class _SpaceTabState extends State<SpaceTab> {
           foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
           label: '+1',
           semanticsLabel: '增加数量',
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
       ],
     );
@@ -1369,7 +1369,7 @@ class _SpaceTabState extends State<SpaceTab> {
             icon: Icons.refresh_outlined,
             label: '补货',
             semanticsLabel: '补货',
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           SlidableActionButton(
             onPressed: (context) {
@@ -1383,7 +1383,7 @@ class _SpaceTabState extends State<SpaceTab> {
             icon: Icons.delete_outlined,
             label: '扔掉',
             semanticsLabel: '扔掉，移至垃圾桶，可在垃圾桶找回',
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ],
       );
@@ -1412,7 +1412,7 @@ class _SpaceTabState extends State<SpaceTab> {
           icon: Icons.copy_outlined,
           label: '复制',
           semanticsLabel: '复制物品',
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         SlidableActionButton(
           onPressed: (context) async {
@@ -1433,7 +1433,7 @@ class _SpaceTabState extends State<SpaceTab> {
           icon: Icons.cut_outlined,
           label: '拆分',
           semanticsLabel: '拆分物品',
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
       ],
     );
@@ -1463,7 +1463,7 @@ class _SpaceTabState extends State<SpaceTab> {
           foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
           icon: Icons.refresh_outlined,
           label: '补货',
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         SlidableActionButton(
           onPressed: (context) async {
@@ -1492,7 +1492,7 @@ class _SpaceTabState extends State<SpaceTab> {
           label: '删除',
           // U7：真正不可逆的彻底删除才标「无法撤销」。
           semanticsLabel: '彻底删除，无法撤销',
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
       ],
     );

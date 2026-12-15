@@ -260,7 +260,7 @@ mixin ItemDetailCover on State<ItemDetailPage> {
               leading: Icon(Icons.delete_outline, color: scheme.error),
               title: Text(
                 '删除封面',
-                style: TextStyle(color: scheme.error),
+                style: AppText.bodyLarge(context).copyWith(color: scheme.error),
               ),
               enabled: hasImage,
               onTap: () {
@@ -268,7 +268,7 @@ mixin ItemDetailCover on State<ItemDetailPage> {
                 _removeImage();
               },
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
           ],
         ),
       ),
@@ -289,7 +289,7 @@ mixin ItemDetailCover on State<ItemDetailPage> {
         child: InkWell(
           onTap: onPressed,
           child: SizedBox(
-            width: 24,
+            width: AppSpacing.xl,
             height: 24,
             child: Icon(icon, size: 14, color: Colors.white),
           ),

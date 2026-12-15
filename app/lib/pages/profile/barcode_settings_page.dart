@@ -12,6 +12,7 @@ import '../../api/book_transport.dart';
 import '../../api/books_api.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/app_section_title.dart';
+import '../../theme/app_spacing.dart';
 
 class BarcodeSettingsPage extends StatefulWidget {
   const BarcodeSettingsPage({super.key});
@@ -157,18 +158,18 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
       body: Consumer<SettingsProvider>(
         builder: (context, settingsProvider, _) {
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
               // v1.7.19 P2：分「商品扫码 / 图书扫码」两大块——
               // 页面早有图书能力（ISBN 走主服务器 + 豆瓣/OpenLibrary 源），
               // 此前平铺无分组，商品与图书边界不清。
               const AppSectionTitle('商品扫码', first: true),
               _buildProviderCard(settingsProvider),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               _buildApiKeyCard(settingsProvider),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               _buildTestCard(settingsProvider),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xl),
               const AppSectionTitle('图书扫码'),
               _buildBookSvcCard(settingsProvider),
             ],
@@ -185,20 +186,20 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     final providerInfo = _getProviderInfo(settingsProvider.barcodeApiProvider);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'API 提供商',
-              style: TextStyle(fontWeight: FontWeight.w600),
+              style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<String>(
               value: settingsProvider.barcodeApiProvider,
               decoration: const InputDecoration(
                 border: OutlineInputBorder(),
-                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
               ),
               items: const [
                 DropdownMenuItem(
@@ -226,7 +227,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 setState(() => _testResult = null);
               },
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             Row(
               children: [
                 Icon(
@@ -234,26 +235,26 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                   size: 20,
                   color: Theme.of(context).colorScheme.primary,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Text(
                   '${providerInfo['name']} 详情',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             _buildInfoRow('接口地址', providerInfo['url']!),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             _buildInfoRow('免费额度', providerInfo['quota']!),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             _buildInfoRow('API Key', providerInfo['keyRequired']!),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             _buildInfoRow('数据源', providerInfo['source']!),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             _buildInfoRow('返回数据', providerInfo['returns']!),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             _buildInfoRow('支持条码', providerInfo['barcode']!),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             _buildApplyUrlRow(settingsProvider.barcodeApiProvider),
           ],
         ),
@@ -288,13 +289,13 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
 
     return InkWell(
       onTap: () => _launchUrl(applyUrl),
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppRadius.sm),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3), // alpha: 徽标浅底（设计值）
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           border: Border.all(
             color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3), // alpha: 徽标描边（设计值）
           ),
@@ -306,7 +307,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               size: 18,
               color: Theme.of(context).colorScheme.primary,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
                 '前往申请 API Key',
@@ -425,7 +426,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -436,13 +437,13 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                   size: 20,
                   color: Theme.of(context).colorScheme.primary,
                 ),
-                const SizedBox(width: 8),
-                const Text(
+                const SizedBox(width: AppSpacing.sm),
+                Text(
                   'API Key',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
                 ),
                 if (isKeyRequired) ...[
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
@@ -457,7 +458,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 ],
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             TextField(
               controller: _apiKeyController,
               obscureText: _obscureApiKey,
@@ -489,7 +490,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               },
             ),
             if (!isKeyRequired) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Text(
                 provider == 'apizero'
                     ? '未填写 Key 时每日可查询 20 次；\n填写 Key 后每日可查询 200 次'
@@ -506,7 +507,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   Widget _buildRollapiKeyCard(SettingsProvider settingsProvider) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -517,12 +518,12 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                   size: 20,
                   color: Theme.of(context).colorScheme.primary,
                 ),
-                const SizedBox(width: 8),
-                const Text(
+                const SizedBox(width: AppSpacing.sm),
+                Text(
                   'API 凭证',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
@@ -536,7 +537,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             TextField(
               controller: _rollapiAppIdController,
               decoration: InputDecoration(
@@ -559,7 +560,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 setState(() {});
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             TextField(
               controller: _rollapiAppSecretController,
               obscureText: _obscureAppSecret,
@@ -591,7 +592,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 setState(() {});
               },
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               '注册后可在控制台获取 App ID 和 App Secret',
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
@@ -617,10 +618,10 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             : scheme.error;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.1), // alpha: 动态色淡填充
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Row(
         children: [
@@ -633,7 +634,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             size: 20,
             color: color,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               result,
@@ -648,7 +649,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   Widget _buildTestCard(SettingsProvider settingsProvider) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -659,14 +660,14 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                   size: 20,
                   color: Theme.of(context).colorScheme.primary,
                 ),
-                const SizedBox(width: 8),
-                const Text(
+                const SizedBox(width: AppSpacing.sm),
+                Text(
                   '连通性测试',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             TextField(
               controller: _testBarcodeController,
               decoration: const InputDecoration(
@@ -675,14 +676,14 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               ),
               keyboardType: TextInputType.number,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
                 onPressed: _isTesting ? null : () => _testApi(settingsProvider),
                 icon: _isTesting
                     ? SizedBox(
-                        width: 16,
+                        width: AppSpacing.lg,
                         height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
@@ -694,7 +695,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               ),
             ),
             if (_testResult != null) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               _buildTestResultBanner(
                 _testResult!,
                 isSuccess: _testResult!.startsWith('查询成功'),
@@ -710,7 +711,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   Widget _buildBookSvcCard(SettingsProvider settingsProvider) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -718,19 +719,19 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               children: [
                 Icon(Icons.menu_book_outlined,
                     size: 20, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 // v1.7.20 P8b：卡标题明确「图书」归属。
-                const Text('图书数据源配置',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
+                Text('图书数据源配置',
+                    style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600)),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             // v1.7.20 P8b：去「图书查询已并入主服务」突兀前半句，直说行为。
             Text(
               '扫到图书 ISBN 时自动通过主服务器查询（需已登录）。',
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             // #148 P9：与商品连通性测试同款——ISBN 输入框预填样书号，
             // 替换成自己的书号可验证数据源对具体书的覆盖。
             TextField(
@@ -745,7 +746,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 LengthLimitingTextInputFormatter(13),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
@@ -754,7 +755,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                     : () => _testBookSvc(settingsProvider),
                 icon: _isTestingBookSvc
                     ? const SizedBox(
-                        width: 16,
+                        width: AppSpacing.lg,
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
@@ -763,7 +764,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               ),
             ),
             if (_bookSvcTestResult != null) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               // #148 P9：结果横幅与商品连通性测试同款（分级着色+图标）。
               _buildTestResultBanner(
                 _bookSvcTestResult!,
@@ -772,14 +773,14 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               ),
             ],
             const Divider(height: 24),
-            const Text('启用数据源',
-                style: TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
+            Text('启用数据源',
+                style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               '勾选后按此顺序查找；豆瓣与 OpenLibrary 无 Key。留空的 Key 沿用服务端设置。',
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             ...kBookSources.map((source) => SwitchListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
@@ -795,7 +796,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                     );
                   }),
                 )),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             ...kBookSourceKeyField.entries.map((entry) => Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: TextField(
@@ -808,7 +809,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                     ),
                   ),
                 )),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             TextField(
               controller: _dailyLimitController,
               keyboardType: TextInputType.number,
@@ -820,7 +821,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(

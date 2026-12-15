@@ -7,6 +7,8 @@ import '../../providers/house_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../models/models.dart' as models;
 import '../../widgets/duplicate_check.dart';
+import '../../theme/app_text.dart';
+import '../../theme/app_spacing.dart';
 
 class RestockPage extends StatefulWidget {
   final models.Item item;
@@ -329,20 +331,20 @@ class _RestockPageState extends State<RestockPage> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
             // 原物品信息提示
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       '原物品信息',
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                      style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.sm),
                     Text('物品名称：${widget.item.name}'),
                     if (widget.item.expireDate != null)
                       Text('原过期日期：${_formatDate(widget.item.expireDate!)}'),
@@ -352,25 +354,25 @@ class _RestockPageState extends State<RestockPage> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             // 补货表单
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       '补货信息',
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                      style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     TextFormField(
                       controller: _nameController,
                       decoration: InputDecoration(
                         labelText: '物品名称 *',
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
                         ),
                         prefixIcon: const Icon(Icons.label_outlined),
                       ),
@@ -381,14 +383,14 @@ class _RestockPageState extends State<RestockPage> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     // 数量
                     TextFormField(
                       controller: _quantityController,
                       decoration: InputDecoration(
                         labelText: '补货数量 *',
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
                         ),
                         prefixIcon: const Icon(Icons.numbers_outlined),
                       ),
@@ -407,7 +409,7 @@ class _RestockPageState extends State<RestockPage> {
                         _calculateTotalPrice();
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     // 位置
                     Consumer<SpaceProvider>(
                       builder: (context, spaceProvider, child) {
@@ -454,7 +456,7 @@ class _RestockPageState extends State<RestockPage> {
                           decoration: InputDecoration(
                             labelText: '存放位置',
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(AppRadius.md),
                             ),
                             prefixIcon: const Icon(Icons.location_on_outlined),
                           ),
@@ -470,14 +472,14 @@ class _RestockPageState extends State<RestockPage> {
                         );
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     // 单价
                     TextFormField(
                       controller: _priceController,
                       decoration: InputDecoration(
                         labelText: '单价',
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
                         ),
                         prefixIcon: const Icon(Icons.money_outlined),
                         prefixText: '¥ ',
@@ -485,14 +487,14 @@ class _RestockPageState extends State<RestockPage> {
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       onChanged: (value) => _calculateTotalPrice(),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     // 总价
                     TextFormField(
                       controller: _totalPriceController,
                       decoration: InputDecoration(
                         labelText: '总价',
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
                         ),
                         prefixIcon: const Icon(Icons.money_outlined),
                         prefixText: '¥ ',
@@ -500,7 +502,7 @@ class _RestockPageState extends State<RestockPage> {
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       onChanged: (value) => _calculatePriceFromTotal(),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     // 生产日期
                     InkWell(
                       onTap: () => _selectDate(_productionDateController, isProduction: true),
@@ -508,7 +510,7 @@ class _RestockPageState extends State<RestockPage> {
                         decoration: InputDecoration(
                           labelText: '生产日期',
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
                           ),
                         ),
                         child: Row(
@@ -518,18 +520,14 @@ class _RestockPageState extends State<RestockPage> {
                               _productionDateController.text.isNotEmpty
                                   ? _productionDateController.text
                                   : '请选择',
-                              style: TextStyle(
-                                color: _productionDateController.text.isNotEmpty
-                                    ? null
-                                    : Theme.of(context).colorScheme.outline,
-                              ),
+                              style: AppText.bodyMedium(context).copyWith(color: _productionDateController.text.isNotEmpty ? null : Theme.of(context).colorScheme.outline),
                             ),
                             const Icon(Icons.calendar_today_outlined),
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     // 保质期
                     Row(
                       children: [
@@ -540,7 +538,7 @@ class _RestockPageState extends State<RestockPage> {
                             decoration: InputDecoration(
                               labelText: '保质期',
                               border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(AppRadius.md),
                               ),
                             ),
                             keyboardType: TextInputType.number,
@@ -549,14 +547,14 @@ class _RestockPageState extends State<RestockPage> {
                             },
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           flex: 1,
                           child: DropdownButtonFormField<String>(
                             value: _shelfLifeUnit,
                             decoration: InputDecoration(
                               border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(AppRadius.md),
                               ),
                             ),
                             items: ['天', '月', '年']
@@ -577,7 +575,7 @@ class _RestockPageState extends State<RestockPage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     // 过期日期（必须与原物品不同）
                     InkWell(
                       onTap: () => _selectDate(_expireDateController),
@@ -585,7 +583,7 @@ class _RestockPageState extends State<RestockPage> {
                         decoration: InputDecoration(
                           labelText: '新过期日期 *',
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
                           ),
                           errorText: _hasError ? _errorMessage : null,
                         ),
@@ -596,11 +594,7 @@ class _RestockPageState extends State<RestockPage> {
                               _expireDateController.text.isNotEmpty
                                   ? _expireDateController.text
                                   : '请选择',
-                              style: TextStyle(
-                                color: _expireDateController.text.isNotEmpty
-                                    ? null
-                                    : Theme.of(context).colorScheme.outline,
-                              ),
+                              style: AppText.bodyMedium(context).copyWith(color: _expireDateController.text.isNotEmpty ? null : Theme.of(context).colorScheme.outline),
                             ),
                             const Icon(Icons.calendar_today_outlined),
                           ],
@@ -616,7 +610,7 @@ class _RestockPageState extends State<RestockPage> {
         ),
       ),
       bottomNavigationBar: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: SizedBox(
           width: double.infinity,
           child: FilledButton.icon(
@@ -624,9 +618,9 @@ class _RestockPageState extends State<RestockPage> {
             icon: const Icon(Icons.add_outlined),
             label: const Text('确认补货'),
             style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
             ),
           ),

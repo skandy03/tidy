@@ -247,7 +247,7 @@ class _ImageGcPageState extends State<ImageGcPage> {
                     isFiltering
                         ? '孤儿图片清单（筛选出 ${filtered.length} / $count 条）'
                         : '孤儿图片清单（显示 ${filtered.length} / $count 条）',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
                 // N3/N4 全量列表 + 空态

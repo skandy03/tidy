@@ -29,22 +29,22 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text('封面'),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         Container(
           width: 100,
           height: 100,
           decoration: BoxDecoration(
             border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           child: _localPickedFile != null
               ? ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   child: Image.file(_localPickedFile!, fit: BoxFit.cover),
                 )
               : _imagePath != null
                   ? ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                       child: RemoteImage(
                         imageFile: _imagePath,
                         tier: ImageTier.thumb,
@@ -392,7 +392,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
     return Card(
       color: AppColors.of(context).warning.withValues(alpha: 0.12), // alpha: 动态警示色淡填充
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -400,7 +400,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
               '未查到这本书的信息，已填好 ISBN。可改书名重查，或手动补书名后保存。',
               style: AppText.bodySmall(context),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             // v1.8.3 E：补「AI 识图录入」快捷按钮（真机反馈查不到时想直接拍）；
             // Row→Wrap 防三个按钮挤行。
             Wrap(
@@ -531,8 +531,8 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('选择版本', style: TextStyle(fontWeight: FontWeight.w600)),
+              padding: EdgeInsets.all(AppSpacing.lg),
+              child: Text('选择版本', style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600)),
             ),
             Flexible(
               child: ListView.separated(

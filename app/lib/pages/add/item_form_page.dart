@@ -38,6 +38,7 @@ import 'entry_mode.dart';
 import 'entry_defaults_store.dart';
 import '../profile/ai_settings_page.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_spacing.dart';
 part 'form_sections/cover_book.dart';
 part 'form_sections/ai_prefill.dart';
 
@@ -534,7 +535,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
         content: Row(
           children: [
             CircularProgressIndicator(),
-            SizedBox(width: 16),
+            SizedBox(width: AppSpacing.lg),
             Text('正在识别物品...'),
           ],
         ),
@@ -803,18 +804,18 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
               if (_fieldErrors.isNotEmpty) _buildErrorSummaryBar(),
-              if (_fieldErrors.isNotEmpty) const SizedBox(height: 16),
+              if (_fieldErrors.isNotEmpty) const SizedBox(height: AppSpacing.lg),
               if (_showBookNotFoundHint) _buildBookNotFoundHint(),
-              if (_showBookNotFoundHint) const SizedBox(height: 16),
+              if (_showBookNotFoundHint) const SizedBox(height: AppSpacing.lg),
               if (_spaceCarryoverBanner && _selectedSpaceId != null)
                 _buildCarryoverSpaceBanner(),
               if (_spaceCarryoverBanner && _selectedSpaceId != null)
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.lg),
               _buildBasicInfoSection(),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               _buildExtendedInfoSection(),
               const SizedBox(height: 100),
             ],
@@ -833,16 +834,16 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
       button: true,
       child: Material(
       color: scheme.errorContainer,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         onTap: _scrollToFirstError,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
           child: Row(
             children: [
               Icon(Icons.error_outline, size: 20, color: scheme.onErrorContainer),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
                   '有 ${_fieldErrors.length} 项需要修改',
@@ -867,10 +868,10 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
         .firstOrNull;
     final name = space?.name ?? '上一件的位置';
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
         children: [
@@ -882,7 +883,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
               shape: BoxShape.circle,
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               '位置沿用「$name」',
@@ -900,7 +901,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
             style: TextButton.styleFrom(
               // U10：命中区 ≥48dp（契约 §5.2），避免紧凑密度下点不中。
               minimumSize: const Size(64, 48),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
             ),
             child: Text(
               '取消固定',
@@ -918,10 +919,10 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
   Widget _buildBasicInfoSection() {
     return Card(
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -929,25 +930,25 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
               '基本信息',
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildCoverSection(),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildNameField(),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildLocationSelector(),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildCategorySelector(),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildSubcategorySelector(),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildQuantitySection(),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildLowStockReminderSection(),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildPriceSection(),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildTagSection(),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildNoteField(),
           ],
         ),
@@ -962,7 +963,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
       decoration: InputDecoration(
         hintText: '物品名称',
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         prefixIcon: const Icon(Icons.inventory_2_outlined),
         errorText: _fieldErrors['name'],
@@ -990,7 +991,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('分类 *', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -1017,7 +1018,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
               }).toList(),
             ),
             if (_fieldErrors['category'] != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Text(
                 _fieldErrors['category']!,
                 style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.error),
@@ -1037,7 +1038,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('二级分类（选填）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Text('请先选择分类', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ],
           );
@@ -1072,7 +1073,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             if (subcategories.isEmpty)
               Text('暂无二级分类', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant))
             else
@@ -1174,8 +1175,8 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('位置 *', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-              const SizedBox(height: 8),
-              Text('暂无可选空间，请先创建空间', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              const SizedBox(height: AppSpacing.sm),
+              Text('暂无可选空间，请先创建空间', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ],
           );
         }
@@ -1204,29 +1205,27 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('位置 *', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             InkWell(
               onTap: () => showSpacePickerBottomSheet(spaceProvider, currentHouse.id),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 14),
                 decoration: BoxDecoration(
                   border: Border.all(
                     color: _fieldErrors.containsKey('space')
                         ? Theme.of(context).colorScheme.error
                         : Theme.of(context).colorScheme.outlineVariant,
                   ),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: Row(
                   children: [
                     const Icon(Icons.place_outlined, size: 20),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
                         spacePath,
-                        style: TextStyle(
-                          color: selectedSpace != null ? null : Theme.of(context).colorScheme.outline,
-                        ),
+                        style: AppText.bodyMedium(context).copyWith(color: selectedSpace != null ? null : Theme.of(context).colorScheme.outline),
                       ),
                     ),
                     const Icon(Icons.arrow_drop_down_outlined),
@@ -1235,7 +1234,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
               ),
             ),
             if (_fieldErrors['space'] != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Text(
                 _fieldErrors['space']!,
                 style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.error),
@@ -1280,7 +1279,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
             decoration: InputDecoration(
               hintText: '数量',
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               prefixIcon: const Icon(Icons.numbers_outlined),
               errorText: _fieldErrors['quantity'],
@@ -1311,7 +1310,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
             },
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppSpacing.md),
         Expanded(
           flex: 2,
           child: _buildUnitSelector(),
@@ -1329,9 +1328,9 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
       value: isInCommonUnits ? _unitController.text : null,
       decoration: InputDecoration(
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 15),
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 15),
       ),
       hint: Text(_unitController.text.isNotEmpty ? _unitController.text : '单位'),
       items: [
@@ -1376,7 +1375,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
         hintText: '最低库存阈值（选填）',
         helperText: '数量小于等于该值时提醒',
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         prefixIcon: const Icon(Icons.notifications_none_outlined),
       ),
@@ -1480,7 +1479,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
             initialValue: durationValue,
             decoration: InputDecoration(
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
             ),
             keyboardType: TextInputType.number,
@@ -1492,14 +1491,14 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
             },
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppSpacing.sm),
         Expanded(
           flex: 1,
           child: DropdownButtonFormField<String>(
             value: selectedUnit,
             decoration: InputDecoration(
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
             ),
             items: options.map((opt) => DropdownMenuItem<String>(
@@ -1604,7 +1603,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
     // 主次对调（§6.1-4）：右 = 「保存继续」FilledButton 主按钮（高频，内嵌进度），
     // 左 = 「保存返回」OutlinedButton 次按钮；提交中两按钮禁用。
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Row(
         children: [
           Expanded(
@@ -1613,14 +1612,14 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
               icon: const Icon(Icons.save_outlined),
               label: const Text('保存返回'),
               style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: FilledButton.icon(
               onPressed: _isSubmitting ? null : () => _submitForm(stayOnPage: true),
@@ -1633,9 +1632,9 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
                   : const Icon(Icons.save_outlined),
               label: const Text('保存继续'),
               style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
               ),
             ),

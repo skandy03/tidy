@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import '../../theme/app_spacing.dart';
 
 /// v6：邀请码专用扫码页——只认 `tidy://join?c=XXXX` 二维码，
 /// 纯文本二维码（微信里直接发 4 位码的场景也可以扫）返回原文。
@@ -60,11 +61,11 @@ class _InviteScannerPageState extends State<InviteScannerPage> {
             alignment: Alignment.topCenter,
             child: SafeArea(
               child: Container(
-                margin: const EdgeInsets.all(16),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                margin: const EdgeInsets.all(AppSpacing.lg),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 10),
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.92), // alpha: 扫码面板浮层（豁免清单）
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: const Text('对准屋主分享的「邀请加入」二维码'),
               ),

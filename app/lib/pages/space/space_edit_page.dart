@@ -15,6 +15,7 @@ import '../../widgets/category_icon.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../qr/qr_label_page.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_spacing.dart';
 
 class SpaceEditPage extends StatefulWidget {
   final bool isAdd;
@@ -175,18 +176,18 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('基本信息', style: AppText.titleMedium(context)),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     TextField(
                       controller: _nameController,
                       onChanged: (_) {
@@ -207,23 +208,23 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('外观', style: AppText.titleMedium(context)),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     if (_isContainer) ...[
                       Text('封面图片', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpacing.sm),
                       _buildImagePicker(),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpacing.lg),
                     ],
                     Text('选择图标', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.sm),
                     Container(
                       width: double.infinity,
                       child: _buildIconSelector(),
@@ -232,29 +233,29 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('位置与分类', style: AppText.titleMedium(context)),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     Text('选择位置（父空间）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.sm),
                     _buildParentSpaceSelector(),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     Text('默认分类（选填）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xs),
                     Text('选择空间后物品分类自动填充', style: AppText.labelSmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.sm),
                     _buildDefaultCategorySelector(),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: AppSpacing.xxl),
           ],
         ),
       ),
@@ -270,16 +271,16 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
           height: 60,
           decoration: BoxDecoration(
             border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           child: _localPickedFile != null
               ? ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                   child: Image.file(_localPickedFile!, fit: BoxFit.cover),
                 )
               : _imagePath != null && _imagePath!.isNotEmpty
                   ? ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                       child: RemoteImage(
                         imageFile: _imagePath,
                         tier: ImageTier.thumb,
@@ -292,7 +293,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                   onPressed: _pickImage,
                 ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppSpacing.md),
         if ((_imagePath != null && _imagePath!.isNotEmpty) || _localPickedFile != null)
           TextButton(
             onPressed: () => setState(() {
@@ -405,10 +406,10 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
             child: Container(
               // v1.7.26 P3-V8′：命中区补到 48dp（视觉图标仍 28）
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(AppSpacing.sm),
               decoration: BoxDecoration(
                 color: isSelected ? Theme.of(context).colorScheme.primaryContainer : Theme.of(context).colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
                 border: isSelected ? Border.all(color: Theme.of(context).colorScheme.primary, width: 2) : null,
               ),
               child: Icon(
@@ -438,7 +439,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
         // v1.8.2 G7：描边+淡填充（对齐 chip 未选态），不再是裸描边
         color: Theme.of(context).colorScheme.surfaceContainerLow,
         border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       // v1.8.2 B7：读屏可识别（按钮 + 当前值）
       child: Semantics(
@@ -474,11 +475,11 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
           );
         },
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: Row(
             children: [
               Icon(Icons.location_on_outlined, color: Theme.of(context).colorScheme.outline),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
                   parentSpace != null
@@ -508,7 +509,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ListTile(
-            contentPadding: EdgeInsets.only(left: 16.0 * level + 16, right: 16),
+            contentPadding: EdgeInsets.only(left: 16.0 * level + 16, right: AppSpacing.lg),
             title: Text(space.name),
             leading: const Icon(Icons.folder_outlined),
             selected: _selectedParentId == space.id,
@@ -537,7 +538,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
             // v1.8.2 G7：描边+淡填充（对齐 chip 未选态）
             color: Theme.of(context).colorScheme.surfaceContainerLow,
             border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           // v1.8.2 B7：读屏可识别（按钮 + 当前值）
           child: Semantics(
@@ -579,11 +580,11 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
               );
             },
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(AppSpacing.md),
               child: Row(
                 children: [
                   Icon(Icons.category_outlined, color: Theme.of(context).colorScheme.outline),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(selectedCategory?.name ?? '不选择'),
                   ),

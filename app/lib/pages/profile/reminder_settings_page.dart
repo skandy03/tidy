@@ -9,6 +9,7 @@ import '../../services/notification_service.dart';
 import '../../services/backup_reminder_service.dart';
 import '../../utils/alarm_settings.dart';
 import '../../theme/app_text.dart';
+import '../theme/app_spacing.dart';
 
 class ReminderSettingsPage extends StatefulWidget {
   const ReminderSettingsPage({super.key});
@@ -194,7 +195,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
       body: Consumer<SettingsProvider>(
         builder: (context, settingsProvider, _) {
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
               // v1.9.3 G5：卡头圆底图标；chip 与步进器分两行，基线对齐不拥挤
               Card(
@@ -215,7 +216,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                         children: [
                           for (final preset in const [7, 14, 30])
                             Padding(
-                              padding: const EdgeInsets.only(right: 8),
+                              padding: const EdgeInsets.only(right: AppSpacing.sm),
                               child: ChoiceChip(
                                 label: Text('$preset 天'),
                                 selected:
@@ -263,7 +264,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               // v1.9.3 G5：卡头圆底图标 + 时间选择行统一 ListTile 节奏
               Card(
                 margin: EdgeInsets.zero,
@@ -311,7 +312,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                             '${settingsProvider.expireNotificationTime.hour.toString().padLeft(2, '0')}:${settingsProvider.expireNotificationTime.minute.toString().padLeft(2, '0')}',
                             style: AppText.titleMedium(context),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppSpacing.sm),
                           Icon(Icons.access_time_outlined,
                               color: Theme.of(context).colorScheme.primary),
                         ],
@@ -330,7 +331,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               // v1.9.3 G5：开关项统一圆底图标，与系统设置页开关组同族
               Card(
                 margin: EdgeInsets.zero,
@@ -371,18 +372,18 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               // C 项（v1.7.14）：每日巡检汇总——一天一条概括通知，
               // 替代逐物品通知的碎片化；与逐物品过期提醒相互独立。
               Card(
                 margin: EdgeInsets.zero,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SwitchListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                         secondary: _tintedIcon(Icons.fact_check_outlined,
                             Theme.of(context).colorScheme.primary),
                         title: const Text('每日巡检汇总'),
@@ -396,12 +397,12 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                       ),
                       if (settingsProvider.enableDailySummary) ...[
                         const Divider(),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSpacing.xs),
                         // v1.8.1 F4：提醒内容三开关——只把勾选的维度进汇总文案，
                         // 推送时间点仍共用一个。
                         SwitchListTile(
                           contentPadding:
-                              const EdgeInsets.symmetric(horizontal: 16),
+                              const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                           dense: true,
                           title: const Text('过期到期'),
                           value: settingsProvider.summaryIncludeExpiry,
@@ -412,7 +413,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                         ),
                         SwitchListTile(
                           contentPadding:
-                              const EdgeInsets.symmetric(horizontal: 16),
+                              const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                           dense: true,
                           title: const Text('保修将至'),
                           value: settingsProvider.summaryIncludeWarranty,
@@ -423,7 +424,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                         ),
                         SwitchListTile(
                           contentPadding:
-                              const EdgeInsets.symmetric(horizontal: 16),
+                              const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                           dense: true,
                           title: const Text('库存待购（低库存/待耗尽）'),
                           value: settingsProvider.summaryIncludeStock,
@@ -435,7 +436,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                         // A 组：家庭动态段（默认关）——24h 内家人动态条数进汇总
                         SwitchListTile(
                           contentPadding:
-                              const EdgeInsets.symmetric(horizontal: 16),
+                              const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                           dense: true,
                           title: const Text('家庭动态'),
                           subtitle: const Text('汇总近 24 小时家人动态条数'),
@@ -446,14 +447,14 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                           },
                         ),
                         const Divider(),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSpacing.xs),
                         // v1.9.3 G5：汇总时间行统一 ListTile 节奏（时间右置 + 时钟图标）
                         ListTile(
                           contentPadding:
-                              const EdgeInsets.symmetric(horizontal: 16),
-                          title: const Text(
+                              const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                          title: Text(
                             '汇总时间',
-                            style: TextStyle(fontWeight: FontWeight.w600),
+                            style: AppText.bodyLarge(context).copyWith(fontWeight: FontWeight.w600),
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -462,7 +463,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                                 '${settingsProvider.dailySummaryTime.hour.toString().padLeft(2, '0')}:${settingsProvider.dailySummaryTime.minute.toString().padLeft(2, '0')}',
                                 style: AppText.titleMedium(context),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: AppSpacing.sm),
                               Icon(Icons.access_time_outlined,
                                   color: Theme.of(context).colorScheme.primary),
                             ],
@@ -479,9 +480,9 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                             }
                           },
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSpacing.sm),
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                           child: Text(
                             '通知计数为上次打开 App 时的快照，以 App 内为准。',
                             style: AppText.bodySmall(context).copyWith(
@@ -494,7 +495,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               // v1.7.20 P7f：备份提醒卡自「备份与恢复」页迁入——
               // 提醒类设置集中一处，备份页分块后三块均为纯数据。
               _buildBackupReminderSection(context),

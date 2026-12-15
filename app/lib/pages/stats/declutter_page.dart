@@ -10,6 +10,7 @@ import '../../widgets/empty_state_view.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../theme/app_text.dart';
+import '../theme/app_spacing.dart';
 
 /// 断舍离助手（B 项 / v1.7.14，统计 Tab 第四张子页）：
 /// 聚合「购买超过 X 天 且 使用次数 ≤ Y」的物品，辅助冷静决策。
@@ -133,10 +134,10 @@ class _DeclutterPageState extends State<DeclutterPage> {
           });
 
         return ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
             _buildThresholdCard(context),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             if (candidates.isEmpty)
               EmptyStateView(
                 icon: Icons.spa_outlined,
@@ -148,11 +149,11 @@ class _DeclutterPageState extends State<DeclutterPage> {
             else
               ...candidates.map((c) => _buildCandidateCard(context, c)),
             if (_freedCount > 0) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               Card(
                 color: Theme.of(context).colorScheme.primaryContainer,
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
                   child: Text(
                     '本次决断 $_freedCount 件 · 释放价值 ¥${_freedValue.toStringAsFixed(2)}',
                     style: AppText.titleMedium(context),
@@ -170,14 +171,14 @@ class _DeclutterPageState extends State<DeclutterPage> {
   Widget _buildThresholdCard(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('筛选条件', style: AppText.titleMedium(context)),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             const Text('购买超过'),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Wrap(
               spacing: 8,
               children: [180, 365, 730].map((d) {
@@ -197,9 +198,9 @@ class _DeclutterPageState extends State<DeclutterPage> {
                 );
               }).toList(),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             const Text('且使用次数 ≤'),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Wrap(
               spacing: 8,
               children: [1, 2, 5].map((u) {
@@ -255,7 +256,7 @@ class _DeclutterPageState extends State<DeclutterPage> {
                   ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               '购于 ${c.daysOwned} 天前 · 用过 ${c.usageCount ?? 0} 次'
               ' · 价值 ¥${((item.price ?? 0) * item.quantity).toStringAsFixed(2)}',
@@ -263,7 +264,7 @@ class _DeclutterPageState extends State<DeclutterPage> {
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -275,7 +276,7 @@ class _DeclutterPageState extends State<DeclutterPage> {
                   },
                   child: const Text('留着'),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpacing.xs),
                 TextButton(
                   onPressed: hesitated
                       ? null
@@ -286,7 +287,7 @@ class _DeclutterPageState extends State<DeclutterPage> {
                         },
                   child: const Text('犹豫'),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpacing.xs),
                 FilledButton.tonal(
                   onPressed: () => _declutter(context, c),
                   child: const Text('断舍'),

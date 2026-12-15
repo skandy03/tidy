@@ -20,6 +20,7 @@ import '../item/item_detail_page.dart';
 import '../../api/books_api.dart';
 import '../../api/book_transport.dart';
 import '../../config/book_config.dart';
+import '../../theme/app_spacing.dart';
 
 /// 扫码模式（v1.7.22 C1）：查物（原商品查价/深链直达）与移库。
 enum ScannerMode { lookup, move }
@@ -440,18 +441,18 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             color: Colors.black.withValues(alpha: 0.72), // alpha: 相机覆盖层（豁免清单）
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(Icons.check_circle_outline,
                   color: Colors.white, size: 18),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Flexible(
                 child: Text(
                   _successHint!,
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                  style: AppText.bodyMedium(context).copyWith(color: Colors.white),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -521,7 +522,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
                 // 打透显示相机画面）。改为白色避免误读为可见取景框；
                 // 可见取景框是下方 _buildCornerBrackets 的 primary 角标。
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
             ),
           ),
@@ -596,6 +597,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
                     _mode == ScannerMode.lookup ? '扫描商品条码' : '扫标签 → 移到新位置',
                     style: const TextStyle(
                       color: Colors.white,
+                      // AppText 保留：扫描覆盖层 18sp 无对应 role，保留原值
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
                     ),
@@ -617,7 +619,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
   /// 选中 = 白底 + 墨字（#1F2A25，沉浸层标签卡同款），未选 = 白 60% 透明底 + 白字。
   Widget _buildModeToggle() {
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -626,7 +628,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
             selected: _mode == ScannerMode.lookup,
             onTap: () => _switchMode(ScannerMode.lookup),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           _buildModeChip(
             label: '移库',
             selected: _mode == ScannerMode.move,
@@ -652,16 +654,16 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
           child: Container(
             alignment: Alignment.center,
             constraints: const BoxConstraints(minHeight: 32),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             decoration: BoxDecoration(
               color: selected
                   ? Colors.white
                   : Colors.white.withValues(alpha: 0.3), // alpha: 相机覆盖层（豁免清单）
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
             ),
             child: Text(
               label,
@@ -696,16 +698,16 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
       right: 0,
       child: SafeArea(
         child: Container(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.xl),
           child: Column(
             children: [
               Text(
                 _mode == ScannerMode.lookup
                     ? '将条码放入框内，自动识别'
                     : '对准简物标签二维码，自动识别',
-                style: const TextStyle(color: Colors.white70, fontSize: 14),
+                style: AppText.bodyMedium(context).copyWith(color: Colors.white70),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
@@ -741,12 +743,12 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: AppSpacing.md),
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.15), // alpha: 相机覆盖层（豁免清单）
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         child: Column(
           children: [
@@ -755,10 +757,10 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
               color: Colors.white,
               size: 28,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               label,
-              style: const TextStyle(color: Colors.white70, fontSize: 12),
+              style: AppText.bodySmall(context).copyWith(color: Colors.white70),
             ),
           ],
         ),
@@ -771,17 +773,17 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
       color: Colors.black54,
       child: Center(
         child: Card(
-          margin: const EdgeInsets.all(32),
+          margin: const EdgeInsets.all(AppSpacing.xxl),
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(AppSpacing.xl),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 const CircularProgressIndicator(),
-                const SizedBox(height: 16),
-                const Text(
+                const SizedBox(height: AppSpacing.lg),
+                Text(
                   '正在查询商品信息...',
-                  style: TextStyle(fontSize: 16),
+                  style: AppText.bodyLarge(context),
                 ),
               ],
             ),

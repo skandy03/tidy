@@ -10,6 +10,7 @@ import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/reorder_item_proxy.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/empty_state_view.dart';
+import '../theme/app_spacing.dart';
 
 class CategoryManagerPage extends StatefulWidget {
   const CategoryManagerPage({super.key});
@@ -80,7 +81,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
               }
 
               return ReorderableListView.builder(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 itemCount: categories.length,
                 proxyDecorator: reorderItemProxy,
                 itemBuilder: (context, index) {
@@ -110,11 +111,11 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
     // 露出一块空白（真机实测），padding 方案占位与视觉完全一致。
     return Padding(
       key: ValueKey(category.id),
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Card(
         margin: EdgeInsets.zero,
         child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
         leading: _buildCategoryIcon(category.name, category.icon),
         title: Text(
           category.name,

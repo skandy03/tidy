@@ -162,7 +162,7 @@ Widget itemListCard({
 
   if (isSelectionMode) {
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
       color: isSelected ? Theme.of(context).colorScheme.primaryContainer : null,
       child: ListTile(
         leading: Checkbox(
@@ -183,7 +183,7 @@ Widget itemListCard({
                 style: AppText.bodySmall(context),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Text(
               '×${item.quantity}',
               style: AppText.bodySmall(context).copyWith(
@@ -201,7 +201,7 @@ Widget itemListCard({
   // v1.9.4 I6：卡片 12dp 间距移到 Slidable 外层——按钮区（SizedBox.expand）
   // 只撑满 Slidable 高度，卡片 margin 留在外层才与卡片本体等高。
   return Padding(
-    padding: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.only(bottom: AppSpacing.md),
     child: Slidable(
       groupTag: 'tidy_item_cards',
       startActionPane: startActionPane,
@@ -227,7 +227,7 @@ Widget itemListCard({
                   style: AppText.bodySmall(context),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Text(
                 '×${item.quantity}',
                 style: AppText.bodySmall(context).copyWith(
@@ -293,7 +293,7 @@ Widget _priceListCard({
 
       // v1.9.4 I6：同普通列表卡——12dp 间距外移到 Slidable 外层，按钮与卡片等高
       return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
         child: Slidable(
           groupTag: 'tidy_item_cards',
           startActionPane: startActionPane,
@@ -315,11 +315,11 @@ Widget _priceListCard({
             onLongPress: onLongPress,
             borderRadius: BorderRadius.circular(AppRadius.lg),
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(AppSpacing.md),
               child: Row(
                 children: [
                   itemCardImage(context, item),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -331,7 +331,7 @@ Widget _priceListCard({
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSpacing.xs),
                         ...subtitleLines.map((line) => Text(
                               line,
                               style: AppText.bodySmall(context).copyWith(
@@ -342,7 +342,7 @@ Widget _priceListCard({
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.md),
                   // v1.8.4 D 组：价格不参与 flex（原先 Flexible 默认 flex:1 与
                   // 标题 Expanded 平分空间 → 标题被压半宽、价格停在行中段）。
                   // 现改为非 flex 固定块：标题 Expanded 独占剩余宽度，价格贴右缘。
@@ -541,7 +541,7 @@ Widget _gridItemCardBody({
                 ),
                 // 文字区保留 12dp 内边距；头图贴卡片边缘（全宽）。
                 Padding(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(AppSpacing.md),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -551,7 +551,7 @@ Widget _gridItemCardBody({
                         overflow: TextOverflow.ellipsis,
                         style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w500),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xs),
                       Text(
                         metaText,
                         maxLines: 1,
@@ -560,7 +560,7 @@ Widget _gridItemCardBody({
                       ),
                       // v1.7.24 G5：无过期日期时连间隔一起省略，不留空隙。
                       if (priceText == null && expiryWidget != null) ...[
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSpacing.xs),
                         expiryWidget,
                       ],
                       ...subtitleLines.map(
@@ -572,7 +572,7 @@ Widget _gridItemCardBody({
                         ),
                       ),
                       if (priceText != null) ...[
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSpacing.xs),
                         // v1.8.1 F1：长价格（如 ¥12345.67）缩放适配卡片宽，
                         // 不再溢出压到相邻卡片。
                         FittedBox(

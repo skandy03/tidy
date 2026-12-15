@@ -7,6 +7,7 @@ import 'ai_provider_detail_page.dart';
 import 'ai_provider_edit_page.dart';
 import 'family_ai_card.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_spacing.dart';
 
 class AiSettingsPage extends StatelessWidget {
   const AiSettingsPage({super.key});
@@ -20,7 +21,7 @@ class AiSettingsPage extends StatelessWidget {
       body: Consumer<AiProviderProvider>(
         builder: (context, aiProvider, _) {
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
               // v1.9.4 I8：两小节明确作用域——家庭公用（服务端）vs 仅本机（设备）
               const AppSectionTitle(
@@ -34,7 +35,7 @@ class AiSettingsPage extends StatelessWidget {
                 subtitle: '仅本设备生效 · 识图录入与默认模型走这里，与家人互不影响',
               ),
               _buildDefaultModelSection(context, aiProvider),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               _buildProviderSection(context, aiProvider),
             ],
           );
@@ -47,9 +48,9 @@ class AiSettingsPage extends StatelessWidget {
   Widget _localScopeBadge(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xs),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Text(
@@ -64,7 +65,7 @@ class AiSettingsPage extends StatelessWidget {
   Widget _buildDefaultModelSection(BuildContext context, AiProviderProvider aiProvider) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -75,7 +76,7 @@ class AiSettingsPage extends StatelessWidget {
                   size: 20,
                   color: Theme.of(context).colorScheme.primary,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Text(
                   '默认模型',
                   style: Theme.of(context).textTheme.titleMedium,
@@ -84,7 +85,7 @@ class AiSettingsPage extends StatelessWidget {
                 _localScopeBadge(context),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildModelSelector(
               context,
               label: '默认聊天模型',
@@ -97,7 +98,7 @@ class AiSettingsPage extends StatelessWidget {
               },
               providers: aiProvider.providers,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             _buildModelSelector(
               context,
               label: '默认识图模型',
@@ -132,13 +133,13 @@ class AiSettingsPage extends StatelessWidget {
           label,
           style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         DropdownButtonFormField<String>(
           isExpanded: true,
           initialValue: hasSelection ? selectedModelId : null,
           decoration: const InputDecoration(
             border: OutlineInputBorder(),
-            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
             hintText: '未选择',
           ),
           // v1.9.4 I5：首项「未配置」哨兵——选中即清空默认模型（此前选过无法回退）
@@ -167,7 +168,7 @@ class AiSettingsPage extends StatelessWidget {
           },
         ),
         if (models.isEmpty) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             '暂无可用模型，请先启用提供商和模型',
             style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
@@ -192,7 +193,7 @@ class AiSettingsPage extends StatelessWidget {
                   size: 20,
                   color: Theme.of(context).colorScheme.primary,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Text(
                   '大模型提供商',
                   style: Theme.of(context).textTheme.titleMedium,
@@ -204,7 +205,7 @@ class AiSettingsPage extends StatelessWidget {
           ),
           if (providers.isEmpty)
             const Padding(
-              padding: EdgeInsets.all(16),
+              padding: EdgeInsets.all(AppSpacing.lg),
               child: Text('暂无提供商'),
             )
           else
@@ -224,7 +225,7 @@ class AiSettingsPage extends StatelessWidget {
                       scale: 1.0 + animValue * 0.02,
                       child: Material(
                         elevation: 6.0 * animValue,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                         child: child,
                       ),
                     );
@@ -246,15 +247,13 @@ class AiSettingsPage extends StatelessWidget {
                     provider.isEnabled
                         ? '$enabledModelCount/$modelCount 个模型可用'
                         : '已禁用',
-                    style: TextStyle(
-                      color: provider.isEnabled ? null : Theme.of(context).colorScheme.outline,
-                    ),
+                    style: AppText.bodyMedium(context).copyWith(color: provider.isEnabled ? null : Theme.of(context).colorScheme.outline),
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 2),
                         decoration: BoxDecoration(
                           color: provider.isEnabled && provider.apiKey.isNotEmpty
                               ? Theme.of(context).colorScheme.primaryContainer
@@ -268,7 +267,7 @@ class AiSettingsPage extends StatelessWidget {
                                 : null),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.sm),
                       ReorderableDragStartListener(
                         index: index,
                         child: Icon(Icons.drag_handle_outlined, color: Theme.of(context).colorScheme.outline),
@@ -280,7 +279,7 @@ class AiSettingsPage extends StatelessWidget {
               },
             ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
             child: SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(

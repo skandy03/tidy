@@ -9,6 +9,8 @@ import '../../widgets/danger_confirm_dialog.dart';
 import 'image_gc_page.dart';
 import 'server_settings_page.dart';
 import '../../widgets/app_section_title.dart';
+import '../../theme/app_text.dart';
+import '../theme/app_spacing.dart';
 
 /// 服务器设置页（原「服务器与备份」瘦身，F 项 / v1.7.14）：
 /// - 只管连接：服务器信息展示、测试连接、退出登录
@@ -103,8 +105,8 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
             ),
             if (server.profiles.isEmpty)
               const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Text('暂无已保存地址', style: TextStyle(color: Colors.grey)),
+                padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                child: Text('暂无已保存地址', style: AppText.bodyMedium(context).copyWith(color: Colors.grey)),
               )
             else
               Flexible(
@@ -157,7 +159,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                   ],
                 ),
               ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
           ],
         ),
       ),
@@ -179,7 +181,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
               controller: labelCtrl,
               decoration: const InputDecoration(labelText: '别名（如：家里 WiFi）'),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             TextField(
               controller: urlCtrl,
               decoration: const InputDecoration(
@@ -233,12 +235,12 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
       body: Consumer<ServerSettingsProvider>(
         builder: (context, server, _) {
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
               const AppSectionTitle('服务器', first: true),
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -250,7 +252,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                       // v1.9.4 I10：当前档案别名（内网/公网一眼可辨）
                       if (server.currentProfile != null)
                         Padding(
-                          padding: const EdgeInsets.only(left: 28, top: 4),
+                          padding: const EdgeInsets.only(left: 28, top: AppSpacing.xs),
                           child: Text(
                             '当前：${server.currentProfile!.label}',
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -261,7 +263,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                       const SizedBox(height: 10),
                       _infoRow(Icons.person_outline, '当前用户',
                           server.username.isEmpty ? '' : server.username),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpacing.lg),
                       Wrap(
                         spacing: 12,
                         runSpacing: 8,
@@ -270,7 +272,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                             onPressed: _isTesting ? null : _testConnection,
                             icon: _isTesting
                                 ? const SizedBox(
-                                    width: 16,
+                                    width: AppSpacing.lg,
                                     height: 16,
                                     child: CircularProgressIndicator(strokeWidth: 2),
                                   )
@@ -471,7 +473,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppSpacing.xs),
                       Icon(Icons.copy_outlined,
                           size: 14, color: Theme.of(context).colorScheme.outline),
                     ],

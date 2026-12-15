@@ -20,6 +20,7 @@ import 'item_form_page.dart';
 import 'entry_mode.dart';
 import '../profile/ai_settings_page.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_spacing.dart';
 
 class AiVisionScanPage extends StatefulWidget {
   /// 连续录入提示：上一件保存成功后返回本页时传入
@@ -64,16 +65,16 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
   Widget _buildSuccessHintBanner() {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
         children: [
           Icon(Icons.check_circle_outline,
               color: scheme.onPrimaryContainer, size: 18),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               _successHint!,
@@ -93,28 +94,28 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
         title: const Text('AI 识图录入'),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
           if (_successHint != null) _buildSuccessHintBanner(),
-          if (_successHint != null) const SizedBox(height: 16),
+          if (_successHint != null) const SizedBox(height: AppSpacing.lg),
           _buildImageSection(),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           _buildVisionModelSelector(context),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           if (_selectedImage != null) _buildActionButtons(),
           if (_isProcessing) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildProcessingIndicator(),
           ],
           if (_statusText.isNotEmpty && !_isProcessing) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             Text(
               _statusText,
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
           ],
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpacing.xl),
           _buildTips(),
         ],
       ),
@@ -141,21 +142,21 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Icon(Icons.auto_awesome, size: 18, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 8),
-                const Text(
+                const SizedBox(width: AppSpacing.sm),
+                Text(
                   '默认识图模型',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             if (visionModels.isEmpty)
               Text(
                 _noVisionModelHint,
@@ -170,10 +171,10 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
                 decoration: InputDecoration(
                   border: const OutlineInputBorder(),
                   hintText: '选择识图模型',
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
                   prefixIcon: currentModel != null
                       ? Padding(
-                          padding: const EdgeInsets.only(left: 12, right: 4),
+                          padding: const EdgeInsets.only(left: AppSpacing.md, right: AppSpacing.xs),
                           child: Chip(
                             label: Text(
                               aiProvider.getProvider(currentModel.providerId)?.name.split('/').first ?? '',
@@ -249,16 +250,16 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           children: [
             Icon(Icons.add_a_photo_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             Text(
               '拍照或从相册选择物品图片',
               style: AppText.titleMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.xl),
             Row(
               children: [
                 Expanded(
@@ -268,7 +269,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
                     label: const Text('拍照'),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => _pickImage(ImageSource.gallery),
@@ -294,7 +295,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
           label: const Text('重拍'),
         ),
       ),
-      const SizedBox(width: 12),
+      const SizedBox(width: AppSpacing.md),
       Expanded(
         child: OutlinedButton.icon(
           onPressed: _isProcessing ? null : () => _pickImage(ImageSource.gallery),
@@ -305,7 +306,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
     ];
     if (recognitionFailed) {
       buttons.addAll([
-        const SizedBox(width: 12),
+        const SizedBox(width: AppSpacing.md),
         Expanded(
           child: FilledButton.icon(
             onPressed: _isProcessing ? null : _startRecognition,
@@ -321,14 +322,14 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
   Widget _buildProcessingIndicator() {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           children: [
             const CircularProgressIndicator(),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             Text(
               _statusText.isEmpty ? '正在识别...' : _statusText,
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -339,21 +340,21 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
   Widget _buildTips() {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Icon(Icons.lightbulb_outline, size: 18, color: AppColors.of(context).warning),
-                const SizedBox(width: 8),
-                const Text(
+                const SizedBox(width: AppSpacing.sm),
+                Text(
                   '使用提示',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               '1. 识图模型在"我的 → AI设置"中配置（家庭公用 AI 不用于识图）\n'
               '2. 拍照时请确保物品在画面中清晰可见\n'
@@ -387,7 +388,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
                 children: [
                   Icon(Icons.edit_outlined,
                       size: 20, color: Theme.of(sheetContext).colorScheme.primary),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                   Text('编辑图片', style: AppText.titleLarge(sheetContext)),
                 ],
               ),
@@ -414,7 +415,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
               leading: Icon(Icons.delete_outline,
                   color: Theme.of(sheetContext).colorScheme.error),
               title: Text('移除图片',
-                  style: TextStyle(color: Theme.of(sheetContext).colorScheme.error)),
+                  style: AppText.bodyLarge(sheetContext).copyWith(color: Theme.of(sheetContext).colorScheme.error)),
               onTap: () {
                 Navigator.pop(sheetContext);
                 setState(() {
@@ -424,7 +425,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
                 });
               },
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
           ],
         ),
       ),

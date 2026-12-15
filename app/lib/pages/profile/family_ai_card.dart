@@ -7,6 +7,7 @@ import '../../providers/ai_provider.dart';
 import '../../providers/family_ai_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_spacing.dart';
 
 /// 家庭公用 AI 卡（v1.9.0 D 组）：Key 只存服务端、永不下发。
 /// 屋主可编辑（Base URL / Key / 模型列表 / 默认模型 / 测试连接），成员只读。
@@ -375,7 +376,7 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
                   style: AppText.bodySmall(context)
                       .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 Flexible(
                   child: ListView(
                     shrinkWrap: true,
@@ -432,11 +433,11 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
     // v1.9.4 I8：teal 淡描边作为「家庭共用」色彩锚点（与我的页家庭卡呼应）
     return Card(
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         side: BorderSide(color: scheme.primary.withValues(alpha: 0.35)),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -453,9 +454,9 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
                 // v1.9.4 I8：teal 底「家庭共用」徽章——与本机卡灰描边徽章区分
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xs),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
                     color: scheme.primaryContainer,
                   ),
                   child: Text(
@@ -468,9 +469,9 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
                 const SizedBox(width: 6),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xs),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
                     border: Border.all(color: scheme.outlineVariant),
                   ),
                   child: Text(
@@ -486,7 +487,7 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
               '家人共用一套配置，Key 只存服务端、永不下发到设备',
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Row(
               children: [
                 _priorityChip('本地自填'),
@@ -496,11 +497,11 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
                 _priorityChip('内置'),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             // v1.9.2 C 组：概览化——家庭配置当前有几个提供商、几个模型
             if (!_loading && _error == null)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                 child: Text(
                   '当前家庭配置：${_providerInfos.length} 个提供商 · ${_models.length} 个模型',
                   style: AppText.bodySmall(context).copyWith(
@@ -510,11 +511,11 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
               ),
             if (_loading)
               const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
+                padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
                 child: Center(child: CircularProgressIndicator()),
               )
             else if (_error != null)
-              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))
+              Text(_error!, style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.error))
             else if (!_isOwner)
               _buildReadOnly()
             else
@@ -544,7 +545,7 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
       {String? hint, String? helper}) {
     final scheme = Theme.of(context).colorScheme;
     final round = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       borderSide: BorderSide.none,
     );
     return InputDecoration(
@@ -556,7 +557,7 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
       fillColor: scheme.surfaceContainerLow,
       enabledBorder: round,
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         borderSide: BorderSide(color: scheme.primary),
       ),
     );
@@ -564,7 +565,7 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
 
   Widget _priorityChip(String label, {bool highlight = false}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 3),
       decoration: BoxDecoration(
         color: highlight
             ? Theme.of(context).colorScheme.primaryContainer
@@ -587,7 +588,7 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
         Row(
           children: [
             const Icon(Icons.check_circle_outline, size: 18),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Text(_hasKey
                 ? '已配置（${_providerInfos.length} 个提供商 · ${_models.length} 个模型）'
                 : '屋主尚未配置家庭 AI'),
@@ -614,7 +615,7 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
             label: const Text('从本地 AI 同步'),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         // v1.9.3 G4：Base URL + 接口路径合并一行，label 精简不再拥挤
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -636,7 +637,7 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         TextField(
           controller: _keyCtrl,
           obscureText: true,
@@ -645,7 +646,7 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
             _hasKey ? 'API Key（已配置，留空则不修改）' : 'API Key',
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         TextField(
           controller: _modelsCtrl,
           maxLines: 3,
@@ -654,12 +655,12 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
               hint: 'deepseek-chat|DeepSeek V3|chat',
               helper: '每行一个：modelId|显示名|chat或vision'),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         TextField(
           controller: _chatCtrl,
           decoration: _fieldDec(context, '默认聊天模型', helper: '填 modelId'),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         TextField(
           controller: _visionCtrl,
           decoration:
@@ -675,7 +676,7 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
                 label: Text(_testing ? '测试中' : '测试连接'),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: FilledButton.icon(
                 onPressed: _saving ? null : _save,

@@ -29,6 +29,7 @@ Widget memberAvatar(String name,
   final fallback = CircleAvatar(
     radius: size / 2,
     backgroundColor: memberAvatarColor(ch),
+    // AppText 保留：头像首字母随尺寸动态缩放
     child: Text(ch, style: TextStyle(color: Colors.white, fontSize: size * 0.42)),
   );
   Widget avatar = fallback;

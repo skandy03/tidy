@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../providers/house_provider.dart';
 import '../pages/profile/invite_scanner_page.dart';
 import '../../theme/app_text.dart';
+import 'theme/app_spacing.dart';
 
 /// v6 家庭共享空态引导（计划 5.1 ★ 空列表不自动建家）：
 /// 登录成功但尚未加入/创建任何家庭时显示三个入口——
@@ -17,21 +18,21 @@ class NoHouseGuideView extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(AppSpacing.xxl),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.home_outlined, size: 64, color: cs.outline),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             Text('还没有加入任何家庭', style: AppText.titleLarge(context)),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               '加入家人的家庭一起整理物品，\n或创建一个属于你的新家庭',
               textAlign: TextAlign.center,
               style: AppText.bodyMedium(context)
                   .copyWith(color: cs.onSurfaceVariant),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: AppSpacing.xxl),
             SizedBox(
               width: 220,
               child: FilledButton.icon(
@@ -40,7 +41,7 @@ class NoHouseGuideView extends StatelessWidget {
                 label: const Text('扫邀请码加入'),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             SizedBox(
               width: 220,
               child: OutlinedButton.icon(
@@ -49,7 +50,7 @@ class NoHouseGuideView extends StatelessWidget {
                 label: const Text('输入邀请码加入'),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             SizedBox(
               width: 220,
               child: OutlinedButton.icon(

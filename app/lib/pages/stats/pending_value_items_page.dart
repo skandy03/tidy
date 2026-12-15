@@ -20,6 +20,7 @@ import '../../providers/settings_provider.dart';
 import '../../domain/expiry_semantics.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/empty_state_view.dart';
+import '../../theme/app_spacing.dart';
 
 class PendingValueItemsPage extends StatefulWidget {
   const PendingValueItemsPage({super.key});
@@ -239,7 +240,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
 
           return SlidableAutoCloseBehavior(
             child: ListView.builder(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               itemCount: items.length,
               itemBuilder: (context, index) {
                 return _buildItemCard(context, items[index], itemProvider, spaceProvider);
@@ -262,7 +263,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
 
     if (_isSelectionMode) {
       return Card(
-        margin: const EdgeInsets.only(bottom: 12),
+        margin: const EdgeInsets.only(bottom: AppSpacing.md),
         color: isSelected ? Theme.of(context).colorScheme.primaryContainer : null,
         child: ListTile(
           leading: Checkbox(
@@ -281,7 +282,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
     }
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Slidable(
         groupTag: 'tidy_stats_items',
         startActionPane: _buildLeftSlideActions(context, item, itemProvider, spaceProvider, isExpired),
@@ -336,7 +337,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
           foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
           label: '-1',
           semanticsLabel: item.quantity <= 1 ? '移入回收站' : '减少数量',
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         SlidableActionButton(
           onPressed: (context) async {
@@ -347,7 +348,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
           foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
           label: '+1',
           semanticsLabel: '增加数量',
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
       ],
     );
@@ -369,7 +370,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
             icon: Icons.refresh_outlined,
             label: '补货',
             semanticsLabel: '补货',
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           SlidableActionButton(
             onPressed: (context) => _showConfirmDialog(context, '扔掉物品',
@@ -382,7 +383,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
             icon: Icons.delete_outlined,
             label: '扔掉',
             semanticsLabel: '扔掉，移至垃圾桶，可在垃圾桶找回',
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ],
       );
@@ -407,7 +408,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
           icon: Icons.copy_outlined,
           label: '复制',
           semanticsLabel: '复制物品',
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         SlidableActionButton(
           onPressed: (context) {
@@ -424,7 +425,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
           icon: Icons.cut_outlined,
           label: '拆分',
           semanticsLabel: '拆分物品',
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
       ],
     );

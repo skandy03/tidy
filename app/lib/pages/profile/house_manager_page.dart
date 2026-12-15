@@ -11,6 +11,7 @@ import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/member_avatar.dart';
 import '../../widgets/no_house_guide_view.dart';
 import 'house_members_page.dart';
+import '../../theme/app_spacing.dart';
 
 /// v6 家庭管理页改造（计划 5.2）：
 /// - 当前家庭卡片副标题「N 位成员 · 我是屋主」+ 成员头像堆叠（数据来自 HouseOut）
@@ -28,10 +29,10 @@ class HouseManagerPage extends StatelessWidget {
       body: Consumer<HouseProvider>(
         builder: (context, houseProvider, _) {
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
               _buildCurrentHouseSection(context, houseProvider),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xl),
               _buildHouseListSection(context, houseProvider),
             ],
           );
@@ -51,7 +52,7 @@ class HouseManagerPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 12),
+          padding: const EdgeInsets.only(left: AppSpacing.xs, bottom: AppSpacing.md),
           child: Text(
             '当前家庭',
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -61,19 +62,19 @@ class HouseManagerPage extends StatelessWidget {
         ),
         Card(
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
           child: currentHouse == null
               ? Padding(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(AppSpacing.xl),
                   child: Center(
                     child: Column(
                       children: [
                         Icon(Icons.home_outlined, size: 48, color: Theme.of(context).colorScheme.outline),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpacing.md),
                         Text(
                           '请选择或创建一个家庭',
-                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -81,7 +82,7 @@ class HouseManagerPage extends StatelessWidget {
                 )
               : InkWell(
                   onTap: () => _showSwitchHouseDialog(context, houseProvider),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
                   child: Padding(
                     padding: const EdgeInsets.all(20),
                     child: Row(
@@ -91,7 +92,7 @@ class HouseManagerPage extends StatelessWidget {
                           height: 56,
                           decoration: BoxDecoration(
                             color: Theme.of(context).colorScheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(AppRadius.lg),
                           ),
                           child: Icon(
                             Icons.home_outlined,
@@ -99,7 +100,7 @@ class HouseManagerPage extends StatelessWidget {
                             color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: AppSpacing.lg),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -110,7 +111,7 @@ class HouseManagerPage extends StatelessWidget {
                                       fontWeight: FontWeight.w600,
                                     ),
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: AppSpacing.xs),
                               Text(
                                 _memberSubtitle(currentHouse, fallback: '点击切换家庭'),
                                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -164,7 +165,7 @@ class HouseManagerPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 4),
+          padding: const EdgeInsets.only(left: AppSpacing.xs, bottom: AppSpacing.xs),
           child: Text(
             '家庭列表',
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -174,7 +175,7 @@ class HouseManagerPage extends StatelessWidget {
         ),
         // 长按拖动说明（A 组拖动排序的唯一手势，提前告知）
         Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 12),
+          padding: const EdgeInsets.only(left: AppSpacing.xs, bottom: AppSpacing.md),
           child: Text(
             '长按家庭卡片可拖动调整顺序（仅本设备生效）',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -185,7 +186,7 @@ class HouseManagerPage extends StatelessWidget {
         if (houses.isEmpty)
           // v6 ★ 空列表不自动建家：三按钮空态引导（扫码加入/输码加入/创建）
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
             child: NoHouseGuideView(),
           )
         else
@@ -213,10 +214,10 @@ class HouseManagerPage extends StatelessWidget {
     // v6：改名/删除服务端 owner-only，非屋主隐藏入口（体验层，服务端仍裁决）
     final isOwner = house.myRole == 'owner' || house.myRole == null;
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         side: isCurrent
             ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)
             : BorderSide.none,
@@ -226,7 +227,7 @@ class HouseManagerPage extends StatelessWidget {
             ? null
             : () => _switchHouse(context, house),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Row(
             children: [
               Container(
@@ -236,7 +237,7 @@ class HouseManagerPage extends StatelessWidget {
                   color: isCurrent
                       ? Theme.of(context).colorScheme.primaryContainer
                       : Theme.of(context).colorScheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
                 ),
                 child: Icon(
                   isCurrent ? Icons.home : Icons.home_outlined,
@@ -246,7 +247,7 @@ class HouseManagerPage extends StatelessWidget {
                       : Theme.of(context).colorScheme.outline,
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: AppSpacing.lg),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -265,7 +266,7 @@ class HouseManagerPage extends StatelessWidget {
                       ),
                     ),
                     if (house.memberAvatars.isNotEmpty) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpacing.sm),
                       // 成员头像堆叠：点击同样进成员页（当前家庭才可管理）
                       if (isCurrent)
                         InkWell(
@@ -348,6 +349,7 @@ class HouseManagerPage extends StatelessWidget {
                 child: Text(
                   '+$extra',
                   style: TextStyle(
+                    // AppText 保留：头像叠加数随尺寸动态缩放
                     fontSize: size * 0.38,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -422,8 +424,8 @@ class HouseManagerPage extends StatelessWidget {
               await _switchHouse(context, house);
             },
             child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              margin: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
               decoration: BoxDecoration(
                 // 已选中家庭加深底色
                 color: isCurrent
@@ -438,15 +440,13 @@ class HouseManagerPage extends StatelessWidget {
                     color: isCurrent ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline,
                     size: 20,
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.md),
                   Text(
                     house.name,
-                    style: TextStyle(
-                      fontWeight: isCurrent ? FontWeight.w600 : FontWeight.normal,
-                    ),
+                    style: AppText.bodyLarge(context).copyWith(fontWeight: isCurrent ? FontWeight.w600 : FontWeight.normal),
                   ),
                   if (isCurrent) ...[
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Text(
                       '(当前)',
                       style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.primary),

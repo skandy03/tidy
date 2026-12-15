@@ -11,6 +11,7 @@ import '../../widgets/empty_state_view.dart';
 import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/app_section_title.dart';
+import '../theme/app_spacing.dart';
 
 /// 购物清单聚合页（A 项 / v1.7.14）：
 /// 把低库存物品汇成一张可勾选的出门清单，按分类分组。
@@ -190,7 +191,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -217,7 +218,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                     Navigator.pop(sheetContext);
                   },
                 )),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
           ],
         ),
       ),
@@ -246,7 +247,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
               autofocus: true,
               decoration: const InputDecoration(hintText: '名称'),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             TextField(
               controller: qtyController,
               keyboardType: TextInputType.number,
@@ -375,7 +376,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         final sortedKeys = groups.keys.toList()..sort();
 
         return ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
             for (final key in sortedKeys) ...[
               // v1.9.4 I7：统一小节标题（first:true 保持 bottom-only，组间距仍由下方 SizedBox 提供）
@@ -387,7 +388,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
             ],
             if (_manualItems.isNotEmpty) ...[
               AppSectionTitle('手动添加', first: true),
@@ -401,7 +402,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
               ),
             ],
             if (items.isNotEmpty || _manualItems.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Text(
                 _restockMode ? '勾选后按「待购数」直接入库' : '只记不入库：勾选仅做标记',
                 textAlign: TextAlign.center,
@@ -412,7 +413,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
             ],
             // v1.7.26 P2-8（D-4=B）：已勾选条目的恢复入口，避免永久隐藏找不回
             if (_checkedOnly.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               OutlinedButton.icon(
                 icon: const Icon(Icons.restore_outlined, size: 18),
                 label: Text('查看/恢复已勾选（${_checkedOnly.length}）'),

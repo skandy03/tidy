@@ -10,6 +10,7 @@ import '../../theme/app_text.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/slidable_action_button.dart';
 import '../../widgets/empty_state_view.dart';
+import '../../theme/app_spacing.dart';
 
 class AiProviderDetailPage extends StatefulWidget {
   final String providerId;
@@ -70,17 +71,17 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
             title: Text(provider.name),
           ),
           body: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
               _buildApiConfigCard(context, aiProvider, provider),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               _buildTestConnectionButton(context, aiProvider, provider, models),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               _buildProviderInfoCard(context, provider),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               _buildModelsCard(context, aiProvider, provider, models),
               if (!provider.isBuiltIn) ...[
-                const SizedBox(height: 24),
+                const SizedBox(height: AppSpacing.xl),
                 _buildDeleteButton(context, aiProvider, provider),
               ],
             ],
@@ -114,13 +115,13 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text('选择一个模型进行测试：'),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               DropdownButtonFormField<String>(
                 isExpanded: true,
                 decoration: const InputDecoration(
                   border: OutlineInputBorder(),
                   hintText: '选择模型',
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
                 ),
                 items: models.map((m) => DropdownMenuItem(
                   value: m.id,
@@ -181,7 +182,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                 success ? Icons.check_circle : Icons.error,
                 color: success ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.error,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Text(success ? '连接成功' : '连接失败'),
             ],
           ),
@@ -190,7 +191,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('模型：${model.name}'),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.xs),
               Text(message),
             ],
           ),
@@ -205,7 +206,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
   Widget _buildApiConfigCard(BuildContext context, AiProviderProvider aiProvider, AiProvider provider) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -216,14 +217,14 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                   size: 20,
                   color: Theme.of(context).colorScheme.primary,
                 ),
-                const SizedBox(width: 8),
-                const Text(
+                const SizedBox(width: AppSpacing.sm),
+                Text(
                   'API 配置',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             TextField(
               controller: _apiBaseUrlController,
               decoration: const InputDecoration(
@@ -238,7 +239,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                 ));
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             TextField(
               controller: _apiPathController,
               decoration: const InputDecoration(
@@ -254,7 +255,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                 ));
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             TextField(
               controller: _apiKeyController,
               obscureText: _obscureApiKey,
@@ -288,12 +289,12 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                 setState(() {});
               },
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             if (aiProvider.hasBuiltInApiKey(provider))
               Row(
                 children: [
                   Icon(Icons.verified, size: 14, color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
                   Text(
                     '已内置 API Key',
                     style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.primary),
@@ -305,7 +306,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                 'API Key 仅存储在本地，不会上传至任何服务器',
                 style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildCustomHeadersSection(context, aiProvider, provider),
           ],
         ),
@@ -344,7 +345,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
           )
         else
           ...headers.entries.map((entry) => Padding(
-            padding: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
             child: Row(
               children: [
                 Container(
@@ -358,7 +359,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                     style: AppText.labelSmall(context).copyWith(color: Theme.of(context).colorScheme.onTertiaryContainer),
                   ),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(
                     entry.value,
@@ -410,7 +411,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                 border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             TextField(
               controller: valueController,
               decoration: const InputDecoration(
@@ -457,7 +458,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                 border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             TextField(
               controller: valueController,
               decoration: const InputDecoration(
@@ -491,7 +492,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
   Widget _buildProviderInfoCard(BuildContext context, AiProvider provider) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -502,25 +503,25 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                   size: 20,
                   color: Theme.of(context).colorScheme.primary,
                 ),
-                const SizedBox(width: 8),
-                const Text(
+                const SizedBox(width: AppSpacing.sm),
+                Text(
                   '提供商信息',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             _buildInfoRow(context, '调用地址', '${provider.apiBaseUrl.replaceAll(RegExp(r'/+$'), '')}${provider.apiPath}'),
             if (provider.rateLimit != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               _buildInfoRow(context, '速率限制', provider.rateLimit!),
             ],
             if (provider.freeQuota != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               _buildInfoRow(context, '免费额度', provider.freeQuota!),
             ],
             if (provider.registerUrl != null) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               _buildRegisterUrlRow(context, provider.registerUrl!),
             ],
           ],
@@ -558,13 +559,13 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
           await launchUrl(uri, mode: LaunchMode.externalApplication);
         }
       },
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppRadius.sm),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3), // alpha: 徽标浅底（设计值）
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           border: Border.all(
             color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3), // alpha: 徽标描边（设计值）
           ),
@@ -576,7 +577,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
               size: 18,
               color: Theme.of(context).colorScheme.primary,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
                 '前往注册获取 API Key',
@@ -608,10 +609,10 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                   size: 20,
                   color: Theme.of(context).colorScheme.primary,
                 ),
-                const SizedBox(width: 8),
-                const Text(
+                const SizedBox(width: AppSpacing.sm),
+                Text(
                   '模型列表',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
                 ),
                 const Spacer(),
                 Text(
@@ -641,7 +642,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
             // 包 Center 让其水平居中（不动 EmptyStateView 共享组件默认行为）。
             Center(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: EmptyStateView(
                   expand: false,
                   compact: true,
@@ -669,7 +670,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                       scale: 1.0 + animValue * 0.02,
                       child: Material(
                         elevation: 6.0 * animValue,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                         child: child,
                       ),
                     );
@@ -683,7 +684,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
             ),
             ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
             child: SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
@@ -707,7 +708,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
     // 把 key 留在了内层 Slidable，根节点缺 key → release 下列表渲染成灰块）
     return ClipRRect(
       key: ValueKey(model.id),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       // 左滑互斥：划开任一条目时自动关闭其他条目（列表外层的
       // SlidableAutoCloseBehavior + 同 groupTag 分组调度）。
       // 条目根节点保持 ClipRRect 持有 key，避免 ReorderableListView 灰块复发
@@ -726,7 +727,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
               semanticsLabel: '编辑模型',
               icon: Icons.edit_outlined,
               label: '编辑',
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             SlidableActionButton(
               onPressed: (ctx) =>
@@ -736,7 +737,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
               semanticsLabel: '删除模型，需要二次确认',
               icon: Icons.delete_outline,
               label: '删除',
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
           ],
         ),
@@ -785,7 +786,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
       child: OutlinedButton.icon(
         onPressed: () => _confirmDeleteProvider(context, aiProvider, provider),
         icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
-        label: Text('删除此提供商', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        label: Text('删除此提供商', style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w500)),
         style: OutlinedButton.styleFrom(
           side: BorderSide(color: Theme.of(context).colorScheme.error),
         ),

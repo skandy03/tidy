@@ -33,9 +33,7 @@ class NotificationPage extends StatelessWidget {
                 ),
                 child: Text(
                   '全部清除',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+                  style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w500),
                 ),
               );
             },
@@ -57,7 +55,7 @@ class NotificationPage extends StatelessWidget {
             child: RefreshIndicator(
               onRefresh: () => provider.loadNotifications(),
               child: ListView.builder(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                 itemCount: provider.notifications.length,
                 itemBuilder: (context, index) {
                   return _buildNotificationItem(context, provider, provider.notifications[index]);
@@ -88,7 +86,7 @@ class NotificationPage extends StatelessWidget {
             icon: Icons.delete_outline,
             label: '删除',
             semanticsLabel: '删除通知',
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ],
       ),
@@ -127,7 +125,7 @@ class NotificationPage extends StatelessWidget {
           }
         },
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
           decoration: BoxDecoration(
             // P3：未读底回正语义色（surfaceContainerHighest 承托，不再 15% 手调透明度），
             // 圆角走 AppRadius.md；未读信号由圆点+粗体+语义标签承担。
@@ -142,7 +140,7 @@ class NotificationPage extends StatelessWidget {
               Container(
                 width: 40,
                 height: 40,
-                margin: const EdgeInsets.only(right: 12),
+                margin: const EdgeInsets.only(right: AppSpacing.md),
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(10),
@@ -168,7 +166,7 @@ class NotificationPage extends StatelessWidget {
                           ),
                         ),
                         if (isUnread) ...[
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppSpacing.sm),
                           Container(
                             width: 8,
                             height: 8,
@@ -180,14 +178,14 @@ class NotificationPage extends StatelessWidget {
                         ],
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
                       notification.body,
                       style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
                       timeAgo,
                       style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),

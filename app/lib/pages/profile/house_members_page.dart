@@ -100,7 +100,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.pill)),
       child: Text(label, style: AppText.labelSmall(context).copyWith(color: fg)),
     );
   }
@@ -138,7 +138,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
               ListTile(
                 leading: Icon(Icons.logout_outlined, color: Theme.of(ctx).colorScheme.error),
                 title: Text('退出此家庭',
-                    style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+                    style: AppText.bodyLarge(ctx).copyWith(color: Theme.of(ctx).colorScheme.error)),
                 onTap: () => Navigator.pop(ctx, 'leave'),
               ),
             ],
@@ -208,7 +208,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
               leading: Icon(Icons.person_remove_outlined,
                   color: Theme.of(ctx).colorScheme.error),
               title: Text('移除成员',
-                  style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+                  style: AppText.bodyLarge(ctx).copyWith(color: Theme.of(ctx).colorScheme.error)),
               onTap: () => Navigator.pop(ctx, 'remove'),
             ),
           ],
@@ -308,7 +308,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Text('选择新屋主', style: AppText.titleMedium(ctx)),
             ),
             ...targets.map((t) => ListTile(
@@ -387,8 +387,8 @@ class _HouseMembersPageState extends State<HouseMembersPage>
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => Padding(
           padding: EdgeInsets.only(
-            left: 24, right: 24, top: 24,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+            left: AppSpacing.xl, right: AppSpacing.xl, top: AppSpacing.xl,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + AppSpacing.xl,
           ),
           child: created != null ? _inviteResultCard(ctx, created!, setSheet) : Column(
             mainAxisSize: MainAxisSize.min,
@@ -396,9 +396,9 @@ class _HouseMembersPageState extends State<HouseMembersPage>
             children: [
               Text('邀请成员加入「${widget.houseName}」',
                   style: Theme.of(ctx).textTheme.titleMedium),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.xs),
               Text('扫码或把 4 位口令发给家人，72 小时内有效', style: AppText.bodySmall(ctx)),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               SegmentedButton<String>(
                 segments: const [
                   ButtonSegment(value: 'editor', label: Text('成员（可编辑）')),
@@ -408,7 +408,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                 onSelectionChanged: (s) => setSheet(() => role = s.first),
               ),
               if (role == 'viewer') ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('允许多次使用'),
@@ -417,7 +417,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                   onChanged: (v) => setSheet(() => multiUse = v),
                 ),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               FilledButton.icon(
                 icon: const Icon(Icons.key_outlined),
                 label: const Text('生成邀请码'),
@@ -460,9 +460,9 @@ class _HouseMembersPageState extends State<HouseMembersPage>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('邀请码已生成', textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.titleMedium),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           decoration: BoxDecoration(
             color: Theme.of(ctx).colorScheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -480,7 +480,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                       letterSpacing: 8,
                     ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               SizedBox(
                 width: 180,
                 height: 180,
@@ -490,7 +490,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                   backgroundColor: Colors.white,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Text(
                 '${_roleText(inv['role']?.toString() ?? 'editor')}权限 · $remainText 内有效',
                 style: AppText.bodySmall(ctx),
@@ -498,7 +498,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.lg),
         Row(
           children: [
             Expanded(
@@ -514,13 +514,13 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                 },
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: OutlinedButton.icon(
                 icon: Icon(Icons.block_outlined,
                     size: 18, color: Theme.of(ctx).colorScheme.error),
                 label: Text('撤销此码',
-                    style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+                    style: AppText.bodyMedium(ctx).copyWith(color: Theme.of(ctx).colorScheme.error, fontWeight: FontWeight.w500)),
                 onPressed: () async {
                   await _familyApi.revokeInvite(widget.houseId, code);
                   if (ctx.mounted) {
@@ -582,9 +582,9 @@ class _HouseMembersPageState extends State<HouseMembersPage>
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           Text(_error ?? '', style: AppText.bodySmall(context)),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           FilledButton(onPressed: _loadAll, child: const Text('重试')),
         ],
       ),
@@ -596,12 +596,12 @@ class _HouseMembersPageState extends State<HouseMembersPage>
     return RefreshIndicator(
       onRefresh: _loadAll,
       child: ListView.builder(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         itemCount: _members.length + 1,
         itemBuilder: (context, i) {
           if (i == 0) {
             return Padding(
-              padding: const EdgeInsets.only(bottom: 8, left: 4),
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm, left: AppSpacing.xs),
               child: Text(
                 isOwner ? '点成员可改角色 / 转移屋主 / 移除' : '${_members.length} 位成员 · 点自己可改昵称或退出家庭',
                 style: AppText.bodySmall(context),
@@ -612,7 +612,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
           final role = m['role']?.toString() ?? '';
           final joined = parseServerTime(m['joined_at']?.toString());
           return Card(
-            margin: const EdgeInsets.only(bottom: 8),
+            margin: const EdgeInsets.only(bottom: AppSpacing.sm),
             child: ListTile(
               leading: memberAvatar(memberDisplayName(m), size: 44, owner: role == 'owner',
                   avatarFile: m['avatar_file']?.toString(),
@@ -640,9 +640,9 @@ class _HouseMembersPageState extends State<HouseMembersPage>
           children: [
             Icon(Icons.mark_email_unread_outlined, size: 48,
                 color: Theme.of(context).colorScheme.outline),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             const Text('还没有邀请记录'),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             FilledButton.icon(
               onPressed: _showInviteSheet,
               icon: const Icon(Icons.person_add_alt_1_outlined),
@@ -655,7 +655,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
     return RefreshIndicator(
       onRefresh: _loadAll,
       child: ListView.builder(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         itemCount: _invites.length,
         itemBuilder: (context, i) {
           final inv = _invites[i];
@@ -682,7 +682,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
           }
           final isActive = !revoked && !expired && usedAt == null;
           return Card(
-            margin: const EdgeInsets.only(bottom: 8),
+            margin: const EdgeInsets.only(bottom: AppSpacing.sm),
             child: ListTile(
               leading: Text(
                 code,

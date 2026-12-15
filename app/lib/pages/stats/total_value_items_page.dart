@@ -17,6 +17,7 @@ import '../../widgets/batch_feedback.dart';
 import '../../widgets/batch_progress.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/empty_state_view.dart';
+import '../../theme/app_spacing.dart';
 
 class TotalValueItemsPage extends StatefulWidget {
   const TotalValueItemsPage({super.key});
@@ -230,7 +231,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                   )
                 : SlidableAutoCloseBehavior(
                     child: ListView.builder(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(AppSpacing.lg),
                       itemCount: items.length + 1,
                       itemBuilder: (context, index) {
                         if (index == 0) {
@@ -283,10 +284,10 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
         }
 
         return Card(
-          margin: const EdgeInsets.only(bottom: 16),
+          margin: const EdgeInsets.only(bottom: AppSpacing.lg),
           color: Theme.of(context).colorScheme.primaryContainer,
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -298,7 +299,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                         '物品总价',
                         style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onPrimaryContainer),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xs),
                       Text(
                         '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',
                         style: AppText.headlineMedium(context).copyWith(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onPrimaryContainer),
@@ -314,7 +315,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                         '日均成本',
                         style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onPrimaryContainer),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xs),
                       Text(
                         totalDailyCost > 0
                             ? '¥${totalDailyCost.toStringAsFixed(2)}'
@@ -338,9 +339,9 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
 
     if (_isSelectionMode) {
       return Card(
-        margin: const EdgeInsets.only(bottom: 12),
+        margin: const EdgeInsets.only(bottom: AppSpacing.md),
         color: isSelected ? Theme.of(context).colorScheme.primaryContainer : null,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
         child: ListTile(
           leading: Checkbox(
             value: isSelected,
@@ -349,10 +350,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
           title: Text(item.name),
           subtitle: Text(
             '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.primary,
-              fontWeight: FontWeight.w500,
-            ),
+            style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w500),
           ),
           onTap: () => _toggleItemSelection(item.id),
         ),
@@ -390,7 +388,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
             foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
             label: '-1',
             semanticsLabel: item.quantity <= 1 ? '移入回收站' : '减少数量',
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           SlidableActionButton(
             onPressed: (ctx) async {
@@ -400,7 +398,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
             foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
             label: '+1',
             semanticsLabel: '增加数量',
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ],
       ),
@@ -423,7 +421,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
             icon: Icons.copy_outlined,
             label: '复制',
             semanticsLabel: '复制物品',
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           SlidableActionButton(
             onPressed: (ctx) {
@@ -439,12 +437,12 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
             icon: Icons.cut_outlined,
             label: '拆分',
             semanticsLabel: '拆分物品',
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ],
       ),
       child: Card(
-        margin: const EdgeInsets.only(bottom: 12),
+        margin: const EdgeInsets.only(bottom: AppSpacing.md),
         child: InkWell(
           onTap: () {
             Navigator.push(
@@ -458,13 +456,13 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
             _toggleSelectionMode();
             _toggleItemSelection(item.id);
           },
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Row(
               children: [
                 _buildItemImage(context, item),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -475,12 +473,12 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xs),
                       _buildOwnershipInfo(context, item, totalPrice),
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.md),
                 Flexible(
                   child: Text(
                     '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',

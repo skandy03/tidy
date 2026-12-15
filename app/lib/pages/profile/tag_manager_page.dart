@@ -7,6 +7,7 @@ import '../../theme/app_text.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/reorder_item_proxy.dart';
 import '../../widgets/empty_state_view.dart';
+import '../theme/app_spacing.dart';
 
 class TagManagerPage extends StatefulWidget {
   const TagManagerPage({super.key});
@@ -60,7 +61,7 @@ class _TagManagerPageState extends State<TagManagerPage> {
               }
 
               return ReorderableListView.builder(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 itemCount: tags.length,
                 proxyDecorator: reorderItemProxy,
                 itemBuilder: (context, index) {
@@ -85,9 +86,9 @@ class _TagManagerPageState extends State<TagManagerPage> {
   Widget _buildTagCard(BuildContext context, TagProvider provider, Tag tag) {
     return Card(
       key: ValueKey(tag.id),
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
         leading: _buildTagIcon(),
         title: Text(
           tag.name,

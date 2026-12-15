@@ -125,16 +125,16 @@ class _StatsTabState extends State<StatsTab> {
                 ],
               ),
               body: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildOverviewCards(
                         context, totalItems, totalValue, expiredCount, expiringCount),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     _buildSecondaryIndicators(
                         context, pendingValueItems, lowStockItems),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     // B 项：断舍离助手入口（第四张统计子页）
                     Card(
                       margin: EdgeInsets.zero,
@@ -154,14 +154,14 @@ class _StatsTabState extends State<StatsTab> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     _buildConsumptionCard(context),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppSpacing.xl),
                     _buildDimensionSelector(context),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     _buildPieChart(context, items, spaceProvider, currentHouse.name),
                     if (_selectedPrimaryValue != null) ...[
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpacing.lg),
                       _buildSecondaryPieChart(context, items, spaceProvider, categoryProvider, currentHouse.name),
                     ],
                   ],
@@ -179,7 +179,7 @@ class _StatsTabState extends State<StatsTab> {
       dynamic currentHouse, ItemProvider itemProvider, SpaceProvider spaceProvider) {
     return Container(
       // 与首页一致：圆距屏幕右缘 16px（AppBar actions 默认右缘 4px）
-      margin: const EdgeInsets.only(right: 12),
+      margin: const EdgeInsets.only(right: AppSpacing.md),
       decoration: BoxDecoration(
         // §5 反例3：L2 底替代白圆斑，深色为 #1E221E
         color: Theme.of(context).colorScheme.surfaceContainerLow,
@@ -187,7 +187,7 @@ class _StatsTabState extends State<StatsTab> {
       ),
       child: PopupMenuButton<String>(
         icon: const Icon(Icons.home_outlined, size: 24),
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpacing.md),
         constraints: const BoxConstraints(),
         // v1.8.4 I 组：不再把当前家庭置顶——顺序 = 家庭管理页顺序
         //（服务端创建顺序 + 本地拖动排序），选中态只用高亮表达
@@ -202,9 +202,9 @@ class _StatsTabState extends State<StatsTab> {
                   color: selected
                       ? Theme.of(context).colorScheme.surfaceContainerLow
                       : null,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 2),
                 child: Row(
                   children: [
                     Icon(
@@ -214,12 +214,10 @@ class _StatsTabState extends State<StatsTab> {
                           ? Theme.of(context).colorScheme.primary
                           : null,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Text(
                       house.name,
-                      style: TextStyle(
-                        fontWeight: selected ? FontWeight.w600 : null,
-                      ),
+                      style: AppText.bodyMedium(context).copyWith(fontWeight: selected ? FontWeight.w600 : null),
                     ),
                   ],
                 ),
@@ -257,7 +255,7 @@ class _StatsTabState extends State<StatsTab> {
                 Theme.of(context).colorScheme.primary,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: InkWell(
                 onTap: () {
@@ -281,7 +279,7 @@ class _StatsTabState extends State<StatsTab> {
           ],
         ),
         // 真机反馈:指标区行距同步收紧 12→8
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         Row(
           children: [
             Expanded(
@@ -304,7 +302,7 @@ class _StatsTabState extends State<StatsTab> {
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: InkWell(
                 onTap: () {
@@ -339,7 +337,7 @@ class _StatsTabState extends State<StatsTab> {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Card(
             child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
               child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
             ),
           );
@@ -360,7 +358,7 @@ class _StatsTabState extends State<StatsTab> {
 
         return Card(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -381,7 +379,7 @@ class _StatsTabState extends State<StatsTab> {
                             color: color,
                           ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Padding(
                       padding: const EdgeInsets.only(bottom: 3),
                       child: Text(
@@ -396,7 +394,7 @@ class _StatsTabState extends State<StatsTab> {
                   ],
                 ),
                 if (total > 0 && maxDay > 0) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                   SizedBox(
                     height: 56,
                     child: LineChart(
@@ -440,7 +438,7 @@ class _StatsTabState extends State<StatsTab> {
       IconData icon, Color color) {    return Card(
       // 真机反馈:指标区 6 卡占位过多挤压下方图表,收紧行内留白
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -481,7 +479,7 @@ class _StatsTabState extends State<StatsTab> {
             borderRadius: BorderRadius.circular(AppRadius.lg),
             child: Card(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -505,7 +503,7 @@ class _StatsTabState extends State<StatsTab> {
             ),
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppSpacing.md),
         Expanded(
           child: InkWell(
             onTap: () {
@@ -519,7 +517,7 @@ class _StatsTabState extends State<StatsTab> {
             borderRadius: BorderRadius.circular(AppRadius.lg),
             child: Card(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -555,9 +553,9 @@ class _StatsTabState extends State<StatsTab> {
       child: Row(
         children: [
           _buildDimensionChip('按分类', 'category'),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           _buildDimensionChip('按房间', 'space'),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           _buildDimensionChip('按标签', 'tag'),
         ],
       ),
@@ -587,16 +585,16 @@ class _StatsTabState extends State<StatsTab> {
       return Card(
         child: Container(
           height: 300,
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.all(AppSpacing.xxl),
           child: Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(Icons.pie_chart_outline, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.lg),
                 Text(
                   '暂无数据',
-                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -611,11 +609,11 @@ class _StatsTabState extends State<StatsTab> {
       return Card(
         child: Container(
           height: 300,
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.all(AppSpacing.xxl),
           child: Center(
             child: Text(
               '该维度暂无分类数据',
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ),
         ),
@@ -627,7 +625,7 @@ class _StatsTabState extends State<StatsTab> {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           children: [
             SizedBox(
@@ -674,7 +672,7 @@ class _StatsTabState extends State<StatsTab> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             Wrap(
               spacing: 16,
               runSpacing: 8,
@@ -693,7 +691,7 @@ class _StatsTabState extends State<StatsTab> {
                         shape: BoxShape.circle,
                       ),
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: AppSpacing.xs),
                     Flexible(
                       child: Text(
                         '$category ($count)',
@@ -788,11 +786,11 @@ class _StatsTabState extends State<StatsTab> {
       return Card(
         child: Container(
           height: 200,
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.all(AppSpacing.xxl),
           child: Center(
             child: Text(
               '暂无二级数据',
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ),
         ),
@@ -804,7 +802,7 @@ class _StatsTabState extends State<StatsTab> {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -825,7 +823,7 @@ class _StatsTabState extends State<StatsTab> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             SizedBox(
               height: 200,
               child: PieChart(
@@ -853,7 +851,7 @@ class _StatsTabState extends State<StatsTab> {
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             Wrap(
               spacing: 12,
               runSpacing: 6,
@@ -872,7 +870,7 @@ class _StatsTabState extends State<StatsTab> {
                         shape: BoxShape.circle,
                       ),
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: AppSpacing.xs),
                     Flexible(
                       child: Text(
                         '$label ($count)',

@@ -53,11 +53,11 @@ class _AboutAppPageState extends State<AboutAppPage> {
     // P1-a 后卡片层级由全局 cardTheme 统一表达，本卡不再自带 shape/elevation。
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
               // 按亮度切换 Logo 底色：浅色用品牌米底版（与桌面图标一致），
               // 深色用深底版（#1E221E + φ 色对图案）——固定米底版在深色下
               // 会露出 80dp 刺眼浅色方块（14.58:1）
@@ -70,7 +70,7 @@ class _AboutAppPageState extends State<AboutAppPage> {
                 fit: BoxFit.cover,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             Text(
               '简物 Tidy',
               style: Theme.of(context).textTheme.titleLarge,

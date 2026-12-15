@@ -25,6 +25,7 @@ import '../../widgets/space_target_selector.dart';
 import '../../widgets/item_edit_shared.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_spacing.dart';
 part 'detail_sections/cover.dart';
 part 'detail_sections/quantity_log.dart';
 part 'detail_sections/move_actions.dart';
@@ -232,21 +233,21 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
             if (!canEdit)
               Container(
-                margin: const EdgeInsets.only(bottom: 16),
+                margin: const EdgeInsets.only(bottom: AppSpacing.lg),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: Row(
                   children: [
                     Icon(Icons.visibility_outlined,
                         size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
                         '查看角色仅可浏览，编辑需要「成员」或「屋主」权限',
@@ -259,34 +260,34 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                 ),
               ),
             _buildHeaderCard(),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildOwnershipCard(),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildQuantityPriceCard(),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildNoteTagCard(),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildExtendedInfoSection(),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             if (!widget.isCopy && !widget.isSplit) ...[
               ...[
                 if (_buildWarrantyCard() != null) ...[
                   _buildWarrantyCard()!,
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                 ],
                 _buildQuantityLogSection(),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.lg),
               ],
             ],
             if (!widget.isCopy && !widget.isSplit && canEdit) ...[
               if (_isInRecycleWithOriginal) ...[
                 _buildRestoreToOriginalButton(),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
               ],
               _buildMoveButton(),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               _buildMoveToOtherHouseButton(),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
             ],
             const SizedBox(height: 100),
           ],
@@ -329,24 +330,24 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
 
     return Card(
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         side: BorderSide(
           color: Theme.of(context).colorScheme.outlineVariant,
         ),
       ),
       elevation: 0,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Row(
           children: [
             Icon(Icons.verified_user_outlined, color: color),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('保修状态', style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     '${expire.year}/${expire.month}/${expire.day} 到期',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -370,15 +371,15 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
   Widget _sectionCard(String title, List<Widget> children) {
     return Card(
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             ...children,
           ],
         ),
@@ -391,15 +392,15 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
   Widget _buildHeaderCard() {
     return Card(
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildCoverThumb(),
-            const SizedBox(width: 16),
+            const SizedBox(width: AppSpacing.lg),
             Expanded(
               // #148 P1：左对齐（漏写默认 center，chips 比标题窄被居中显右缩进），
               // 标题-chips 间距 12→8 贴近标题。
@@ -407,7 +408,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildNameField(),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                   _buildSummaryLine(),
                 ],
               ),
@@ -498,7 +499,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                     Icon(Icons.note_outlined,
                         size: 14,
                         color: Theme.of(context).colorScheme.onSurfaceVariant),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: AppSpacing.xs),
                     Expanded(
                       child: RichText(
                         maxLines: 2,
@@ -507,9 +508,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                           style: AppText.bodySmall(context).copyWith(
                               color: Theme.of(context).colorScheme.onSurfaceVariant),
                           children: [
-                            const TextSpan(
+                            TextSpan(
                                 text: '备注: ',
-                                style: TextStyle(fontWeight: FontWeight.w600)),
+                                style: AppText.bodySmall(context).copyWith(fontWeight: FontWeight.w600)),
                             TextSpan(text: summaryNote),
                           ],
                         ),
@@ -538,7 +539,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                       children: [
                         TextSpan(
                           text: '$name: ',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
+                          style: AppText.bodySmall(context).copyWith(fontWeight: FontWeight.w600),
                         ),
                         TextSpan(text: value),
                       ],
@@ -569,14 +570,14 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
         color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           // v1.7.24 G4：图标尺寸与摘要 chip 统一 14（原 12 显小且不齐）。
           Icon(Icons.sell_outlined, size: 14, color: cs.onSurfaceVariant),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           Flexible(
             child: Text(
               label,
@@ -594,18 +595,18 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
   Widget _summaryChip(IconData icon, String label) {
     final cs = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xs),
       decoration: BoxDecoration(
         // v1.7.24 G3（D-2 A）：胶囊调轻——surfaceContainerHighest 显重，
         // 与首页筛选 chip 口径统一为 surfaceContainerLow。
         color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 14, color: cs.onSurfaceVariant),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           Flexible(
             child: Text(
               label,
@@ -623,7 +624,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
   Widget _buildOwnershipCard() {
     return _sectionCard('归属', [
       _buildLocationSelector(),
-      const SizedBox(height: 16),
+      const SizedBox(height: AppSpacing.lg),
       _buildCategoryRow(),
     ]);
   }
@@ -632,9 +633,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
   Widget _buildQuantityPriceCard() {
     return _sectionCard('数量与价格', [
       _buildQuantitySection(),
-      const SizedBox(height: 16),
+      const SizedBox(height: AppSpacing.lg),
       _buildLowStockReminderSection(),
-      const SizedBox(height: 16),
+      const SizedBox(height: AppSpacing.lg),
       _buildPriceSection(),
     ]);
   }
@@ -643,7 +644,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
   Widget _buildNoteTagCard() {
     return _sectionCard('补充', [
       _buildTagSection(),
-      const SizedBox(height: 16),
+      const SizedBox(height: AppSpacing.lg),
       _buildNoteField(),
     ]);
   }
@@ -734,26 +735,24 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('分类 *', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             InkWell(
               onTap: () => _showCategorySheet(categoryProvider),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 14),
                 decoration: BoxDecoration(
                   border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: Row(
                   children: [
                     const Icon(Icons.label_outline, size: 20),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
                         display,
-                        style: TextStyle(
-                          color: catName != null ? null : Theme.of(context).colorScheme.outline,
-                        ),
+                        style: AppText.bodyMedium(context).copyWith(color: catName != null ? null : Theme.of(context).colorScheme.outline),
                       ),
                     ),
                     const Icon(Icons.arrow_drop_down_outlined),
@@ -801,16 +800,16 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                             ),
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpacing.md),
                         Text('选择分类', style: Theme.of(context).textTheme.titleMedium),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: AppSpacing.lg),
                         Flexible(
                           child: SingleChildScrollView(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text('一级分类', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: AppSpacing.sm),
                                 Wrap(
                                   spacing: 8,
                                   runSpacing: 8,
@@ -837,7 +836,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                                   }).toList(),
                                 ),
                                 if (subs.isNotEmpty) ...[
-                                  const SizedBox(height: 16),
+                                  const SizedBox(height: AppSpacing.lg),
                                   Row(
                                     children: [
                                       Text('二级分类（选填）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
@@ -862,7 +861,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 8),
+                                  const SizedBox(height: AppSpacing.sm),
                                   Wrap(
                                     spacing: 8,
                                     runSpacing: 8,
@@ -886,7 +885,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                             ),
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpacing.md),
                         SizedBox(
                           width: double.infinity,
                           child: FilledButton(
@@ -984,25 +983,23 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('位置 *', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             InkWell(
               onTap: () => showSpacePickerBottomSheet(spaceProvider, currentHouse.id),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 14),
                 decoration: BoxDecoration(
                   border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: Row(
                   children: [
                     const Icon(Icons.place_outlined, size: 20),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
                         spacePath,
-                        style: TextStyle(
-                          color: selectedSpace != null ? null : Theme.of(context).colorScheme.outline,
-                        ),
+                        style: AppText.bodyMedium(context).copyWith(color: selectedSpace != null ? null : Theme.of(context).colorScheme.outline),
                       ),
                     ),
                     const Icon(Icons.arrow_drop_down_outlined),
@@ -1069,7 +1066,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
             decoration: InputDecoration(
               hintText: widget.isSplit ? '拆分数量（最大${maxQuantity}）' : '数量',
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               prefixIcon: const Icon(Icons.numbers_outlined),
             ),
@@ -1111,7 +1108,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
             },
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppSpacing.md),
         Expanded(
           flex: 2,
           child: _buildUnitSelector(),
@@ -1127,7 +1124,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
         hintText: '最低库存阈值（选填）',
         helperText: '数量小于等于该值时提醒',
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         prefixIcon: const Icon(Icons.notifications_none_outlined),
       ),
@@ -1153,9 +1150,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
       value: isInCommonUnits ? _unitController.text : null,
       decoration: InputDecoration(
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 15),
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 15),
       ),
       hint: Text(_unitController.text.isNotEmpty ? _unitController.text : '单位'),
       items: [
@@ -1280,7 +1277,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
             initialValue: durationValue,
             decoration: InputDecoration(
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
             ),
             keyboardType: TextInputType.number,
@@ -1290,14 +1287,14 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
             },
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppSpacing.sm),
         Expanded(
           flex: 1,
           child: DropdownButtonFormField<String>(
             value: selectedUnit,
             decoration: InputDecoration(
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
             ),
             items: options.map((opt) => DropdownMenuItem<String>(
@@ -1416,7 +1413,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     }
     
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: SizedBox(
         width: double.infinity,
         child: FilledButton.icon(
@@ -1424,9 +1421,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
           icon: const Icon(Icons.save_outlined),
           label: Text(buttonText),
           style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 16),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
           ),
         ),

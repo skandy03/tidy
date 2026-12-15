@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import '../theme/app_spacing.dart';
 
 /// 标签卡公共组件（v1.7.22 U3③ 版式重排）：单张标签页与打印中心共用，
 /// 禁止任何一处复制本布局。
@@ -36,7 +37,7 @@ class QrLabelCard extends StatelessWidget {
       child: Container(
       // 固定白底：二维码需要高对比度，深色模式下也不能反色
       color: Colors.white,
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(AppSpacing.xl),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -46,12 +47,13 @@ class QrLabelCard extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
+              // AppText 保留：打印标签固定物理尺寸+墨色，跨主题一致
               fontSize: 18,
               fontWeight: FontWeight.w600,
               color: Color(0xFF1F2A25),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           QrImageView(
             data: payload,
             version: QrVersions.auto,
@@ -59,45 +61,50 @@ class QrLabelCard extends StatelessWidget {
             backgroundColor: Colors.white,
           ),
           if (subtitle != null && subtitle!.isNotEmpty) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             Text(
               subtitle!,
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
+                // AppText 保留：打印标签固定物理尺寸+墨色，跨主题一致
                 fontSize: 13,
                 color: Color(0xFF5C615A),
               ),
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xs),
             decoration: BoxDecoration(
               color: const Color(0xFFEFF3F0),
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
             ),
             child: Text(
               footer,
               style: const TextStyle(
+                // AppText 保留：打印标签固定物理尺寸+墨色，跨主题一致
                 fontSize: 11,
                 color: Color(0xFF3B6E5A),
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           if (hasShortCode)
             Text(
               shortCode!,
               style: const TextStyle(
+                // AppText 保留：打印标签固定物理尺寸+墨色，跨主题一致
                 fontSize: 12,
+                // AppText 保留：打印短码专用字距，不套 role
                 letterSpacing: 4,
                 color: Color(0xFF5C615A),
               ),
             )
           else
             // v1.7.26 P2-9：降级 UUID 深链对比度 2.59:1 → 6.34:1（真短码上处已达标不动）
+            // AppText 保留：打印标签固定物理尺寸+墨色，跨主题一致
             Text(
               payload,
               style: const TextStyle(

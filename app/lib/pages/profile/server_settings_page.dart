@@ -6,6 +6,7 @@ import '../../models/models.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../theme/app_text.dart';
 import 'invite_scanner_page.dart';
+import '../../theme/app_spacing.dart';
 
 /// 服务器配置页：首次启动引导 + 401 跳转。
 ///
@@ -219,7 +220,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                   children: [
                     Icon(Icons.dns_outlined, size: 16,
                         color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(child: Text(p.label, overflow: TextOverflow.ellipsis)),
                     if (provider.currentProfile?.key == p.key)
                       const Icon(Icons.check, size: 16),
@@ -316,7 +317,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
       ),
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.xl),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: Form(
@@ -329,13 +330,13 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                     size: 64,
                     color: Theme.of(context).colorScheme.primary,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                   Text(
                     isJoin ? '用屋主的邀请码加入家庭' : '自托管服务器',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     isJoin
                         ? '扫屋主分享的二维码，或手输 4 位邀请码；填好账号密码即完成注册并登录'
@@ -344,7 +345,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppSpacing.xl),
                   TextFormField(
                     controller: _serverUrlController,
                     decoration: InputDecoration(
@@ -378,14 +379,14 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                       label: const Text('保存此地址'),
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xs),
                   Row(
                     children: [
                       OutlinedButton.icon(
                         onPressed: _isTesting ? null : _testConnection,
                         icon: _isTesting
                             ? const SizedBox(
-                                width: 16,
+                                width: AppSpacing.lg,
                                 height: 16,
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
@@ -393,7 +394,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                         label: Text(_isTesting ? '测试中…' : '测试连接'),
                       ),
                       if (isJoin) ...[
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpacing.md),
                         FilledButton.tonalIcon(
                           onPressed: _scanInviteCode,
                           icon: const Icon(Icons.qr_code_scanner_outlined, size: 18),
@@ -403,7 +404,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                     ],
                   ),
                   if (_testResult != null) ...[
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xs),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -430,7 +431,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                       ],
                     ),
                   ],
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                   if (isJoin) ...[
                     TextFormField(
                       controller: _inviteCodeController,
@@ -448,7 +449,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     TextFormField(
                       controller: _nicknameController,
                       decoration: const InputDecoration(
@@ -458,7 +459,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                         prefixIcon: Icon(Icons.badge_outlined),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                   ],
                   TextFormField(
                     controller: _usernameController,
@@ -470,7 +471,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                     validator: (v) =>
                         (v == null || v.trim().isEmpty) ? '请输入用户名' : null,
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                   TextFormField(
                     controller: _passwordController,
                     obscureText: true,
@@ -488,17 +489,17 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                     onFieldSubmitted: (_) => _submit(),
                   ),
                   if (_error != null) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.md),
                     Text(
                       _error!,
                       style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.error),
                     ),
                   ],
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppSpacing.xl),
                   FilledButton(
                     onPressed: _isLoading ? null : _submit,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                       child: _isLoading
                           ? const SizedBox(
                               width: 20,
@@ -508,10 +509,10 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                           : Text(_submitLabel(_mode)),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                   _modeSwitcher(),
                   if (isRegister) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.md),
                     _registerHintCard(context),
                   ],
                 ],
@@ -528,16 +529,16 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
   Widget _registerHintCard(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest.withValues(alpha: 0.5), // alpha: 设计灰底（≈surfaceContainerHigh，保留设计值）
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(Icons.info_outline, size: 18, color: cs.primary),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               '「初始化」只用于全新服务器：创建第一个账号并自动成为屋主，'
@@ -572,7 +573,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
               value: _EntryMode.register,
               icon: _isProbingInit
                   ? const SizedBox(
-                      width: 16,
+                      width: AppSpacing.lg,
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
@@ -595,7 +596,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
             });
           },
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.xs),
         Text(
           _modeHint,
           textAlign: TextAlign.center,

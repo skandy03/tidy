@@ -9,14 +9,14 @@ mixin ItemDetailQuantityLog on State<ItemDetailPage> {
   Widget _buildQuantityLogSection() {
     return Card(
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         side: BorderSide(
           color: Theme.of(context).colorScheme.outlineVariant,
         ),
       ),
       elevation: 0,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -29,27 +29,27 @@ mixin ItemDetailQuantityLog on State<ItemDetailPage> {
                 _buildUsageIncrementButton(),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               '记录每次数量增减，便于回顾消耗速度',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             FutureBuilder<List<models.QuantityLog>>(
               future: _quantityLogsFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
+                    padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
                     child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
                   );
                 }
                 final logs = snapshot.data ?? const <models.QuantityLog>[];
                 if (logs.isEmpty) {
                   return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                     child: Text(
                       '暂无数量变动记录，在列表或详情里加减数量后会出现在这里',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -62,7 +62,7 @@ mixin ItemDetailQuantityLog on State<ItemDetailPage> {
                   children: [
                     for (final log in logs.take(10))
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                         child: Row(
                           children: [
                             Text(
@@ -71,7 +71,7 @@ mixin ItemDetailQuantityLog on State<ItemDetailPage> {
                                     ? Theme.of(context).colorScheme.primary
                                     : Theme.of(context).colorScheme.error),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: AppSpacing.sm),
                             Expanded(
                               child: Text(
                                 '${_formatLogTime(log.createdAt)} · 余 ${log.after} · '

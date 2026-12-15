@@ -281,7 +281,7 @@ class _OrderCsvMappingPageState extends State<OrderCsvMappingPage> {
             decoration: const InputDecoration(
               border: OutlineInputBorder(),
               contentPadding:
-                  EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.sm),
             ),
             items: [
               for (final role in _FieldRole.values)

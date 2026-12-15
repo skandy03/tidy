@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../theme/app_spacing.dart';
 
 /// 批量操作进度句柄。
 ///
@@ -112,11 +113,11 @@ BatchProgressHandle showBatchProgress(
           builder: (_, d, __) => Row(
             children: [
               const SizedBox(
-                width: 16,
+                width: AppSpacing.lg,
                 height: 16,
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Text(
                   total > 0
@@ -161,11 +162,11 @@ class _BatchTopProgress extends StatelessWidget {
       child: Align(
         alignment: Alignment.topCenter,
         child: Padding(
-          padding: const EdgeInsets.only(top: 8, left: 16, right: 16),
+          padding: const EdgeInsets.only(top: AppSpacing.sm, left: AppSpacing.lg, right: AppSpacing.lg),
           child: Material(
             color: scheme.surface,
             elevation: 2,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 4, 6),
               child: Row(

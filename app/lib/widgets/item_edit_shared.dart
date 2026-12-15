@@ -11,6 +11,7 @@ import '../providers/space_provider.dart';
 import '../providers/tag_provider.dart';
 import '../theme/app_text.dart';
 import 'error_state_view.dart';
+import '../theme/app_spacing.dart';
 
 /// G3 表单↔详情共享区块：标签/备注/价格/扩展属性（含字段编辑器级联）/
 /// 位置选择弹层——item_form_page 与 item_detail_page 的双份实现收口。
@@ -91,7 +92,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -172,7 +173,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
       decoration: InputDecoration(
         hintText: '备注',
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         prefixIcon: const Icon(Icons.note_outlined),
       ),
@@ -189,7 +190,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
             hintText: '单价',
             helperText: '选填，不填则归入等待估值',
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             prefixIcon: const Icon(Icons.money_outlined),
             prefixText: '¥ ',
@@ -210,13 +211,13 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
             isCalculating = false;
           },
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         TextFormField(
           controller: totalPriceController,
           decoration: InputDecoration(
             hintText: '总价（选填）',
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             prefixIcon: const Icon(Icons.money_outlined),
             prefixText: '¥ ',
@@ -257,7 +258,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
           builder: (context, snapshot) {
             if (snapshot.hasError) {
               return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                 child: ErrorStateView(
                   compact: true,
                   expand: false,
@@ -273,7 +274,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
             if (!snapshot.hasData) {
               return const Card(
                 child: Padding(
-                  padding: EdgeInsets.all(16),
+                  padding: EdgeInsets.all(AppSpacing.lg),
                   child: Center(child: CircularProgressIndicator()),
                 ),
               );
@@ -287,10 +288,10 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
 
             return Card(
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
               ),
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -321,7 +322,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     ...attributes.map((attr) => buildAttributeField(attr)),
                   ],
                 ),
@@ -348,14 +349,14 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
 
     return Padding(
       key: attributeFieldHasKey ? ValueKey('attr_${attribute.id}_$currentValue') : null,
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(attribute.name),
           if (attribute.hint != null)
             Text(attribute.hint!, style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           buildAttributeInput(attribute, currentValue, options),
         ],
       ),
@@ -369,7 +370,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
           initialValue: currentValue,
           decoration: InputDecoration(
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
           ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -403,7 +404,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
           child: InputDecorator(
             decoration: InputDecoration(
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
             ),
             child: Row(
@@ -411,7 +412,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
               children: [
                 Text(
                   currentValue.isNotEmpty ? currentValue : '请选择',
-                  style: TextStyle(color: currentValue.isNotEmpty ? null : Theme.of(context).colorScheme.onSurfaceVariant),
+                  style: AppText.bodyMedium(context).copyWith(color: currentValue.isNotEmpty ? null : Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
                 const Icon(Icons.calendar_today_outlined),
               ],
@@ -443,7 +444,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                 );
               }).toList(),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             TextButton.icon(
               onPressed: () => showAddAttributeOptionDialog(attribute),
               icon: const Icon(Icons.add_outlined, size: 16),
@@ -485,7 +486,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                 );
               }).toList(),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             TextButton.icon(
               onPressed: () => showAddAttributeOptionDialog(attribute),
               icon: const Icon(Icons.add_outlined, size: 16),
@@ -501,7 +502,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
           initialValue: currentValue,
           decoration: InputDecoration(
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             prefixIcon: const Icon(Icons.link_outlined),
             hintText: '请输入链接地址',
@@ -523,7 +524,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
           initialValue: currentValue,
           decoration: InputDecoration(
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
           ),
           keyboardType: TextInputType.multiline,
@@ -537,7 +538,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
           initialValue: currentValue,
           decoration: InputDecoration(
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
           ),
           maxLines: 1,
@@ -671,11 +672,11 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                       height: 40,
                       child: ListView(
                         scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                         children: [
                           for (final h in allHouses)
                             Padding(
-                              padding: const EdgeInsets.only(right: 8),
+                              padding: const EdgeInsets.only(right: AppSpacing.sm),
                               child: ChoiceChip(
                                 label: Text(h.name),
                                 selected: browseHouseId == h.id,
@@ -698,7 +699,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                               size: 16,
                               color:
                                   Theme.of(sheetContext).colorScheme.outline),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: AppSpacing.xs),
                           Text(
                             currentHouseName,
                             style: AppText.bodySmall(sheetContext).copyWith(
@@ -714,13 +715,13 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                   Expanded(
                     child: ListView(
                       controller: scrollController,
-                      padding: const EdgeInsets.all(8),
+                      padding: const EdgeInsets.all(AppSpacing.sm),
                       children: [
                         if (pendingSpace != null)
                           ListTile(
                             dense: true,
                             contentPadding:
-                                const EdgeInsets.only(left: 16, right: 16),
+                                const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg),
                             leading: Icon(
                               selectedSpaceId == pendingSpace.id
                                   ? Icons.radio_button_checked
@@ -731,11 +732,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                             ),
                             title: Text(
                               '待整理',
-                              style: TextStyle(
-                                fontWeight: selectedSpaceId == pendingSpace.id
-                                    ? FontWeight.w600
-                                    : FontWeight.normal,
-                              ),
+                              style: AppText.bodyLarge(sheetContext).copyWith(fontWeight: selectedSpaceId == pendingSpace.id ? FontWeight.w600 : FontWeight.normal),
                             ),
                             trailing: Icon(Icons.inbox_outlined,
                                 size: 18,
@@ -790,7 +787,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppSpacing.sm),
                           FilledButton(
                             onPressed: () async {
                               final space = crossPickSpace!;
@@ -832,16 +829,14 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
         children: [
           ListTile(
             dense: true,
-            contentPadding: EdgeInsets.only(left: 16.0 * level + 16, right: 16),
+            contentPadding: EdgeInsets.only(left: 16.0 * level + 16, right: AppSpacing.lg),
             leading: Icon(
               isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
               color: isSelected ? Theme.of(sheetContext).colorScheme.primary : Theme.of(sheetContext).colorScheme.outline,
             ),
             title: Text(
               space.name,
-              style: TextStyle(
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-              ),
+              style: AppText.bodyLarge(sheetContext).copyWith(fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal),
             ),
             trailing: subChildren.isNotEmpty
                 ? Icon(Icons.folder_outlined, size: 18, color: Theme.of(sheetContext).colorScheme.outline)

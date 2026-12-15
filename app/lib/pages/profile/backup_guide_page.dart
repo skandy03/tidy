@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../theme/app_colors.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_spacing.dart';
 
 /// 服务器备份指引：告诉用户完整备份应该备份什么、怎么备份、怎么恢复。
 /// 内容来自 docs/DEPLOY.md「备份与恢复」章节，纯静态展示，无网络请求。
@@ -15,14 +16,14 @@ class BackupGuidePage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('服务器备份指引')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildIntro(context),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildChecklist(context),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildGuiCard(
               context,
               brand: '群晖 DSM',
@@ -36,7 +37,7 @@ class BackupGuidePage extends StatelessWidget {
               ],
               tip: '定时备份：Hyper Backup 新建任务，数据源选整个 tidy 目录，目标选外接存储 / 远程 NAS，设为每周执行。注意这是运行中备份，不如停容器后干净。',
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildGuiCard(
               context,
               brand: '飞牛 OS',
@@ -50,11 +51,11 @@ class BackupGuidePage extends StatelessWidget {
               ],
               tip: '定时备份：飞牛的 Btrfs 快照（存储管理 → 卷 → 快照）能防误删，但只在本地，不能替代异地备份。要严格一致地自动备份需配合 SSH 定时任务，见下方「高级」。',
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildRestoreSteps(context),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildWarnings(context),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _buildAdvancedCli(context),
           ],
         ),
@@ -68,7 +69,7 @@ class BackupGuidePage extends StatelessWidget {
     return Card(
       color: Theme.of(context).colorScheme.primaryContainer,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -81,7 +82,7 @@ class BackupGuidePage extends StatelessWidget {
                     color: Theme.of(context).colorScheme.onPrimaryContainer,
                   ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             _quickSummaryRow(
               context,
               icon: Icons.inventory_2_outlined,
@@ -100,7 +101,7 @@ class BackupGuidePage extends StatelessWidget {
               label: '怎么恢复',
               text: '备份包解压覆盖回数据目录 → 启动容器；迁移到新 NAS 只需拷贝整个目录',
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             // 样板迁移：warning 只做图标色，容器用 surfaceContainerLow 承托；
             // 同时验证 AppColors.of(context) 在主应用里确实注册可取。
             Row(
@@ -113,7 +114,7 @@ class BackupGuidePage extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
                     '完整备份需先停止容器，避免数据库处于写入状态',
@@ -138,12 +139,12 @@ class BackupGuidePage extends StatelessWidget {
     required String text,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, size: 18, color: Theme.of(context).colorScheme.onPrimaryContainer),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Text(
             '$label：',
             style: AppText.bodySmall(context).copyWith(
@@ -167,18 +168,18 @@ class BackupGuidePage extends StatelessWidget {
   Widget _buildChecklist(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('需要备份什么', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             _row(context, 'tidy.db', 'SQLite 主库：家庭、物品、分类、用户、通知等全部数据', required: true),
             _row(context, '.secret_key', 'JWT 签名密钥：丢失后所有人需重新登录', required: true),
             _row(context, 'images/', '原图（照片本体）——必须备份', required: true),
             _row(context, 'medium/ thumbs/', '详情图与缩略图，可从原图自动重建，可不备份'),
             _row(context, 'tidy.db.pre-vN-*.bak', '迁移前自动备份，仅兜底，不能替代定期备份'),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             Text(
               '容器内路径是 /app/data，对应 NAS 上的挂载目录：群晖常见 /volume1/docker/tidy，'
               '飞牛常见 /vol1/1000/docker/tidy。请在 Docker 容器详情里核对实际路径，按自己的替换。',
@@ -202,7 +203,7 @@ class BackupGuidePage extends StatelessWidget {
             size: 18,
             color: required ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: RichText(
               text: TextSpan(
@@ -210,6 +211,7 @@ class BackupGuidePage extends StatelessWidget {
                 children: [
                   TextSpan(
                     text: name,
+                    // AppText 保留：等宽字体命令名，8 级 role 无此语义
                     style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w600),
                   ),
                   const TextSpan(text: '  '),
@@ -234,14 +236,14 @@ class BackupGuidePage extends StatelessWidget {
   }) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Icon(icon, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Text(
                   '图形界面备份：$brand',
                   style: Theme.of(context).textTheme.titleMedium,
@@ -262,7 +264,7 @@ class BackupGuidePage extends StatelessWidget {
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               child: Text(
                 tip,
@@ -304,12 +306,12 @@ class BackupGuidePage extends StatelessWidget {
   Widget _buildRestoreSteps(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('恢复 / 迁移到新 NAS', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             Text(
               '1. 在 Docker 界面停掉 tidy 容器。\n'
               '2. 把备份包解压回原来的数据目录，覆盖同名文件。\n'
@@ -327,7 +329,7 @@ class BackupGuidePage extends StatelessWidget {
     return Card(
       color: Theme.of(context).colorScheme.errorContainer,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -335,14 +337,14 @@ class BackupGuidePage extends StatelessWidget {
               children: [
                 Icon(Icons.warning_amber_outlined,
                     color: Theme.of(context).colorScheme.error),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Text(
                   '注意事项',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             Text(
               '• 不要在容器运行时直接复制 tidy.db：数据库是 WAL 模式，运行中拷贝可能丢数据或损坏。\n'
               '• -v 挂载必须用绝对路径，且挂载到容器内 /app/data。挂错路径会导致数据写在容器里，重启即丢。\n'
@@ -374,21 +376,21 @@ class BackupGuidePage extends StatelessWidget {
             '先停容器再打包，避免 SQLite 处于写入状态。按你的 NAS 品牌执行对应三条命令：',
             style: Theme.of(context).textTheme.bodyMedium!,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           Text(
             '群晖 DSM（数据目录 /volume1/docker/tidy）',
             style: Theme.of(context).textTheme.titleSmall!,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           _CodeBlock(command: synologyCmd),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           Text(
             '飞牛 OS（数据目录 /vol1/1000/docker/tidy）',
             style: Theme.of(context).textTheme.titleSmall!,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           _CodeBlock(command: fnosCmd),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           Text(
             // G1d：轮转口径对齐 v1.7.19 备份脚本的 KEEP=14，并补脚本指引
             '把生成的 tar.gz 复制到另一块硬盘或云端（别只留在 NAS 上）。'
@@ -397,33 +399,33 @@ class BackupGuidePage extends StatelessWidget {
             'SSH 用户一条脚本即可替代上面的三条命令。',
             style: Theme.of(context).textTheme.bodyMedium!,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           Text(
             'backup.sh 脚本用法',
             style: Theme.of(context).textTheme.titleSmall!,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           _CodeBlock(
             command:
                 'scp scripts/backup.sh user@nas:/volume1/docker/tidy/\n'
                 '# 飞牛 OS 路径改为 /vol1/1000/docker/tidy/',
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           _CodeBlock(
             command:
                 'chmod +x /volume1/docker/tidy/backup.sh\n'
                 '/volume1/docker/tidy/backup.sh   # 首次手动跑一次验证',
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             '定时执行：群晖在「控制面板 → 任务计划 → 新增 → 计划的任务 → '
             '用户定义的脚本」填命令并设每周一次；飞牛 OS 用 SSH 执行 '
             'crontab -e 添加一行：',
             style: Theme.of(context).textTheme.bodyMedium!,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           _CodeBlock(command: '0 3 * * 1 /volume1/docker/tidy/backup.sh'),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           Text(
             '脚本自动保留最近 14 份 tar.gz 轮转；异地备份仍需自行复制。',
             style: Theme.of(context).textTheme.bodyMedium!,
@@ -442,10 +444,10 @@ class _CodeBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.onSurface,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Stack(
         children: [

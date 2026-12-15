@@ -15,6 +15,7 @@ import '../../theme/app_text.dart';
 import '../../utils/server_time.dart';
 import '../../widgets/filter_chip.dart';
 import '../../widgets/member_avatar.dart';
+import '../../theme/app_spacing.dart';
 
 /// 家庭动态页（v1.8.3 C：从成员管理页独立，真机反馈「动态里不要混成员和邀请」）。
 /// - 全员可见；一键撤销——屋主与操作者本人（CAS + is_undo 收敛）。
@@ -202,7 +203,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
             children: [
               for (final c in chips)
                 Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.only(right: AppSpacing.sm),
                   child: c,
                 ),
             ],
@@ -216,7 +217,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
           // A 组：按成员筛选行（有成员索引才显示；退出成员查不到 → 不进行）
           if (_memberNames.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
               child: scrollRow([
                 AppFilterChip(
                   label: '全员',
@@ -240,7 +241,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
                 onTap: () => setState(() => _actionFilter = f),
               ),
           ]),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           scrollRow([
             for (final f in _dateFilters)
               AppFilterChip(
@@ -516,7 +517,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
                 color: scheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
               child: Text(
                 '共 $count 次',
@@ -555,9 +556,9 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           Text(_error ?? '', style: AppText.bodySmall(context)),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           FilledButton(onPressed: _loadAll, child: const Text('重试')),
         ],
       ),
@@ -571,10 +572,10 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.history_outlined, size: 48, color: Theme.of(context).colorScheme.outline),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             const Text('还没有家庭动态'),
-            const SizedBox(height: 4),
-            const Text('家人添加/编辑/移动物品都会记录在这里', style: TextStyle(fontSize: 12)),
+            const SizedBox(height: AppSpacing.xs),
+            Text('家人添加/编辑/移动物品都会记录在这里', style: AppText.bodySmall(context)),
           ],
         ),
       );
@@ -631,12 +632,12 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
                       ],
                     )
                   : ListView.builder(
-                padding: const EdgeInsets.symmetric(vertical: 4),
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                 itemCount: rows.length + (_hasMoreActivity ? 1 : 0),
                 itemBuilder: (context, i) {
                   if (i >= rows.length) {
                     return const Padding(
-                      padding: EdgeInsets.all(16),
+                      padding: EdgeInsets.all(AppSpacing.lg),
                       child: Center(child: CircularProgressIndicator()),
                     );
                   }

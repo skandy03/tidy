@@ -265,10 +265,10 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
   /// 字号 bodySmall（契约禁 labelSmall 用于 Chip）。
   Widget _buildStatChip(String label, Color fg, Color? bg) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xs),
       decoration: BoxDecoration(
         color: bg ?? Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
         label,

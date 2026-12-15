@@ -18,6 +18,7 @@ import '../../models/models.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../widgets/qr_label_card.dart';
+import '../theme/app_spacing.dart';
 
 /// 二维码标签页：物品码 / 空间码共用（v1.7.22 D-7 Y 重构）。
 ///
@@ -268,7 +269,7 @@ class _QrLabelPageState extends State<QrLabelPage> {
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           children: [
             // v1.8.2 G4：浅色下白纸加淡边框区分页面（对齐打印中心 P3-V11 方案，
@@ -294,7 +295,7 @@ class _QrLabelPageState extends State<QrLabelPage> {
                 ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.xl),
             Row(
               children: [
                 Expanded(
@@ -304,7 +305,7 @@ class _QrLabelPageState extends State<QrLabelPage> {
                     label: const Text('打印'),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: _isSharing ? null : _shareLabel,
@@ -318,7 +319,7 @@ class _QrLabelPageState extends State<QrLabelPage> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               _shortCode == null
                   ? '打印后贴在实物或收纳箱外侧，App 内扫码即可直达'

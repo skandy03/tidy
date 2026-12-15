@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../models/models.dart';
 import '../../providers/ai_provider.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_spacing.dart';
 
 class AiModelEditPage extends StatefulWidget {
   final String providerId;
@@ -54,15 +55,15 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
             if (!_isEditing) ...[
               _buildFetchFromApiCard(context),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
             ],
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -81,7 +82,7 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     TextFormField(
                       controller: _nameController,
                       decoration: const InputDecoration(
@@ -97,17 +98,17 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     Text(
                       '模型类型',
                       style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.sm),
                     DropdownButtonFormField<String>(
                       initialValue: _type,
                       decoration: const InputDecoration(
                         border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
                       ),
                       items: const [
                         DropdownMenuItem(
@@ -115,7 +116,7 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
                           child: Row(
                             children: [
                               Icon(Icons.chat_bubble_outline, size: 18),
-                              SizedBox(width: 8),
+                              SizedBox(width: AppSpacing.sm),
                               Text('聊天'),
                             ],
                           ),
@@ -125,7 +126,7 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
                           child: Row(
                             children: [
                               Icon(Icons.image_outlined, size: 18),
-                              SizedBox(width: 8),
+                              SizedBox(width: AppSpacing.sm),
                               Text('识图'),
                             ],
                           ),
@@ -137,7 +138,7 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
                         }
                       },
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.sm),
                     Text(
                       _type == 'chat'
                           ? '聊天模型：仅支持文本对话'
@@ -157,26 +158,26 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
   Widget _buildFetchFromApiCard(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Icon(Icons.cloud_download_outlined, size: 20, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 8),
-                const Text(
+                const SizedBox(width: AppSpacing.sm),
+                Text(
                   '从 API 获取模型',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               '通过 /models 接口获取该提供商可用的模型列表，选择后自动填充模型 ID 和名称',
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
@@ -281,19 +282,19 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
                       hintText: '搜索模型...',
                       prefixIcon: const Icon(Icons.search_outlined, size: 20),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                       ),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
                       isDense: true,
                     ),
                     onChanged: (value) {
                       setDialogState(() => searchQuery = value);
                     },
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                   if (selectedModelIds.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                       child: Row(
                         children: [
                           Text(
@@ -341,7 +342,7 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
                               : null,
                           controlAffinity: ListTileControlAffinity.leading,
                           dense: true,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                         );
                       },
                     ),

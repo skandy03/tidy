@@ -291,7 +291,7 @@ class _HomeTabState extends State<HomeTab> {
                                 child: Row(
                                   children: [
                                     Icon(Icons.print_outlined, size: 18),
-                                    SizedBox(width: 8),
+                                    SizedBox(width: AppSpacing.sm),
                                     Text('打印选中标签'),
                                   ],
                                 ),
@@ -329,7 +329,7 @@ class _HomeTabState extends State<HomeTab> {
                                 Row(
                                   children: <Widget>[
                                     _buildNotificationButton(context),
-                                    const SizedBox(width: 8),
+                                    const SizedBox(width: AppSpacing.sm),
                                     _buildHouseSelector(context, houseProvider, currentHouse),
                                   ],
                                 ),
@@ -337,9 +337,9 @@ class _HomeTabState extends State<HomeTab> {
                             ),
                           ),
                         _buildSearchBar(context),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSpacing.sm),
                         _buildCategoryFilter(context),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSpacing.sm),
                         _buildTagFilter(context),
                         _buildSortAndPropertyBar(context),
                         Expanded(
@@ -361,7 +361,7 @@ class _HomeTabState extends State<HomeTab> {
     return Consumer<ItemProvider>(
       builder: (context, itemProvider, _) {
     return Container(
-      padding: const EdgeInsets.only(left: 16, right: 16, top: 8, bottom: 4),
+      padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, top: AppSpacing.sm, bottom: AppSpacing.xs),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -414,7 +414,7 @@ class _HomeTabState extends State<HomeTab> {
                 Icon(Icons.check, size: 18, color: Theme.of(context).colorScheme.primary)
               else
                 const SizedBox(width: 18),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Text(entry.value),
             ],
           ),
@@ -449,7 +449,7 @@ class _HomeTabState extends State<HomeTab> {
                 Icon(Icons.check, size: 18, color: Theme.of(context).colorScheme.primary)
               else
                 const SizedBox(width: 18),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Text(entry.value),
             ],
           ),
@@ -513,11 +513,11 @@ class _HomeTabState extends State<HomeTab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Row(
             children: [
               Expanded(child: expiredCard),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.md),
               Expanded(child: expiringCard),
             ],
           ),
@@ -564,10 +564,10 @@ class _HomeTabState extends State<HomeTab> {
                         }
                         return Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
+                              horizontal: 10, vertical: AppSpacing.xs),
                           decoration: BoxDecoration(
                             color: Theme.of(context).colorScheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(999),
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
                           ),
                           child: Text(
                             '$n 件待购',
@@ -640,7 +640,7 @@ class _HomeTabState extends State<HomeTab> {
                   fontSize: fontSize,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: _buildStatCard(
                   context,
@@ -734,6 +734,7 @@ class _HomeTabState extends State<HomeTab> {
           text: value,
           // P2-8：测量带上 textScaler——无障碍大字下真实渲染更宽，
           // 不带会低估宽度导致溢出。此处裸写仅为离屏测量，不用于渲染。
+          // AppText 保留：离屏测量用动态字号，与渲染解耦
           style: TextStyle(fontSize: baseFontSize, fontWeight: FontWeight.w600),
         ),
         textDirection: TextDirection.ltr,
@@ -771,7 +772,7 @@ class _HomeTabState extends State<HomeTab> {
           child: Container(
             // 真机反馈：统计卡与购物清单卡（ListTile 两行 72dp）等高；
             // 只压内边距不动字号，minHeight 72 收口。
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
             decoration: BoxDecoration(
               color: colorScheme.primaryContainer,
               borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -821,7 +822,7 @@ class _HomeTabState extends State<HomeTab> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           child: Container(
             // v1.7.24 G1：显式固定 44dp 框高——F9 收矮后文字区 40dp 而 M3
             // prefixIcon 默认 minHeight 48 会把图标区撑高，hint 视觉偏上。
@@ -853,7 +854,7 @@ class _HomeTabState extends State<HomeTab> {
             focusedBorder: InputBorder.none,
             prefixIcon: Padding(
               // v1.7.24 G1：原 only(left/right) 无 vertical，图标贴顶。
-              padding: const EdgeInsets.only(left: 16, right: 8, top: 10, bottom: 10),
+              padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.sm, top: 10, bottom: 10),
               child: Icon(Icons.search_outlined,
                   size: 20, color: colorScheme.onSurfaceVariant),
             ),
@@ -872,7 +873,7 @@ class _HomeTabState extends State<HomeTab> {
                   )
                 : null,
             border: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: AppSpacing.sm),
             // v1.7.24 G1：图标区不再吃 M3 默认 minWidth/minHeight 48，
             // 与文字区同高（44 - 上下各 10 = 24 图标行）才垂直居中。
             prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
@@ -893,7 +894,7 @@ class _HomeTabState extends State<HomeTab> {
   Widget _buildSearchHistory(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Container(
-      margin: const EdgeInsets.only(left: 16, right: 16, top: 8),
+      margin: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, top: AppSpacing.sm),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
       decoration: BoxDecoration(
         color: colorScheme.surface,
@@ -915,13 +916,13 @@ class _HomeTabState extends State<HomeTab> {
                 borderRadius: BorderRadius.circular(AppRadius.sm),
                 child: Padding(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: AppSpacing.xs),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.delete_outline_outlined,
                           size: 14, color: colorScheme.onSurfaceVariant),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppSpacing.xs),
                       Text('清空',
                           style: AppText.bodySmall(context)
                               .copyWith(color: colorScheme.onSurfaceVariant)),
@@ -942,7 +943,7 @@ class _HomeTabState extends State<HomeTab> {
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                   child: Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(AppRadius.pill),
                       border: Border.all(
@@ -973,10 +974,10 @@ class _HomeTabState extends State<HomeTab> {
       height: 48,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 0),
         children: [
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.only(right: AppSpacing.sm),
             child: _buildCategoryChip(
               '全部',
               itemProvider.selectedCategory == null,
@@ -986,7 +987,7 @@ class _HomeTabState extends State<HomeTab> {
           ),
           ...categoryProvider.categories.map((category) {
             return Padding(
-              padding: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.only(right: AppSpacing.sm),
               child: _buildCategoryChip(
                 category.name,
                 itemProvider.selectedCategory == category.name,
@@ -1023,10 +1024,10 @@ class _HomeTabState extends State<HomeTab> {
       height: 48,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 0),
         children: [
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.only(right: AppSpacing.sm),
             child: _buildCategoryChip(
               '全部',
               itemProvider.selectedTag == null,
@@ -1036,7 +1037,7 @@ class _HomeTabState extends State<HomeTab> {
           ),
           ...tagProvider.tags.map((tag) {
             return Padding(
-              padding: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.only(right: AppSpacing.sm),
               child: _buildCategoryChip(
                 tag.name,
                 itemProvider.selectedTag == tag.name,
@@ -1071,7 +1072,7 @@ class _HomeTabState extends State<HomeTab> {
     if (context.select<SettingsProvider, bool>((s) => s.isGridView)) {
       listWidget = SlidableAutoCloseBehavior(
         child: GridView.builder(
-          padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16, top: 4),
+          padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, bottom: AppSpacing.lg, top: AppSpacing.xs),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
             crossAxisSpacing: 12,
@@ -1087,7 +1088,7 @@ class _HomeTabState extends State<HomeTab> {
     } else {
       listWidget = SlidableAutoCloseBehavior(
         child: ListView.builder(
-          padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16, top: 4),
+          padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, bottom: AppSpacing.lg, top: AppSpacing.xs),
           itemCount: items.length,
           itemBuilder: (context, index) =>
               _buildItemCard(context, items[index], itemProvider, spaceProvider),
@@ -1137,7 +1138,7 @@ class _HomeTabState extends State<HomeTab> {
   Widget _buildSpaceResults(BuildContext context, List<Space> matches) {
     final colorScheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
+      padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, top: AppSpacing.xs),
       child: Card(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1408,7 +1409,7 @@ class _HomeTabState extends State<HomeTab> {
           // 语义标签必须与真实动作一致，不能照抄视觉文案「-1」。
           semanticsLabel: item.quantity <= 1 ? '移至回收站' : '减少数量',
           label: '-1',
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         SlidableActionButton(
             onPressed: (context) async {
@@ -1418,7 +1419,7 @@ class _HomeTabState extends State<HomeTab> {
           foregroundColor: colorScheme.onPrimaryContainer,
           semanticsLabel: '增加数量',
           label: '+1',
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
       ],
     );
@@ -1443,7 +1444,7 @@ class _HomeTabState extends State<HomeTab> {
             semanticsLabel: '补货',
             icon: Icons.refresh_outlined,
             label: '补货',
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           SlidableActionButton(
             onPressed: (context) => _showConfirmDialog(context, '扔掉物品',
@@ -1456,7 +1457,7 @@ class _HomeTabState extends State<HomeTab> {
             semanticsLabel: '扔掉，移至垃圾桶，可在垃圾桶找回',
             icon: Icons.delete_outlined,
             label: '扔掉',
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ],
       );
@@ -1489,7 +1490,7 @@ class _HomeTabState extends State<HomeTab> {
           semanticsLabel: '复制物品',
           icon: Icons.copy_outlined,
           label: '复制',
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         SlidableActionButton(
           onPressed: (context) async {
@@ -1513,7 +1514,7 @@ class _HomeTabState extends State<HomeTab> {
           semanticsLabel: '拆分物品',
           icon: Icons.cut_outlined,
           label: '拆分',
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
       ],
     );
@@ -1867,7 +1868,7 @@ class _HomeTabState extends State<HomeTab> {
               child: Row(
                 children: [
                   const Icon(Icons.home_outlined, size: 20),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                   Text(h.name),
                 ],
               ),
@@ -2075,7 +2076,7 @@ class _HomeTabState extends State<HomeTab> {
                 );
               },
               tooltip: unreadCount > 0 ? '消息通知，$unreadCount 条未读' : '消息通知',
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(AppSpacing.md),
               constraints: const BoxConstraints(),
             ),
             if (unreadCount > 0)
@@ -2083,7 +2084,7 @@ class _HomeTabState extends State<HomeTab> {
                 right: 4,
                 top: 4,
                 child: Container(
-                  padding: const EdgeInsets.all(4),
+                  padding: const EdgeInsets.all(AppSpacing.xs),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.error,
                     shape: BoxShape.circle,
@@ -2120,7 +2121,7 @@ class _HomeTabState extends State<HomeTab> {
       ),
       child: PopupMenuButton<String>(
         icon: const Icon(Icons.home_outlined, size: 24),
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpacing.md),
         constraints: const BoxConstraints(),
         // v1.8.4 I 组：不再把当前家庭置顶——顺序 = 家庭管理页顺序
         //（服务端创建顺序 + 本地拖动排序），选中态只用高亮表达
@@ -2135,9 +2136,9 @@ class _HomeTabState extends State<HomeTab> {
                 color: selected
                     ? Theme.of(context).colorScheme.surfaceContainerLow
                     : null,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 2),
               child: Row(
                 children: [
                   Icon(
@@ -2147,12 +2148,10 @@ class _HomeTabState extends State<HomeTab> {
                         ? Theme.of(context).colorScheme.primary
                         : null,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                   Text(
                     house.name,
-                    style: TextStyle(
-                      fontWeight: selected ? FontWeight.w600 : null,
-                    ),
+                    style: AppText.bodyMedium(context).copyWith(fontWeight: selected ? FontWeight.w600 : null),
                   ),
                 ],
               ),
