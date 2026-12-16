@@ -5,8 +5,12 @@
 - 日历日期字段（purchase_date 等）不参与时区换算，原样返回；
 - CAS：带 Z 的 expected_updated_at 与库内 naive UTC 比对仍通过；
 - 旧 naive expected_updated_at 仍兼容（过渡期）。
+
+注意：文件名以 test_z 开头，确保在 test_smoke 之后执行——
+smoke 负责注册首用户，其他测试文件均复用 login。
 """
 import uuid
+from urllib.parse import quote
 
 from fastapi.testclient import TestClient
 
@@ -19,6 +23,7 @@ _uniq = uuid.uuid4().hex[:8]
 
 
 def _headers() -> dict:
+    # smoke 先注册首用户；这里 register 会 403，fallback 到 login（与既有 test_z* 一致）
     r = client.post("/api/auth/register", json={"username": "admin", "password": "pass-123456"})
     if r.status_code != 201:
         r = client.post("/api/auth/login", data={"username": "admin", "password": "pass-123456"})
@@ -114,8 +119,9 @@ def test_cas_with_legacy_naive_expected_updated_at():
     with SessionLocal() as db:
         raw = db.get(models.Item, item["id"]).updated_at
     legacy_expected = raw.isoformat() + "+08:00"
+    # query 中的 '+' 会被当成空格，必须 URL 编码
     r = client.put(
-        f"/api/items/{item['id']}?expected_updated_at={legacy_expected}",
+        f"/api/items/{item['id']}?expected_updated_at={quote(legacy_expected, safe='')}",
         json={"house_id": house["id"], "space_id": room["id"], "name": "台灯改", "quantity": 1},
         headers=h,
     )
