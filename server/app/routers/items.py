@@ -21,6 +21,7 @@ from ..deps import (
 )
 from ..images_utils import delete_image_files, is_safe_filename
 from ..services import activity
+from ..services.loan_lifecycle import cancel_active_loans_for_item
 
 router = APIRouter(prefix="/api/items", tags=["items"])
 
@@ -155,6 +156,11 @@ def create_item(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="空间不存在")
     if space.house_id != body.house_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="目标空间不属于该家庭")
+    tracking_mode = body.tracking_mode or "qty"  # v8：默认 qty（A6）
+    if tracking_mode not in ("qty", "serial"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="计数方式只能是 qty 或 serial"
+        )
     item = models.Item(
         id=body.id or models._uuid(),
         house_id=body.house_id,
@@ -181,6 +187,7 @@ def create_item(
         opened_date=body.opened_date,
         purchase_date=body.purchase_date,
         warranty_months=body.warranty_months,
+        tracking_mode=body.tracking_mode or "qty",  # v8：默认 qty（A6）
         creator_id=user.id,
         modifier_id=user.id,
     )
@@ -227,6 +234,14 @@ def update_item(
                 detail="目标空间不属于该物品所在家庭，跨家庭请使用移动接口",
             )
         item.space_id = body.space_id
+    # v8：PUT 是全量编辑，客户端未传 tracking_mode 必须保持原值（否则写成 None 撞 NOT NULL）。
+    # 仅显式传入且合法才写入。
+    if body.tracking_mode:
+        if body.tracking_mode not in ("qty", "serial"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail="计数方式只能是 qty 或 serial"
+            )
+        item.tracking_mode = body.tracking_mode
     item.modifier_id = user.id
     db.commit()
     db.refresh(item)
@@ -456,6 +471,10 @@ def delete_item(
                 item.original_house_id = item.house_id
                 item.space_id = recycle.id
                 item.house_id = recycle.house_id
+                # v7 C7：活跃借用自动取消 + 通知（同一事务，失败整体回滚）
+                cancel_active_loans_for_item(
+                    db, item_id, item_name, user.id, "物品已移入回收站"
+                )
             db.commit()
             if not was_in_recycle:
                 summary = activity.summary_item_delete(db, user.id, item)
@@ -489,6 +508,8 @@ def delete_item(
         if image_file
         else 0
     )
+    # v7 C7：物理删除前取消活跃借用 + 通知（同一事务，失败整体回滚）
+    cancel_active_loans_for_item(db, item_id, item_name, user.id, "物品已彻底删除")
     db.delete(item)  # item_attributes 级联
     # 数量流水无 FK，手动清理避免孤儿
     db.query(models.QuantityLog).filter(models.QuantityLog.item_id == item_id).delete()

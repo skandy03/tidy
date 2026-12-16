@@ -44,7 +44,9 @@ from .routers import (
     export,
     houses,
     images,
+    inventory,
     items,
+    loans,
     maintenance,
     notifications,
     spaces,
@@ -106,6 +108,8 @@ app.include_router(images.router)
 app.include_router(export.router)
 app.include_router(books.router)
 app.include_router(maintenance.router)
+app.include_router(inventory.router)
+app.include_router(loans.router)
 
 
 @app.get("/api/health", tags=["meta"])

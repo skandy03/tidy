@@ -204,6 +204,7 @@ class ItemIn(BaseModel):
     opened_date: Optional[datetime] = None
     purchase_date: Optional[datetime] = None
     warranty_months: Optional[int] = None
+    tracking_mode: Optional[str] = None  # v8：qty/serial，默认 qty（A6）
     creator_id: Optional[str] = None
     updated_at: Optional[datetime] = None  # last-write-wins 判新
 
@@ -237,6 +238,7 @@ class ItemOut(ORMModel):
     opened_date: Optional[datetime] = None
     purchase_date: Optional[datetime] = None
     warranty_months: Optional[int] = None
+    tracking_mode: str = "qty"  # v8：qty/serial
     short_code: Optional[str] = None  # v5 扫码短码（服务端 bind-code 管理，客户端只读）
     creator_id: str
     modifier_id: Optional[str] = None
@@ -441,3 +443,175 @@ class NotificationOut(ORMModel):
     item_id: Optional[str] = None
     is_read: bool
     created_at: InstantDT
+
+
+# ---------- v8 inventory（分工盘点，A 组） ----------
+# 时间口径：时间点走 InstantDT（naive UTC → ISO8601 Z）；due_date 为日历日期串 YYYY-MM-DD。
+
+class InventorySessionIn(BaseModel):
+    space_id: str
+    title: str
+    due_date: Optional[str] = None  # YYYY-MM-DD
+    assignee_user_ids: list[str]  # 批量分派（>=1）；"自领"= 把自己 id 放进来
+    note: Optional[str] = None
+
+
+class InventorySessionOut(ORMModel):
+    id: str
+    house_id: str
+    space_id: str
+    title: str
+    status: str
+    due_date: Optional[str] = None
+    created_by: str
+    created_at: InstantDT
+    closed_by: Optional[str] = None
+    closed_at: OptionalInstantDT
+    note: Optional[str] = None
+
+
+class InventoryAssignmentOut(ORMModel):
+    id: str
+    session_id: str
+    house_id: str
+    assignee_user_id: str
+    space_id: str
+    expected_item_ids: str
+    total_count: int
+    found_count: int
+    missing_count: int
+    skipped_count: int
+    status: str
+    started_at: OptionalInstantDT
+    completed_at: OptionalInstantDT
+
+
+class InventorySessionProgress(BaseModel):
+    """任务列表进度汇总：跨该任务全部分派的计数合计。"""
+
+    total: int
+    found: int
+    missing: int
+    skipped: int
+    done: int  # 已完成的分派数
+    assignees: int
+
+
+class InventorySessionListItem(InventorySessionOut):
+    progress: InventorySessionProgress
+
+
+class InventoryCheckIn(BaseModel):
+    item_id: str  # 客户端先 resolve-code，再带 item_id 进来（§2.2 B7）
+    result: str  # present / missing / skipped
+    note: Optional[str] = None
+
+
+class InventoryCheckOut(ORMModel):
+    id: str
+    assignment_id: str
+    session_id: str
+    item_id: str
+    result: str
+    checked_by: str
+    checked_at: InstantDT
+    note: Optional[str] = None
+
+
+# 快照清单项（客户端渲染用）：物品名 + 借出中标记（v7 C9）
+class InventorySnapshotItemOut(BaseModel):
+    item_id: str
+    name: str
+    quantity: int
+    unit: str
+    result: Optional[str] = None  # 已检查结果；未检查 None
+    on_loan: bool = False  # v7 C9：借出中 → 建议 skipped，不占 found
+    borrower_name: Optional[str] = None
+    deleted: bool = False  # v7 C7：物理删除后快照保留、标失效行
+    checked_note: Optional[str] = None
+
+
+class InventoryAssignmentDetailOut(BaseModel):
+    assignment: InventoryAssignmentOut
+    items: list[InventorySnapshotItemOut]
+
+
+class InventorySessionDiffOut(BaseModel):
+    session: InventorySessionOut
+    first_inventory: bool
+    previous_session: Optional[dict] = None  # {id,title,closed_at} 同空间最近 closed
+    rows: list[dict]  # 差异行：item_id/name/result/on_loan/borrower_name/last_seen
+    summary: dict  # {found,missing,skipped,total}
+
+
+# ---------- v8 loans（借出归还，B 组） ----------
+
+class LoanCreateIn(BaseModel):
+    item_id: str
+    borrower_user_id: Optional[str] = None  # 家庭成员；与 borrower_name 二选一（B9）
+    borrower_name: Optional[str] = None  # 外部借用人仅填名字
+    quantity: int = 1
+    due_date: Optional[str] = None  # YYYY-MM-DD
+    note: Optional[str] = None
+
+
+class LoanOut(ORMModel):
+    id: str
+    house_id: str
+    item_id: str
+    item_name: Optional[str] = None  # 服务端 join 填充
+    borrower_user_id: Optional[str] = None
+    borrower_name_snapshot: str
+    quantity: int
+    returned_quantity: int
+    loaned_at: InstantDT
+    due_date: Optional[str] = None
+    returned_at: OptionalInstantDT
+    loaned_by: str
+    status: str
+    note: Optional[str] = None
+
+
+class LoanLineOut(ORMModel):
+    id: str
+    loan_id: str
+    item_id: str
+    quantity: int
+    returned_quantity: int
+    status: str
+    returned_at: OptionalInstantDT
+    returned_by: Optional[str] = None
+    note: Optional[str] = None
+
+
+class LoanEventOut(ORMModel):
+    id: str
+    loan_id: str
+    line_id: Optional[str] = None
+    event_type: str
+    actor_user_id: str
+    quantity: int
+    note: Optional[str] = None
+    created_at: InstantDT
+
+
+class LoanDetailOut(BaseModel):
+    loan: LoanOut
+    lines: list[LoanLineOut]
+    events: list[LoanEventOut]
+
+
+class LoanReturnIn(BaseModel):
+    line_id: str
+    quantity: int
+    result: str  # returned / damaged / lost（v7 C8：按结果拆行）
+    note: Optional[str] = None
+
+
+class LoanExtendIn(BaseModel):
+    due_date: str  # YYYY-MM-DD
+    note: Optional[str] = None
+
+
+class LoanCancelIn(BaseModel):
+    note: Optional[str] = None

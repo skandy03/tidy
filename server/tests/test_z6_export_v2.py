@@ -55,7 +55,9 @@ def test_export_manifest_is_v2():
     assert r.status_code == 200, r.text
     manifest = json.loads(r.content)
 
-    assert manifest["schema_version"] == 2, manifest.get("schema_version")
+    # v2 是 C3 时间规范化的起始版本；v8（S2）升到 v3 只加表、不改时间口径。
+    # 本用例验的是 C3 口径本身，不钉死具体版本号 → 用 >= 2 的语义下界。
+    assert manifest["schema_version"] >= 2, manifest.get("schema_version")
     assert manifest.get("time_convention") == "instant=utc_iso8601_z;civil_date=YYYY-MM-DD"
     assert _iso_z(manifest["exported_at"]), manifest["exported_at"]
 

@@ -24,9 +24,13 @@ router = APIRouter(prefix="/api", tags=["export"])
 
 # 时间规范化 C3（v1.10.0）：时间点字段导出 ISO8601 UTC Z，日历日期字段导出 YYYY-MM-DD。
 # 所有列都是 SQLAlchemy DateTime，故用显式清单区分语义，不依赖列类型推断。
-INSTANT_FIELDS = frozenset({"created_at", "updated_at", "joined_at", "expires_at", "used_at"})
+INSTANT_FIELDS = frozenset({
+    "created_at", "updated_at", "joined_at", "expires_at", "used_at",
+    # v8（S2）：盘点/借出时间点
+    "loaned_at", "returned_at", "closed_at", "started_at", "completed_at", "checked_at",
+})
 CIVIL_DATE_FIELDS = frozenset({"production_date", "expire_date", "opened_date", "purchase_date"})
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 TIME_CONVENTION = "instant=utc_iso8601_z;civil_date=YYYY-MM-DD"
 
 MAX_IMPORT_BYTES = 200 * 1024 * 1024  # 200MB（含图 zip 压缩后）
@@ -35,6 +39,8 @@ MAX_UNCOMPRESSED_PER_FILE = 100 * 1024 * 1024  # 单条解压上限 100MB
 MAX_UNCOMPRESSED_TOTAL = 400 * 1024 * 1024  # 全部条目解压总量 400MB
 MAX_ZIP_ENTRIES = 2000  # 条目数上限（防目录膨胀）
 
+# v8（S2，v7 C5）：新 6 表全进导出 → 10→16 张，保证备份往返完整可恢复。
+# 顺序 = 父先子后（导入按此顺序插，外键依赖满足）。
 TABLES = [
     ("houses", models.House),
     ("spaces", models.Space),
@@ -46,6 +52,14 @@ TABLES = [
     ("category_attributes", models.CategoryAttribute),
     ("item_attributes", models.ItemAttribute),
     ("app_notifications", models.AppNotification),
+    # A 组：盘点
+    ("inventory_sessions", models.InventorySession),
+    ("inventory_assignments", models.InventoryAssignment),
+    ("inventory_checks", models.InventoryCheck),
+    # B 组：借出
+    ("item_loans", models.ItemLoan),
+    ("loan_lines", models.LoanLine),
+    ("loan_events", models.LoanEvent),
 ]
 
 # 可直接 dump 的普通列（排除 relationship）。
@@ -105,11 +119,40 @@ def export_data(
         "exported_at": utc_now_z(),
         "tables": {},
     }
-    # 按 house 归属限定范围的表
+    # 按 house 归属限定范围的表。v8 新 6 表：sessions/assignments/loans 有 house_id 直接过滤；
+    # checks/lines/events 无 house_id，先取所属父表 id 集再过滤（保证只导出我名下家庭的数据）。
+    assignment_ids = [
+        r[0]
+        for r in db.query(models.InventoryAssignment.id)
+        .filter(models.InventoryAssignment.house_id.in_(owned))
+        .all()
+    ]
+    loan_ids = [
+        r[0]
+        for r in db.query(models.ItemLoan.id)
+        .filter(models.ItemLoan.house_id.in_(owned))
+        .all()
+    ]
     house_scoped = {
         "houses": (models.House, models.House.id.in_(owned)),
         "spaces": (models.Space, models.Space.house_id.in_(owned)),
         "items": (models.Item, models.Item.house_id.in_(owned)),
+        "inventory_sessions": (models.InventorySession, models.InventorySession.house_id.in_(owned)),
+        "inventory_assignments": (
+            models.InventoryAssignment, models.InventoryAssignment.house_id.in_(owned)
+        ),
+        "inventory_checks": (
+            models.InventoryCheck,
+            # 空集用空字符串哨兵：IN ('') 不匹配任何行，语义 = 导出零行
+            models.InventoryCheck.assignment_id.in_(assignment_ids or [""]),
+        ),
+        "item_loans": (models.ItemLoan, models.ItemLoan.house_id.in_(owned)),
+        "loan_lines": (
+            models.LoanLine, models.LoanLine.loan_id.in_(loan_ids or [""])
+        ),
+        "loan_events": (
+            models.LoanEvent, models.LoanEvent.loan_id.in_(loan_ids or [""])
+        ),
     }
     allowed_stems: set[str] = set()
     for name, model in TABLES:
@@ -216,6 +259,11 @@ def _apply_import(
                         display_name=user.nickname or user.username,
                     )
                 )
+        # 每张表插完立即 flush（v8 S2 关键）：TABLES 是「父先子后」顺序，但
+        # inventory_* / loan_* 六表之间**没有 relationship**，SQLAlchemy 单位工作在
+        # 单事务里批量 add 时不按 FK 拓扑排序——inventory_assignments 会先于
+        # inventory_sessions 被 flush，撞 FOREIGN KEY。逐表 flush 让顺序回到 TABLES 定义序。
+        db.flush()
 
     # 图片落盘（zip 导入时）；dry_run 只统计不写盘
     written_images = 0

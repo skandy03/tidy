@@ -149,6 +149,36 @@ def summary_owner_transfer(db, old_id: str, new_id: str, house_id: str,
     return f"屋主由 {old} 转移给 {new}"
 
 
+# ---------- v8 家庭协作（A 盘点 / B 借出） ----------
+
+def summary_inventory_create(db, user_id: str, title: str, assignee_count: int, house_id: str) -> str:
+    who = _display_name(db, user_id, house_id)
+    return f"{who} 发起了盘点「{title}」，分派 {assignee_count} 人"
+
+
+def summary_inventory_close(db, user_id: str, title: str, house_id: str) -> str:
+    who = _display_name(db, user_id, house_id)
+    return f"{who} 关闭了盘点「{title}」"
+
+
+def summary_loan_create(db, user_id: str, item_name: str, borrower_name: str,
+                       quantity: int, house_id: str) -> str:
+    who = _display_name(db, user_id, house_id)
+    return f"{who} 把「{item_name}」×{quantity} 借给 {borrower_name}"
+
+
+def summary_loan_return(db, user_id: str, item_name: str, quantity: int, result: str,
+                        house_id: str) -> str:
+    who = _display_name(db, user_id, house_id)
+    label = {"returned": "归还", "damaged": "损坏归还", "lost": "丢失"}.get(result, "归还")
+    return f"{who} 处理「{item_name}」{quantity} 件：{label}"
+
+
+def summary_loan_cancel(db, user_id: str, item_name: str, borrower_name: str, house_id: str) -> str:
+    who = _display_name(db, user_id, house_id)
+    return f"{who} 取消了「{item_name}」的借出（借用人 {borrower_name}）"
+
+
 # ---------- 核心写入 ----------
 
 def log_activity(
