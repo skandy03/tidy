@@ -284,9 +284,9 @@ class _BootFlowState extends State<_BootFlow> {
     // 回调触发时（用户切家庭，必然晚于创建）一定已赋值。
     late final FamilyAiProvider familyForSwitch;
     // v1.11.0 C1：协作模块 provider 同样在 onHouseSwitched 之后创建，
-    // 用 late 持有引用（回调触发必然晚于创建）。
-    late final LoanProvider loanProvider;
-    late final InventoryProvider inventoryProvider;
+    // 用 late 持有引用（回调触发必然晚于创建）；与 familyAiProvider 同一模式。
+    late final LoanProvider loanForSwitch;
+    late final InventoryProvider inventoryForSwitch;
     houseProvider.onHouseSwitched = (house) {
       unawaited(spaceProvider.loadSpaces(house.id).catchError((e) {
         debugPrint('切换家庭后重载空间失败: $e');
@@ -300,10 +300,10 @@ class _BootFlowState extends State<_BootFlow> {
       }));
       // v1.11.0 C1：协作模块（借出 / 盘点）切家重载——借出/分派都是家庭维度，
       // 不重载会在新家庭里看到旧家庭的单。best-effort，失败静默。
-      unawaited(loanProvider.loadForHouse(house.id).catchError((e) {
+      unawaited(loanForSwitch.loadForHouse(house.id).catchError((e) {
         debugPrint('切换家庭后重载借出失败: $e');
       }));
-      unawaited(inventoryProvider.loadForHouse(house.id).catchError((e) {
+      unawaited(inventoryForSwitch.loadForHouse(house.id).catchError((e) {
         debugPrint('切换家庭后重载盘点失败: $e');
       }));
     };
@@ -317,8 +317,10 @@ class _BootFlowState extends State<_BootFlow> {
     familyForSwitch = familyAiProvider;
     aiProviderProvider.attachFamily(familyAiProvider);
     // v1.11.0 C1：协作模块（借出 / 盘点）provider
-    final loanProvider = LoanProvider(api);
-    final inventoryProvider = InventoryProvider(api);
+  loanForSwitch = LoanProvider(api);
+  inventoryForSwitch = InventoryProvider(api);
+  final loanProvider = loanForSwitch;
+  final inventoryProvider = inventoryForSwitch;
 
     await Future.wait([
       houseProvider.init().timeout(const Duration(seconds: 15)),
