@@ -1,4 +1,4 @@
-// v1.9.12 P1-b：空状态：数据空/过滤空
+// v1.9.12 P1-b：空状态
 // part of pages/home/home_tab.dart（同一 library）；方法体逐行原样搬移，逻辑零变化。
 part of '../home_tab.dart';
 
@@ -6,6 +6,7 @@ mixin HomeEmptyStates on State<HomeTab> {
   // ==== 宿主 State 私有字段（同库字段满足抽象声明）====
   TextEditingController get _searchController;
   Timer? get _searchDebounce;
+  // ignore: unused_element — 被其它分节 mixin/shell 调用
   Widget _buildEmptyState(BuildContext context, ItemProvider itemProvider) {
     final hasFilters = _searchController.text.isNotEmpty ||
         itemProvider.selectedCategory != null ||

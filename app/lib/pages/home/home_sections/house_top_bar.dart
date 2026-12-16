@@ -1,13 +1,12 @@
-// v1.9.12 P1-b：家庭顶栏：通知/家庭切换
+// v1.9.12 P1-b：家庭顶栏
 // part of pages/home/home_tab.dart（同一 library）；方法体逐行原样搬移，逻辑零变化。
 part of '../home_tab.dart';
 
 mixin HomeHouseTopBar on State<HomeTab> {
+  // ==== 宿主 State 私有字段（同库字段满足抽象声明）====
   // ==== 跨分节 / 宿主方法（ignore unused）====
   // ignore: unused_element
   void _setSpecialSpaceIds(SpaceProvider spaceProvider, ItemProvider itemProvider, String houseId);
-
-  // ==== 宿主 State 私有字段（同库字段满足抽象声明）====
   Widget _buildNotificationButton(BuildContext context) {
     // G1：只订阅未读数，通知列表内部变化不再重建按钮
     final unreadCount = context.select<NotificationProvider, int>((n) => n.unreadCount);

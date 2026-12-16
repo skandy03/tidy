@@ -1,4 +1,4 @@
-// v1.9.12 P1-b：批量操作：选择/移动/删除/跨家庭
+// v1.9.12 P1-b：批量操作
 // part of pages/home/home_tab.dart（同一 library）；方法体逐行原样搬移，逻辑零变化。
 part of '../home_tab.dart';
 
@@ -7,6 +7,9 @@ mixin HomeBatchActions on State<HomeTab> {
   bool get _isSelectionMode;
   set _isSelectionMode(bool v);
   Set<String> get _selectedItemIds;
+  // ==== 跨分节 / 宿主方法（ignore unused）====
+  // ignore: unused_element
+  void _setSpecialSpaceIds(SpaceProvider spaceProvider, ItemProvider itemProvider, String houseId);
   void _toggleSelectionMode() {
     // v6 5.4：查看角色只读——长按不进入批量选择模式（编辑/删除/移库全隐藏）
     if (!_isSelectionMode && !context.read<HouseProvider>().canEdit) return;
@@ -18,6 +21,7 @@ mixin HomeBatchActions on State<HomeTab> {
     });
   }
 
+  // ignore: unused_element — 被其它分节 mixin/shell 调用
   void _toggleItemSelection(String itemId) {
     setState(() {
       if (_selectedItemIds.contains(itemId)) {
@@ -46,6 +50,7 @@ mixin HomeBatchActions on State<HomeTab> {
     });
   }
 
+  // ignore: unused_element — 被其它分节 mixin/shell 调用
   void _showConfirmDialog(BuildContext context, String title, String message, Future<void> Function() onConfirm, {bool danger = false}) {
     // 统一走 danger_confirm_dialog：动词主按钮 + 取消默认焦点（§2.3）。
     // 标题本身即动词（移至回收站/扔掉物品），直接复用为主按钮文案。
@@ -62,6 +67,7 @@ mixin HomeBatchActions on State<HomeTab> {
     });
   }
 
+  // ignore: unused_element — 被其它分节 mixin/shell 调用
   void _navigateToRestockPage(BuildContext context, dynamic item) {
     Navigator.push(
       context,
@@ -71,6 +77,7 @@ mixin HomeBatchActions on State<HomeTab> {
     );
   }
 
+  // ignore: unused_element — 被其它分节 mixin/shell 调用
   Future<void> _moveToRecycleBin(BuildContext context, dynamic item, ItemProvider itemProvider,
       SpaceProvider spaceProvider) async {
     
@@ -98,6 +105,7 @@ mixin HomeBatchActions on State<HomeTab> {
     
   }
 
+  // ignore: unused_element — 被其它分节 mixin/shell 调用
   Future<void> _moveToTrashOrDelete(BuildContext context, dynamic item, ItemProvider itemProvider, 
       SpaceProvider spaceProvider, bool isExpired) async {
     final trashSpace = spaceProvider.spaces.firstWhere(

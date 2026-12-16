@@ -433,65 +433,6 @@ class _HomeTabState extends State<HomeTab> with HomeStatisticsBanner, HomeSearch
 
   /// 统计卡统一视觉：primaryContainer 底 / radius16 / 高≥88dp / 无渐变 / 无白块。
   /// 数值 headlineMedium（已过期卡用 error），标签 bodySmall，onPrimaryContainer。
-    BuildContext context, {
-    required String label,
-    required String value,
-    required VoidCallback onTap,
-    required String semanticsLabel,
-    bool valueIsError = false,
-    double? fontSize,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final valueColor = valueIsError ? colorScheme.error : colorScheme.onPrimaryContainer;
-    return Semantics(
-      button: true,
-      label: semanticsLabel,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 72),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          child: Container(
-            // 真机反馈：统计卡与购物清单卡（ListTile 两行 72dp）等高；
-            // 只压内边距不动字号，minHeight 72 收口。
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-            decoration: BoxDecoration(
-              color: colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  label,
-                  style: AppText.bodySmall(context).copyWith(
-                        color: colorScheme.onPrimaryContainer,
-                      ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    value,
-                    maxLines: 1,
-                    // V5：与 _calculateUniformFontSize 的测量字重（bold）一致，
-                    // 不再用默认 w400 渲染导致数值偏细、测量失真。
-                    style: AppText.headlineMedium(context).copyWith(
-                          color: valueColor,
-                          fontSize: fontSize,
-                          fontWeight: FontWeight.w600,
-                        ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
 
   /// v1.7.19 S2：搜索历史面板——聚焦且输入框为空时展示，点词条回填即搜。

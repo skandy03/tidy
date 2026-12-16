@@ -1,4 +1,4 @@
-// v1.9.12 P1-b：滑动操作：补货/扔掉/复制/拆分
+// v1.9.12 P1-b：滑动操作
 // part of pages/home/home_tab.dart（同一 library）；方法体逐行原样搬移，逻辑零变化。
 part of '../home_tab.dart';
 

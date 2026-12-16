@@ -1,4 +1,4 @@
-// v1.9.12 P1-b：统计横幅：库存值/购物清单/每日成本
+// v1.9.12 P1-b：统计横幅
 // part of pages/home/home_tab.dart（同一 library）；方法体逐行原样搬移，逻辑零变化。
 part of '../home_tab.dart';
 
@@ -14,7 +14,6 @@ mixin HomeStatisticsBanner on State<HomeTab> {
   double _calculateUniformFontSize(List<String> values, double maxWidth, {double baseFontSize = 32});
   // ignore: unused_element
   double _quantizeToStatLadder(double size);
-
   Widget _buildStatisticsBanner(BuildContext context, String houseId) {
     return Consumer3<ItemProvider, SpaceProvider, SettingsProvider>(
       builder: (context, itemProvider, spaceProvider, settingsProvider, _) {
@@ -265,5 +264,65 @@ mixin HomeStatisticsBanner on State<HomeTab> {
     return totalDailyCost;
   }
 
+  // ignore: unused_element — 被其它分节 mixin/shell 调用
   Widget _buildStatCard(
+    BuildContext context, {
+    required String label,
+    required String value,
+    required VoidCallback onTap,
+    required String semanticsLabel,
+    bool valueIsError = false,
+    double? fontSize,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final valueColor = valueIsError ? colorScheme.error : colorScheme.onPrimaryContainer;
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 72),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          child: Container(
+            // 真机反馈：统计卡与购物清单卡（ListTile 两行 72dp）等高；
+            // 只压内边距不动字号，minHeight 72 收口。
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+            decoration: BoxDecoration(
+              color: colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  label,
+                  style: AppText.bodySmall(context).copyWith(
+                        color: colorScheme.onPrimaryContainer,
+                      ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    // V5：与 _calculateUniformFontSize 的测量字重（bold）一致，
+                    // 不再用默认 w400 渲染导致数值偏细、测量失真。
+                    style: AppText.headlineMedium(context).copyWith(
+                          color: valueColor,
+                          fontSize: fontSize,
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
