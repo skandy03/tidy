@@ -12,13 +12,38 @@ import 'package:xml/xml.dart';
 class XlsxReader {
   const XlsxReader._();
 
+  // v1.9.9 A6：解压炸弹三重预算——对齐服务端 zip 导入（export.py）的
+  // 「文件大小 / 条目数 / 解压总量」口径，App 端取更保守的绝对值护住手机内存。
+  static const int _maxFileBytes = 50 * 1024 * 1024; // 压缩文件 50MB
+  static const int _maxEntries = 2000; // 归档条目数
+  static const int _maxUncompressedTotal = 200 * 1024 * 1024; // 解压总量 200MB
+
   /// 读取 .xlsx 文件，返回全部行（第一行为表头）。
   static List<List<String>> read(File file) {
+    // ① 文件大小：读取前先看长度，避免把超大文件整个读进内存
+    final fileLen = file.lengthSync();
+    if (fileLen > _maxFileBytes) {
+      throw FormatException('Excel 文件超过 50MB，请拆分后再导入');
+    }
+
     Archive archive;
     try {
       archive = ZipDecoder().decodeBytes(file.readAsBytesSync());
     } catch (_) {
       throw FormatException('不是有效的 Excel(xlsx) 文件');
+    }
+
+    // ②③ 条目数 + 解压总量：在解析单元格之前拦截异常归档
+    final entries = archive.files;
+    if (entries.length > _maxEntries) {
+      throw FormatException('Excel 内部条目过多（超过 $_maxEntries），请更换文件');
+    }
+    var uncompressedTotal = 0;
+    for (final entry in entries) {
+      uncompressedTotal += entry.size;
+      if (uncompressedTotal > _maxUncompressedTotal) {
+        throw FormatException('Excel 解压后内容过大，请拆分后再导入');
+      }
     }
 
     // sharedStrings：字符串单元格存索引，先解出全部字符串

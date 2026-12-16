@@ -38,6 +38,8 @@ class _OrderImportPageState extends State<OrderImportPage> {
   /// 通道 1 批量提取进行中（多选截图逐张跑 AI，进度条 + 状态文案）
   bool _extracting = false;
   String _extractProgress = '';
+  // v1.9.9 A1：用户主动取消批量提取——循环逐张检查此标志后 break。
+  bool _cancelled = false;
 
   @override
   Widget build(BuildContext context) {
@@ -174,6 +176,11 @@ class _OrderImportPageState extends State<OrderImportPage> {
               style: AppText.bodyMedium(context),
             ),
           ),
+          // v1.9.9 A1：提取中给明确取消入口，点后置 _cancelled，循环下一张 break
+          TextButton(
+            onPressed: () => setState(() => _cancelled = true),
+            child: const Text('取消'),
+          ),
         ],
       ),
     );
@@ -183,7 +190,11 @@ class _OrderImportPageState extends State<OrderImportPage> {
   /// 定稿决策：支持多选批量；单张失败不中断整批，只计失败数；
   /// 全部失败时留在本页提示，有草稿就进预览页人工确认。
   Future<void> _pickScreenshots() async {
-    if (_extracting) return;
+    // v1.9.9 A1：提取中重复点通道，给明确提示而非静默 return
+    if (_extracting) {
+      _showBusySnack();
+      return;
+    }
 
     final aiProvider = context.read<AiProviderProvider>();
     // v1.9.5 K4：本机优先、家庭回退——有效模型 ID 为空才拦
@@ -198,6 +209,7 @@ class _OrderImportPageState extends State<OrderImportPage> {
 
     setState(() {
       _extracting = true;
+      _cancelled = false;
       _extractProgress = '正在压缩图片...';
     });
 
@@ -205,10 +217,14 @@ class _OrderImportPageState extends State<OrderImportPage> {
     final appDir = await getApplicationDocumentsDirectory();
     final drafts = <OrderDraftItem>[];
     var failed = 0;
+    var processed = 0; // v1.9.9 A1：已处理张数（取消汇总口径）
 
     try {
       for (var i = 0; i < picked.length; i++) {
+        // v1.9.9 A1：用户取消——停止后续张，不再发 AI 请求
+        if (_cancelled) break;
         if (!mounted) return;
+        processed = i + 1;
         setState(() => _extractProgress = 'AI 提取中 ${i + 1}/${picked.length}...');
 
         final targetPath =
@@ -247,6 +263,15 @@ class _OrderImportPageState extends State<OrderImportPage> {
     }
 
     if (!mounted) return;
+    // v1.9.9 A1：取消后不再进预览页，明确汇总已处理张数与草稿去向
+    if (_cancelled) {
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text('已处理 $processed/${picked.length} 张后取消，本次草稿未采纳'),
+        ));
+      return;
+    }
     if (drafts.isEmpty) {
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
@@ -286,6 +311,14 @@ class _OrderImportPageState extends State<OrderImportPage> {
     return sourcePath;
   }
 
+  /// v1.9.9 A1：提取进行中重复点通道时的明确提示（替代原静默 return）。
+  void _showBusySnack() {
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(const SnackBar(
+          content: Text('正在提取中，可点进度卡右侧的「取消」停止后再试')));
+  }
+
   void _showNeedAiConfigSnack(String message) {
     ScaffoldMessenger.of(context)
       ..removeCurrentSnackBar()
@@ -311,7 +344,11 @@ class _OrderImportPageState extends State<OrderImportPage> {
   /// 通道 2：选文件（csv / xlsx）→ 解析行矩阵 → 通用列映射页 → 批量预览页。
   /// 全通用：不做任何平台预设，列头千差万别由手动映射 + 记忆机制兜底。
   Future<void> _pickCsv() async {
-    if (_extracting) return;
+    // v1.9.9 A1：提取中重复点通道，给明确提示而非静默 return
+    if (_extracting) {
+      _showBusySnack();
+      return;
+    }
 
     final picked = await openFile(
       acceptedTypeGroups: [

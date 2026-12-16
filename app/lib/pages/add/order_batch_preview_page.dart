@@ -12,6 +12,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
 import '../../utils/app_navigation.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/duplicate_check.dart';
 
 /// 批量预览确认页（v1.7.15 E5）：双通道汇合点。
@@ -21,9 +22,16 @@ import '../../widgets/duplicate_check.dart';
 /// 「已有同名」提示；确认走 /api/import 单事务入库。
 /// 定稿决策：字段不全的行不进「确认入库 N 件」总数，补全后才计入。
 class OrderBatchPreviewPage extends StatefulWidget {
-  const OrderBatchPreviewPage({super.key, required this.drafts});
+  const OrderBatchPreviewPage({
+    super.key,
+    required this.drafts,
+    // v1.9.9 A1：来源路径——CSV 通道经 OrderCsvMappingPage 多 push 一层，
+    // 入库成功后需多 pop 一层才能回到添加 Tab；截图通道保持原层数。
+    this.fromCsv = false,
+  });
 
   final List<OrderDraftItem> drafts;
+  final bool fromCsv;
 
   @override
   State<OrderBatchPreviewPage> createState() => _OrderBatchPreviewPageState();
@@ -38,6 +46,29 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
   late final List<TextEditingController> _dateC;
   late final List<bool> _skip;
   bool _importing = false;
+
+  // v1.9.9 A1：离开保护——用初始值快照比较，避免逐字段 onChange 插旗遗漏。
+  // 注意日期/单价原本无 onChanged，这里靠快照统一捕捉，无需再加回调。
+  bool _saved = false;
+  late List<String> _initName;
+  late List<String> _initQty;
+  late List<String> _initPrice;
+  late List<String> _initDate;
+  late List<bool> _initSkip;
+
+  /// 任一可编辑字段偏离初始值即为脏（含跳过动作），需离开确认。
+  bool get _dirty {
+    for (var i = 0; i < widget.drafts.length; i++) {
+      if (_nameC[i].text != _initName[i] ||
+          _qtyC[i].text != _initQty[i] ||
+          _priceC[i].text != _initPrice[i] ||
+          _dateC[i].text != _initDate[i] ||
+          _skip[i] != _initSkip[i]) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   @override
   void initState() {
@@ -57,6 +88,12 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
         TextEditingController(text: d.purchaseDate ?? ''),
     ];
     _skip = List<bool>.filled(widget.drafts.length, false);
+    // v1.9.9 A1：离开保护初始值快照
+    _initName = [for (final c in _nameC) c.text];
+    _initQty = [for (final c in _qtyC) c.text];
+    _initPrice = [for (final c in _priceC) c.text];
+    _initDate = [for (final c in _dateC) c.text];
+    _initSkip = List<bool>.from(_skip);
     // 查重直接用 ItemProvider 现有物品（入口在添加 Tab，HomePage 已统一加载）
   }
 
@@ -180,8 +217,14 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
         ),
       );
       if (mounted) {
-        // 关预览页 + 关订单导入页，回到添加 Tab
-        Navigator.of(context)..pop()..pop();
+        // v1.9.9 A1：入库成功，放行离开保护并按来源精确回退到添加 Tab。
+        // 截图路径：预览页 → 订单导入页（pop×2）；
+        // CSV 路径：预览页 → 列映射页 → 订单导入页（pop×3）。
+        _saved = true;
+        final nav = Navigator.of(context);
+        nav.pop(); // 预览页
+        nav.pop(); // 订单导入页 / CSV 列映射页
+        if (widget.fromCsv) nav.pop(); // CSV 路径再退订单导入页
       }
     } catch (e) {
       debugPrint('订单草稿入库失败: $e');
@@ -201,7 +244,26 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
     final scheme = Theme.of(context).colorScheme;
     final dupRows = _duplicateRows();
 
-    return Scaffold(
+    // v1.9.9 A1：草稿可编辑，离开前用脏检查保护（照 space_edit_page 形态）。
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        if (_saved || !_dirty) {
+          if (context.mounted) Navigator.of(context).pop(result);
+          return;
+        }
+        final leave = await showActionConfirmDialog(
+          context: context,
+          title: '放弃这些草稿？',
+          message: '已修改的草稿尚未入库，确定要离开吗？',
+          confirmLabel: '放弃草稿',
+          danger: true,
+          dangerNote: '未入库的草稿修改将丢失，无法恢复',
+        );
+        if (leave == true && context.mounted) Navigator.of(context).pop();
+      },
+      child: Scaffold(
       appBar: AppBar(title: const Text('确认物品清单')),
       body: Column(
         children: [
@@ -256,6 +318,7 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

@@ -4,6 +4,31 @@ import '../api/api_client.dart';
 import '../models/models.dart';
 import '../services/prefs_store.dart';
 
+/// v1.9.9 A4：登录/注册/邀请码加入失败时的连接态回滚快照。
+/// 记录 ApiClient 的地址与凭证、provider 内存态与档案表，供失败时整组还原，
+/// 避免「地址已改、档案未更新」的脏状态导致后续请求一律 401。
+class _ConnectionSnapshot {
+  final String apiBaseUrl;
+  final String apiToken;
+  final String serverUrl;
+  final String token;
+  final String username;
+  final String nickname;
+  final List<ServerProfile> profiles;
+  final ServerProfile? currentProfile;
+
+  _ConnectionSnapshot({
+    required this.apiBaseUrl,
+    required this.apiToken,
+    required this.serverUrl,
+    required this.token,
+    required this.username,
+    required this.nickname,
+    required this.profiles,
+    required this.currentProfile,
+  });
+}
+
 /// 服务器连接状态：serverUrl / token / username / 登录登出 / 测试连接。
 class ServerSettingsProvider extends ChangeNotifier {
   final ApiClient _api;
@@ -58,6 +83,36 @@ class ServerSettingsProvider extends ChangeNotifier {
     var u = url.trim();
     while (u.endsWith('/')) u = u.substring(0, u.length - 1);
     return u.toLowerCase();
+  }
+
+  // ---- v1.9.9 A4：登录类操作失败回滚 ----
+
+  /// 抓取当前连接态快照——必须在任何 setServerUrl/setToken 之前调用。
+  _ConnectionSnapshot _captureSnapshot() => _ConnectionSnapshot(
+        apiBaseUrl: _api.baseUrl,
+        apiToken: _api.token,
+        serverUrl: _serverUrl,
+        token: _token,
+        username: _username,
+        nickname: _nickname,
+        profiles: List<ServerProfile>.from(_profiles),
+        currentProfile: _currentProfile,
+      );
+
+  /// 失败时整组回滚：ApiClient 的 baseUrl/token 一次写回，内存态与档案表复原。
+  /// 只在 catch 中调用。
+  Future<void> _rollback(_ConnectionSnapshot snap) async {
+    await _api.switchServer(
+      url: snap.apiBaseUrl,
+      token: snap.apiToken,
+      username: snap.username,
+    );
+    _serverUrl = snap.serverUrl;
+    _token = snap.token;
+    _username = snap.username;
+    _nickname = snap.nickname;
+    _profiles = snap.profiles;
+    _currentProfile = snap.currentProfile;
   }
 
   /// 切换服务器档案：先把当前凭证存回档案，再整套载入目标档案的地址/凭证。
@@ -160,44 +215,64 @@ class ServerSettingsProvider extends ChangeNotifier {
 
   /// 登录：POST /api/auth/login（OAuth2 form-data），成功后保存 token。
   Future<void> login(String serverUrl, String username, String password) async {
-    await _api.setServerUrl(serverUrl);
-    final data = await _api.postForm('/api/auth/login', {
-      'username': username,
-      'password': password,
-    });
-    final token = data is Map ? (data['access_token']?.toString() ?? '') : '';
-    if (token.isEmpty) throw ApiException(500, '登录响应缺少 access_token');
-    await _api.setToken(token);
-    await _prefs.setUsername(username);
-    _serverUrl = _api.baseUrl;
-    _token = token;
-    _username = username;
-    // v1.9.4 I10：登录成功 upsert 档案（token 按地址隔离）
-    await _upsertProfile(
-        label: _currentProfile?.label ?? '默认服务器',
-        url: _serverUrl, username: username, token: token);
-    notifyListeners();
+    // v1.9.9 A4：先快照，任何一步失败都整组回滚，不留中间态
+    final snap = _captureSnapshot();
+    try {
+      await _api.setServerUrl(serverUrl);
+      final data = await _api.postForm('/api/auth/login', {
+        'username': username,
+        'password': password,
+      });
+      final token = data is Map ? (data['access_token']?.toString() ?? '') : '';
+      if (token.isEmpty) throw ApiException(500, '登录响应缺少 access_token');
+      await _api.setToken(token);
+      await _prefs.setUsername(username);
+      _serverUrl = _api.baseUrl;
+      _token = token;
+      _username = username;
+      // v1.9.4 I10：登录成功 upsert 档案（token 按地址隔离）
+      await _upsertProfile(
+          label: _currentProfile?.label ?? '默认服务器',
+          url: _serverUrl, username: username, token: token);
+      notifyListeners();
+    } catch (e, st) {
+      // 回滚失败不覆盖原始错误（如密码错/断网），保证调用方拿到真实原因
+      try {
+        await _rollback(snap);
+      } catch (_) {}
+      Error.throwWithStackTrace(e, st);
+    }
   }
 
   /// 首用户注册：POST /api/auth/register，成功即登录。
   Future<void> register(
       String serverUrl, String username, String password) async {
-    await _api.setServerUrl(serverUrl);
-    final data = await _api.post('/api/auth/register', {
-      'username': username,
-      'password': password,
-    });
-    final token = data is Map ? (data['access_token']?.toString() ?? '') : '';
-    if (token.isEmpty) throw ApiException(500, '注册响应缺少 access_token');
-    await _api.setToken(token);
-    await _prefs.setUsername(username);
-    _serverUrl = _api.baseUrl;
-    _token = token;
-    _username = username;
-    await _upsertProfile(
-        label: _currentProfile?.label ?? '默认服务器',
-        url: _serverUrl, username: username, token: token);
-    notifyListeners();
+    // v1.9.9 A4：失败整组回滚（同 login）
+    final snap = _captureSnapshot();
+    try {
+      await _api.setServerUrl(serverUrl);
+      final data = await _api.post('/api/auth/register', {
+        'username': username,
+        'password': password,
+      });
+      final token = data is Map ? (data['access_token']?.toString() ?? '') : '';
+      if (token.isEmpty) throw ApiException(500, '注册响应缺少 access_token');
+      await _api.setToken(token);
+      await _prefs.setUsername(username);
+      _serverUrl = _api.baseUrl;
+      _token = token;
+      _username = username;
+      await _upsertProfile(
+          label: _currentProfile?.label ?? '默认服务器',
+          url: _serverUrl, username: username, token: token);
+      notifyListeners();
+    } catch (e, st) {
+      // 回滚失败不覆盖原始错误（如密码错/断网），保证调用方拿到真实原因
+      try {
+        await _rollback(snap);
+      } catch (_) {}
+      Error.throwWithStackTrace(e, st);
+    }
   }
 
   /// 测试连接 + 校验 token：GET /api/auth/me。
@@ -244,25 +319,35 @@ class ServerSettingsProvider extends ChangeNotifier {
     String password,
     String nickname,
   ) async {
-    await _api.setServerUrl(serverUrl);
-    final data = await _api.post('/api/auth/join', {
-      'invite_code': inviteCode.trim().toUpperCase(),
-      'username': username,
-      'password': password,
-      'nickname': nickname,
-    });
-    final token = data is Map ? (data['access_token']?.toString() ?? '') : '';
-    if (token.isEmpty) throw ApiException(500, '加入响应缺少 access_token');
-    await _api.setToken(token);
-    await _prefs.setUsername(username);
-    _serverUrl = _api.baseUrl;
-    _token = token;
-    _username = username;
-    _nickname = nickname;
-    await _upsertProfile(
-        label: _currentProfile?.label ?? '默认服务器',
-        url: _serverUrl, username: username, token: token);
-    notifyListeners();
+    // v1.9.9 A4：失败整组回滚（同 login）
+    final snap = _captureSnapshot();
+    try {
+      await _api.setServerUrl(serverUrl);
+      final data = await _api.post('/api/auth/join', {
+        'invite_code': inviteCode.trim().toUpperCase(),
+        'username': username,
+        'password': password,
+        'nickname': nickname,
+      });
+      final token = data is Map ? (data['access_token']?.toString() ?? '') : '';
+      if (token.isEmpty) throw ApiException(500, '加入响应缺少 access_token');
+      await _api.setToken(token);
+      await _prefs.setUsername(username);
+      _serverUrl = _api.baseUrl;
+      _token = token;
+      _username = username;
+      _nickname = nickname;
+      await _upsertProfile(
+          label: _currentProfile?.label ?? '默认服务器',
+          url: _serverUrl, username: username, token: token);
+      notifyListeners();
+    } catch (e, st) {
+      // 回滚失败不覆盖原始错误（如密码错/断网），保证调用方拿到真实原因
+      try {
+        await _rollback(snap);
+      } catch (_) {}
+      Error.throwWithStackTrace(e, st);
+    }
   }
 
   /// v6：已登录用户凭邀请码加入已有家庭（验收 14）。

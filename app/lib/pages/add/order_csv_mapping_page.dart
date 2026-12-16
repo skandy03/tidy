@@ -177,11 +177,13 @@ class _OrderCsvMappingPageState extends State<OrderCsvMappingPage> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => OrderBatchPreviewPage(drafts: drafts),
+        // v1.9.9 A1：标记来源，入库成功后预览页 pop×3 落到添加 Tab
+        builder: (context) =>
+            OrderBatchPreviewPage(drafts: drafts, fromCsv: true),
       ),
     );
-    // 确认入库成功时预览页会连 pop 两级（预览+本页）；
-    // 预览页取消返回时留在本页，方便调整映射后重新生成。
+    // v1.9.9 A1：确认入库成功时预览页连 pop 三级（预览+本页+订单导入页）回到添加 Tab；
+    // 预览页放弃草稿返回时留在本页，方便调整映射后重新生成。
   }
 
   @override
