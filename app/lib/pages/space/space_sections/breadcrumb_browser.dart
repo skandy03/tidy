@@ -1,0 +1,249 @@
+// v1.9.12 P1-b：面包屑与空间浏览列表。
+// part of space_tab.dart（同一 library）；方法体逐行原样搬移，逻辑零变化。
+part of '../space_tab.dart';
+
+mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
+  // ==== 宿主 State 私有字段（同库字段满足抽象声明）====
+  // ==== 跨分节 / 宿主方法（ignore unused）====
+  // ignore: unused_element
+  Widget _buildGridSpaceCard(BuildContext context, dynamic space,;
+  // ignore: unused_element
+  Widget _buildItemCard(BuildContext context, Item item, [String? spaceType]);
+  // ignore: unused_element
+  Widget _buildItemGridSliver(BuildContext context, List<Item> items);
+  // ignore: unused_element
+  Widget _buildReorderableSpaceCard(BuildContext context, dynamic space,;
+  // ignore: unused_element
+  Widget _buildSpecialSpaceCard(BuildContext context, dynamic space,;
+  // ignore: unused_element
+  int _getChildItemsCount(SpaceProvider spaceProvider, List<Item> allItems, String parentSpaceId);
+  Widget _buildBreadcrumb(BuildContext context, List<dynamic> breadcrumb, String houseName) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+      alignment: Alignment.centerLeft,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.start,
+          children: [
+            InkWell(
+              onTap: () async {
+                final houseProvider = context.read<HouseProvider>();
+                final spaceProvider = context.read<SpaceProvider>();
+                final currentHouse = houseProvider.currentHouse;
+                if (currentHouse != null) {
+                  await spaceProvider.loadCurrentLevel(currentHouse.id);
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
+                child: Row(
+                  children: [
+                    Icon(Icons.home_outlined, size: 22, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 6),
+                    Text(
+                      houseName,
+                      style: AppText.titleMedium(context).copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            ...breadcrumb.asMap().entries.map((entry) {
+              final space = entry.value;
+              return Row(
+                children: [
+                  Icon(Icons.chevron_right_outlined, size: 16, color: Theme.of(context).colorScheme.outline),
+                  InkWell(
+                    onTap: () async {
+                      final spaceProvider = context.read<SpaceProvider>();
+                      final houseProvider = context.read<HouseProvider>();
+                      final currentHouse = houseProvider.currentHouse;
+                      if (currentHouse != null) {
+                        await spaceProvider.loadCurrentLevel(
+                          currentHouse.id,
+                          parentId: space.id,
+                        );
+                      }
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
+                      child: Text(space.name),
+                    ),
+                  ),
+                ],
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSpaceList(BuildContext context, SpaceProvider spaceProvider,
+      String houseId, List<Item> allItems, bool isGrid) {
+    final currentSpaces = spaceProvider.currentSpaces;
+    final pendingSpace = spaceProvider.getPendingSpace(houseId);
+    final recycleBinSpace = spaceProvider.getRecycleBinSpace(houseId);
+    final currentSpace = spaceProvider.currentSpace;
+    final currentSpaceItems = currentSpace != null
+        ? spaceProvider.getItemsInSpace(allItems, currentSpace.id)
+        : <Item>[];
+    final hasItems = currentSpaceItems.isNotEmpty;
+
+    final List<Widget> topItems = [];
+
+    // 特殊空间卡片（顶层，固定位置，不参与排序）
+    if (currentSpace == null && pendingSpace != null) {
+      final pendingDirectCount = spaceProvider.getItemsInSpace(allItems, pendingSpace.id).length;
+      final pendingChildCount = spaceProvider.getChildSpaces(pendingSpace.id).length;
+      final pendingTotalCount = pendingDirectCount + _getChildItemsCount(spaceProvider, allItems, pendingSpace.id);
+      topItems.add(_buildSpecialSpaceCard(
+        context, pendingSpace, Icons.pending_actions_outlined, '待整理', AppColors.of(context).warning,
+        pendingDirectCount, pendingChildCount, pendingTotalCount,
+      ));
+    }
+    if (currentSpace == null && recycleBinSpace != null) {
+      final recycleDirectCount = spaceProvider.getItemsInSpace(allItems, recycleBinSpace.id).length;
+      final recycleChildCount = spaceProvider.getChildSpaces(recycleBinSpace.id).length;
+      final recycleTotalCount = recycleDirectCount + _getChildItemsCount(spaceProvider, allItems, recycleBinSpace.id);
+      topItems.add(_buildSpecialSpaceCard(
+        context, recycleBinSpace, Icons.delete_outline, '回收站', Theme.of(context).colorScheme.error,
+        recycleDirectCount, recycleChildCount, recycleTotalCount,
+      ));
+    }
+
+    if (currentSpaces.isEmpty) {
+      if (topItems.isEmpty && !hasItems) return _buildSpaceEmptyState(context);
+      if (isGrid) {
+        return CustomScrollView(
+          slivers: [
+            if (topItems.isNotEmpty)
+              SliverList(delegate: SliverChildListDelegate(topItems)),
+            if (hasItems) _buildItemsTitleSliver(context, currentSpaceItems.length),
+            if (hasItems) _buildItemGridSliver(context, currentSpaceItems, currentSpace!.type),
+          ],
+        );
+      }
+      return ListView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        children: [
+          ...topItems,
+          if (hasItems) _buildItemsTitle(context, currentSpaceItems.length),
+          if (hasItems)
+            ...currentSpaceItems.map((item) => _buildItemCard(context, item, currentSpace!.type)),
+        ],
+      );
+    }
+
+    if (isGrid) {
+      return CustomScrollView(
+        slivers: [
+          if (topItems.isNotEmpty)
+            SliverList(delegate: SliverChildListDelegate(topItems)),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            sliver: SliverGrid(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 1.0,
+              ),
+              delegate: SliverChildBuilderDelegate(
+                (context, index) => _buildGridSpaceCard(
+                    context, currentSpaces[index], spaceProvider, houseId, index),
+                childCount: currentSpaces.length,
+              ),
+            ),
+          ),
+          if (hasItems) _buildItemsTitleSliver(context, currentSpaceItems.length),
+          if (hasItems) _buildItemGridSliver(context, currentSpaceItems, currentSpace!.type),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: 80),
+              child: Text(
+                '拖住卡片右上角手柄调整空间顺序\n滑动空间卡片可编辑删除',
+                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    // 列表模式：保留原 ReorderableList，并修正 onReorder 的槽位换算
+    return CustomScrollView(
+      slivers: [
+        if (topItems.isNotEmpty)
+          SliverList(delegate: SliverChildListDelegate(topItems)),
+        SliverReorderableList(
+          itemBuilder: (context, index) {
+            final space = currentSpaces[index];
+            return ReorderableDelayedDragStartListener(
+              key: ValueKey(space.id),
+              index: index,
+              child: _buildReorderableSpaceCard(
+                  context, space, spaceProvider, houseId),
+            );
+          },
+          itemCount: currentSpaces.length,
+          onReorder: (oldIndex, newIndex) async {
+            await spaceProvider.reorderSpaces(
+              houseId,
+              currentSpace?.id,
+              oldIndex,
+              _normalizedInsertIndex(oldIndex, newIndex),
+            );
+          },
+        ),
+        if (hasItems)
+          SliverList(
+            delegate: SliverChildListDelegate([
+              _buildItemsTitle(context, currentSpaceItems.length),
+              ...currentSpaceItems.map((item) =>
+                  _buildItemCard(context, item, currentSpace!.type)),
+            ]),
+          ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: 80),
+            child: Text(
+              '长按空间卡片可拖拽排序\n滑动空间卡片可编辑删除',
+              style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSpaceEmptyState(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.folder_open_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
+          const SizedBox(height: AppSpacing.lg),
+          Text('暂无空间', style: AppText.titleMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          const SizedBox(height: AppSpacing.sm),
+          Text('点击右下角"+"添加空间',
+              style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildItemsTitle(BuildContext context, int count) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+      child: Text('物品 ($count)', style: Theme.of(context).textTheme.titleMedium),
+    );
+  }
+
+  Widget _buildItemsTitleSliver(BuildContext context, int count) {
+    return SliverToBoxAdapter(child: _buildItemsTitle(context, count));
+  }
+}
