@@ -5,7 +5,7 @@ part of '../space_tab.dart';
 mixin SpaceItemActions on State<SpaceTab> {
   // ==== 宿主 State 私有字段（同库字段满足抽象声明）====
   // ==== 跨分节 / 宿主方法（ignore unused）====
-  // ignore: unused_element
+  // ignore: unused_element, unused_element_parameter
   Future<void> _refreshData({bool reloadItems = true});
   ActionPane? _buildLeftSlideActions(BuildContext context, Item item, bool isExpired) {
     // 恒定映射（§4.9）：过期物品左侧不提供动作（右滑有 补货/扔掉），

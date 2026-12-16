@@ -5,7 +5,7 @@ part of '../space_tab.dart';
 mixin SpaceDialogs on State<SpaceTab> {
   // ==== 宿主 State 私有字段（同库字段满足抽象声明）====
   // ==== 跨分节 / 宿主方法（ignore unused）====
-  // ignore: unused_element
+  // ignore: unused_element, unused_element_parameter
   Future<void> _refreshData({bool reloadItems = true});
   // ignore: unused_element — 被其它分节 mixin 调用
   Future<void> _navigateToSpace(BuildContext context, dynamic space) async {
