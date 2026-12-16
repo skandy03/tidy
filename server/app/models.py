@@ -9,7 +9,7 @@
 - 所有业务表预留 owner_id（V1 单管理员不过滤，为多用户协作预留升级路径）
 """
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 
 from sqlalchemy import (
     Boolean,
@@ -24,6 +24,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
+from .timeutil import utc_now_naive
 
 
 def _uuid() -> str:
@@ -31,7 +32,7 @@ def _uuid() -> str:
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return utc_now_naive()
 
 
 # ---------- 用户（服务端新增，NestBack 无用户体系） ----------

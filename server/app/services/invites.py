@@ -5,7 +5,7 @@
 - 校验失败按 IP 限速（决策 6.2，单 worker 有效）
 """
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from fastapi import HTTPException, Request, status
 from sqlalchemy import update
@@ -14,12 +14,13 @@ from sqlalchemy.orm import Session
 from .. import models
 from ..rate_limit import invite_limiter
 from ..routers.codes import CODE_ALPHABET, CODE_LEN
+from ..timeutil import utc_now_naive
 
 _GEN_RETRIES = 10
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return utc_now_naive()
 
 
 def _client_ip(request: Request) -> str:

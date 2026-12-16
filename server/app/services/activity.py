@@ -8,10 +8,11 @@
 """
 import json
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 from ..database import SessionLocal
 from .. import models
+from ..timeutil import utc_now_naive
 
 logger = logging.getLogger("tidy.activity")
 
@@ -175,7 +176,7 @@ def log_activity(
                     summary=summary,
                     meta=json.dumps(meta, ensure_ascii=False) if meta else None,
                     is_undo=is_undo,
-                    created_at=datetime.now(timezone.utc).replace(tzinfo=None),
+                    created_at=utc_now_naive(),
                 )
             )
             db.commit()
@@ -186,7 +187,7 @@ def log_activity(
 
 def _enforce_retention(db, house_id: str) -> None:
     """滚动保留：90 天前的全删 + 总量超 2000 条删最旧。"""
-    cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=RETENTION_DAYS)
+    cutoff = utc_now_naive() - timedelta(days=RETENTION_DAYS)
     db.query(models.HouseActivityLog).filter(
         models.HouseActivityLog.house_id == house_id,
         models.HouseActivityLog.created_at < cutoff,

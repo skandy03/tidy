@@ -2,7 +2,7 @@
 
 口径：只统计 delta < 0 的记录（消耗）；PUT 全量编辑不产生流水，不计入。
 """
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func
@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..deps import get_current_user, get_db, get_membership
+from ..timeutil import utc_now_naive
 
 router = APIRouter(prefix="/api/stats", tags=["stats"])
 
@@ -30,7 +31,7 @@ def consumption(
     """
     offset = timedelta(minutes=tz_offset_minutes)
     get_membership(db, user, house_id)  # v6：统计按成员资格过闸（viewer 可看）
-    now_client = datetime.now(timezone.utc).replace(tzinfo=None) + offset
+    now_client = utc_now_naive() + offset
     today = now_client.replace(hour=0, minute=0, second=0, microsecond=0)
     since = today - timedelta(days=days - 1)
 

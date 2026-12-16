@@ -6,7 +6,7 @@
 - /api/auth/status 公开探测（无需 token）：App 连接页三入口渲染依据（决策 2）
 - /api/auth/join 邀请码注册：建号 + 入家庭一步完成（决策 2），邀请码校验失败按 IP 限速（决策 6）
 """
-from datetime import datetime, timezone
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
@@ -20,12 +20,13 @@ from ..deps import get_current_user, get_db
 from ..images_utils import is_safe_filename
 from ..rate_limit import invite_limiter
 from ..services.invites import claim_invite, clear_failures, validate_invite, _check_not_locked
+from ..timeutil import utc_now_naive
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return utc_now_naive()
 
 
 @router.get("/status", response_model=schemas.AuthStatusOut)

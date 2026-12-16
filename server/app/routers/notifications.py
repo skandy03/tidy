@@ -3,19 +3,18 @@
 v6：按用户归属过滤——每条通知 owner_id 记创建者，读写均只见自己的通知
 （此前全裸：任何登录用户可读写全部通知）。
 """
-from datetime import datetime, timezone
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..deps import get_current_user, get_db
+from ..timeutil import utc_now_naive
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
 
 def _now():
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return utc_now_naive()
 
 
 @router.get("", response_model=list[schemas.NotificationOut])

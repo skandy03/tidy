@@ -6,7 +6,7 @@
 - POST /join 已登录用户凭邀请码加入（决策 2 范围定案）
 - GET /{id}/activity 家庭动态：自增 id 游标分页（before=<id>）
 """
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func
@@ -31,12 +31,13 @@ from ..services.invites import (
     generate_code,
     validate_invite,
 )
+from ..timeutil import utc_now_naive
 
 router = APIRouter(prefix="/api/houses", tags=["houses"])
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return utc_now_naive()
 
 
 def _house_out(db: Session, house: models.House, user: models.User) -> schemas.HouseOut:

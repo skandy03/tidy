@@ -37,3 +37,51 @@
 - **收益**：消除服务端层的时间语义歧义，为将来多时区部署、服务端定时任务的本地时间口径打基础。
 - **风险**：CAS 误判会导致写入失败（高）；动态清理/过期提醒日期漂移（中）；导出包跨版本兼容（中）；需要 App+服务端双读过渡（工程量大）。
 - **决策**：当前用户可感知问题已在 v1.8.4 显示侧解决，服务端改造属于「内部正确性」而非「用户可见 bug」。本批（v1.9.0）已有 v7 迁移 + AI 服务 + 头像 + 两项加固，容量与回归面已满；时间治理另立独立批次，配套完整的双读回归与数据迁移演练后再动手。
+
+---
+
+## 5. 规范化目标态（v1.10.0 起，边界层治理）
+
+> 范围：**不改数据库 schema、不改历史数据、不改服务端 naive UTC 存储语义**；只在「写入 helper / API 输出 / 备份格式 / App 解析边界」统一口径。这是对第 4 节「服务端系统性改造不做」的补充，不推翻该结论。
+
+### 5.1 字段语义分类（先分类，再决定格式）
+
+| 类别 | 字段 | 口径 | 格式 |
+|---|---|---|---|
+| 时间点（instant） | `created_at` / `updated_at` / `joined_at` / `expires_at` / `used_at` / `quantity_logs.created_at` / `house_activity_logs.created_at` / `app_notifications.created_at` | 服务端生成，存 naive UTC | API / 备份 v2 输出 `2026-12-16T08:30:00.123456Z` |
+| 日历日期（civil date） | `purchase_date` / `production_date` / `expire_date` / `opened_date` | 用户选择的「墙上日期」，不参与时区换算 | 备份 v2 输出 `YYYY-MM-DD` |
+| 统计偏移参数 | `tz_offset_minutes` | 客户端本地时区偏移，东八区 = 480 | 仅用于统计日界折算，不写库 |
+
+**禁止**：把日历日期字段当时间点做 `+8/-8`；禁止对同一类字段有的带时区、有的不带。
+
+### 5.2 各层约定
+
+- **数据库层**：SQLite `DateTime` 列继续存 naive UTC，`models.py` 的 `_now()` 统一走 `timeutil.utc_now_naive()`。
+- **服务端工具层**：新增 `server/app/timeutil.py` 作为唯一时间入口：
+  - `utc_now_naive()`：写库用；
+  - `utc_now_z()` / `to_iso_z()`：API 与备份输出用；
+  - `parse_legacy_or_z()`：导入与 CAS 双读（naive 按 UTC、`Z`/`±hh:mm` 转 UTC 后去 tzinfo）；
+  - `to_date_string()`：日历日期格式化，不做事后换算。
+- **API 层**：时间点字段统一序列化为 ISO 8601 UTC `Z`；旧客户端（v1.8.4+）已能解析带后缀时间。
+- **App 层**：`parseServerTime()` 双读旧 naive UTC 与新 `Z`；新增 `parseServerDate()` 处理日历日期；展示时才转本地时区。
+- **CAS / 比较链路**：`expected_updated_at` 与库内 naive UTC 比对，兼容 naive / `Z` / `±hh:mm` 三种输入，归一到 naive UTC 后比较，不做展示侧解析。
+- **备份层**：`schema_version=2`，新增 `time_convention` 声明；`exported_at` 改为 UTC `Z`；时间点带 `Z`、日历日期为 `YYYY-MM-DD`；导入兼容 v1 旧备份。
+
+### 5.3 兼容矩阵
+
+| 组合 | 支持 | 说明 |
+|---|---|---|
+| 新服务端 + 新 App | ✅ | 目标状态 |
+| 新服务端 + App v1.8.4+ | ✅ | 旧 App 已双读带后缀时间 |
+| 新服务端 + 更老 App | ⚠️ | Release 标注建议 App ≥ v1.8.4 |
+| 旧服务端 + 新 App | ✅ | 新 App 继续兼容 naive UTC |
+| v1 备份 → 新服务端 | ✅ | 长期兼容，旧 naive UTC 原样归一 |
+| v2 备份 → 新服务端 | ✅ | 新增能力 |
+| v2 备份 → 旧服务端 | ❌ | 不承诺，Release 标注需 v1.10.0+ |
+
+### 5.4 不变项
+
+- 不改 `datetime.now(timezone.utc).replace(tzinfo=None)` 的存储结果；
+- 不改 `stats.py` 的 `tz_offset_minutes` 统计口径；
+- 不改家庭动态 90 天清理、邀请码过期、过期提醒的比较逻辑；
+- 不迁移历史数据，不新增数据库迁移版本。
