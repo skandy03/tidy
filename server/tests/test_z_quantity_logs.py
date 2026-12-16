@@ -1,5 +1,5 @@
 """数量流水：记账正确性、清零进垃圾桶语义、消耗聚合口径、物理删除清理。"""
-from datetime import date
+from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 
@@ -7,6 +7,16 @@ from app.main import app
 
 client = TestClient(app)
 client.__enter__()
+
+# 消耗聚合按东八区口径校验（CI 以 TZ=Asia/Shanghai 运行）。created_at 存 UTC，
+# 若不显式传 tz_offset_minutes，API 默认按 UTC 日界折算，而 date.today() 是进程本地
+# 日界 —— 跨 UTC 16:00–24:00（东八区次日 00:00–08:00）时段两者差一天，
+# 会撞出「找不到今天的消耗」的假失败。统一用 UTC+8 显式计算，测试不依赖进程时区。
+TZ_OFFSET = 480  # 东八区
+
+
+def _today_client() -> str:
+    return (datetime.now(timezone.utc) + timedelta(minutes=TZ_OFFSET)).date().isoformat()
 
 
 def _setup():
@@ -64,10 +74,11 @@ def test_quantity_logs_and_consumption():
 
     # 消耗聚合：今天只消耗了 2（只有 r1 是负 delta）
     cons = client.get(
-        f"/api/stats/consumption?house_id={house['id']}&days=30", headers=h
+        f"/api/stats/consumption?house_id={house['id']}&days=30&tz_offset_minutes={TZ_OFFSET}",
+        headers=h,
     ).json()
     assert len(cons) == 30
-    today = date.today().isoformat()
+    today = _today_client()
     day = [d for d in cons if d["date"] == today]
     assert len(day) == 1
     assert day[0]["consumed"] == 2 and day[0]["changes"] == 1
@@ -78,7 +89,8 @@ def test_quantity_logs_and_consumption():
     # import 来源不产生消耗（delta>0 本来就不算），口径不受 source 影响
     client.post(f"/api/items/{item['id']}/quantity", json={"delta": 10, "source": "import"}, headers=h)
     cons2 = client.get(
-        f"/api/stats/consumption?house_id={house['id']}&days=30", headers=h
+        f"/api/stats/consumption?house_id={house['id']}&days=30&tz_offset_minutes={TZ_OFFSET}",
+        headers=h,
     ).json()
     day2 = [d for d in cons2 if d["date"] == today][0]
     assert day2["consumed"] == 2 and day2["changes"] == 1
