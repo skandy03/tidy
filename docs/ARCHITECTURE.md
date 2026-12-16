@@ -1,14 +1,15 @@
 # tidy 架构总览
 
-tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 + 图片三档目录）全部存在用户自己的服务器上，手机只保留可控上限的缓存。客户端改造自开源项目 NestBack（数据从本地 Drift/SQLite 改为 REST API 访问远端）。
+tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 + 图片三档目录 + 图书缓存）全部存在用户自己的服务器上，手机只保留可控上限的缓存。客户端改造自开源项目 NestBack（数据从本地 Drift/SQLite 改为 REST API 访问远端）。当前客户端版本 v1.9.12；服务端 schema v7，无数据库迁移需求（v1.9.12 为纯客户端代码结构批）。
 
 ## 分层架构
 
 ```
 ┌──────────────────────────┐
 │  Flutter App (app/)      │  改造自 NestBack (AGPL-3.0 上游，见 THIRD_PARTY_NOTICES.md)
-│  pages / providers /     │  UI + 状态 + 本地通知 + AI Key（存手机本地）
+│  pages / providers /     │  UI + 状态 + 本地通知；AI Key 本机优先、家庭公用回退
 │  api/ (REST 封装)        │  图片：image_picker → FlutterImageCompress 压缩后上传
+│  pages/**/ *_sections/   │  v1.9.12：4 个巨石页面拆 25 个 part（同库 part + mixin on State）
 └───────────┬──────────────┘
             │ REST (JSON)  Authorization: Bearer <JWT>
             │ CachedNetworkImage 带 httpHeaders 拉缩略图/详情图
@@ -20,13 +21,13 @@ tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 
 │     │                                            │
 │  routers/（auth/houses/spaces/items/stats/       │
 │  categories/tags/attributes/notifications/       │  ← 校验、权限、业务语义
-│  images/export/books/maintenance）                │
+│  images/export/books/maintenance/codes/ai）      │
 │     │                                            │
 │  schemas.py（Pydantic 请求/响应）                 │
 │     │                                            │
 │  deps.py（get_db 会话 / get_current_user JWT）   │
 │     │                                            │
-│  models.py（SQLAlchemy 2.0 ORM，12 张表）        │
+│  models.py（SQLAlchemy 2.0 ORM，16 张表/schema v7）│
 │  migrations.py（create_all + user_version 迁移） │
 │  auth.py（bcrypt + PyJWT HS256）                 │
 │  images_utils.py（文件名安全 / 三档清理）         │
@@ -35,7 +36,7 @@ tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 
             ▼
 ┌──────────────────────┐   ┌────────────────────────────────┐
 │  SQLite tidy.db      │   │  文件系统（同一 /app/data 卷）  │
-│  12 张表             │   │  images/<uuid>.webp 原图      │
+│  16 张表 (v7)        │   │  images/<uuid>.webp 原图      │
 └──────────────────────┘   │  medium/<uuid>_m.webp 1080px   │
                            │  thumbs/<uuid>_t.webp 200px    │
                            │  .secret_key  JWT 密钥         │
@@ -71,6 +72,8 @@ flowchart LR
   → 列表页加载 thumbs/、详情页加载 medium/（CachedNetworkImage + Bearer 头，走 flutter_cache_manager 本地缓存）
 ```
 
+v1.9.1 起「系统设置 → 保留拍摄信息」可让**原图档**保留上传字节（详情图 / 缩略图仍强制剥离），默认关闭；当前 App 上传前会压缩，真机原图通常已无 EXIF。
+
 文件名由**服务端 uuid4 生成**；读取接口校验文件名不含路径成分（`/`、`\`、`..`），防目录穿越。
 
 ## 关键设计决策
@@ -89,8 +92,8 @@ SQLite 单文件存 BLOB 会让库体积暴涨、备份变慢、WAL 压力大；
 **原子数量接口**
 `POST /api/items/{id}/quantity` 把"数量加减"放在服务端单事务内做，而不是客户端读-改-写。多端并发（两台手机同时 +1/-1）不会丢失更新。减到 0 的业务语义（移入垃圾桶、重置为 1）也集中在服务端，保证所有端行为一致。
 
-**首用户注册制**
-家庭自用模型：`users` 表为空时开放注册，第一个注册的用户即管理员；之后注册接口一律 403。避免公网/NAS 场景下被陌生人注册出垃圾账号。多用户协作（邀请制）在 Roadmap。
+**首用户注册制 + 邀请制加入**
+家庭自用模型：`users` 表为空时开放注册，第一个注册的用户即管理员；之后公开注册接口一律 403，新用户必须凭家庭邀请码走 `POST /api/auth/join` 或由已登录用户 `POST /api/houses/{id}/join` 加入（v6 起）。避免公网 / NAS 场景下被陌生人注册出垃圾账号；多用户协作已落地，见 `docs/FAMILY_SHARING.md`。
 
 **SECRET_KEY 持久化**
 JWT 用 HS256 签名，密钥若每次启动随机生成，容器一重启所有端 token 全部失效（全家被踢下线）。因此 docker-entrypoint.sh 首启生成 `secrets.token_hex(32)` 写入数据卷 `.secret_key`（chmod 600），之后每次启动读取复用；也可用环境变量 `SECRET_KEY` 显式指定。密钥变更 = 全员重新登录。
@@ -106,11 +109,12 @@ NestBack（本地版）架构 → tidy（自托管版）改造：
 | --- | --- | --- |
 | 数据存储 | Drift (SQLite) 存**手机本地** | REST API → FastAPI → SQLite 存 **NAS** |
 | 图片 | 本地文件 | 服务端三档存储（原图/1080px/200px），带鉴权拉取 |
-| 用户体系 | 无 | JWT 30 天 + bcrypt + 首用户注册制 |
+| 用户体系 | 无 | JWT 30 天 + bcrypt + 首用户注册制；之后凭家庭邀请码加入 |
+| 家庭协作 | 无 | 4 位邀请码 / 二维码、屋主 / 成员 / 查看三级角色、家庭动态留痕与一键撤销（v6） |
 | 数量增减 | 客户端本地操作 | 服务端原子接口，减 0 自动进垃圾桶 |
 | 分类/标签/属性 | 按 house 或全局（v17 语义） | 服务端全局唯一，多端共享 |
 | 通知 | 本地通知 + 本地记录 | 本地触发 + 服务端 app_notifications（多端已读一致） |
-| AI 配置 | 本地 | 仍存手机本地（Key 不上传），服务端 AI 配置在 Roadmap |
+| AI 配置 | 本地 | 本机自填 Key 优先；家庭公用 Key 存服务端 `house_ai_config`，代理转发、Key 永不下发（v7） |
 | 数据迁移/备份 | 手机本地 | /api/export、/api/import（幂等 + dry_run）、/app/data 单卷备份（scripts/backup.sh） |
 
 保留的 NestBack 兼容点：uuid 主键客户端生成；`items.tags` 逗号拼接冗余串；`custom_attributes` 复用存 warranty 标记；AiProviders/AiModels 两张表不上服务端。

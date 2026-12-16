@@ -10,20 +10,27 @@
 
 家庭收纳管理应用：Flutter 客户端（简物）+ 自托管 NAS 后端。数据（数据库 + 图片）全部存在你自己的 NAS/Docker 服务器上，手机端只保留可控上限的缩略图缓存，换机、卸载、多设备都不丢数据。
 
+> 当前版本：**v1.9.12**（2026-12-16 发版；纯客户端代码结构批，服务端与 NAS 无需升级）。发版台账见 [docs/RELEASE_STATE.md](docs/RELEASE_STATE.md)。
+
 > 基于 [wxnan/NestBack](https://github.com/wxnan/NestBack)（AGPL-3.0）改造并品牌化为 **简物 Tidy**：复用其 Flutter UI 与业务逻辑，把"数据存手机本地（Drift/SQLite）"改造为"数据存自托管后端（FastAPI + SQLite + Docker）"。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ## 功能特性
 
 - 🏠 **房子 / 空间 / 物品三级收纳结构**：空间支持嵌套层级，删空间时物品自动进回收站
+- 👨‍👩‍👧 **家庭共享协作**（v1.8.0+）：4 位邀请码 / 二维码加入，屋主 / 成员 / 查看三级角色，服务端二次裁决权限；家庭动态留痕 90 天 / 2000 条并支持一键撤销；成员自助退出、屋主转移（密码二次确认）、家庭内昵称自助修改
 - 🔄 **跨家庭转移**（多家庭场景）：空间整树（含物品）、单个物品、首页多选批量三种方式把东西搬到另一个家庭；特殊空间（待整理/垃圾桶/回收站）不参与转移
-- 📷 **图片三档存储**：原图（客户端压缩至约 1200px/质量 70 后上传）+ 1080px WebP 详情图 + 200px WebP 缩略图；手机列表页只用 ~15KB 缩略图，流量与缓存都可控
+- 📷 **图片三档存储**：原图（客户端压缩至约 1200px/质量 70 后上传）+ 1080px WebP 详情图 + 200px WebP 缩略图；手机列表页只用 ~15KB 缩略图，流量与缓存都可控；可选保留原图 EXIF（v1.9.1，默认关闭，详情/缩略图始终剥离）
 - 🔢 **数量原子增减**：服务端事务处理，多端并发不丢更新；数量减到 0 自动移入垃圾桶
 - ♻️ **回收站 / 软删除**：删除先进回收站，物理删除时按引用计数清理图片文件
 - 🏷️ **分类 / 标签 / 自定义属性**：属性可绑定分类，物品支持自定义属性键值
-- 🔔 **通知提醒**（保质期等，由手机本地通知触发）
-- 🤖 **AI 识图 / AI 助手**：支持「本地自填 Key / 家庭公用 Key（v1.9.0，存服务端不下发）/ 内置 Key」三级优先级，家人免配 Key 即可用
-- 📦 **一键导出 / 导入**：JSON 全量 + 图片 zip，导入支持 dry_run 预览与幂等去重
-- 🔐 **登录鉴权**：JWT（30 天）+ bcrypt；首用户注册制——users 表为空时开放注册，之后的账号需在服务器侧处理（家庭自用模型）
+- 🧾 **订单导入**（v1.7.15+）：截图 AI 提取 / CSV / Excel 通用列映射 / 批量预览确认，提取可取消、草稿离开有保护、解压与条目数有预算上限
+- 🖨️ **二维码标签与打印中心**：空间 / 物品 4 位短码 + 深链二维码，A4 / 60×50 / 50×30 / 自定义四档纸张自动排版分页
+- 🗑️ **孤儿图片清理**（v1.9.7+）：全量懒加载预览 + 搜索筛选 + 真缩略图看大图，孤儿图分区与清理入口仅屋主可见
+- 🔔 **通知提醒**：保质期、每日巡检汇总（过期/保修/低库存/可选家庭动态）、备份提醒，由手机本地通知触发
+- 🤖 **AI 识图 / AI 助手**：「本机自填 Key / 家庭公用 Key（v1.9.0，存服务端不下发）/ 内置 Key」三级优先级；识图编辑合并裁剪 / 旋转 / 移除，本机优先、家庭回退，来源（本机 / 家庭 / 未配置）可见
+- 🌐 **多服务器地址档案**：内网 / 公网多地址独立凭证，下拉快速切换；登录 / 注册 / 邀请码加入失败整组回滚，不留 401 脏状态
+- 📦 **一键导出 / 导入**：JSON 全量 + 图片 zip，导入支持 dry_run 预览与幂等去重；家庭公用 AI Key 不进导出包
+- 🔐 **登录鉴权**：JWT（30 天）+ bcrypt；首用户注册制——users 表为空时开放注册，之后凭家庭邀请码加入（家庭自用模型）
 
 ## 快速部署（NAS 一条命令）
 
@@ -130,11 +137,11 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 
 ## 手机 App 安装
 
-本仓库 CI 自动构建 APK：
+本仓库 CI 负责门禁与构建：
 
-- **日常使用（推荐）**：GitHub **Releases** 页直接下载对应版本的 APK（如 `tidy-v1.9.10-arm64.apk`，约 38MB，自用可直装），无需登录 GitHub
-- **手动触发**：Actions → build-apk 工作流（`workflow_dispatch`）构建 release 版 → Artifacts 下载（需登录，且 Artifacts 仅保留 90 天）
-- **开发调试**：每次 push 自动构建 **debug** 版（体积大，仅调试用）
+- **日常使用（推荐）**：GitHub **Releases** 页直接下载对应版本的 APK（当前 `tidy-v1.9.12-arm64.apk`，约 40MB，自用可直装），无需登录 GitHub
+- **手动触发**：Actions → build-apk（`workflow_dispatch`）选 `release` 构建自用安装包（仅 arm64、不混淆），或选 `debug` 出试验包；Artifacts 需登录下载且仅保留 90 天
+- **每次 push**：自动跑 pytest + `flutter analyze` + test 门禁，**不再出包**；试验包走手动 dispatch（2026-12-12 起的额度治理策略）
 
 版本变更见根目录 [`CHANGELOG.md`](CHANGELOG.md) 及 GitHub Releases（发版时按 tag 自动同步该版本段落）。
 
@@ -142,11 +149,14 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 
 | 文档 | 内容 |
 | --- | --- |
+| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | 用户使用指南（AI 来源 / 退出家庭 / 屋主转移 / 孤儿图 / 多服务器等） |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | 部署详解（compose 坑、镜像拉取、Tailscale、备份恢复） |
 | [docs/API.md](docs/API.md) | REST API 参考 |
 | [docs/DATABASE.md](docs/DATABASE.md) | 数据库表结构与数据目录布局 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构设计与改造决策 |
 | [docs/FAMILY_SHARING.md](docs/FAMILY_SHARING.md) | 家庭共享协作使用指南（邀请加入/角色/动态撤销/FAQ） |
+| [docs/RELEASE_STATE.md](docs/RELEASE_STATE.md) | 发版台账（tag / commit / CI run / APK 资产 / 注意点，按版本倒序） |
+| [docs/TIMEZONE_ASSESSMENT.md](docs/TIMEZONE_ASSESSMENT.md) | 服务端时间字段治理评估（存档结论：当前不改服务端） |
 
 ### 🤖 AI 部署助手提示词
 
@@ -155,11 +165,11 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 ```
 我在家用 NAS 上自托管了一个叫 tidy 的家庭收纳应用，后端是单个 Docker 容器
 （镜像 ghcr.io/skandy03/tidy:latest，多架构 amd64/arm64），
-容器内监听 8000，数据全部存在容器 /app/data 目录（SQLite 库 tidy.db + 三档图片目录 + .secret_key），
+容器内监听 8000，数据全部存在容器 /app/data 目录（SQLite 库 tidy.db + 三档图片目录 + booksvc 图书缓存 + .secret_key），
 推荐宿主端口映射 8630:8000，数据卷必须用绝对路径挂载到 /app/data。
 首次启动自动建库并生成 SECRET_KEY 持久化到 /app/data/.secret_key（重启不掉登录）。
 健康检查：GET /api/health 返回 {"status":"ok"}；docker ps 应显示 healthy。
-手机 App 从 GitHub 仓库 Actions 的 Artifacts 下载 APK 安装，App 内填服务器地址
+手机 App 从 GitHub Releases 下载 APK 安装（Actions Artifacts 仅手动构建/试验包），App 内填服务器地址
 （局域网 http://IP:8630 或 Tailscale IP），首用户注册制（第一个注册的用户即管理员）。
 备份方式：优先用仓库 scripts/backup.sh（停容器→打包→起容器→轮转 14 份）；手动则停容器后打包整个数据目录；恢复即解压回原目录再启动。
 请根据我的 NAS 系统给出完整部署步骤，并帮我检查数据卷路径、端口占用和远程访问方案。
@@ -170,29 +180,41 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 ```
 tidy/
 ├── app/                     # Flutter 客户端（基于 NestBack 改造，REST API 数据源）
-├── server/                  # FastAPI + SQLAlchemy + SQLite 后端
+│   └── lib/pages/           # 页面按职责分节：item/detail_sections(8) / add/form_sections(6) /
+│                            #   space/space_sections(5) / home/home_sections(6)，同库 part + mixin on State
+├── server/                  # FastAPI + SQLAlchemy + SQLite 后端（schema v7，16 张表）
 │   ├── app/
 │   │   ├── main.py          #   应用入口（CORS / lifespan 迁移 / 路由注册）
 │   │   ├── models / schemas / auth / deps / migrations / image_gc
-│   │   ├── routers/         #   15 个路由（含 books 图书 / stats 消耗 / maintenance GC）
+│   │   ├── routers/         #   15 个路由模块（含 ai 家庭代理 / codes 短码 / books 图书 / stats 消耗 / maintenance GC）
 │   │   └── booksvc/         #   图书查询子系统（isbn 解析 / 多源 sources / 封面 / SQLite 缓存）
-│   └── tests/               #   pytest 全链路冒烟（22 用例）
-├── docs/                    #   DEPLOY / API / DATABASE / ARCHITECTURE + 发版台账
+│   └── tests/               #   pytest 全链路测试（73 用例）
+├── docs/                    #   USER_GUIDE / DEPLOY / API / DATABASE / ARCHITECTURE /
+│                            #   FAMILY_SHARING / RELEASE_STATE / TIMEZONE_ASSESSMENT
 ├── scripts/                 #   backup.sh 备份轮转 / deploy.sh 运维速查 / release.py 发版脚本
 ├── docker-entrypoint.sh     #   SECRET_KEY 首启生成 → exec uvicorn
 ├── Dockerfile               # python:3.12-slim，HEALTHCHECK，单 worker
 ├── docker-compose.yml
 ├── CHANGELOG.md             #   版本变更说明（发版硬同步）
-└── .github/workflows/       # build-image（GHCR 多架构+冒烟）/ build-apk（Flutter 云端构建）
+└── .github/workflows/       # build-image（tag 触发，GHCR 多架构+冒烟+latest 提升）
+                             # build-apk（push 门禁；release/debug 手动 dispatch 出包）
 ```
 
 ## Roadmap
 
-- [x] 家庭共享协作（成员邀请 + 视图/编辑权限）：4 位邀请码/二维码加入、三级角色（屋主/成员/查看）、成员管理与家庭动态留痕（90 天/2000 条）、动态一键撤销、token 失效撤销路径（**强前置：服务端与 APK 必须同时升级到 v1.8.0+**，服务端含数据库 v6 迁移，见 docs/DEPLOY.md）
-- [x] 空间/物品唯一码 + 扫码直达、二维码标签：物品详情页与空间编辑页均可生成单张标签图并分享/保存；打印中心（v1.7.22）已支持 A4/60×50/50×30/自定义四档纸张自动排版分页与空白码自动发码；标签机（热敏）直印尚未实现（增强项另排）
-- [x] 服务端 AI 配置（家庭公用 Key 存服务端、永不下发；个人 Key 本地覆盖优先）：屋主在「我的 → AI 设置 → 家庭公用 AI」配置接口/Key/模型，家人免配 Key 即可用；代理式转发，服务端 v7 迁移，**服务端与 APK 需同时升级到 v1.9.0+**
-- [x] 孤儿图片 GC：App「我的 → 图片清理」手动预览/执行（24h 宽限）；服务端定时扫描默认关闭，可用 `TIDY_GC_ENABLED=true` 开启
-- [x] 原图 EXIF 隐私剥离：上传即服务端重编码为 WebP（exif_transpose 方向兜底），EXIF 元数据不落盘、不回传；**可选保留（v1.9.1）**：系统设置开启后上传的图片原图保留原始字节（详情/缩略图仍强制剥离），默认关闭、需显式开启；当前 App 上传前压缩，真机原图一般已无 EXIF
+### 已完成里程碑
+
+- [x] 家庭共享协作（成员邀请 + 三级角色）：4 位邀请码 / 二维码加入、屋主/成员/查看权限服务端裁决、成员管理与家庭动态留痕（90 天 / 2000 条）、动态一键撤销、token 失效撤销路径；v1.9.1 补齐成员自助退出、屋主转移（密码二次确认）、家庭内昵称自助修改（**强前置：服务端与 APK 必须同时升级到 v1.8.0+**，服务端含数据库 v6 迁移，见 docs/DEPLOY.md）
+- [x] 空间 / 物品短码 + 扫码直达、二维码标签：详情页与空间编辑页可生成单张标签图；打印中心（v1.7.22+）支持 A4 / 60×50 / 50×30 / 自定义四档纸张自动排版分页与空白码自动发码
+- [x] 服务端 AI 配置（家庭公用 Key 存服务端、永不下发；本机 Key 覆盖优先）：屋主在「我的 → AI 设置 → 家庭公用 AI」配置接口 / Key / 模型，家人免配 Key 可用识图 / 聊天 / 订单导入；v1.9.5 起家庭代理真正打通，v1.9.6 修正来源判定（服务端 v7 迁移，**服务端与 APK 需同时升级到 v1.9.0+**）
+- [x] 孤儿图片 GC + 屋主预览：App「我的 → 图片清理」全量懒加载、搜索筛选、真缩略图看大图；孤儿图分区与清理仅屋主可见（v1.9.7 新增屋主只读端点）；服务端定时扫描默认关闭，可用 `TIDY_GC_ENABLED=true` 开启
+- [x] 原图 EXIF 隐私剥离：上传即服务端重编码为 WebP（exif_transpose 方向兜底），EXIF 元数据不落盘、不回传；**可选保留（v1.9.1）**：系统设置开启后上传的图片原图保留原始字节（详情 / 缩略图仍强制剥离），默认关闭、需显式开启
+- [x] 体验与工程收尾：多服务器地址档案、订单截图 / CSV / Excel 导入、交互正确性与视觉 token 统一（v1.9.8~v1.9.11）；v1.9.12 将四个巨石页面拆成 25 个分节 part，行为与界面零变化
+
+### 后续评估
+
+- [ ] 服务端时间字段治理：用户可感知偏差已在 v1.8.4 显示侧修正；服务端 naive UTC 改造需双读过渡与迁移演练，详见 [docs/TIMEZONE_ASSESSMENT.md](docs/TIMEZONE_ASSESSMENT.md)
+- [ ] 标签机（热敏）直印：打印中心已覆盖通用纸张与自定义尺寸，热敏直印尚未实现
 
 ## 许可证
 

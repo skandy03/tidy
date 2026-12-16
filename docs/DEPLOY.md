@@ -105,6 +105,7 @@ tidy.db                  # SQLite 主库（WAL 模式，伴生 .db-wal/.db-shm�
 tidy.db.pre-vN-*.bak     # 程序迁移前自动备份（保留最近 3 份）
 .secret_key              # JWT 密钥（丢了则全员需重新登录）
 images/ medium/ thumbs/  # 三档图片
+booksvc/                 # 图书查询缓存与封面（v1.3.0+ 并入主服务）
 ```
 
 **备份（推荐停容器后整体打包）**：
@@ -161,7 +162,7 @@ docker compose up -d   # compose 用户
 
 数据在卷里，删容器不丢数据。新版本若包含数据库结构变更，启动日志会看到 `[migrate]` 记录（迁移前自动 .bak）。
 
-**镜像版本 tag（S0-B2 起）**：正式发版的镜像除 `latest` 外还带**真实版本 tag**（如 `ghcr.io/skandy03/tidy:1.9.9`），可按需回退到指定版本——`docker pull ghcr.io/skandy03/tidy:1.9.8` 后改 compose 的 `image:` 指向该 tag 即可。旧版全部是 `0.1.0`、`latest` 互相覆盖，无法精准回滚；新机制修掉了这一点。手动 dispatch 触发的构建仍用 `main.py` 的 `version` 兜底。
+**镜像版本 tag（S0-B2 起）**：正式发版的镜像除 `latest` 外还带**真实版本 tag（不带 `v`，如 `ghcr.io/skandy03/tidy:1.9.12`）**，可按需回退到指定版本——`docker pull ghcr.io/skandy03/tidy:1.9.11` 后改 compose 的 `image:` 指向该 tag 即可。旧版全部是 `0.1.0`、`latest` 互相覆盖，无法精准回滚；新机制修掉了这一点。tag-first 流水线：先推版本 tag → 真容器冒烟通过后才把同一 manifest 提升为 `latest`；手动 dispatch 触发的构建仍用 `main.py` 的 `version` 兜底。
 
 ### GHCR 镜像拉取说明
 
@@ -194,7 +195,7 @@ tidy 仓库已设为 Public；GHCR 包可见性**独立于仓库**单独设置�
    docker compose up -d   # 或原 docker run 命令重建
    ```
 
-3. **版本回退**：GHCR 保留历史 tag（如 `ghcr.io/skandy03/tidy:v1.7.18`），latest 出问题时可 pin 到上一个可用版本。
+3. **版本回退**：GHCR 保留历史 tag（如 `ghcr.io/skandy03/tidy:1.9.11`，**不带 `v`**），latest 出问题时可 pin 到上一个可用版本。
 
 ## 常用运维速查（scripts/deploy.sh）
 
@@ -214,13 +215,17 @@ sh scripts/deploy.sh upgrade   # 升级：先备份 → 拉新 → 重建 → �
 
 > **⚠️ v1.9.0+ / schema v7 前置**：家庭 AI（Key 存服务端）与服务端头像需 schema v7（`users.avatar_file` + `house_ai_config`）。旧库升级自动跑 v5→v7 迁移并备份；**S0-B1 起头像文件已计入 GC 引用集，升级后不会被清理**。
 
+> **⚠️ v1.9.7+ 服务端端点**：「我的 → 图片清理」的孤儿图全量预览与屋主只读图片端点由 v1.9.7 服务端提供（无 schema 变更）。旧服务端配新 APK 时该页会缺少屋主端点；跨版本升级（如从 v1.9.6 直接到 v1.9.12）请先执行 `sh deploy.sh upgrade`。
+
+> **当前版本 v1.9.12**：纯客户端代码结构批（四个巨石页面拆成 25 个分节 part），**无服务端改动、无数据库迁移**；已升级到 v1.9.7+ 服务端的用户只需更新 APK。
+
 ## AI 部署助手提示词
 
 把下面整段复制给任意 AI（Claude/ChatGPT 等），它即可引导你完成部署或排障：
 
 ```
 你是家庭自托管应用「Tidy（简物）」的部署助手。该应用是 Flutter App + FastAPI 服务端 +
-SQLite（/app/data 数据目录，含 tidy.db 与三档图片目录），镜像 ghcr.io/skandy03/tidy:latest，
+SQLite（/app/data 数据目录，含 tidy.db、三档图片目录与 booksvc 图书缓存），镜像 ghcr.io/skandy03/tidy:latest，
 容器端口 8000，宿主建议映射 8630。完整文档见仓库 docs/DEPLOY.md。
 请按以下规则协助：
 1. 部署优先用 docker compose（仓库根有 docker-compose.yml，含 healthcheck），

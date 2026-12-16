@@ -1,6 +1,6 @@
 # tidy 数据库说明
 
-后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，当前 **schema v7，共 16 张表**：`users` + 11 张 NestBack Drift schema v17 业务表（AiProviders/AiModels 留在客户端不上服务端）+ 服务端陆续新增的 `quantity_logs`（v4 流水）、`house_memberships` / `house_invites` / `house_activity_logs`（v6 家庭协作）、`house_ai_config`（v7 家庭 AI 配置）。
+后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，当前 **schema v7，共 16 张表**：`users` + 10 张 NestBack Drift schema v17 业务表（houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications；AiProviders / AiModels 留在客户端不上服务端）+ 服务端陆续新增的 `quantity_logs`（v4 流水）、`house_memberships` / `house_invites` / `house_activity_logs`（v6 家庭协作）、`house_ai_config`（v7 家庭 AI 配置）。v1.9.12 为纯客户端代码结构批，无 schema 变更。
 
 ## 连接与 PRAGMA 配置
 
@@ -73,6 +73,7 @@
 | type | String(20) | room / container / sub_container / pending / trash / recycle；后三类为特殊空间，应用层禁删禁改类型 |
 | position | String(200) nullable | |
 | default_category_id | String(36) nullable | |
+| short_code | String(8) nullable | **v5 新增**：4 位 Crockford Base32 短码；`(house_id, short_code)` 联合唯一，扫码直达 |
 | owner_id / created_at / updated_at | | |
 
 索引：`idx_spaces_house(house_id)`、`idx_spaces_parent(parent_id)`。
@@ -99,6 +100,7 @@
 | min_stock | Integer nullable | |
 | warranty_months | Integer nullable | |
 | original_space_id / original_house_id | String(36) nullable | **v3 新增**：物品进回收站时记录原位置，恢复时回原处 |
+| short_code | String(8) nullable | **v5 新增**：同 spaces，`(house_id, short_code)` 联合唯一；跨家庭转移冲突时自动解绑 |
 | creator_id | String(36) | 非空，缺省取当前用户 |
 | modifier_id | String(36) nullable | 每次更新自动记 |
 | owner_id / created_at / updated_at | | |
@@ -183,7 +185,7 @@
 | 字段 | 说明 |
 | --- | --- |
 | house_id / user_id String(36) | 复合主键 |
-| role String(20) | `owner` / `member` |
+| role String(20) | `owner` / `editor` / `viewer`（屋主 / 成员 / 查看）；邀请码只能发 editor 或 viewer |
 | joined_at datetime | 加入时间 |
 
 屋主转移、自助退出、移除成员均改此表；权限撤销同时递增 `users.token_version` 让旧 JWT 失效。
