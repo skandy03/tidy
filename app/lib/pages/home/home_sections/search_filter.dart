@@ -1,0 +1,301 @@
+// v1.9.12 P1-b：搜索过滤：历史/防抖/分类/标签
+// part of pages/home/home_tab.dart（同一 library）；方法体逐行原样搬移，逻辑零变化。
+part of '../home_tab.dart';
+
+mixin HomeSearchFilter on State<HomeTab> {
+  // ==== 宿主 State 私有字段（同库字段满足抽象声明）====
+  TextEditingController get _searchController;
+  Timer? get _searchDebounce;
+  set _searchDebounce(Timer? v);
+  FocusNode get _searchFocus;
+  List<String> get _searchHistory;
+  set _searchHistory(List<String> v);
+  Future<void> _loadSearchHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _searchHistory = prefs.getStringList(_HomeTabState._kSearchHistoryPref) ?? [];
+    });
+  }
+
+  Future<void> _addSearchHistory(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) return;
+    _searchHistory
+      ..remove(q)
+      ..insert(0, q);
+    while (_searchHistory.length > _HomeTabState._kSearchHistoryMax) {
+      _searchHistory.removeLast();
+    }
+    if (!mounted) return;
+    setState(() {});
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_HomeTabState._kSearchHistoryPref, _searchHistory);
+  }
+
+  Future<void> _clearSearchHistory() async {
+    setState(() => _searchHistory = []);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_HomeTabState._kSearchHistoryPref);
+  }
+
+  void _applyHistoryQuery(String q) {
+    _searchDebounce?.cancel();
+    _searchController.text = q;
+    _addSearchHistory(q);
+    if (!mounted) return;
+    context.read<ItemProvider>().setSearchQuery(q);
+    _searchFocus.unfocus();
+  }
+
+  void _applySearchDebounced(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
+      context.read<ItemProvider>().setSearchQuery(value);
+      // S2：防抖落定即记一条历史（空词不计）。
+      _addSearchHistory(value);
+    });
+  }
+
+  Widget _buildSearchBar(BuildContext context) {
+    return Consumer<ItemProvider>(
+      builder: (context, itemProvider, _) {
+    final colorScheme = Theme.of(context).colorScheme;
+    // v1.7.19 S2：聚焦且无输入词时下拉展示历史。
+    final showHistory = _searchFocus.hasFocus &&
+        _searchController.text.isEmpty &&
+        _searchHistory.isNotEmpty;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: Container(
+            // v1.7.24 G1：显式固定 44dp 框高——F9 收矮后文字区 40dp 而 M3
+            // prefixIcon 默认 minHeight 48 会把图标区撑高，hint 视觉偏上。
+            height: 44,
+            // §4.4：搜索框底色按亮度取 L1 层级（浅色页面底是 surfaceContainerLow，
+            // 同色会隐形；深色页面底是 surface，需用 surfaceContainerLow 提亮）
+            decoration: BoxDecoration(
+              color: Theme.of(context).brightness == Brightness.light
+                  ? colorScheme.surface
+                  : colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(color: colorScheme.outline, width: 1),
+            ),
+            child: TextField(
+              controller: _searchController,
+              focusNode: _searchFocus,
+          style: AppText.bodyMedium(context).copyWith(color: colorScheme.onSurface),
+          decoration: InputDecoration(
+            hintText: '搜索名称、分类、位置、标签、备注、品牌等...',
+            hintStyle: AppText.bodyMedium(context).copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+            // 外层 Container 已自画底色+描边；必须显式关掉全局
+            // inputDecorationTheme 的三件套（filled 填色 / enabledBorder /
+            // focusedBorder），漏一个都会在 pill 圆角上叠加主题层的
+            // 底色或描边（真机可见底纹溢出、聚焦双层边框）。
+            filled: false,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            prefixIcon: Padding(
+              // v1.7.24 G1：原 only(left/right) 无 vertical，图标贴顶。
+              padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.sm, top: 10, bottom: 10),
+              child: Icon(Icons.search_outlined,
+                  size: 20, color: colorScheme.onSurfaceVariant),
+            ),
+            suffixIcon: _searchController.text.isNotEmpty
+                ? IconButton(
+                    // v1.7.24 G1：默认 48dp 点击区同样会把 44dp 框撑高。
+                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                    padding: EdgeInsets.zero,
+                    icon: Icon(Icons.clear_outlined,
+                        size: 20, color: colorScheme.onSurfaceVariant),
+                    onPressed: () {
+                      _searchDebounce?.cancel();
+                      _searchController.clear();
+                      itemProvider.setSearchQuery('');
+                    },
+                  )
+                : null,
+            border: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: AppSpacing.sm),
+            // v1.7.24 G1：图标区不再吃 M3 默认 minWidth/minHeight 48，
+            // 与文字区同高（44 - 上下各 10 = 24 图标行）才垂直居中。
+            prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+            isDense: true,
+          ),
+          onChanged: _applySearchDebounced,
+        ),
+      ),
+        ),
+        if (showHistory) _buildSearchHistory(context),
+      ],
+        );
+        },
+      );
+  }
+
+  Widget _buildSearchHistory(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, top: AppSpacing.sm),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: colorScheme.outlineVariant, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Text('搜索历史',
+                  style: AppText.bodySmall(context)
+                      .copyWith(fontWeight: FontWeight.w500)),
+              const Spacer(),
+              InkWell(
+                onTap: _clearSearchHistory,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: AppSpacing.xs),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.delete_outline_outlined,
+                          size: 14, color: colorScheme.onSurfaceVariant),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text('清空',
+                          style: AppText.bodySmall(context)
+                              .copyWith(color: colorScheme.onSurfaceVariant)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final q in _searchHistory)
+                InkWell(
+                  onTap: () => _applyHistoryQuery(q),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      border: Border.all(
+                          color: colorScheme.outlineVariant, width: 1),
+                    ),
+                    child: Text(
+                      q,
+                      style: AppText.bodySmall(context)
+                          .copyWith(color: colorScheme.onSurface),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryFilter(BuildContext context) {
+    return Consumer2<CategoryProvider, ItemProvider>(
+      builder: (context, categoryProvider, itemProvider, _) {
+    return SizedBox(
+      // v1.8.4 H 组：容器 40→48，给 36dp 视觉 chip + 上下命中区留足高度
+      //（此前 height:40 + vertical:4 把 chip 压到 32dp，是两页观感割裂根源）
+      height: 48,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 0),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.sm),
+            child: _buildCategoryChip(
+              '全部',
+              itemProvider.selectedCategory == null,
+              () => itemProvider.setSelectedCategory(null),
+              context,
+            ),
+          ),
+          ...categoryProvider.categories.map((category) {
+            return Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.sm),
+              child: _buildCategoryChip(
+                category.name,
+                itemProvider.selectedCategory == category.name,
+                () => itemProvider.setSelectedCategory(
+                  itemProvider.selectedCategory == category.name ? null : category.name,
+                ),
+                context,
+              ),
+            );
+          }),
+        ],
+      ),
+        );
+        },
+      );
+  }
+
+  Widget _buildCategoryChip(
+      String label, bool selected, VoidCallback onTap, BuildContext context) {
+    return AppFilterChip(label: label, selected: selected, onTap: onTap);
+  }
+
+  Widget _buildTagFilter(BuildContext context) {
+    return Consumer2<TagProvider, ItemProvider>(
+      builder: (context, tagProvider, itemProvider, _) {
+    if (tagProvider.tags.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return SizedBox(
+      // v1.8.4 H 组：与分类行同款 48dp 容器（36 视觉 + 12 命中区）
+      height: 48,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 0),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.sm),
+            child: _buildCategoryChip(
+              '全部',
+              itemProvider.selectedTag == null,
+              () => itemProvider.setSelectedTag(null),
+              context,
+            ),
+          ),
+          ...tagProvider.tags.map((tag) {
+            return Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.sm),
+              child: _buildCategoryChip(
+                tag.name,
+                itemProvider.selectedTag == tag.name,
+                () => itemProvider.setSelectedTag(
+                  itemProvider.selectedTag == tag.name ? null : tag.name,
+                ),
+                context,
+              ),
+            );
+          }),
+        ],
+      ),
+        );
+        },
+      );
+  }
+}
