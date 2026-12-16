@@ -252,7 +252,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                     Expanded(
                       child: Text(
                         '查看角色仅可浏览，编辑需要「成员」或「屋主」权限',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        style: AppText.bodySmall(context).copyWith(
                               color: Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                       ),
@@ -347,11 +347,11 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('保修状态', style: Theme.of(context).textTheme.titleMedium),
+                  Text('保修状态', style: AppText.titleMedium(context)),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     '${expire.year}/${expire.month}/${expire.day} 到期',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    style: AppText.bodySmall(context).copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                   ),
@@ -379,7 +379,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            Text(title, style: AppText.titleMedium(context)),
             const SizedBox(height: AppSpacing.lg),
             ...children,
           ],
@@ -802,7 +802,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                           ),
                         ),
                         const SizedBox(height: AppSpacing.md),
-                        Text('选择分类', style: Theme.of(context).textTheme.titleMedium),
+                        Text('选择分类', style: AppText.titleMedium(context)),
                         const SizedBox(height: AppSpacing.lg),
                         Flexible(
                           child: SingleChildScrollView(

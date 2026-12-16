@@ -24,6 +24,7 @@ class ItemProvider extends ChangeNotifier {
   String? _currentSpaceId; // 当前显示的空间ID
   List<String>? _specialSpaceIds; // 特殊空间ID列表（回收站、垃圾桶等）
   Map<String, Map<String, String>> _itemAttributes = {}; // 物品扩展属性缓存
+  String? _attributesHouseId; // _itemAttributes 归属家庭（v1.9.11 P1-a3）
   Map<String, String> _spaceNames = {}; // 空间名称缓存
 
   ItemProvider(this._api) {
@@ -116,9 +117,11 @@ class ItemProvider extends ChangeNotifier {
       }
       map.removeWhere((_, v) => v.isEmpty);
       _itemAttributes = map;
+      _attributesHouseId = houseId;
     } catch (_) {
       // 批量加载失败不阻塞列表展示；详情页仍会按需拉取
       _itemAttributes = {};
+      _attributesHouseId = null;
     }
   }
 
@@ -414,6 +417,24 @@ class ItemProvider extends ChangeNotifier {
   }
 
   Future<int> getLowStockItemsCount(String houseId) async {
+    // v1.9.11 P1-a3：优先读 loadItems 时一次批量带回的 _itemAttributes 缓存，
+    // 避免逐件发 listAttributes 请求（N+1）。缓存为空（未加载或批量加载
+    // 失败）时回退旧逻辑，保证统计不丢。
+    if (_itemAttributes.isNotEmpty && _attributesHouseId == houseId) {
+      int count = 0;
+      for (final item in _items) {
+        if (item.houseId != houseId) continue;
+        final thresholdStr = _itemAttributes[item.id]?['_low_stock_threshold'];
+        if (thresholdStr != null && thresholdStr.isNotEmpty) {
+          final threshold = int.tryParse(thresholdStr);
+          if (threshold != null && item.quantity <= threshold) {
+            count++;
+          }
+        }
+      }
+      return count;
+    }
+
     final items = await _itemsApi.list(houseId: houseId);
     int count = 0;
     for (final item in items) {
@@ -429,23 +450,40 @@ class ItemProvider extends ChangeNotifier {
     return count;
   }
 
+  /// 数量变更后增量替换单个物品（v1.9.11 P1-a1）。
+  ///
+  /// 服务端 [ItemsApi.changeQuantity] 已返回更新后的 Item（含减至 0 移入
+  /// trash 后的新 spaceId），直接替换命中项再重跑过滤即可，省掉一次全量
+  /// list + 属性批量请求。命中项不存在（物品已离开当前家庭列表）时回退
+  /// 全量刷新兜底。_applyFilters 内部已 notifyListeners，此处不再重复通知。
+  Future<void> _patchItem(Item updated) async {
+    final index = _items.indexWhere((i) => i.id == updated.id);
+    if (index < 0) {
+      await loadItems(updated.houseId);
+      return;
+    }
+    _items[index] = updated;
+    _applyFilters();
+  }
+
   Future<void> incrementQuantity(Item item) async {
-    await _itemsApi.changeQuantity(item.id, 1);
-    await loadItems(item.houseId);
+    final updated = await _itemsApi.changeQuantity(item.id, 1);
+    await _patchItem(updated);
   }
 
   /// A 项（v1.7.14）：按任意增量补货（购物清单勾买即入库用）。
-  /// 增量必须为正；成功后刷新本家庭物品缓存。
+  /// 增量必须为正；成功后仅增量替换该物品（v1.9.11 P1-a1）。
   Future<void> restockItem(Item item, int delta) async {
     if (delta <= 0) return;
-    await _itemsApi.changeQuantity(item.id, delta);
-    await loadItems(item.houseId);
+    final updated = await _itemsApi.changeQuantity(item.id, delta);
+    await _patchItem(updated);
   }
 
   Future<void> decrementQuantity(Item item) async {
-    // 服务端原子增减：减至 0 自动移入垃圾桶并重置为 1
-    await _itemsApi.changeQuantity(item.id, -1);
-    await loadItems(item.houseId);
+    // 服务端原子增减：减至 0 自动移入垃圾桶并重置为 1，
+    // 返回的 Item 已带新 spaceId，_patchItem 后由 _applyFilters 过滤出当前视图。
+    final updated = await _itemsApi.changeQuantity(item.id, -1);
+    await _patchItem(updated);
   }
 
   Future<void> moveToTrash(Item item) async {

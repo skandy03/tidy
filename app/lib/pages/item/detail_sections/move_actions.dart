@@ -193,10 +193,10 @@ mixin ItemDetailMoveActions on State<ItemDetailPage> {
         targetHouseId: selectedHouse.id,
       );
 
-      // 切换到目标家庭并加载物品和空间数据
+      // 切换到目标家庭（v1.9.11 P1-a2）：switchHouse 内已触发
+      // onHouseSwitched 钩子统一重载 item/space/familyAi，去掉此处的
+      // 显式 loadItems/loadSpaces，避免同一家庭两轮全量请求 + 写竞争。
       houseProvider.switchHouse(selectedHouse);
-      await itemProvider.loadItems(selectedHouse.id);
-      await spaceProvider.loadSpaces(selectedHouse.id);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

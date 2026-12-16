@@ -126,12 +126,12 @@ class _SpaceTabState extends State<SpaceTab> {
         ),
       );
       if (choice == 'restore') {
-        for (final item in selectedItems) {
-          await itemProvider.moveItem(item, sharedOriginal.id);
-        }
+        // v1.9.11 P1-a4：批量移动一次调用，内部末尾只刷新一次物品
+        await itemProvider.moveItems(selectedItems, sharedOriginal.id);
         _clearSelection();
         _toggleSelectionMode();
-        await _refreshData();
+        // 物品已刷新，这里只刷空间层级
+        await _refreshData(reloadItems: false);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('已恢复 ${selectedItems.length} 个物品到「${sharedOriginal.name}」')),
@@ -152,13 +152,12 @@ class _SpaceTabState extends State<SpaceTab> {
     );
 
     if (result != null) {
-      for (final item in selectedItems) {
-        await itemProvider.moveItem(item, result);
-      }
+      // v1.9.11 P1-a4：批量移动一次调用，内部末尾只刷新一次物品
+      await itemProvider.moveItems(selectedItems, result);
       _clearSelection();
       _toggleSelectionMode();
-      // 刷新数据以即时更新空间物品数量
-      await _refreshData();
+      // 物品已刷新，这里只刷空间层级
+      await _refreshData(reloadItems: false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('已移动 ${selectedItems.length} 个物品')),
@@ -456,16 +455,20 @@ class _SpaceTabState extends State<SpaceTab> {
     }
   }
 
-  Future<void> _refreshData() async {
+  /// [reloadItems] 默认 true；批量移动后 items 已由 moveItems 内部刷新一次，
+  /// 传 false 避免重复全量请求（v1.9.11 P1-a4）。
+  Future<void> _refreshData({bool reloadItems = true}) async {
     final houseProvider = context.read<HouseProvider>();
     final currentHouse = houseProvider.currentHouse;
     if (currentHouse != null) {
       final spaceProvider = context.read<SpaceProvider>();
       // 保存当前空间状态（loadSpaces 会重置 currentSpace）
       final currentSpaceId = spaceProvider.currentSpace?.id;
-      
-      // 刷新物品数据
-      await context.read<ItemProvider>().loadItems(currentHouse.id);
+
+      // 刷新物品数据（批量移动后由 moveItems 负责，此处跳过）
+      if (reloadItems) {
+        await context.read<ItemProvider>().loadItems(currentHouse.id);
+      }
       // 刷新空间数据（这会重置 currentSpace）
       await spaceProvider.loadSpaces(currentHouse.id);
       // 恢复到之前的空间层级

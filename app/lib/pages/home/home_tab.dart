@@ -1631,9 +1631,8 @@ class _HomeTabState extends State<HomeTab> {
     );
 
     if (result != null) {
-      for (final item in selectedItems) {
-        await itemProvider.moveItem(item, result);
-      }
+      // v1.9.11 P1-a4：批量移动一次调用，内部末尾只刷新一次（原来 N 件 = N 次全量）
+      await itemProvider.moveItems(selectedItems, result);
       _clearSelection();
       _toggleSelectionMode();
       if (mounted) {
