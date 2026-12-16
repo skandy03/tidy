@@ -1,0 +1,385 @@
+// v1.9.12 P1-b：基础信息/名称/分类/位置分节。
+// part of item_form_page.dart（同一 library）；方法体逐行原样搬移，逻辑零变化。
+part of '../item_form_page.dart';
+
+mixin ItemFormBasicFields on State<ItemFormPage> {
+  // ==== 宿主 State 私有字段（同库字段满足抽象声明）====
+  GlobalKey get _categoryFieldKey;
+  Map<String, String> get _fieldErrors;
+  TextEditingController get _nameController;
+  GlobalKey get _nameFieldKey;
+  String? get _selectedCategory;
+  set _selectedCategory(String? v);
+  String? get _selectedCategoryId;
+  set _selectedCategoryId(String? v);
+  String? get _selectedSpaceId;
+  set _selectedSpaceId(String? v);
+  set _selectedSubcategoryId(String? v);
+  GlobalKey get _spaceFieldKey;
+  // ==== 跨分节 / 宿主方法（analyzer 不追踪 part 间调用，ignore unused）====
+  // ignore: unused_element
+  Widget _buildCoverSection();
+  // ignore: unused_element
+  Widget _buildLowStockReminderSection();
+  // ignore: unused_element
+  Widget _buildNoteField();
+  // ignore: unused_element
+  Widget _buildPriceSection();
+  // ignore: unused_element
+  Widget _buildQuantitySection();
+  // ignore: unused_element
+  Widget _buildTagSection();
+  // ignore: unused_element
+  void _clearFieldError(String key);
+  Widget _buildBasicInfoSection() {
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '基本信息',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            _buildCoverSection(),
+            const SizedBox(height: AppSpacing.lg),
+            _buildNameField(),
+            const SizedBox(height: AppSpacing.lg),
+            _buildLocationSelector(),
+            const SizedBox(height: AppSpacing.lg),
+            _buildCategorySelector(),
+            const SizedBox(height: AppSpacing.lg),
+            _buildSubcategorySelector(),
+            const SizedBox(height: AppSpacing.lg),
+            _buildQuantitySection(),
+            const SizedBox(height: AppSpacing.lg),
+            _buildLowStockReminderSection(),
+            const SizedBox(height: AppSpacing.lg),
+            _buildPriceSection(),
+            const SizedBox(height: AppSpacing.lg),
+            _buildTagSection(),
+            const SizedBox(height: AppSpacing.lg),
+            _buildNoteField(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNameField() {
+    return TextFormField(
+      key: _nameFieldKey,
+      controller: _nameController,
+      decoration: InputDecoration(
+        hintText: '物品名称',
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        prefixIcon: const Icon(Icons.inventory_2_outlined),
+        errorText: _fieldErrors['name'],
+        // 契约 §6.1：错误文本 error 色 ≥14sp
+        errorStyle: AppText.bodyMedium(context),
+      ),
+      onChanged: (_) => _clearFieldError('name'),
+      validator: (value) {
+        if (value == null || value.isEmpty) {
+          return '请输入物品名称';
+        }
+        return null;
+      },
+    );
+  }
+
+  Widget _buildCategorySelector() {
+    return Consumer2<CategoryProvider, HouseProvider>(
+      builder: (context, categoryProvider, houseProvider, _) {
+        final currentHouse = houseProvider.currentHouse;
+        if (currentHouse == null) return const SizedBox();
+
+        return Column(
+          key: _categoryFieldKey,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('分类 *', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: categoryProvider.categories.map((category) {
+                final isSelected = _selectedCategory == category.name;
+                return FilterChip(
+                  label: Text(category.name),
+                  selected: isSelected,
+                  showCheckmark: false,
+                  onSelected: (selected) {
+                    setState(() {
+                      if (selected) {
+                        if (category.name != _selectedCategory) {
+                          _selectedSubcategoryId = null;
+                        }
+                        _selectedCategory = category.name;
+                        _selectedCategoryId = category.id;
+                        categoryProvider.loadSubcategories(category.id);
+                      }
+                    });
+                    _clearFieldError('category');
+                  },
+                );
+              }).toList(),
+            ),
+            if (_fieldErrors['category'] != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                _fieldErrors['category']!,
+                style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildSubcategorySelector() {
+    return Consumer2<CategoryProvider, HouseProvider>(
+      builder: (context, categoryProvider, houseProvider, _) {
+        if (_selectedCategoryId == null || _selectedCategoryId!.isEmpty) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('二级分类（选填）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              const SizedBox(height: AppSpacing.sm),
+              Text('请先选择分类', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            ],
+          );
+        }
+
+        final subcategories = categoryProvider.getSubcategoriesForCategory(_selectedCategoryId!);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text('二级分类（选填）', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: () async {
+                    final newName = await _showAddSubcategoryDialog(context, categoryProvider, houseProvider.currentHouse);
+                    if (newName != null && newName.isNotEmpty) {
+                      // Auto-select the newly added subcategory
+                      final subs = categoryProvider.getSubcategoriesForCategory(_selectedCategoryId!);
+                      final newSub = subs.firstWhereOrNull((s) => s.name == newName);
+                      setState(() {
+                        _selectedSubcategoryId = newSub?.id;
+                      });
+                    }
+                  },
+                  icon: const Icon(Icons.add_outlined, size: 16),
+                  label: const Text('添加'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            if (subcategories.isEmpty)
+              Text('暂无二级分类', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant))
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: subcategories.map((subcategory) {
+                  final isSelected = _selectedSubcategoryId == subcategory.id;
+                  return FilterChip(
+                    label: Text(subcategory.name),
+                    selected: isSelected,
+                    showCheckmark: false,
+                    onSelected: (selected) {
+                      setState(() {
+                        _selectedSubcategoryId = selected ? subcategory.id : null;
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<String?> _showAddSubcategoryDialog(
+    BuildContext context,
+    CategoryProvider categoryProvider,
+    models.House? currentHouse,
+  ) async {
+    final controller = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('添加二级分类'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: '请输入二级分类名称',
+          ),
+          autofocus: true,
+          onSubmitted: (value) {
+            if (value.trim().isNotEmpty) {
+              Navigator.pop(context, value.trim());
+            }
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final name = controller.text.trim();
+              if (name.isEmpty) return;
+
+              if (currentHouse != null && _selectedCategoryId != null) {
+                try {
+                  await categoryProvider.addSubcategory(
+                    categoryId: _selectedCategoryId!,
+                    name: name,
+                  );
+                } catch (e) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: const Text('添加失败，请稍后重试'),
+                      backgroundColor: Theme.of(context).colorScheme.error,
+                    ),
+                  );
+                  return;
+                }
+              }
+              if (context.mounted) Navigator.pop(context, name);
+            },
+            child: const Text('添加'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLocationSelector() {
+    return Consumer2<SpaceProvider, HouseProvider>(
+      builder: (context, spaceProvider, houseProvider, _) {
+        final currentHouse = houseProvider.currentHouse;
+        if (currentHouse == null) {
+          return const SizedBox();
+        }
+
+        final spaces = spaceProvider.spaces
+            .where((s) => s.houseId == currentHouse.id && s.type != 'trash')
+            .toList();
+
+        if (spaces.isEmpty) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('位置 *', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              const SizedBox(height: AppSpacing.sm),
+              Text('暂无可选空间，请先创建空间', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            ],
+          );
+        }
+
+        // Set default space if not selected
+        if (_selectedSpaceId == null) {
+          final pendingSpace = spaceProvider.getPendingSpace(currentHouse.id);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _selectedSpaceId == null) {
+              setState(() {
+                _selectedSpaceId = pendingSpace?.id ?? spaces.first.id;
+              });
+            }
+          });
+        }
+
+        final selectedSpace = _selectedSpaceId != null
+            ? spaceProvider.getSpaceById(_selectedSpaceId)
+            : null;
+        final spacePath = selectedSpace != null
+            ? spaceProvider.getSpacePath(selectedSpace, includeSelf: true)
+            : '请选择位置';
+
+        return Column(
+          key: _spaceFieldKey,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('位置 *', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            const SizedBox(height: AppSpacing.sm),
+            InkWell(
+              onTap: () => showSpacePickerBottomSheet(spaceProvider, currentHouse.id),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 14),
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: _fieldErrors.containsKey('space')
+                        ? Theme.of(context).colorScheme.error
+                        : Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.place_outlined, size: 20),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        spacePath,
+                        style: AppText.bodyMedium(context).copyWith(color: selectedSpace != null ? null : Theme.of(context).colorScheme.outline),
+                      ),
+                    ),
+                    const Icon(Icons.arrow_drop_down_outlined),
+                  ],
+                ),
+              ),
+            ),
+            if (_fieldErrors['space'] != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                _fieldErrors['space']!,
+                style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  void _onSpaceChanged(models.Space space) {
+    // Auto-fill category from space's default category
+    if (space.defaultCategoryId != null && space.defaultCategoryId!.isNotEmpty) {
+      final categoryProvider = context.read<CategoryProvider>();
+      final currentCategory = _selectedCategory;
+      // Only auto-fill if current category is "其他"
+      if (currentCategory == '其他' || currentCategory == null) {
+        final defaultCategory = categoryProvider.categories
+            .where((c) => c.id == space.defaultCategoryId)
+            .firstOrNull;
+        if (defaultCategory != null) {
+          setState(() {
+            _selectedCategory = defaultCategory.name;
+            _selectedCategoryId = defaultCategory.id;
+            _selectedSubcategoryId = null;
+          });
+          categoryProvider.loadSubcategories(defaultCategory.id);
+        }
+      }
+    }
+  }
+}
