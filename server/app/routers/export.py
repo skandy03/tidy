@@ -18,8 +18,16 @@ from sqlalchemy.orm import Session
 from .. import models
 from ..database import IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR
 from ..deps import get_current_user, get_db, user_owned_house_ids
+from ..timeutil import parse_legacy_or_z, to_date_string, to_iso_z, utc_now_z
 
 router = APIRouter(prefix="/api", tags=["export"])
+
+# 时间规范化 C3（v1.10.0）：时间点字段导出 ISO8601 UTC Z，日历日期字段导出 YYYY-MM-DD。
+# 所有列都是 SQLAlchemy DateTime，故用显式清单区分语义，不依赖列类型推断。
+INSTANT_FIELDS = frozenset({"created_at", "updated_at", "joined_at", "expires_at", "used_at"})
+CIVIL_DATE_FIELDS = frozenset({"production_date", "expire_date", "opened_date", "purchase_date"})
+SCHEMA_VERSION = 2
+TIME_CONVENTION = "instant=utc_iso8601_z;civil_date=YYYY-MM-DD"
 
 MAX_IMPORT_BYTES = 200 * 1024 * 1024  # 200MB（含图 zip 压缩后）
 # F2 解压预算（纵深防御：压缩后 200MB 仍可能解开成 GB 级）：单条 / 累计 / 条目数
@@ -40,27 +48,41 @@ TABLES = [
     ("app_notifications", models.AppNotification),
 ]
 
-# 可直接 dump 的普通列（排除 relationship）
+# 可直接 dump 的普通列（排除 relationship）。
+# v2：时间点 → ISO8601 UTC Z；日历日期 → YYYY-MM-DD；其余原样（交给 default=str）。
 def _row_dict(obj) -> dict:
-    return {
-        c.name: getattr(obj, c.name)
-        for c in obj.__table__.columns
-    }
+    out = {}
+    for c in obj.__table__.columns:
+        v = getattr(obj, c.name)
+        if c.name in INSTANT_FIELDS and isinstance(v, datetime):
+            v = to_iso_z(v)
+        elif c.name in CIVIL_DATE_FIELDS and isinstance(v, datetime):
+            v = to_date_string(v)
+        out[c.name] = v
+    return out
 
 
 def _coerce_dates(model, row: dict) -> dict:
-    """客户端生成的 manifest（CSV 导入转换）日期是 ISO 字符串；
-    SQLite DateTime 列只认 datetime 对象，这里统一解析。
+    """导入时把 manifest 的时间字符串归一为库内 naive UTC。
+
+    - v1 旧备份：naive UTC 串，原样保留墙钟值；
+    - v2 新备份：ISO8601 Z / 带偏移，按真实时刻换算到 UTC；
+    - 日历日期（YYYY-MM-DD）：不参与时区换算，按 UTC 零点解析回库。
     解析失败保留原值，让数据库报错走整体回滚。"""
     from sqlalchemy import DateTime
 
     out = dict(row)
     for c in model.__table__.columns:
         if isinstance(c.type, DateTime) and isinstance(out.get(c.name), str):
-            try:
-                out[c.name] = datetime.fromisoformat(out[c.name])
-            except ValueError:
-                pass
+            raw = out[c.name]
+            if c.name in CIVIL_DATE_FIELDS:
+                # 日历日期优先不换算：YYYY-MM-DD → 当日 00:00（按 UTC 存）
+                val = to_date_string(raw)
+                out[c.name] = datetime.fromisoformat(val) if val else raw
+            else:
+                parsed = parse_legacy_or_z(raw)
+                if parsed is not None:
+                    out[c.name] = parsed
     return out
 
 
@@ -77,7 +99,12 @@ def export_data(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以导出数据"
         )
-    manifest = {"schema_version": 1, "exported_at": datetime.now().isoformat(), "tables": {}}
+    manifest = {
+        "schema_version": SCHEMA_VERSION,
+        "time_convention": TIME_CONVENTION,
+        "exported_at": utc_now_z(),
+        "tables": {},
+    }
     # 按 house 归属限定范围的表
     house_scoped = {
         "houses": (models.House, models.House.id.in_(owned)),
