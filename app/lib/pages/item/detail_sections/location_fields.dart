@@ -12,6 +12,8 @@ mixin DetailLocationFields on State<ItemDetailPage> {
   set _selectedSpaceId(String? v);
   String? get _selectedSubcategoryId;
   set _selectedSubcategoryId(String? v);
+  // ItemEditShared 提供的 public 方法（宿主 with ItemEditShared）
+  void showSpacePickerBottomSheet(SpaceProvider spaceProvider, String houseId);
   Widget _buildLocationSelector() {
     return Consumer2<SpaceProvider, HouseProvider>(
       builder: (context, spaceProvider, houseProvider, _) {

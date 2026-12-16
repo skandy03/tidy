@@ -15,6 +15,7 @@ mixin DetailQuantityFields on State<ItemDetailPage> {
   TextEditingController get _unitController;
   // ==== 跨分节 / 宿主方法（with 装配时由实现满足）====
   models.Attribute? _findAttributeByName(String name);
+  String formatDate(DateTime date); // ItemEditShared 提供
   Widget _buildQuantitySection() {
     final maxQuantity = widget.isSplit ? widget.item.quantity - 1 : null;
     return Row(
