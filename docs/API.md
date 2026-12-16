@@ -1,12 +1,12 @@
 # tidy REST API 参考
 
-适用版本：schema **v7**（镜像版本 tag 见 GitHub Releases；服务端 `/api/health` 返回实际版本）。所有路径均以 `/api` 为前缀，JSON 请求/响应（除登录与图片上传外）。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI）。
+适用版本：当前客户端 v1.9.12，服务端 schema **v7**（tag 与构建记录见 `docs/RELEASE_STATE.md`；`/api/health` 只返回 `{"status": "ok"}`，**不返回版本号**）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI）。
 
-> 镜像 tag 自 S0-B2 起不再固定为 `0.1.0`：正式发版由版本 tag 驱动，镜像 tag = 去掉 `v` 的发布版本号（如 `1.9.9`）；仅手动 dispatch 触发时回退到 `main.py` 的 `version` 字段。
+> 镜像 tag 自 S0-B2 起不再固定为 `0.1.0`：正式发版由版本 tag 驱动，镜像 tag = 去掉 `v` 的发布版本号（如 `1.9.12`）；仅手动 dispatch 触发时回退到 `main.py` 的 `version` 字段。tag-first 流水线：版本 tag 经真容器冒烟通过后才提升为 `latest`。
 
 ## 认证
 
-除 `GET /api/health`、注册（`POST /api/auth/register`）、登录（`POST /api/auth/login`）外，**所有端点都需要 JWT**。登录/注册后拿到 token，后续请求带上：
+公开端点：`GET /api/health`、`GET /api/auth/status`、`GET /api/books/health`，以及注册 / 登录 / 邀请码注册（`POST /api/auth/register`、`POST /api/auth/login`、`POST /api/auth/join`）。**其余所有端点都需要 JWT**。注册 / 登录 / 加入成功后拿到 token，后续请求带上：
 
 ```
 Authorization: Bearer <access_token>
@@ -24,11 +24,11 @@ Authorization: Bearer <access_token>
 | `登录已过期，请重新登录` | token 过期 / 签名无效 / 格式错误（PyJWT 校验失败统一返回此文案） |
 | `用户不存在` | token 合法但 `sub` 对应的用户已被删除 |
 
-响应头带 `WWW-Authenticate: Bearer`。其他常见错误码：`400` 参数/校验错误、`403` 注册已关闭、`404` 资源不存在、`413` 上传超限。
+响应头带 `WWW-Authenticate: Bearer`。其他常见错误码：`400` 参数/校验错误、`403` 注册已关闭 / 角色无编辑或屋主权限、`404` 资源不存在（非成员也按 404 处理，不透露家庭存在性）、`409` CAS 冲突（`expected_updated_at` 不匹配）、`413` 上传超限、`422` 参数范围越界。
 
 ## 首用户注册制
 
-`POST /api/auth/register` 仅当 `users` 表为空时放行（第一个注册的用户即管理员）。之后一律返回 `403 {"detail": "系统已初始化，注册已关闭"}`。后续新增账号需在服务器侧处理（家庭自用模型）。
+`POST /api/auth/register` 仅当 `users` 表为空时放行（第一个注册的用户即管理员）。之后一律返回 `403 {"detail": "系统已初始化，注册已关闭"}`。后续新增账号走邀请制（v6 起）：未登录用户凭码 `POST /api/auth/join`（建号 + 入家庭一步完成），已登录用户凭码 `POST /api/houses/{house_id}/join`。邀请码由屋主在家庭页生成；校验失败按 IP 限速（5 次锁定 5 分钟）。
 
 ---
 
@@ -42,9 +42,13 @@ Authorization: Bearer <access_token>
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
+| GET | `/api/auth/status` | 公开：系统是否已初始化，`{"initialized": bool}`（App 连接页三入口依据） |
 | POST | `/api/auth/register` | 首用户注册，返回 `201` + `TokenOut` |
 | POST | `/api/auth/login` | 登录，返回 `TokenOut` |
+| POST | `/api/auth/join` | 邀请码注册（建号 + 入家庭），无需登录，返回 `201` + `TokenOut` |
 | GET | `/api/auth/me` | 当前用户信息 |
+| PUT | `/api/auth/me/avatar` | v7：设置服务端头像，`{"original": "<upload 返回的 original 文件名>"}` |
+| DELETE | `/api/auth/me/avatar` | v7：清空头像，回退首字母 |
 
 **POST /api/auth/register**（`application/json`）
 
@@ -64,13 +68,22 @@ username=admin&password=secret123
 - 用户名或密码错误：`401 {"detail": "用户名或密码错误"}`
 - 成功：`{"access_token": "...", "token_type": "bearer"}`
 
-**GET /api/auth/me** → `{"id", "username", "email", "nickname", "created_at"}`
+**POST /api/auth/join**（`application/json`，无需登录）
+
+```json
+{ "invite_code": "ABCD", "username": "mom", "password": "secret123", "nickname": "妈妈" }
+```
+
+- 邀请码无效 / 过期 / 次数用完 → `400`，连续失败按 IP 限速；用户名重复 → `400`。
+- 成功 `201`：建用户 + 写 `house_memberships`（角色取邀请码的 `editor` / `viewer`）并直接返回 `TokenOut`。
+
+**GET /api/auth/me** → `{"id", "username", "email", "nickname", "avatar_file", "created_at"}`（`avatar_file` 为 v7 服务端头像文件名，null 时客户端回退首字母）
 
 ## houses（家庭）
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/houses` | 列出全部家庭（按 created_at 升序） |
+| GET | `/api/houses` | 列出**我是成员**的家庭（按 created_at 升序；v6 起按 membership 过滤） |
 | POST | `/api/houses` | 创建家庭，`201`。**自动创建 pending/trash/recycle 三个特殊空间**（待整理 / 垃圾桶 / 回收站） |
 | GET | `/api/houses/{house_id}` | 单个家庭 |
 | PUT | `/api/houses/{house_id}` | 改名 / 设默认 |
@@ -78,21 +91,24 @@ username=admin&password=secret123
 
 请求体（POST/PUT）：`{"name": "我的家", "is_default": false}`；`name` 去首尾空白后不能为空。设 `is_default: true` 时其他家庭的默认标记被清除。
 
-响应：`{"id", "name", "is_default", "created_at", "updated_at"}`
+响应（HouseOut）：`{"id", "name", "is_default", "created_at", "updated_at", "my_role", "member_count", "member_avatars", "member_avatar_files"}`——后四项由 membership 实时组装，供我的页 / 家庭管理页显示角色与头像堆叠。
 
-### v6 新增：家庭成员 / 邀请 / 屋主转移（家庭私有）
+### v6 起：家庭成员 / 邀请 / 家庭动态 / 屋主转移（家庭私有）
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/houses/{house_id}/members` | 列出家庭成员 |
-| POST | `/api/houses/{house_id}/invites` | 创建邀请码 |
-| GET | `/api/houses/{house_id}/invites/{code}` | 邀请码详情（加入前预览） |
-| DELETE | `/api/houses/{house_id}/invites/{code}` | 撤销邀请 |
-| DELETE | `/api/houses/{house_id}/leave` | 当前用户自助退出家庭 |
-| POST | `/api/houses/{house_id}/transfer-owner` | 屋主转移（仅当前屋主） |
-| GET | `/api/houses/{house_id}/activity` | 家庭动态流水 |
+| GET | `/api/houses/{house_id}/members` | 列出家庭成员（成员均可读） |
+| PATCH | `/api/houses/{house_id}/members/{user_id}` | 改角色 / 改家庭昵称（角色仅屋主，限 `editor`/`viewer`；本人可改自己 `display_name`，v1.9.1 自助改昵称） |
+| DELETE | `/api/houses/{house_id}/members/{user_id}` | 移除成员（仅屋主，目标旧 token 立即失效） |
+| POST | `/api/houses/{house_id}/join` | 已登录用户凭邀请码加入家庭（body `{"invite_code": "ABCD"}`） |
+| POST | `/api/houses/{house_id}/invites` | 创建邀请码（仅屋主，body `{"role":"editor\|viewer","expires_hours":72,"max_uses":1}`） |
+| GET | `/api/houses/{house_id}/invites` | 邀请码列表（仅屋主，含 `used_at`/`used_by` 回执与撤销状态） |
+| DELETE | `/api/houses/{house_id}/invites/{code}` | 撤销邀请（仅屋主） |
+| DELETE | `/api/houses/{house_id}/leave` | 当前用户自助退出家庭（非屋主，v1.9.1；屋主返回 400 防无主家庭） |
+| POST | `/api/houses/{house_id}/transfer-owner` | 屋主转移（v1.9.1，body `{"user_id","password"}`，密码二次确认） |
+| GET | `/api/houses/{house_id}/activity?limit=50&before=` | 家庭动态流水（成员可读，自增 id 倒序游标，`limit` 1~200） |
 
-成员/邀请/退出/转移均为 **v6 起新增**，`house_memberships` / `house_invites` / `house_activity_logs` 三表支撑。配套的邀请码入口在 auth/houses 两处：`POST /api/auth/join`（凭邀请码注册首个账号，**无需登录**）、`POST /api/houses/{house_id}/join`（已登录用户凭邀请码加入家庭）。
+成员 / 邀请 / 动态留痕为 **v6 起新增**（`house_memberships` / `house_invites` / `house_activity_logs` 三表支撑）；自助退出、屋主转移、自助改家庭昵称为 **v1.9.1 补齐**（无 schema 变更）。邀请码入口有两处：`POST /api/auth/join`（未登录，建号 + 入家庭）与 `POST /api/houses/{house_id}/join`（已登录，仅入家庭）。邀请码为 4 位 Crockford Base32；成员管理 / 邀请 / 退出 / 转移均要求服务端 ≥ v1.8.0，退出 / 转移要求服务端 ≥ v1.9.1。
 
 ### v7 新增：家庭 AI 配置（Key 只存服务端）
 
@@ -103,7 +119,7 @@ username=admin&password=secret123
 | POST | `/api/houses/{house_id}/ai-config/test` | 用当前配置试连（仅屋主） |
 | POST | `/api/ai/proxy` | 家庭 AI 代理转发（成员可用，服务端持 Key） |
 
-家庭 AI 的 providers/models/默认模型以 JSON blob 存在 `house_ai_config.config_json`，**含 api_key 的原文只在服务端**；GET 返回时对 Key 掩码。该表**不进 `/api/export` 导出包**（防止 Key 随备份外泄）。
+家庭 AI 的 providers/models/默认模型以 JSON blob 存在 `house_ai_config.config_json`，**含 api_key 的原文只在服务端**；GET 返回时 Key 替换为 `******` 占位并附 `has_key` 标志，PUT 时占位串表示「保留原 Key 不修改」。`/api/ai/proxy` 接收 OpenAI 兼容请求体（含 `house_id` + `model` + `messages`…），按 `model` 匹配家庭配置里的 provider 注入 Key 后转发，上游错误只透脱敏 message。该表**不进 `/api/export` 导出包**（防止 Key 随备份外泄）。
 
 ## spaces（空间，树形）
 
@@ -116,6 +132,8 @@ username=admin&password=secret123
 | PUT | `/api/spaces/{space_id}` | 更新（改名/图标/父空间等） |
 | POST | `/api/spaces/{space_id}/move-house` | **跨家庭整树转移**（v1.7.21）：子树空间 + 其中物品一并换 `house_id` |
 | DELETE | `/api/spaces/{space_id}` | 删除空间及其全部后代空间 |
+
+`short_code`（4 位扫码短码）由 `bind-code` 端点管理，`SpaceIn` 不接受该字段；`SpaceOut` 只读返回。短码跨家庭可重复，同一家庭内 `(house_id, short_code)` 联合唯一。
 
 **POST /api/spaces** 请求体：
 
@@ -164,8 +182,9 @@ username=admin&password=secret123
 | GET | `/api/items/{item_id}` | 单个物品 |
 | POST | `/api/items` | 创建物品，`201` |
 | PUT | `/api/items/{item_id}` | 全字段覆盖更新 |
-| POST | `/api/items/{item_id}/quantity` | **原子数量增减** |
-| POST | `/api/items/{item_id}/move` | 移动物品到目标空间 |
+| POST | `/api/items/{item_id}/quantity` | **原子数量增减**，写 `quantity_logs` 流水 |
+| GET | `/api/items/{item_id}/quantity-logs` | 数量变更流水（只追加，倒序） |
+| POST | `/api/items/{item_id}/move` | 移动物品到目标空间（支持跨家庭） |
 | PUT | `/api/items/{item_id}/attributes` | 整体替换物品自定义属性 |
 | GET | `/api/items/{item_id}/attributes` | 读取物品自定义属性 |
 | DELETE | `/api/items/{item_id}?permanent=false` | 默认软删进回收站；`permanent=true` 物理删除 |
@@ -196,13 +215,15 @@ username=admin&password=secret123
 
 注意：`house_id` 只做存储，服务端不校验其存在性（仅校验 `space_id`）。
 
-**PUT /api/items/{item_id}**：对 name/quantity/unit/price/日期/分类/标签/图片/备注等全部业务字段做整体覆盖（last-write-wins，以客户端 `updated_at` 判新的约定由调用方保证）；`space_id` 非空时更新；服务端自动记 `modifier_id`。`space_id` 更新前校验**目标空间必须属于该物品当前家庭**，跨家庭 → `400 目标空间不属于该物品所在家庭`（跨家庭移动只走 `/move` 端点，v1.7.21 起强制）。
+**PUT /api/items/{item_id}**：对 name/quantity/unit/price/日期/分类/标签/图片/备注等全部业务字段做整体覆盖；可选查询参数 `expected_updated_at`（v6 CAS：与库内 `updated_at` 不一致 → `409`）、`is_undo=true`（撤销产生的反向写，不再显示撤销按钮）。`space_id` 非空时更新；服务端自动记 `modifier_id` 并写家庭动态。`space_id` 更新前校验**目标空间必须属于该物品当前家庭**，跨家庭 → `400 目标空间不属于该物品所在家庭`（跨家庭移动只走 `/move` 端点，v1.7.21 起强制）。`short_code` 同 spaces：服务端管理、客户端只读。
 
-**POST /api/items/{item_id}/quantity** 请求体 `{"delta": -1}`：
+**POST /api/items/{item_id}/quantity** 请求体 `{"delta": -1, "source": "manual"}`（`source` 可选，manual / barcode / ai / import）：
 
 - `delta = 0` → `400 delta 不能为 0`。
-- 服务端单事务内计算 `quantity + delta`，**防多端并发丢失更新**。
+- 服务端单事务内计算 `quantity + delta`，**防多端并发丢失更新**；PUT 全量编辑不计流水，只有本端点写 `quantity_logs`。
 - **负向增减且结果 ≤ 0 时**：物品自动移入该家庭的垃圾桶空间（trash），且 `quantity` 重置为 `1`（对齐 NestBack 语义）。垃圾桶空间缺失时只重置数量。
+
+**GET /api/items/{item_id}/quantity-logs** → `[{"id","item_id","delta","before","after","source","created_at"}]`，按 created_at 倒序；只追加不修改。
 
 **POST /api/items/{item_id}/move** 请求体 `{"space_id": "目标空间", "house_id": "可选"}`：目标空间不存在 → `404`。物品 `house_id` 会随目标空间所属家庭更新（支持跨家庭移动）。
 
@@ -218,6 +239,18 @@ username=admin&password=secret123
 
 - 默认（`permanent=false`）：**软删除**——把物品 `space_id` 改为该家庭回收站空间的 id，数据不删。
 - `permanent=true`：**物理删除**（`item_attributes` 级联删除），并做图片**引用计数检查**：若还有其他物品复用同一 `image_file`（复制/拆分物品场景），则不清文件；引用为 0 时删除 `images/`、`medium/`、`thumbs/` 三档文件。
+
+## codes（扫码短码，v5 起）
+
+短码为 **4 位 Crockford Base32 变体**（字符集 `23456789ABCDEFGHJKMNPQRSTVWXYZ`，去掉 0/O/1/I/L/U 防混淆）；按家庭隔离，`(house_id, short_code)` 联合唯一，跨家庭允许同码。`GET /api/resolve-code/{code}` 只在我为成员的家庭内查找，跨家庭同码不会串台。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/spaces/{space_id}/bind-code` | 给空间绑码（editor+）。body 省略或 `{"code": null}` = 服务端随机发码；指定 `{"code":"ABCD"}` = 按指定码绑定（本家庭占用 → 400）。已有码且请求一致时幂等返回 |
+| POST | `/api/items/{item_id}/bind-code` | 给物品绑码（editor+），规则同上 |
+| GET | `/api/resolve-code/{code}` | 扫码解析，返回 `{"type":"space\|item","id","house_id"}`；未绑定 / 格式非法 / 非我家庭成员 → `{"type": null}`（不 404） |
+
+绑码会写家庭动态（`code_bind`）；打印中心「空白码自动发码」走不传 code 的随机发码路径。跨家庭转移若目标家庭存在同码，转移时自动解绑冲突短码并提示重置数量。
 
 ## categories / subcategories（分类）
 
@@ -271,11 +304,11 @@ username=admin&password=secret123
 
 ## images（图片）
 
-三档存储：`images/<uuid>.webp` 原图、`medium/<uuid>_m.webp` 1080px 详情、`thumbs/<uuid>_t.webp` 200px 缩略图（**全档位统一 WebP**；历史数据仍可能是 `.jpg` 原图，读取时按 stem 兼容）。文件名由**服务端 uuid4 生成**，客户端只存返回的文件名。
+三档存储：`images/<uuid>.webp` 原图、`medium/<uuid>_m.webp` 1080px 详情、`thumbs/<uuid>_t.webp` 200px 缩略图。默认全档 WebP 重编；**v1.9.1 起**上传可带 `preserve_exif=true`，此时仅原图档写客户端上传的原始字节（后缀按 JPEG/PNG/WEBP 真实格式，保留 EXIF/GPS），详情图与缩略图仍强制 WebP 剥离。历史 `.jpg` 原图读取时按 stem 兼容。文件名由**服务端 uuid4 生成**，客户端只存返回的文件名。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| POST | `/api/images/upload` | multipart 字段 `file`，`201` |
+| POST | `/api/images/upload` | multipart 字段 `file`（必填）+ `preserve_exif`（可选 bool form，默认 `false`），`201` |
 | GET | `/api/images/original/{filename}` | 原图（webp/jpeg/png 按扩展名判断） |
 | GET | `/api/images/medium/{filename}` | 1080px WebP |
 | GET | `/api/images/thumb/{filename}` | 200px WebP |
@@ -283,9 +316,9 @@ username=admin&password=secret123
 **POST /api/images/upload** 特殊行为：
 
 - 大小上限 **10MB**，超限 `413 图片超过 10MB`；空文件 `400`。
-- 服务端 Pillow 处理：`exif_transpose` 方向兜底（防 90° 裂图）→ 转 RGB → 原图存 WebP q88；再以 LANCZOS 缩放生成 medium 1080px WebP q75 与 thumbs 200px WebP q70。**重编码天然剥离 EXIF/GPS 隐私**。历史 `.jpg` 原图保留兼容：派生图缺失时按 stem 查找新旧后缀并从原图懒生成。
+- 服务端 Pillow 处理：`exif_transpose` 方向兜底（防 90° 裂图）→ 转 RGB → 默认原图存 WebP q88；再以 LANCZOS 缩放生成 medium 1080px WebP q75 与 thumbs 200px WebP q70。**默认重编码剥离 EXIF/GPS 隐私**；`preserve_exif=true` 且源为 JPEG/PNG/WEBP 时原图档写原始字节（非这四类仍回落 WebP），**medium/thumbs 始终剥离**。历史 `.jpg` 原图保留兼容：派生图缺失时按 stem 查找新旧后缀并从原图懒生成。
 - 无法识别的图片 → `400 无法识别的图片文件`。
-- 响应：`{"original": "<uuid>.jpg", "medium": "<uuid>_m.webp", "thumb": "<uuid>_t.webp"}`
+- 响应：`{"original": "<uuid>.webp（开启保留且源为 jpg/png 时为 <uuid>.jpg/.png）", "medium": "<uuid>_m.webp", "thumb": "<uuid>_t.webp"}`
 
 读取端点**带鉴权**（Flutter 端 CachedNetworkImage 通过 `httpHeaders` 传 Bearer）。文件名含 `/`、`\`、`..` 等 → `400 非法文件名`；文件不存在 → `404 图片不存在`。
 
@@ -304,7 +337,7 @@ username=admin&password=secret123
 
 **POST /api/import**
 
-- 上传 JSON 文件或 zip（含 `manifest.json`）；大小上限 **200MB**（`413`）；空文件 / 解析失败 / 缺 `tables` 字段 → `400`。
+- 上传 JSON 文件或 zip（含 `manifest.json`）；压缩后大小上限 **200MB**（`413`）；zip 另有三重解压预算：条目数 **2000**、单文件解压 **100MB**、累计解压 **400MB**（超限 `400` 中文提示）；空文件 / 解析失败 / 缺 `tables` 字段 → `400`。
 - `dry_run=true`（默认）：走完整导入流程后 **rollback**，不写任何数据，**图片也不落盘**，只返回"会发生什么"；要真写必须**显式**传 `dry_run=false`。App 的「导入预览」走此模式。
 - 整个导入是**一个事务**，任何错误整体回滚（`400 导入失败已回滚：...`）。
 - **幂等**：houses/spaces/items 等 10 张表按主键识别已存在的记录（复用不重建），重复导入不会翻倍；复合主键表（如 `item_attributes`）缺任一主键列的行计入 `skipped`，不插入。
@@ -342,7 +375,7 @@ username=admin&password=secret123
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/books/health` | 无鉴权健康检查，仅返回 `{"offline": bool}`（CI smoke 与 NAS 探活用） |
+| GET | `/api/books/health` | 无鉴权健康检查，返回 `{"status": "ok", "offline": bool}`（CI smoke 与 NAS 探活用；`offline=true` 表示强制离线） |
 | GET | `/api/books/lookup?isbn=&refresh=0` | ISBN-13 查书（书名/作者/出版社/封面/简介），多源合并 + 缓存；非法 ISBN `400 invalid ISBN-13`；`refresh=1` 跳过缓存 |
 | GET | `/api/books/search?q=&limit=20` | 关键词搜书 |
 | GET | `/api/books/subject/{subject_id}` | 书目详情，不存在 `404` |
