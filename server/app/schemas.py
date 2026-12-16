@@ -1,8 +1,22 @@
-"""Pydantic 请求/响应模型。datetime 统一 ISO8601 输出。"""
-from datetime import datetime
-from typing import Optional
+"""Pydantic 请求/响应模型。
 
-from pydantic import BaseModel, ConfigDict
+v1.10.0 时间规范化 C2：
+- 时间点字段（created_at/updated_at/joined_at/expires_at/used_at）统一输出 ISO 8601 UTC Z；
+- 日历日期字段（production_date/expire_date/opened_date/purchase_date）保持原样，不参与时区换算；
+- 输入模型（ItemIn 等）不动，沿用原有 datetime 解析。
+"""
+from datetime import datetime
+from typing import Annotated, Optional
+
+from pydantic import BaseModel, ConfigDict, PlainSerializer
+
+from .timeutil import to_iso_z
+
+# 时间点：写入阶段不做任何转换，只在 JSON 序列化阶段补 Z（naive UTC 按 UTC 解释）
+InstantDT = Annotated[datetime, PlainSerializer(to_iso_z, return_type=str, when_used="json")]
+OptionalInstantDT = Annotated[
+    Optional[datetime], PlainSerializer(to_iso_z, return_type=Optional[str], when_used="json")
+]
 
 
 class ORMModel(BaseModel):
@@ -34,7 +48,7 @@ class UserOut(ORMModel):
     email: Optional[str] = None
     nickname: Optional[str] = None
     avatar_file: Optional[str] = None  # v7 服务端头像，NULL=回退首字母
-    created_at: datetime
+    created_at: InstantDT
 
 
 # ---------- houses ----------
@@ -48,8 +62,8 @@ class HouseOut(ORMModel):
     id: str
     name: str
     is_default: bool
-    created_at: datetime
-    updated_at: datetime
+    created_at: InstantDT
+    updated_at: InstantDT
     # v6 家庭共享：角色/成员数/头像堆叠（首字符数组，App 免二次请求）
     my_role: Optional[str] = None
     member_count: int = 0
@@ -86,7 +100,7 @@ class MemberOut(ORMModel):
     display_name: Optional[str] = None
     role: str
     avatar_file: Optional[str] = None  # v7 服务端头像
-    joined_at: datetime
+    joined_at: InstantDT
 
 
 class MemberPatchIn(BaseModel):
@@ -110,13 +124,13 @@ class InviteOut(ORMModel):
     id: str
     code: str
     role: str
-    expires_at: datetime
+    expires_at: InstantDT
     max_uses: int
     used_count: int
-    used_at: Optional[datetime] = None  # 已加入回执（屋主可见"谁用了码"）
+    used_at: OptionalInstantDT = None  # 已加入回执（屋主可见"谁用了码"）
     used_by: Optional[str] = None
     revoked: bool
-    created_at: datetime
+    created_at: InstantDT
 
 
 class ActivityLogOut(ORMModel):
@@ -130,7 +144,7 @@ class ActivityLogOut(ORMModel):
     summary: str
     meta: Optional[str] = None
     is_undo: bool
-    created_at: datetime
+    created_at: InstantDT
 
 
 # ---------- spaces ----------
@@ -157,8 +171,8 @@ class SpaceOut(ORMModel):
     position: Optional[str] = None
     default_category_id: Optional[str] = None
     short_code: Optional[str] = None  # v5 扫码短码（服务端 bind-code 管理，客户端只读）
-    created_at: datetime
-    updated_at: datetime
+    created_at: InstantDT
+    updated_at: InstantDT
 
 
 # ---------- items ----------
@@ -226,8 +240,8 @@ class ItemOut(ORMModel):
     short_code: Optional[str] = None  # v5 扫码短码（服务端 bind-code 管理，客户端只读）
     creator_id: str
     modifier_id: Optional[str] = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: InstantDT
+    updated_at: InstantDT
 
 
 class QuantityIn(BaseModel):
@@ -242,7 +256,7 @@ class QuantityLogOut(ORMModel):
     before: int
     after: int
     source: str
-    created_at: datetime
+    created_at: InstantDT
 
 
 class ConsumptionDayOut(ORMModel):
@@ -276,7 +290,7 @@ class AiConfigOut(BaseModel):
     models: list[dict]
     default_chat_model_id: str = ""
     default_vision_model_id: str = ""
-    updated_at: Optional[datetime] = None
+    updated_at: OptionalInstantDT = None
 
 
 class AiTestIn(BaseModel):
@@ -377,8 +391,8 @@ class AttributeOut(ORMModel):
     options: Optional[str] = None
     required: bool
     sort_order: int
-    created_at: datetime
-    updated_at: datetime
+    created_at: InstantDT
+    updated_at: InstantDT
 
 
 class CategoryOut(ORMModel):
@@ -387,7 +401,7 @@ class CategoryOut(ORMModel):
     icon: Optional[str] = None
     description: Optional[str] = None
     sort_order: int
-    created_at: datetime
+    created_at: InstantDT
 
 
 class SubcategoryOut(ORMModel):
@@ -395,14 +409,14 @@ class SubcategoryOut(ORMModel):
     category_id: str
     name: str
     sort_order: int
-    created_at: datetime
+    created_at: InstantDT
 
 
 class TagOut(ORMModel):
     id: str
     name: str
     sort_order: int
-    created_at: datetime
+    created_at: InstantDT
 
 
 class BindIn(BaseModel):
@@ -426,4 +440,4 @@ class NotificationOut(ORMModel):
     type: str
     item_id: Optional[str] = None
     is_read: bool
-    created_at: datetime
+    created_at: InstantDT
