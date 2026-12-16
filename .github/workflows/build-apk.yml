@@ -67,6 +67,13 @@ jobs:
       - name: Run pytest
         working-directory: server
         run: python -m pytest tests -q
+      # v1.10.0 时间规范化 C5：业务时间统一走 naive UTC，不得依赖容器本地时区。
+      # 用东八区再跑一遍，确保统计/过期/CAS/备份在 TZ=Asia/Shanghai 下结果一致。
+      - name: Run pytest (TZ=Asia/Shanghai)
+        working-directory: server
+        env:
+          TZ: Asia/Shanghai
+        run: python -m pytest tests -q
 
   build:
     needs: backend-tests
