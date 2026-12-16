@@ -12,7 +12,7 @@ from uuid import uuid4
 from .database import DB_PATH, Base, engine
 from . import models  # noqa: F401  确保模型已注册到 Base.metadata
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 _BACKUP_KEEP = 3
 
 
@@ -54,6 +54,7 @@ def _migrations():
         5: [_v5_short_codes],
         6: [_v6_house_sharing],
         7: [_v7_user_avatar, _v7_house_ai_config],
+        8: [_v8_items_tracking_mode, _v8_house_collaboration],
     }
 
 
@@ -241,6 +242,174 @@ def _v7_house_ai_config(conn) -> None:
             updated_by VARCHAR(36)
         )
         """
+    )
+
+
+def _v8_items_tracking_mode(conn) -> None:
+    """v8: items 增加 tracking_mode（qty / serial，默认 qty）。
+
+    幂等 ALTER + NOT NULL DEFAULT 'qty'：SQLite 对既有行自动回填 'qty'，
+    无行为变化（v1.11.0 §3.1「migration v8 对所有既有行回填 qty」）。
+    """
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(items)").fetchall()}
+    if "tracking_mode" not in cols:
+        conn.execute(
+            "ALTER TABLE items ADD COLUMN tracking_mode VARCHAR(20) NOT NULL DEFAULT 'qty'"
+        )
+
+
+def _v8_house_collaboration(conn) -> None:
+    """v8: 家庭协作增强——分工盘点（A 组）+ 借出归还（B 组）共 6 张新表。
+
+    列类型与 models.py 保持一致：时间点 DATETIME(naive UTC)、日历日期 due_date
+    为 VARCHAR(10) YYYY-MM-DD（不做时区换算）。
+    幂等 IF NOT EXISTS：新装库 create_all 已建（模型注册），此处兜底旧库升级。
+    删除语义：item_id / space_id 不带 FK（删除不销毁历史，业务规则见 S2）。
+    """
+    # A 组 · 分工盘点：inventory_sessions / inventory_assignments / inventory_checks
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS inventory_sessions (
+            id VARCHAR(36) PRIMARY KEY,
+            house_id VARCHAR(36) NOT NULL REFERENCES houses (id) ON DELETE CASCADE,
+            space_id VARCHAR(36) NOT NULL,
+            title VARCHAR(200) NOT NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'active',
+            due_date VARCHAR(10),
+            created_by VARCHAR(36) NOT NULL,
+            created_at DATETIME NOT NULL,
+            closed_by VARCHAR(36),
+            closed_at DATETIME,
+            note TEXT
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_inv_sessions_house_status "
+        "ON inventory_sessions (house_id, status)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_inv_sessions_house_space_status "
+        "ON inventory_sessions (house_id, space_id, status)"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS inventory_assignments (
+            id VARCHAR(36) PRIMARY KEY,
+            session_id VARCHAR(36) NOT NULL REFERENCES inventory_sessions (id) ON DELETE CASCADE,
+            house_id VARCHAR(36) NOT NULL,
+            assignee_user_id VARCHAR(36) NOT NULL,
+            space_id VARCHAR(36) NOT NULL,
+            expected_item_ids TEXT NOT NULL,
+            total_count INTEGER NOT NULL DEFAULT 0,
+            found_count INTEGER NOT NULL DEFAULT 0,
+            missing_count INTEGER NOT NULL DEFAULT 0,
+            skipped_count INTEGER NOT NULL DEFAULT 0,
+            status VARCHAR(20) NOT NULL DEFAULT 'pending',
+            started_at DATETIME,
+            completed_at DATETIME
+        )
+        """
+    )
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_inv_assignment "
+        "ON inventory_assignments (session_id, assignee_user_id, space_id)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_inv_assignment_session "
+        "ON inventory_assignments (session_id)"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS inventory_checks (
+            id VARCHAR(36) PRIMARY KEY,
+            assignment_id VARCHAR(36) NOT NULL REFERENCES inventory_assignments (id) ON DELETE CASCADE,
+            session_id VARCHAR(36) NOT NULL,
+            item_id VARCHAR(36) NOT NULL,
+            result VARCHAR(20) NOT NULL,
+            checked_by VARCHAR(36) NOT NULL,
+            checked_at DATETIME NOT NULL,
+            note TEXT
+        )
+        """
+    )
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_inv_check "
+        "ON inventory_checks (assignment_id, item_id)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_inv_check_assignment "
+        "ON inventory_checks (assignment_id)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_inv_check_item "
+        "ON inventory_checks (item_id)"
+    )
+
+    # B 组 · 借出归还：item_loans / loan_lines / loan_events
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS item_loans (
+            id VARCHAR(36) PRIMARY KEY,
+            house_id VARCHAR(36) NOT NULL,
+            item_id VARCHAR(36) NOT NULL,
+            borrower_user_id VARCHAR(36),
+            borrower_name_snapshot VARCHAR(100) NOT NULL,
+            quantity INTEGER NOT NULL,
+            returned_quantity INTEGER NOT NULL DEFAULT 0,
+            loaned_at DATETIME NOT NULL,
+            due_date VARCHAR(10),
+            returned_at DATETIME,
+            loaned_by VARCHAR(36) NOT NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'active',
+            note TEXT
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_loans_house_status_due "
+        "ON item_loans (house_id, status, due_date)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_loans_borrower_status "
+        "ON item_loans (borrower_user_id, status)"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS loan_lines (
+            id VARCHAR(36) PRIMARY KEY,
+            loan_id VARCHAR(36) NOT NULL REFERENCES item_loans (id) ON DELETE CASCADE,
+            item_id VARCHAR(36) NOT NULL,
+            quantity INTEGER NOT NULL,
+            returned_quantity INTEGER NOT NULL DEFAULT 0,
+            status VARCHAR(20) NOT NULL DEFAULT 'active',
+            returned_at DATETIME,
+            returned_by VARCHAR(36),
+            note TEXT
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_loan_lines_loan "
+        "ON loan_lines (loan_id)"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS loan_events (
+            id VARCHAR(36) PRIMARY KEY,
+            loan_id VARCHAR(36) NOT NULL REFERENCES item_loans (id) ON DELETE CASCADE,
+            line_id VARCHAR(36),
+            event_type VARCHAR(20) NOT NULL,
+            actor_user_id VARCHAR(36) NOT NULL,
+            quantity INTEGER NOT NULL DEFAULT 0,
+            note TEXT,
+            created_at DATETIME NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_loan_events_loan "
+        "ON loan_events (loan_id)"
     )
 
 

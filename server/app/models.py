@@ -137,6 +137,8 @@ class Item(Base):
     warranty_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # v5 扫码短码：4 位 Crockford Base32，服务端 bind-code 发码（客户端只读）
     short_code: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    # v8 计数方式：qty(按数量，默认) / serial(逐件，借出时强制 quantity=1，§2.2 A6)
+    tracking_mode: Mapped[str] = mapped_column(String(20), default="qty")
     creator_id: Mapped[str] = mapped_column(String(36))
     modifier_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
@@ -327,3 +329,185 @@ class HouseAiConfig(Base):
     config_json: Mapped[str] = mapped_column(Text, default="{}")
     updated_at: Mapped[datetime] = mapped_column(default=_now, onupdate=_now)
     updated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+# ---------- v8 家庭协作增强（A+B）：分工盘点 + 借出归还 ----------
+#
+# 时间口径（v1.10.0 规范，见 docs/TIMEZONE_ASSESSMENT.md 第 5 节）：
+# - 时间点（created_at/loaned_at/returned_at/checked_at/started_at/completed_at）
+#   一律 naive UTC datetime，由 timeutil.utc_now_naive() 生成，禁止 datetime.now()。
+# - 日历日期（due_date）用 String(10) 存 "YYYY-MM-DD" 墙上时间，不做任何时区换算
+#   （对齐 §2.2 A4：借出到期统一 due_date，无 due_at）。
+#
+# FK 规则（删除不销毁历史，对齐 items.space_id 的做法）：
+# - house_id / session_id / assignment_id / loan_id：ON DELETE CASCADE（家庭删除清历史、
+#   分派/勾选/借出明细随父级删）。
+# - item_id / space_id：无 FK 约束（物品/空间删除由业务规则处理，见 S2：活跃借用自动
+#   cancelled、盘点快照保留 item_id 标失效，不级联删历史）。
+
+
+class InventorySession(Base):
+    """一次对一个空间的轻量清点任务（v8，A 组）。
+
+    one session = 一次对 space_id 的盘点；space_id 是 diff「同空间最近 closed」的查询落点
+    （§2.2 B8 / v7 C2）。due_date 为日历日期 YYYY-MM-DD（可空：不设到期则不参与逾期）。
+    """
+
+    __tablename__ = "inventory_sessions"
+    __table_args__ = (
+        Index("idx_inv_sessions_house_status", "house_id", "status"),
+        Index("idx_inv_sessions_house_space_status", "house_id", "space_id", "status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    house_id: Mapped[str] = mapped_column(
+        ForeignKey("houses.id", ondelete="CASCADE")
+    )
+    # 无 FK：空间删除不销毁盘点历史（对齐 items.space_id）
+    space_id: Mapped[str] = mapped_column(String(36))
+    title: Mapped[str] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(20), default="active")  # active / closed
+    due_date: Mapped[str | None] = mapped_column(String(10), nullable=True)  # YYYY-MM-DD
+    created_by: Mapped[str] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+    closed_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class InventoryAssignment(Base):
+    """一个成员在某个盘点任务里对某个空间的快照分派（v8，A 组）。
+
+    expected_item_ids 是创建分派那一刻的快照（JSON 数组存 item_id 列表，见 §2.1）；
+    之后物品增删改移只影响实时表，不改写本快照，进度与差异一律按快照算。
+    """
+
+    __tablename__ = "inventory_assignments"
+    __table_args__ = (
+        Index(
+            "uq_inv_assignment",
+            "session_id",
+            "assignee_user_id",
+            "space_id",
+            unique=True,
+        ),
+        Index("idx_inv_assignment_session", "session_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    session_id: Mapped[str] = mapped_column(
+        ForeignKey("inventory_sessions.id", ondelete="CASCADE")
+    )
+    house_id: Mapped[str] = mapped_column(String(36))
+    assignee_user_id: Mapped[str] = mapped_column(String(36))
+    # 无 FK：空间删除不销毁快照历史
+    space_id: Mapped[str] = mapped_column(String(36))
+    expected_item_ids: Mapped[str] = mapped_column(Text)  # JSON 数组 [item_id,...]
+    total_count: Mapped[int] = mapped_column(Integer, default=0)
+    found_count: Mapped[int] = mapped_column(Integer, default=0)
+    missing_count: Mapped[int] = mapped_column(Integer, default=0)
+    # v7 C9：借出中物品计入 skipped_count，不占 found_count
+    skipped_count: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending / done
+    started_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(nullable=True)
+
+
+class InventoryCheck(Base):
+    """单个物品的三态确认（v8，A 组）：present / missing / skipped。
+
+    唯一 (assignment_id, item_id)：重复扫码 upsert 覆盖，保留最后一次结果（§3.2.1）。
+    """
+
+    __tablename__ = "inventory_checks"
+    __table_args__ = (
+        Index("uq_inv_check", "assignment_id", "item_id", unique=True),
+        Index("idx_inv_check_assignment", "assignment_id"),
+        Index("idx_inv_check_item", "item_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    assignment_id: Mapped[str] = mapped_column(
+        ForeignKey("inventory_assignments.id", ondelete="CASCADE")
+    )
+    session_id: Mapped[str] = mapped_column(String(36))
+    item_id: Mapped[str] = mapped_column(String(36))  # 无 FK：快照物品删除后仍保留
+    result: Mapped[str] = mapped_column(String(20))  # present / missing / skipped
+    checked_by: Mapped[str] = mapped_column(String(36))
+    checked_at: Mapped[datetime] = mapped_column(default=_now)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class ItemLoan(Base):
+    """一笔借出（v8，B 组）：主单汇总 + 逐行明细 + 事件流水三层。
+
+    - 借用人可为家庭成员（borrower_user_id）或仅填名字（外部借用人，borrower_user_id 为空，
+      名字快照到 borrower_name_snapshot，§2.2 B9）。
+    - quantity 为借出总数；returned_quantity 为汇总冗余（服务端事务维护）。
+    - 借出/归还不写 quantity_logs、不直接改 items.quantity（v7 C1）；可用量由服务端实时算。
+    - due_date 为日历日期 YYYY-MM-DD，无 due_at（§2.2 A4）。
+    """
+
+    __tablename__ = "item_loans"
+    __table_args__ = (
+        Index("idx_loans_house_status_due", "house_id", "status", "due_date"),
+        Index("idx_loans_borrower_status", "borrower_user_id", "status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    house_id: Mapped[str] = mapped_column(String(36))
+    item_id: Mapped[str] = mapped_column(String(36))  # 无 FK：物品删除业务取消，不删历史
+    borrower_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    borrower_name_snapshot: Mapped[str] = mapped_column(String(100))
+    quantity: Mapped[int] = mapped_column(Integer)
+    returned_quantity: Mapped[int] = mapped_column(Integer, default=0)
+    loaned_at: Mapped[datetime] = mapped_column(default=_now)
+    due_date: Mapped[str | None] = mapped_column(String(10), nullable=True)  # YYYY-MM-DD
+    returned_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    loaned_by: Mapped[str] = mapped_column(String(36))
+    status: Mapped[str] = mapped_column(String(20), default="active")  # active/returned/cancelled
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class LoanLine(Base):
+    """借出明细行（v8，B 组）：逐行归还的最小单位（§2.2 A1）。
+
+    - serial 型物品一行一件（quantity=1）；qty 型一行一批。
+    - v7 C8：qty 型部分归还出现混合结果时按结果拆行，单行 status 只承载一种结果。
+    """
+
+    __tablename__ = "loan_lines"
+    __table_args__ = (Index("idx_loan_lines_loan", "loan_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    loan_id: Mapped[str] = mapped_column(
+        ForeignKey("item_loans.id", ondelete="CASCADE")
+    )
+    item_id: Mapped[str] = mapped_column(String(36))
+    quantity: Mapped[int] = mapped_column(Integer)
+    returned_quantity: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(20), default="active")  # active/returned/damaged/lost
+    returned_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    returned_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class LoanEvent(Base):
+    """借出/归还/延期/取消/丢失流水（v8，B 组）：只追加不修改，用于追责与回放。
+
+    借出/归还只记本表，不写 quantity_logs（v7 C1）；actor_user_id 记录操作人。
+    """
+
+    __tablename__ = "loan_events"
+    __table_args__ = (Index("idx_loan_events_loan", "loan_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    loan_id: Mapped[str] = mapped_column(
+        ForeignKey("item_loans.id", ondelete="CASCADE")
+    )
+    line_id: Mapped[str | None] = mapped_column(String(36), nullable=True)  # 事件关联行
+    event_type: Mapped[str] = mapped_column(String(20))  # created/returned/extended/cancelled/lost
+    actor_user_id: Mapped[str] = mapped_column(String(36))
+    quantity: Mapped[int] = mapped_column(Integer, default=0)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
