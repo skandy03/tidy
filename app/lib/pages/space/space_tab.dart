@@ -48,7 +48,7 @@ class _GridDragPayload {
 int _normalizedInsertIndex(int oldIndex, int slot) =>
     slot > oldIndex ? slot - 1 : slot;
 
-class SpaceTab extends StatefulWidget, SpaceBatchActions, SpaceBreadcrumbBrowser, SpaceCards, SpaceItemActions, SpaceDialogs {
+class SpaceTab extends StatefulWidget {
   const SpaceTab({super.key});
 
   @override
