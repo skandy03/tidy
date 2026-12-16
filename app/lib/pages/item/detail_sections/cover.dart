@@ -120,7 +120,7 @@ mixin ItemDetailCover on State<ItemDetailPage> {
       }
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text('旋转失败：${e.toString()}')));
+        messenger.showSnackBar(SnackBar(content: Text('旋转失败：${friendlyErrorDetail(e.toString())}')));
       }
     } finally {
       if (mounted) setState(() => _isRotatingDetailCover = false);
@@ -193,7 +193,7 @@ mixin ItemDetailCover on State<ItemDetailPage> {
       }
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text('裁剪失败：${e.toString()}')));
+        messenger.showSnackBar(SnackBar(content: Text('裁剪失败：${friendlyErrorDetail(e.toString())}')));
       }
     } finally {
       if (mounted) setState(() => _isCroppingDetailCover = false);

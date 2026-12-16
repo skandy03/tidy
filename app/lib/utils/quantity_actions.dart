@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../providers/item_provider.dart';
+import '../widgets/error_state_view.dart';
 
 /// v1.8.4 J 组：±1 快捷数量调整的统一入口（反馈收敛，替换 5 页双份实现）。
 ///
@@ -43,7 +44,7 @@ Future<void> quickAdjustQuantity(
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
+        SnackBar(content: Text(friendlyErrorDetail(e.toString()))),
       );
     }
   }

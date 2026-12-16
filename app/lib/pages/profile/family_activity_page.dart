@@ -12,7 +12,10 @@ import '../../models/models.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/data_palette.dart';
 import '../../utils/server_time.dart';
+import '../../widgets/error_state_view.dart';
 import '../../widgets/filter_chip.dart';
 import '../../widgets/member_avatar.dart';
 import '../../theme/app_spacing.dart';
@@ -102,7 +105,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
         // 写 last seen 失败不阻断浏览
       }
     } catch (e) {
-      _error = e.toString();
+      _error = friendlyErrorDetail(e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -210,7 +213,8 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
           ),
         );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -257,7 +261,8 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
 
   Widget _dateHeader(String label) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.xs),
       child: Text(
         label,
         style: AppText.bodySmall(context).copyWith(
@@ -366,7 +371,9 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
       await _loadAll();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyErrorDetail(e.toString()))),
+        );
       }
     }
   }
@@ -396,19 +403,25 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
   }
 
   // v1.9.2 F4：行为 → 彩色角标（添加绿 / 编辑蓝 / 移动橙 / 删除红），一眼分辨类型
-  (IconData, Color) _actionBadge(String action) {
-    switch (action) {
-      case 'item_add':
-        return (Icons.add, const Color(0xFF4CAF50));
-      case 'item_update':
-        return (Icons.edit_outlined, const Color(0xFF42A5F5));
-      case 'item_move':
-        return (Icons.open_with_outlined, const Color(0xFFFFA726));
-      case 'item_trash':
-        return (Icons.delete_outline, const Color(0xFFEF5350));
-      default:
-        return (Icons.sync_outlined, const Color(0xFF9E9E9E));
-    }
+  /// v1.9.10 A2：动作角标语义收口。
+  /// 图标按动作定型；颜色从 [AppDataPalette.activityAction] 取 role token，
+  /// 再按 [scheme] / AppColors 解析到深浅两态语义色，页内彩色 ≤3。
+  (IconData, Color) _actionBadge(String action, ColorScheme scheme) {
+    final icon = switch (action) {
+      'item_add' => Icons.add,
+      'item_update' => Icons.edit_outlined,
+      'item_move' => Icons.open_with_outlined,
+      'item_trash' => Icons.delete_outline,
+      _ => Icons.sync_outlined,
+    };
+    final token = AppDataPalette.activityAction[action] ?? 'onSurfaceVariant';
+    final color = switch (token) {
+      'primary' => scheme.primary,
+      'warning' => AppColors.of(context).warning,
+      'error' => scheme.error,
+      _ => scheme.onSurfaceVariant,
+    };
+    return (icon, color);
   }
 
   /// v1.9.2 F4：summary 里「」内目标名加粗强调，动词保持常规。
@@ -483,8 +496,9 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
         : DateFormat('HH:mm').format(created); // 日期由分节头表达，时刻右置行尾（F4）
     final canUndo = _canUndo(log);
     final avatarFile = _memberAvatars[uid];
-    final (badgeIcon, badgeColor) = _actionBadge(log['action']?.toString() ?? '');
     final scheme = Theme.of(context).colorScheme;
+    final (badgeIcon, badgeColor) =
+        _actionBadge(log['action']?.toString() ?? '', scheme);
     return ListTile(
       leading: Stack(
         clipBehavior: Clip.none,
@@ -497,11 +511,13 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
               width: 16,
               height: 16,
               decoration: BoxDecoration(
-                color: badgeColor,
+                // 语义色只做图标色，容器用 surfaceContainerLow 承托（视觉契约 §1.1）：
+                // 避免 5 个彩色实底破坏「页内彩色 ≤3」，深浅两态图标均可辨。
+                color: scheme.surfaceContainerLow,
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 1.5),
+                border: Border.all(color: scheme.surface, width: 1.5),
               ),
-              child: Icon(badgeIcon, size: 10, color: Colors.white),
+              child: Icon(badgeIcon, size: 10, color: badgeColor),
             ),
           ),
         ],
@@ -513,8 +529,9 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
         children: [
           if (count > 1)
             Container(
-              margin: const EdgeInsets.only(right: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              margin: const EdgeInsets.only(right: AppSpacing.sm),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
               decoration: BoxDecoration(
                 color: scheme.secondaryContainer,
                 borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -604,7 +621,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
         thickness: 0.6,
         indent: 56,
         endIndent: 16,
-        color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
+        color: Theme.of(context).colorScheme.outlineVariant,
       ));
     }
     if (rows.isNotEmpty && rows.last is Divider) rows.removeLast();

@@ -5,6 +5,7 @@ import '../../providers/house_provider.dart';
 import '../pages/profile/invite_scanner_page.dart';
 import '../../theme/app_text.dart';
 import '../theme/app_spacing.dart';
+import 'error_state_view.dart';
 
 /// v6 家庭共享空态引导（计划 5.1 ★ 空列表不自动建家）：
 /// 登录成功但尚未加入/创建任何家庭时显示三个入口——
@@ -120,7 +121,7 @@ class NoHouseGuideView extends StatelessWidget {
       messenger.showSnackBar(SnackBar(content: Text('已加入家庭"$houseName"')));
     } catch (e) {
       messenger.showSnackBar(SnackBar(
-        content: Text('加入失败：${_friendly(e)}'),
+        content: Text('加入失败：${friendlyErrorDetail(e.toString())}'),
         backgroundColor: errorBg,
       ));
     }
@@ -171,10 +172,4 @@ class NoHouseGuideView extends StatelessWidget {
     }
   }
 
-  String _friendly(Object e) {
-    final s = e.toString();
-    // ApiClient 抛出的 Exception(message) 去掉包装
-    if (s.startsWith('Exception: ')) return s.substring('Exception: '.length);
-    return s;
-  }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_text.dart';
 import '../theme/app_spacing.dart';
+import 'error_state_view.dart';
 
 /// v1.9.1：屋主转移的登录密码二次确认弹窗。
 ///
@@ -34,7 +35,7 @@ Future<bool?> showOwnerTransferConfirmDialog({
             try {
               err = await verify(password);
             } catch (e) {
-              err = e.toString().replaceFirst('Exception: ', '');
+              err = friendlyErrorDetail(e.toString());
             }
             if (err == null) {
               if (ctx.mounted) Navigator.pop(ctx, true);

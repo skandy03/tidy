@@ -216,16 +216,24 @@ class AiSettingsPage extends StatelessWidget {
               onReorder: (oldIndex, newIndex) {
                 aiProvider.reorderProviders(oldIndex, newIndex);
               },
+              // v1.9.10 A5：拖拽视觉与 reorderItemProxy 对齐——去 elevation/黑阴影，
+              // 改 surfaceContainerLow + 1dp outline；保留 scale 抬升手感。
               proxyDecorator: (child, index, animation) {
                 return AnimatedBuilder(
                   animation: animation,
                   builder: (context, _) {
                     final animValue = Curves.easeInOut.transform(animation.value);
+                    final scheme = Theme.of(context).colorScheme;
                     return Transform.scale(
                       scale: 1.0 + animValue * 0.02,
                       child: Material(
-                        elevation: 6.0 * animValue,
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        elevation: 0,
+                        shadowColor: Colors.transparent,
+                        color: scheme.surfaceContainerLow,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          side: BorderSide(color: scheme.outline, width: 1),
+                        ),
                         child: child,
                       ),
                     );

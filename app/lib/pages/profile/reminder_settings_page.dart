@@ -10,6 +10,7 @@ import '../../services/backup_reminder_service.dart';
 import '../../utils/alarm_settings.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/data_palette.dart';
 
 class ReminderSettingsPage extends StatefulWidget {
   const ReminderSettingsPage({super.key});
@@ -67,7 +68,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
       width: 34,
       height: 34,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         shape: BoxShape.circle,
       ),
       child: Icon(icon, size: 20, color: color),
@@ -203,7 +204,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                 child: Column(
                   children: [
                     ListTile(
-                      leading: _tintedIcon(Icons.timer_outlined, Colors.teal),
+                      leading: _tintedIcon(Icons.timer_outlined, AppDataPalette.functionIcon['share']!),
                       title: const Text('即将过期阈值'),
                       subtitle: Text(
                         '${settingsProvider.expiringThresholdDays} 天内过期视为即将过期，'
@@ -272,7 +273,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                   children: [
                     ListTile(
                       leading: _tintedIcon(
-                          Icons.notifications_active_outlined, Colors.amber.shade800),
+                          Icons.notifications_active_outlined, AppDataPalette.functionIcon['import']!),
                       title: const Text('过期提前提醒'),
                       subtitle: const Text('选择提醒时间点（可多选）'),
                     ),
@@ -338,7 +339,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                 child: Column(
                   children: [
                     SwitchListTile(
-                      secondary: _tintedIcon(Icons.schedule_send_outlined, Colors.teal),
+                      secondary: _tintedIcon(Icons.schedule_send_outlined, AppDataPalette.functionIcon['share']!),
                       title: const Text('启用过期提醒'),
                       subtitle: const Text('在设置的提醒时间点通知'),
                       value: settingsProvider.enableExpireNotification,
@@ -363,7 +364,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                     ),
                     const Divider(height: 1),
                     SwitchListTile(
-                      secondary: _tintedIcon(Icons.alarm_on_outlined, Colors.amber.shade800),
+                      secondary: _tintedIcon(Icons.alarm_on_outlined, AppDataPalette.functionIcon['import']!),
                       title: const Text('闹钟与提醒权限'),
                       subtitle: const Text('需要手动授权，允许APP在指定时间发送提醒'),
                       value: _exactAlarmPermissionGranted,
@@ -515,7 +516,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
       child: Column(
         children: [
           ListTile(
-            leading: _tintedIcon(Icons.backup_outlined, Colors.teal),
+            leading: _tintedIcon(Icons.backup_outlined, AppDataPalette.functionIcon['share']!),
             title: Text('备份提醒', style: Theme.of(context).textTheme.titleMedium),
             subtitle: Text(
               '上次完整备份：${_lastBackupAt == null ? '从未' : DateFormat('yyyy-MM-dd HH:mm').format(_lastBackupAt!)}',

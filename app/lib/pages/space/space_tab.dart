@@ -1012,13 +1012,20 @@ class _SpaceTabState extends State<SpaceTab> {
       feedback: IgnorePointer(
         child: Transform.scale(
           scale: 0.9,
+          // v1.9.10 A5：拖拽 feedback 与 reorderItemProxy 视觉统一——
+          // 去 elevation/黑阴影，改 surfaceContainerLow + 1dp outline。
           child: Material(
-            elevation: 4,
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            elevation: 0,
+            shadowColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              side: BorderSide(
+                  color: Theme.of(context).colorScheme.outline, width: 1),
+            ),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
               constraints: const BoxConstraints(maxWidth: 180),
-              color: Theme.of(context).cardColor,
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

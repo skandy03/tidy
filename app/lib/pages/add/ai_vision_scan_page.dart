@@ -19,6 +19,7 @@ import '../../providers/house_provider.dart';
 import 'item_form_page.dart';
 import 'entry_mode.dart';
 import '../profile/ai_settings_page.dart';
+import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 
@@ -449,7 +450,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('旋转失败：${e.toString()}')));
+            SnackBar(content: Text('旋转失败：${friendlyErrorDetail(e.toString())}')));
       }
     }
   }
@@ -481,7 +482,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('裁剪失败：${e.toString()}')));
+            SnackBar(content: Text('裁剪失败：${friendlyErrorDetail(e.toString())}')));
       }
       return;
     }

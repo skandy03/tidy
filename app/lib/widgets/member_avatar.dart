@@ -1,21 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../api/api_client.dart';
+import '../theme/data_palette.dart';
 
 /// 成员头像与显示名工具（v1.8.3 C：成员管理页与家庭动态页共用）。
-
-const List<Color> _memberAvatarColors = [
-  Color(0xFFE57373), Color(0xFF64B5F6), Color(0xFF81C784),
-  Color(0xFFFFB74D), Color(0xFFBA68C8), Color(0xFF4DB6AC),
-];
 
 Color memberAvatarColor(String name) {
   var hash = 0;
   for (final code in name.codeUnits) {
     hash = (hash * 31 + code) & 0x7fffffff;
   }
-  return _memberAvatarColors[hash % _memberAvatarColors.length];
+  final palette = AppDataPalette.memberAvatar;
+  return palette[hash % palette.length];
 }
+
+/// 首字母对比色：浅底用深色字、深底用白字（原统一白字在浅绿底对比仅 1.73:1）。
+Color _onAvatarColor(Color bg) => bg.computeLuminance() > 0.5
+    ? const Color(0xFF1A1C19)
+    : Colors.white;
 
 /// 圆形头像：有 avatarFile 时走服务端 thumb（Bearer 鉴权），失败回退首字母。
 /// owner 时带屋主徽标。字号随 size 动态计算，无法走 AppText 字阶（动态字号豁免）。
@@ -26,11 +28,13 @@ Widget memberAvatar(String name,
     {double size = 40, bool owner = false, String? avatarFile, String? userId}) {
   final trimmed = name.trim();
   final ch = trimmed.isEmpty ? '?' : trimmed.characters.first.toUpperCase();
+  final avatarBg = memberAvatarColor(ch);
   final fallback = CircleAvatar(
     radius: size / 2,
-    backgroundColor: memberAvatarColor(ch),
+    backgroundColor: avatarBg,
     // AppText 保留：头像首字母随尺寸动态缩放
-    child: Text(ch, style: TextStyle(color: Colors.white, fontSize: size * 0.42)),
+    child: Text(ch,
+        style: TextStyle(color: _onAvatarColor(avatarBg), fontSize: size * 0.42)),
   );
   Widget avatar = fallback;
   final file = avatarFile ?? '';
@@ -60,11 +64,13 @@ Widget memberAvatar(String name,
           child: Container(
             padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
-              color: Colors.amber.shade600,
+              color: AppDataPalette.ownerBadge,
               shape: BoxShape.circle,
+              // 描边用底色同色系中性白（徽标很小，描边只为与头像分隔，非背景块）
               border: Border.all(color: Colors.white, width: 1.5),
             ),
-            child: Icon(Icons.shield_outlined, size: size * 0.3, color: Colors.white),
+            child: Icon(Icons.shield_outlined,
+                size: size * 0.3, color: Colors.white),
           ),
         ),
     ],

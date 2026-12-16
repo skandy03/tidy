@@ -24,6 +24,7 @@ import '../../widgets/photo_preview.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/item_edit_shared.dart';
 import '../../widgets/danger_confirm_dialog.dart';
+import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 part 'detail_sections/cover.dart';
@@ -666,8 +667,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
         isCollapsed: true,
         contentPadding: EdgeInsets.zero,
       ),
-      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontSize: 18,
+      style: AppText.titleMedium(context).copyWith(
+            fontSize: 18, // 详情页标题中间档，字阶无 18sp 档，保留覆盖
             fontWeight: FontWeight.w600,
           ),
       validator: (value) {

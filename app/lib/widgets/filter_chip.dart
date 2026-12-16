@@ -41,7 +41,7 @@ class AppFilterChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
           child: Container(
             constraints: const BoxConstraints(minHeight: 32, maxHeight: 32),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             decoration: BoxDecoration(
               color: selected
                   ? colorScheme.primaryContainer

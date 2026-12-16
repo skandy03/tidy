@@ -686,7 +686,7 @@ class _ProfileTabState extends State<ProfileTab> {
       width: 34,
       height: 34,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         shape: BoxShape.circle,
       ),
       child: Icon(icon, size: 20, color: color),

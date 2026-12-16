@@ -56,6 +56,44 @@ class AppDataPalette {
     'manual': Color(0xFF00D68F), // 手动
   };
 
+  /// 成员头像身份色（v1.9.10 A5）：按首字母 hash 稳定取色，深浅共用 HEX。
+  /// 原 member_avatar.dart 的 6 个裸 Color 收口至此。
+  static const List<Color> memberAvatar = [
+    Color(0xFFE57373), Color(0xFF64B5F6), Color(0xFF81C784),
+    Color(0xFFFFB74D), Color(0xFFBA68C8), Color(0xFF4DB6AC),
+  ];
+
+  /// 屋主星标身份色（v1.9.10 A5）：原 `Colors.amber.shade600` 裸色收口。
+  /// 屋主标识属身份色、深浅共用 pin HEX；memberAvatar 为无 context 的纯工具函数，
+  /// 故不走 AppColors.warning 主题扩展（那需要 BuildContext）。
+  static const Color ownerBadge = Color(0xFFEF8C00);
+
+  /// 功能图标身份色（v1.9.10 A5）。
+  ///
+  /// 「分享/导入/提醒/备份」等功能图标的强调色属身份色（非语义），深浅共用
+  /// 同一 HEX；此前散落在 6 页的 `Colors.teal / amber.shade800 / blueGrey`
+  /// 裸色统一收口到这里。容器**不 pin 淡底 HEX**（深色下会成白块，违反 P5），
+  /// 一律由调用方用 `colorScheme.surfaceContainerLow` 承托、深浅自动适配。
+  static const Map<String, Color> functionIcon = {
+    'share': Color(0xFF009688), // 原 Colors.teal
+    'import': Color(0xFFB26A00), // 原 Colors.amber.shade800
+    'backup': Color(0xFF607D8B), // 原 Colors.blueGrey
+  };
+
+  /// 家庭动态「动作类型」语义分桶（v1.9.10 A2）。
+  ///
+  /// 与上面几张身份色表不同：动作是**语义**（新增/修改/移动/删除/同步），
+  /// 深浅两态必须可辨，故不 pin 死 HEX，只存 ColorScheme role 名，
+  /// 由消费方按 `switch` 解析到 `colorScheme.*` / `AppColors.warning`。
+  /// 页内彩色收敛到 primary / warning / error 三色 + onSurfaceVariant 中性。
+  static const Map<String, String> activityAction = {
+    'item_add': 'primary',
+    'item_update': 'onSurfaceVariant',
+    'item_move': 'warning',
+    'item_trash': 'error',
+    'default': 'onSurfaceVariant',
+  };
+
   /// 图表系列循环色（统计页饼图/趋势图按序取用，身份色非语义色）。
   static const List<Color> chartSeries = [
     Color(0xFF2196F3), // blue

@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
+import '../../theme/data_palette.dart';
 import '../../utils/app_info.dart';
 import '../../services/update_service.dart';
 
@@ -73,7 +74,7 @@ class _AboutAppPageState extends State<AboutAppPage> {
             const SizedBox(height: AppSpacing.lg),
             Text(
               '简物 Tidy',
-              style: Theme.of(context).textTheme.titleLarge,
+              style: AppText.titleLarge(context),
             ),
             const SizedBox(height: AppSpacing.xs),
             // P2-3：版本号升为次要信息层级，不再与正文同色同字重混排。
@@ -94,14 +95,14 @@ class _AboutAppPageState extends State<AboutAppPage> {
             Text(
               '一款数据存放在自己服务器（NAS）上的家庭物品收纳应用，全家共用一套物品库。',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium,
+              style: AppText.bodyMedium(context),
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
               '支持 AI 识图 / 聊天录入、扫码录入、空间层级管理、过期提醒、'
               '数据统计、家庭动态、数据备份与恢复、多设备实时同步。',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              style: AppText.bodyMedium(context).copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
             ),
@@ -154,7 +155,7 @@ class _AboutAppPageState extends State<AboutAppPage> {
           ),
           const Divider(),
           ListTile(
-            leading: _tintedIcon(Icons.share_outlined, Colors.teal),
+            leading: _tintedIcon(Icons.share_outlined, AppDataPalette.functionIcon['share']!),
             title: const Text('分享应用'),
             subtitle: const Text('推荐给朋友'),
             trailing: const Icon(Icons.chevron_right_outlined),
@@ -171,10 +172,10 @@ class _AboutAppPageState extends State<AboutAppPage> {
       width: 34,
       height: 34,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
-      child: Icon(icon, size: 18, color: color),
+      child: Icon(icon, size: 20, color: color),
     );
   }
 

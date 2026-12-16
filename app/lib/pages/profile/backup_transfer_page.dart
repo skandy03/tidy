@@ -22,6 +22,7 @@ import '../../widgets/danger_confirm_dialog.dart';
 import 'backup_guide_page.dart';
 import '../../widgets/app_section_title.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/data_palette.dart';
 
 /// 备份与恢复（v1.7.20 P7：页内分「服务器数据 / 物品数据 / 本机设置」三块）：
 /// - 服务器数据：服务器备份指引（数据库+图片打包）
@@ -90,7 +91,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
       width: 34,
       height: 34,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         shape: BoxShape.circle,
       ),
       child: Icon(icon, size: 20, color: color),
@@ -128,7 +129,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         children: [
           // v1.9.3 G3：卡头与 tile 统一节奏（图标圆底 + 副标题，间距收紧）
           ListTile(
-            leading: _tintedIcon(Icons.upload_file_outlined, Colors.teal),
+            leading: _tintedIcon(Icons.upload_file_outlined, AppDataPalette.functionIcon['share']!),
             title: Text('导出物品数据',
                 style: Theme.of(context).textTheme.titleMedium),
             subtitle: Text(
@@ -164,7 +165,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ListTile(
-            leading: _tintedIcon(Icons.download_outlined, Colors.amber.shade800),
+            leading: _tintedIcon(Icons.download_outlined, AppDataPalette.functionIcon['import']!),
             title: Text('导入物品数据',
                 style: Theme.of(context).textTheme.titleMedium),
             subtitle: Text(
@@ -204,7 +205,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
           children: [
             Row(
               children: [
-                _tintedIcon(Icons.settings_backup_restore, Colors.blueGrey),
+                _tintedIcon(Icons.settings_backup_restore, AppDataPalette.functionIcon['backup']!),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
