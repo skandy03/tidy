@@ -10,7 +10,9 @@
 
 家庭收纳管理应用：Flutter 客户端（简物）+ 自托管 NAS 后端。数据（数据库 + 图片）全部存在你自己的 NAS/Docker 服务器上，手机端只保留可控上限的缩略图缓存，换机、卸载、多设备都不丢数据。
 
-> 当前版本：**v1.9.12**（2026-12-16 发版；纯客户端代码结构批，服务端与 NAS 无需升级）。发版台账见 [docs/RELEASE_STATE.md](docs/RELEASE_STATE.md)。
+> 当前版本：**v1.10.0**（2026-12-16 发版；时间字段规范化批，服务端与 APK 需同时升级，旧库无需数据迁移）。发版台账见 [docs/RELEASE_STATE.md](docs/RELEASE_STATE.md)。
+
+> 时间口径：时间点字段统一 UTC 语义、对外输出 ISO 8601 UTC `Z`，日历日期（购买/过期等）按 `YYYY-MM-DD` 墙上时间不做换算，展示层按本地时区。详见 [docs/TIMEZONE_ASSESSMENT.md](docs/TIMEZONE_ASSESSMENT.md) 第 5 节。
 
 > 基于 [wxnan/NestBack](https://github.com/wxnan/NestBack)（AGPL-3.0）改造并品牌化为 **简物 Tidy**：复用其 Flutter UI 与业务逻辑，把"数据存手机本地（Drift/SQLite）"改造为"数据存自托管后端（FastAPI + SQLite + Docker）"。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
@@ -139,7 +141,7 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 
 本仓库 CI 负责门禁与构建：
 
-- **日常使用（推荐）**：GitHub **Releases** 页直接下载对应版本的 APK（当前 `tidy-v1.9.12-arm64.apk`，约 40MB，自用可直装），无需登录 GitHub
+- **日常使用（推荐）**：GitHub **Releases** 页直接下载对应版本的 APK（当前 `tidy-v1.10.0-arm64.apk`，约 40MB，自用可直装），无需登录 GitHub
 - **手动触发**：Actions → build-apk（`workflow_dispatch`）选 `release` 构建自用安装包（仅 arm64、不混淆），或选 `debug` 出试验包；Artifacts 需登录下载且仅保留 90 天
 - **每次 push**：自动跑 pytest + `flutter analyze` + test 门禁，**不再出包**；试验包走手动 dispatch（2026-12-12 起的额度治理策略）
 
@@ -210,6 +212,7 @@ tidy/
 - [x] 孤儿图片 GC + 屋主预览：App「我的 → 图片清理」全量懒加载、搜索筛选、真缩略图看大图；孤儿图分区与清理仅屋主可见（v1.9.7 新增屋主只读端点）；服务端定时扫描默认关闭，可用 `TIDY_GC_ENABLED=true` 开启
 - [x] 原图 EXIF 隐私剥离：上传即服务端重编码为 WebP（exif_transpose 方向兜底），EXIF 元数据不落盘、不回传；**可选保留（v1.9.1）**：系统设置开启后上传的图片原图保留原始字节（详情 / 缩略图仍强制剥离），默认关闭、需显式开启
 - [x] 体验与工程收尾：多服务器地址档案、订单截图 / CSV / Excel 导入、交互正确性与视觉 token 统一（v1.9.8~v1.9.11）；v1.9.12 将四个巨石页面拆成 25 个分节 part，行为与界面零变化
+- [x] 时间字段规范化（v1.10.0）：时间点统一 UTC 语义、API/备份输出 ISO 8601 UTC `Z`，日历日期按墙上时间不换算；备份升 v2 且兼容 v1，CAS 双读，CI 双时区门禁
 
 ### 后续评估
 

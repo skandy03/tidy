@@ -85,3 +85,17 @@
 - 不改 `stats.py` 的 `tz_offset_minutes` 统计口径；
 - 不改家庭动态 90 天清理、邀请码过期、过期提醒的比较逻辑；
 - 不迁移历史数据，不新增数据库迁移版本。
+
+### 5.5 落地清单（v1.10.0 已完成）
+
+| 批次 | 内容 | 状态 |
+|---|---|---|
+| C0 | 冻结规范与字段分类清单（本节 5.1~5.4） | ✅ |
+| C1 | `server/app/timeutil.py` 统一工具层，接入 7 处写路径（models/services/routers） | ✅ |
+| C2 | API 时间点输出 ISO 8601 UTC Z；日历日期保持原样；CAS 双读兼容 | ✅ |
+| C3 | 导出/导入升级 v2（`schema_version=2` + `time_convention` + `exported_at` UTC Z），v1 兼容 | ✅ |
+| C4 | 客户端 `parseServerTime` 双读 + 新增 `parseServerDate`；通知日期显示本地时区修正 | ✅ |
+| C5 | CI 增加 `TZ=Asia/Shanghai` 全量 pytest + 双时区不变性测试 | ✅ |
+| C6 | 文档/CHANGELOG/发版台账同步，v1.10.0 tag / Release / APK 闭环 | ✅ |
+
+各批次均通过 CI 门禁（`backend-tests` + `build`，含 `flutter analyze` / `flutter test`）。CAS `expected_updated_at` 的客户端回传仍走原始串 `toIso8601String()`，服务端 `_parse_cas` 兼容 Z 后缀，未破坏撤销/并发编辑链路。

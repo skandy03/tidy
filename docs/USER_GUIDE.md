@@ -1,6 +1,8 @@
 # 简物 Tidy · 用户使用指南
 
-> 适用版本：v1.9.12+。家庭共享的完整角色与权限表见 [FAMILY_SHARING.md](FAMILY_SHARING.md)；部署与升级见 [DEPLOY.md](DEPLOY.md)。
+> 适用版本：v1.10.0+。家庭共享的完整角色与权限表见 [FAMILY_SHARING.md](FAMILY_SHARING.md)；部署与升级见 [DEPLOY.md](DEPLOY.md)。
+
+> 备份时间说明（v1.10.0 起）：备份 JSON 中时间点统一为 UTC（`Z` 后缀），显示时 App 自动转为本地时区；购买/过期等日期按你选择的日历日期原样保存，不受时区影响。旧版备份仍可导入。
 
 本指南收录七个高频问题，覆盖「添加 / 我的 / 设置」页、家庭协作与扫码打印的常见疑问。
 

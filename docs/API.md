@@ -1,8 +1,10 @@
 # tidy REST API 参考
 
-适用版本：当前客户端 v1.9.12，服务端 schema **v7**（tag 与构建记录见 `docs/RELEASE_STATE.md`；`/api/health` 只返回 `{"status": "ok"}`，**不返回版本号**）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI）。
+适用版本：当前客户端 v1.10.0，服务端 schema **v7**（tag 与构建记录见 `docs/RELEASE_STATE.md`；`/api/health` 只返回 `{"status": "ok"}`，**不返回版本号**）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI）。
 
-> 镜像 tag 自 S0-B2 起不再固定为 `0.1.0`：正式发版由版本 tag 驱动，镜像 tag = 去掉 `v` 的发布版本号（如 `1.9.12`）；仅手动 dispatch 触发时回退到 `main.py` 的 `version` 字段。tag-first 流水线：版本 tag 经真容器冒烟通过后才提升为 `latest`。
+> 镜像 tag 自 S0-B2 起不再固定为 `0.1.0`：正式发版由版本 tag 驱动，镜像 tag = 去掉 `v` 的发布版本号（如 `1.10.0`）；仅手动 dispatch 触发时回退到 `main.py` 的 `version` 字段。tag-first 流水线：版本 tag 经真容器冒烟通过后才提升为 `latest`。
+
+> **时间字段口径（v1.10.0 起）**：所有时间点字段（`created_at`/`updated_at`/`joined_at`/`expires_at`/`used_at` 等）输出 ISO 8601 UTC `Z`（如 `2026-12-16T08:30:00.123456Z`）；日历日期字段（`purchase_date`/`production_date`/`expire_date`/`opened_date`）保持 `YYYY-MM-DD`，不做时区换算。CAS 的 `expected_updated_at` 兼容 naive / `Z` / `±hh:mm` 三种输入。详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。
 
 ## 认证
 
@@ -331,13 +333,17 @@ username=admin&password=secret123
 
 **GET /api/export**
 
-- `include_images=false`（默认）：返回 `tidy-export.json`——`{"schema_version": 1, "exported_at", "tables": {...}}`（datetime 序列化为字符串）。
+- `include_images=false`（默认）：返回 `tidy-export.json`——`{"schema_version": 2, "time_convention", "exported_at", "tables": {...}}`。
+  - **v1.10.0 时间规范**：`time_convention = "instant=utc_iso8601_z;civil_date=YYYY-MM-DD"`；`exported_at` 为 UTC `Z`（如 `2026-12-16T08:38:20.123456Z`）。
+  - **时间点字段**（`created_at`/`updated_at`/`joined_at`/`expires_at`/`used_at`）输出 ISO 8601 UTC `Z`；**日历日期字段**（`purchase_date`/`production_date`/`expire_date`/`opened_date`）输出 `YYYY-MM-DD`，不参与时区换算。
+  - 详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。
 - **导出表范围**（`export.py` 的 `TABLES`）：houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications 共 10 张。**安全排除**：`users`（含密码哈希与头像）、`house_ai_config`（含明文 AI Key）、house_memberships / house_invites / house_activity_logs / quantity_logs 均不进导出包——**Key 与凭据不随备份外泄**。
 - `include_images=true`：返回 `tidy-export.zip`——`manifest.json` + `images/`、`medium/`、`thumbs/` 三个目录全部文件。
 
 **POST /api/import**
 
 - 上传 JSON 文件或 zip（含 `manifest.json`）；压缩后大小上限 **200MB**（`413`）；zip 另有三重解压预算：条目数 **2000**、单文件解压 **100MB**、累计解压 **400MB**（超限 `400` 中文提示）；空文件 / 解析失败 / 缺 `tables` 字段 → `400`。
+- **备份版本**：v2（`schema_version=2`，时间点带 `Z`、日历日期 `YYYY-MM-DD`）与 v1（旧 naive UTC 串）均可导入；导入端统一归一为库内 naive UTC，时间点与日历日期往返不漂移。v2 备份需 v1.10.0+ 服务端，v1 备份长期兼容。
 - `dry_run=true`（默认）：走完整导入流程后 **rollback**，不写任何数据，**图片也不落盘**，只返回"会发生什么"；要真写必须**显式**传 `dry_run=false`。App 的「导入预览」走此模式。
 - 整个导入是**一个事务**，任何错误整体回滚（`400 导入失败已回滚：...`）。
 - **幂等**：houses/spaces/items 等 10 张表按主键识别已存在的记录（复用不重建），重复导入不会翻倍；复合主键表（如 `item_attributes`）缺任一主键列的行计入 `skipped`，不插入。

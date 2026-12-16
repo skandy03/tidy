@@ -1,5 +1,19 @@
 # 更新说明
 
+## v1.10.0
+
+时间字段规范化批：按国内主流 App「后端 UTC + 展示本地化 + 日历日期不换时区」实践，统一时间点语义与对外格式。涉及服务端 API 输出与备份格式（向后兼容），**服务端需与 APK 同时升级到 v1.10.0+；旧库无需数据迁移，v1.8.4+ 旧 App 仍可读取新服务端**。
+
+此版本更新内容包括：
+
+1. **服务端时间工具层**：新增 `timeutil.py` 统一时间入口，写库继续存 naive UTC（不改 schema、不迁移历史数据），API/备份输出统一走 ISO 8601 UTC `Z`
+2. **API 时间点带 Z**：`created_at` / `updated_at` / `joined_at` / `expires_at` / `used_at` 等时间点字段输出 `2026-12-16T08:30:00.123456Z`；日历日期字段（购买/生产/过期/开封日期）保持原样，不补 Z、不做时区换算；CAS `expected_updated_at` 兼容 naive / Z / ±hh:mm 三种输入
+3. **备份格式升 v2**：`schema_version=2`，新增 `time_convention` 声明，`exported_at` 改为 UTC `Z`；v1 旧备份继续可导入，时间点与日历日期往返不漂移
+4. **客户端解析收口**：`parseServerTime()` 双读旧 naive 与新 Z，新增 `parseServerDate()` 处理日历日期；修正通知页在 UTC DateTime 下凌晨时段日期显示偏差；CAS 链路保持原样不受影响
+5. **双时区门禁**：CI 增加 `TZ=Asia/Shanghai` 下全量 pytest，验证统计/过期/CAS/备份在 UTC 与东八区结果一致
+
+> 兼容口径：新服务端 + 旧 App（≥v1.8.4）可正常读取；v2 备份需 v1.10.0+ 服务端导入，v1 备份长期兼容。详见 [docs/TIMEZONE_ASSESSMENT.md](docs/TIMEZONE_ASSESSMENT.md) 第 5 节。
+
 ## v1.9.12
 代码结构批：四个巨石页面按职责拆分为多个分节模块，纯客户端内部结构重构，无服务端改动、无功能与界面变化，NAS 无需升级。
 
