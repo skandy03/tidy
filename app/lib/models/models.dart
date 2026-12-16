@@ -2,6 +2,14 @@
 /// 字段名保持与原 Drift 生成类一致（camelCase），UI 层无需改动。
 /// fromJson 做服务端 snake_case -> camelCase 映射；toJson 输出服务端 snake_case。
 /// 图片字段：JSON 的 image_file 映射到 imagePath（值为服务端文件名，如 "uuid.jpg"）。
+///
+/// 时间口径：v1.10.0 起服务端时间点输出 ISO8601 UTC Z、日历日期输出 YYYY-MM-DD。
+/// v1.11.0 新增的盘点/借出模型一律走 [parseServerTime] / [parseServerDate]
+/// （不重复 v1.8.4 的 UTC+8 老坑），CAS 链路的 `_parseDate` 保持不变。
+
+import 'dart:convert';
+
+import '../utils/server_time.dart';
 
 DateTime _parseDate(dynamic v) {
   if (v == null) return DateTime.now();
@@ -1073,6 +1081,312 @@ class ServerProfile {
         username: (json['username'] ?? '').toString(),
         token: (json['token'] ?? '').toString(),
         lastUsed: DateTime.tryParse((json['last_used'] ?? '').toString()) ??
+            DateTime.fromMillisecondsSinceEpoch(0),
+      );
+}
+
+/// 解析服务端「JSON 数组字符串」为 id 列表（如 inventory_assignments.expected_item_ids）。
+/// 兼容已是 List 的输入；解析失败/为空返回空列表。
+List<String> _parseIdList(dynamic v) {
+  if (v == null) return const [];
+  if (v is List) return v.map((e) => e.toString()).toList();
+  if (v is String) {
+    final t = v.trim();
+    if (t.isEmpty) return const [];
+    try {
+      final d = jsonDecode(t);
+      if (d is List) return d.map((e) => e.toString()).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+  return const [];
+}
+
+/// v1.11.0 S2：轻盘点任务（服务端 inventory_sessions）。
+/// 一个 session = 一次对一个空间的清点（v7 C2，sessions 带 space_id）。
+class InventorySession {
+  final String id;
+  final String houseId;
+  final String spaceId;
+  final String title;
+  final String status; // active / closed
+  final DateTime? dueDate; // 日历日期 YYYY-MM-DD（不做时区换算）
+  final String createdBy;
+  final DateTime createdAt;
+  final String? closedBy;
+  final DateTime? closedAt;
+  final String? note;
+
+  const InventorySession({
+    required this.id,
+    required this.houseId,
+    required this.spaceId,
+    required this.title,
+    required this.status,
+    this.dueDate,
+    required this.createdBy,
+    required this.createdAt,
+    this.closedBy,
+    this.closedAt,
+    this.note,
+  });
+
+  bool get isActive => status == 'active';
+  bool get isClosed => status == 'closed';
+
+  factory InventorySession.fromJson(Map<String, dynamic> json) =>
+      InventorySession(
+        id: _parseString(json['id']),
+        houseId: _parseString(json['house_id']),
+        spaceId: _parseString(json['space_id']),
+        title: _parseString(json['title']),
+        status: _parseString(json['status'], 'active'),
+        dueDate: parseServerDate(json['due_date']?.toString()),
+        createdBy: _parseString(json['created_by']),
+        createdAt: parseServerTime(json['created_at']?.toString()) ??
+            DateTime.fromMillisecondsSinceEpoch(0),
+        closedBy: _parseStringOrNull(json['closed_by']),
+        closedAt: parseServerTime(json['closed_at']?.toString()),
+        note: _parseStringOrNull(json['note']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'house_id': houseId,
+        'space_id': spaceId,
+        'title': title,
+        'status': status,
+        'due_date': dueDate == null
+            ? null
+            : '${dueDate!.year.toString().padLeft(4, '0')}-'
+                '${dueDate!.month.toString().padLeft(2, '0')}-'
+                '${dueDate!.day.toString().padLeft(2, '0')}',
+        'created_by': createdBy,
+        'created_at': createdAt.toIso8601String(),
+        'closed_by': closedBy,
+        'closed_at': closedAt?.toIso8601String(),
+        'note': note,
+      };
+}
+
+/// v1.11.0 S2：盘点分派（服务端 inventory_assignments）。
+/// expectedItemIds 为创建时冻结的快照（v7 快照机制），客户端只读。
+class InventoryAssignment {
+  final String id;
+  final String sessionId;
+  final String houseId;
+  final String assigneeUserId;
+  final String spaceId;
+  final List<String> expectedItemIds; // 快照（JSON 数组字符串 → List）
+  final int totalCount;
+  final int foundCount;
+  final int missingCount;
+  final int skippedCount;
+  final String status; // pending / in_progress / done
+  final DateTime? startedAt;
+  final DateTime? completedAt;
+
+  const InventoryAssignment({
+    required this.id,
+    required this.sessionId,
+    required this.houseId,
+    required this.assigneeUserId,
+    required this.spaceId,
+    required this.expectedItemIds,
+    required this.totalCount,
+    required this.foundCount,
+    required this.missingCount,
+    required this.skippedCount,
+    required this.status,
+    this.startedAt,
+    this.completedAt,
+  });
+
+  bool get isDone => status == 'done';
+
+  factory InventoryAssignment.fromJson(Map<String, dynamic> json) =>
+      InventoryAssignment(
+        id: _parseString(json['id']),
+        sessionId: _parseString(json['session_id']),
+        houseId: _parseString(json['house_id']),
+        assigneeUserId: _parseString(json['assignee_user_id']),
+        spaceId: _parseString(json['space_id']),
+        expectedItemIds: _parseIdList(json['expected_item_ids']),
+        totalCount: _parseIntOrNull(json['total_count']) ?? 0,
+        foundCount: _parseIntOrNull(json['found_count']) ?? 0,
+        missingCount: _parseIntOrNull(json['missing_count']) ?? 0,
+        skippedCount: _parseIntOrNull(json['skipped_count']) ?? 0,
+        status: _parseString(json['status'], 'pending'),
+        startedAt: parseServerTime(json['started_at']?.toString()),
+        completedAt: parseServerTime(json['completed_at']?.toString()),
+      );
+}
+
+/// v1.11.0 S2：盘点勾选结果（服务端 inventory_checks，按 (assignment_id,item_id) 唯一）。
+class InventoryCheck {
+  final String id;
+  final String assignmentId;
+  final String sessionId;
+  final String itemId;
+  final String result; // present / missing / skipped
+  final String checkedBy;
+  final DateTime checkedAt;
+  final String? note;
+
+  const InventoryCheck({
+    required this.id,
+    required this.assignmentId,
+    required this.sessionId,
+    required this.itemId,
+    required this.result,
+    required this.checkedBy,
+    required this.checkedAt,
+    this.note,
+  });
+
+  factory InventoryCheck.fromJson(Map<String, dynamic> json) => InventoryCheck(
+        id: _parseString(json['id']),
+        assignmentId: _parseString(json['assignment_id']),
+        sessionId: _parseString(json['session_id']),
+        itemId: _parseString(json['item_id']),
+        result: _parseString(json['result'], 'present'),
+        checkedBy: _parseString(json['checked_by']),
+        checkedAt: parseServerTime(json['checked_at']?.toString()) ??
+            DateTime.fromMillisecondsSinceEpoch(0),
+        note: _parseStringOrNull(json['note']),
+      );
+}
+
+/// v1.11.0 S2：借出主单（服务端 item_loans）。
+class ItemLoan {
+  final String id;
+  final String houseId;
+  final String itemId;
+  final String? itemName; // 服务端 join 填充
+  final String? borrowerUserId; // 家庭成员；外部借用人无账号为 null
+  final String borrowerNameSnapshot;
+  final int quantity;
+  final int returnedQuantity;
+  final DateTime loanedAt;
+  final DateTime? dueDate; // 日历日期 YYYY-MM-DD
+  final DateTime? returnedAt;
+  final String loanedBy;
+  final String status; // active / returned / cancelled
+  final String? note;
+
+  const ItemLoan({
+    required this.id,
+    required this.houseId,
+    required this.itemId,
+    this.itemName,
+    this.borrowerUserId,
+    required this.borrowerNameSnapshot,
+    required this.quantity,
+    required this.returnedQuantity,
+    required this.loanedAt,
+    this.dueDate,
+    this.returnedAt,
+    required this.loanedBy,
+    required this.status,
+    this.note,
+  });
+
+  int get remaining => quantity - returnedQuantity;
+  bool get isActive => status == 'active';
+  bool get isReturned => status == 'returned';
+  bool get isCancelled => status == 'cancelled';
+
+  factory ItemLoan.fromJson(Map<String, dynamic> json) => ItemLoan(
+        id: _parseString(json['id']),
+        houseId: _parseString(json['house_id']),
+        itemId: _parseString(json['item_id']),
+        itemName: _parseStringOrNull(json['item_name']),
+        borrowerUserId: _parseStringOrNull(json['borrower_user_id']),
+        borrowerNameSnapshot: _parseString(json['borrower_name_snapshot']),
+        quantity: _parseIntOrNull(json['quantity']) ?? 1,
+        returnedQuantity: _parseIntOrNull(json['returned_quantity']) ?? 0,
+        loanedAt: parseServerTime(json['loaned_at']?.toString()) ??
+            DateTime.fromMillisecondsSinceEpoch(0),
+        dueDate: parseServerDate(json['due_date']?.toString()),
+        returnedAt: parseServerTime(json['returned_at']?.toString()),
+        loanedBy: _parseString(json['loaned_by']),
+        status: _parseString(json['status'], 'active'),
+        note: _parseStringOrNull(json['note']),
+      );
+}
+
+/// v1.11.0 S2：借出逐行（服务端 loan_lines，最小归还单位）。
+class LoanLine {
+  final String id;
+  final String loanId;
+  final String itemId;
+  final int quantity;
+  final int returnedQuantity;
+  final String status; // active / returned / damaged / lost
+  final DateTime? returnedAt;
+  final String? returnedBy;
+  final String? note;
+
+  const LoanLine({
+    required this.id,
+    required this.loanId,
+    required this.itemId,
+    required this.quantity,
+    required this.returnedQuantity,
+    required this.status,
+    this.returnedAt,
+    this.returnedBy,
+    this.note,
+  });
+
+  int get remaining => quantity - returnedQuantity;
+  bool get isActive => status == 'active';
+
+  factory LoanLine.fromJson(Map<String, dynamic> json) => LoanLine(
+        id: _parseString(json['id']),
+        loanId: _parseString(json['loan_id']),
+        itemId: _parseString(json['item_id']),
+        quantity: _parseIntOrNull(json['quantity']) ?? 1,
+        returnedQuantity: _parseIntOrNull(json['returned_quantity']) ?? 0,
+        status: _parseString(json['status'], 'active'),
+        returnedAt: parseServerTime(json['returned_at']?.toString()),
+        returnedBy: _parseStringOrNull(json['returned_by']),
+        note: _parseStringOrNull(json['note']),
+      );
+}
+
+/// v1.11.0 S2：借出事件流水（服务端 loan_events，只追加审计）。
+class LoanEvent {
+  final String id;
+  final String loanId;
+  final String? lineId;
+  final String eventType; // loan / return / extend / cancel ...
+  final String actorUserId;
+  final int quantity;
+  final String? note;
+  final DateTime createdAt;
+
+  const LoanEvent({
+    required this.id,
+    required this.loanId,
+    this.lineId,
+    required this.eventType,
+    required this.actorUserId,
+    required this.quantity,
+    this.note,
+    required this.createdAt,
+  });
+
+  factory LoanEvent.fromJson(Map<String, dynamic> json) => LoanEvent(
+        id: _parseString(json['id']),
+        loanId: _parseString(json['loan_id']),
+        lineId: _parseStringOrNull(json['line_id']),
+        eventType: _parseString(json['event_type'], 'loan'),
+        actorUserId: _parseString(json['actor_user_id']),
+        quantity: _parseIntOrNull(json['quantity']) ?? 0,
+        note: _parseStringOrNull(json['note']),
+        createdAt: parseServerTime(json['created_at']?.toString()) ??
             DateTime.fromMillisecondsSinceEpoch(0),
       );
 }

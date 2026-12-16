@@ -16,6 +16,8 @@ import 'providers/attribute_provider.dart';
 import 'providers/notification_provider.dart';
 import 'providers/ai_provider.dart';
 import 'providers/family_ai_provider.dart';
+import 'providers/inventory_provider.dart';
+import 'providers/loan_provider.dart';
 import 'services/prefs_store.dart';
 import 'services/update_service.dart';
 import 'widgets/error_state_view.dart';
@@ -281,6 +283,10 @@ class _BootFlowState extends State<_BootFlow> {
     // v1.9.5 K1：familyAiProvider 在 onHouseSwitched 之后创建，这里用 late 持有引用，
     // 回调触发时（用户切家庭，必然晚于创建）一定已赋值。
     late final FamilyAiProvider familyForSwitch;
+    // v1.11.0 C1：协作模块 provider 同样在 onHouseSwitched 之后创建，
+    // 用 late 持有引用（回调触发必然晚于创建）。
+    late final LoanProvider loanProvider;
+    late final InventoryProvider inventoryProvider;
     houseProvider.onHouseSwitched = (house) {
       unawaited(spaceProvider.loadSpaces(house.id).catchError((e) {
         debugPrint('切换家庭后重载空间失败: $e');
@@ -292,6 +298,14 @@ class _BootFlowState extends State<_BootFlow> {
       unawaited(familyForSwitch.load(house.id).catchError((e) {
         debugPrint('切换家庭后重载家庭 AI 概览失败: $e');
       }));
+      // v1.11.0 C1：协作模块（借出 / 盘点）切家重载——借出/分派都是家庭维度，
+      // 不重载会在新家庭里看到旧家庭的单。best-effort，失败静默。
+      unawaited(loanProvider.loadForHouse(house.id).catchError((e) {
+        debugPrint('切换家庭后重载借出失败: $e');
+      }));
+      unawaited(inventoryProvider.loadForHouse(house.id).catchError((e) {
+        debugPrint('切换家庭后重载盘点失败: $e');
+      }));
     };
     final categoryProvider = CategoryProvider(api);
     final tagProvider = TagProvider(api);
@@ -302,6 +316,9 @@ class _BootFlowState extends State<_BootFlow> {
     final familyAiProvider = FamilyAiProvider(api);
     familyForSwitch = familyAiProvider;
     aiProviderProvider.attachFamily(familyAiProvider);
+    // v1.11.0 C1：协作模块（借出 / 盘点）provider
+    final loanProvider = LoanProvider(api);
+    final inventoryProvider = InventoryProvider(api);
 
     await Future.wait([
       houseProvider.init().timeout(const Duration(seconds: 15)),
@@ -324,6 +341,14 @@ class _BootFlowState extends State<_BootFlow> {
         // v1.9.5 K1：家庭 AI 概览随主数据一起加载（失败静默，不阻塞进入主界面）
         familyAiProvider.load(houseId).timeout(const Duration(seconds: 15)),
       ]);
+      // v1.11.0 C1：协作模块初始加载——借出/分派角标随启动刷新，
+      // best-effort（失败静默），不阻塞进入主界面。
+      unawaited(loanProvider.loadForHouse(houseId).catchError((e) {
+        debugPrint('启动加载借出失败: $e');
+      }));
+      unawaited(inventoryProvider.loadForHouse(houseId).catchError((e) {
+        debugPrint('启动加载盘点失败: $e');
+      }));
     }
 
     _setStage('检查提醒与更新…');
@@ -391,6 +416,8 @@ class _BootFlowState extends State<_BootFlow> {
       notificationProvider: notificationProvider,
       aiProviderProvider: aiProviderProvider,
       familyAiProvider: familyAiProvider,
+      inventoryProvider: inventoryProvider,
+      loanProvider: loanProvider,
     );
   }
 
@@ -569,6 +596,8 @@ class NestBackApp extends StatelessWidget {
   final NotificationProvider notificationProvider;
   final AiProviderProvider aiProviderProvider;
   final FamilyAiProvider familyAiProvider;
+  final InventoryProvider inventoryProvider;
+  final LoanProvider loanProvider;
   final VoidCallback onUnauthorized;
 
   const NestBackApp({
@@ -585,6 +614,8 @@ class NestBackApp extends StatelessWidget {
     required this.notificationProvider,
     required this.aiProviderProvider,
     required this.familyAiProvider,
+    required this.inventoryProvider,
+    required this.loanProvider,
     required this.onUnauthorized,
   });
 
@@ -605,6 +636,9 @@ class NestBackApp extends StatelessWidget {
         ChangeNotifierProvider.value(value: aiProviderProvider),
         // v1.9.5 K1：家庭 AI 概览（FamilyAiCard 保存后由 K6 触发 reload）
         ChangeNotifierProvider.value(value: familyAiProvider),
+        // v1.11.0 C1：协作模块（借出 / 盘点）provider，页面经 context.read 取用
+        ChangeNotifierProvider.value(value: inventoryProvider),
+        ChangeNotifierProvider.value(value: loanProvider),
       ],
       child: _AuthGate(
         // v1.7.18 P7：401 处理回调由根状态机（_BootFlowState）传入。

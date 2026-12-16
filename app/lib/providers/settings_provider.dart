@@ -34,6 +34,9 @@ class SettingsProvider extends ChangeNotifier {
   static const String _keyAvatarSyncPrompted = 'avatar_sync_prompted';
   // v1.9.1 D：EXIF 保留开关（默认关闭，仅原图档）
   static const String _keyPreserveExif = 'preserve_exif';
+  // v1.11.0 A5：协作模块总开关（默认开；借出=enable_loans、盘点=enable_inventory）
+  static const String _keyEnableLoans = 'enable_loans';
+  static const String _keyEnableInventory = 'enable_inventory';
 
   int _expiringThresholdDays = 7;
   List<int> _expireWarningOffsets = [0, 7];
@@ -57,6 +60,9 @@ class SettingsProvider extends ChangeNotifier {
   String? _avatarPath;
   bool _avatarSyncPrompted = false;
   bool _preserveExif = false;
+  // v1.11.0 A5：协作模块总开关（默认开，老用户升级不关功能）
+  bool _enableLoans = true;
+  bool _enableInventory = true;
 
   int get expiringThresholdDays => _expiringThresholdDays;
   List<int> get expireWarningOffsets => _expireWarningOffsets;
@@ -99,6 +105,23 @@ class SettingsProvider extends ChangeNotifier {
     _preserveExif = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyPreserveExif, value);
+    notifyListeners();
+  }
+
+  /// v1.11.0 A5：协作模块总开关（默认开）。
+  bool get enableLoans => _enableLoans;
+  Future<void> setEnableLoans(bool value) async {
+    _enableLoans = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyEnableLoans, value);
+    notifyListeners();
+  }
+
+  bool get enableInventory => _enableInventory;
+  Future<void> setEnableInventory(bool value) async {
+    _enableInventory = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyEnableInventory, value);
     notifyListeners();
   }
 
@@ -173,6 +196,9 @@ class SettingsProvider extends ChangeNotifier {
     _avatarPath = prefs.getString(_keyAvatarPath);
     _avatarSyncPrompted = prefs.getBool(_keyAvatarSyncPrompted) ?? false;
     _preserveExif = prefs.getBool(_keyPreserveExif) ?? false;
+    // v1.11.0 A5：默认开——老用户升级后借出/盘点功能直接可见，无需手动开
+    _enableLoans = prefs.getBool(_keyEnableLoans) ?? true;
+    _enableInventory = prefs.getBool(_keyEnableInventory) ?? true;
 
     notifyListeners();
   }
