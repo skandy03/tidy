@@ -14,6 +14,7 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
   set _selectedCategoryId(String? v);
   String? get _selectedSpaceId;
   set _selectedSpaceId(String? v);
+  String? get _selectedSubcategoryId;
   set _selectedSubcategoryId(String? v);
   GlobalKey get _spaceFieldKey;
   // ==== 跨分节 / 宿主方法（analyzer 不追踪 part 间调用，ignore unused）====
@@ -31,6 +32,8 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
   Widget _buildTagSection();
   // ignore: unused_element
   void _clearFieldError(String key);
+  // ignore: unused_element
+  void showSpacePickerBottomSheet(SpaceProvider spaceProvider, String houseId);
   Widget _buildBasicInfoSection() {
     return Card(
       shape: RoundedRectangleBorder(

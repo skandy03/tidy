@@ -4,8 +4,8 @@ part of '../item_form_page.dart';
 
 mixin ItemFormSubmitFlow on State<ItemFormPage> {
   // ==== 宿主 State 私有字段（同库字段满足抽象声明）====
-  String get _baselineSignature;
-  set _baselineSignature(String v);
+  String? get _baselineSignature;
+  set _baselineSignature(String? v);
   GlobalKey get _categoryFieldKey;
   Map<String, String> get _customAttributes;
   set _customAttributes(Map<String, String> v);

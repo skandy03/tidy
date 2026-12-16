@@ -17,6 +17,7 @@ mixin ItemAiPrefill on ItemFormCoverBook {
   void _sanitizeSubcategory();
   void _onSpaceChanged(models.Space space);
 
+  // ignore: unused_element — 被其它分节 mixin 调用
   Future<void> _applyBarcodeResult(BarcodeScanResult result) async {
     final categoryProvider = context.read<CategoryProvider>();
     final attributeProvider = context.read<AttributeProvider>();
@@ -140,6 +141,7 @@ mixin ItemAiPrefill on ItemFormCoverBook {
     setState(() {});
   }
 
+  // ignore: unused_element — 被其它分节 mixin 调用
   Future<void> _applyVisionResult(VisionScanResult result) async {
     final categoryProvider = context.read<CategoryProvider>();
     final attributeProvider = context.read<AttributeProvider>();

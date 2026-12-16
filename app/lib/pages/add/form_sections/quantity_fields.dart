@@ -6,8 +6,8 @@ mixin ItemFormQuantityFields on State<ItemFormPage> {
   // ==== 宿主 State 私有字段（同库字段满足抽象声明）====
   Map<String, String> get _customAttributes;
   Map<String, String> get _fieldErrors;
-   get _isCalculating;
-  set _isCalculating( v);
+  bool get _isCalculating;
+  set _isCalculating(bool v);
   TextEditingController get _lowStockThresholdController;
   TextEditingController get _priceController;
   TextEditingController get _quantityController;
@@ -17,6 +17,9 @@ mixin ItemFormQuantityFields on State<ItemFormPage> {
   // ==== 跨分节 / 宿主方法（analyzer 不追踪 part 间调用，ignore unused）====
   // ignore: unused_element
   void _clearFieldError(String key);
+  // ignore: unused_element
+  String formatDate(DateTime date); // ItemEditShared 提供
+  // ignore: unused_element — 被其它分节 mixin 调用
   Widget _buildQuantitySection() {
     return Row(
       key: _quantityFieldKey,
@@ -116,6 +119,7 @@ mixin ItemFormQuantityFields on State<ItemFormPage> {
     );
   }
 
+  // ignore: unused_element — 被其它分节 mixin 调用
   Widget _buildLowStockReminderSection() {
     return TextFormField(
       controller: _lowStockThresholdController,

@@ -24,6 +24,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
   TextEditingController get _noteController;
   Map<String, String> get _customAttributes;
 
+  // ignore: unused_element — 被其它分节 mixin 调用
   Widget _buildCoverSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
