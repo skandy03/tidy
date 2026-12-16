@@ -1,0 +1,295 @@
+// v1.9.12 P1-b：保存提交与删除确认链路。。
+// part of item_detail_page.dart（同一 library）；方法体逐行原样搬移，逻辑零变化。
+part of '../item_detail_page.dart';
+
+mixin DetailSaveFlow on State<ItemDetailPage> {
+  // ==== 宿主 State 私有字段（同库字段满足以下抽象声明）====
+  Map<String, String> get _customAttributes;
+  set _customAttributes(Map<String, String> v);
+  GlobalKey<FormState> get _formKey;
+  String? get _imagePath;
+  set _imagePath(String? v);
+  TextEditingController get _lowStockThresholdController;
+  TextEditingController get _nameController;
+  TextEditingController get _noteController;
+  TextEditingController get _priceController;
+  TextEditingController get _quantityController;
+  String? get _selectedCategory;
+  set _selectedCategory(String? v);
+  String? get _selectedCategoryId;
+  set _selectedCategoryId(String? v);
+  String? get _selectedSpaceId;
+  set _selectedSpaceId(String? v);
+  String? get _selectedSubcategoryId;
+  set _selectedSubcategoryId(String? v);
+  List<String> get _selectedTags;
+  set _selectedTags(List<String> v);
+  TextEditingController get _unitController;
+  // ==== 跨分节 / 宿主方法（with 装配时由实现满足）====
+  models.Attribute? _findAttributeByName(String name);
+  Widget _buildSubmitButton() {
+    String buttonText = '保存修改';
+    if (widget.isCopy) {
+      buttonText = '复制物品';
+    } else if (widget.isSplit) {
+      buttonText = '拆分物品';
+    }
+    
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          onPressed: _saveChanges,
+          icon: const Icon(Icons.save_outlined),
+          label: Text(buttonText),
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _saveChanges() async {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    debugPrint('[_saveChanges] _selectedSubcategoryId: $_selectedSubcategoryId');
+    debugPrint('[_saveChanges] _selectedCategoryId: $_selectedCategoryId');
+    debugPrint('[_saveChanges] widget.item.subcategoryId: ${widget.item.subcategoryId}');
+
+    final itemProvider = context.read<ItemProvider>();
+    final tagProvider = context.read<TagProvider>();
+
+    // 自动同步新标签到数据库
+    if (_selectedTags.isNotEmpty) {
+      final existingTagNames = tagProvider.tags.map((t) => t.name).toList();
+      for (final tagName in _selectedTags) {
+        if (!existingTagNames.contains(tagName)) {
+          await tagProvider.addTag(houseId: widget.item.houseId, name: tagName);
+        }
+      }
+    }
+
+    // 获取过期日期和过保日期
+    DateTime? expireDate;
+    DateTime? warrantyExpireDate;
+    
+    if (_selectedCategory != null) {
+      final expireDateAttr = _findAttributeByName('过期日期');
+      final warrantyExpireDateAttr = _findAttributeByName('过保日期');
+      
+      if (expireDateAttr != null && expireDateAttr.id.isNotEmpty) {
+        final expireDateStr = _customAttributes[expireDateAttr.id];
+        if (expireDateStr != null && expireDateStr.isNotEmpty) {
+          try {
+            expireDate = DateTime.parse(expireDateStr);
+          } catch (_) {
+          }
+        }
+      }
+      
+      if (warrantyExpireDateAttr != null && warrantyExpireDateAttr.id.isNotEmpty) {
+        final warrantyExpireDateStr = _customAttributes[warrantyExpireDateAttr.id];
+        if (warrantyExpireDateStr != null && warrantyExpireDateStr.isNotEmpty) {
+          try {
+            warrantyExpireDate = DateTime.parse(warrantyExpireDateStr);
+          } catch (_) {
+          }
+        }
+      }
+    }
+
+    final finalExpireDate = expireDate ?? warrantyExpireDate;
+    final expireDateSource = expireDate != null
+        ? 'expire'
+        : (warrantyExpireDate != null ? 'warranty' : null);
+    final newQuantity = int.tryParse(_quantityController.text) ?? 1;
+
+    // 最低库存阈值
+    final thresholdText = _lowStockThresholdController.text.trim();
+    if (thresholdText.isNotEmpty) {
+      final threshold = int.tryParse(thresholdText);
+      if (threshold != null && threshold >= 0) {
+        _customAttributes['_low_stock_threshold'] = threshold.toString();
+      }
+    } else {
+      _customAttributes.remove('_low_stock_threshold');
+    }
+    _customAttributes.remove('_low_stock_reminder');
+
+    // 复制模式：创建新物品，原物品不变
+    if (widget.isCopy) {
+      await itemProvider.addItem(
+        houseId: widget.item.houseId,
+        spaceId: _selectedSpaceId ?? widget.item.spaceId,
+        name: _nameController.text,
+        quantity: newQuantity,
+        unit: _unitController.text.isNotEmpty ? _unitController.text : '件',
+        price: _priceController.text.isNotEmpty
+            ? double.tryParse(_priceController.text)
+            : null,
+        category: _selectedCategory ?? widget.item.category,
+        categoryId: _selectedCategoryId,
+        subcategoryId: _selectedSubcategoryId,
+        tags: _selectedTags.isNotEmpty ? _selectedTags : null,
+        imagePath: _imagePath,
+        note: _noteController.text.isNotEmpty ? _noteController.text : null,
+        expireDate: finalExpireDate,
+        customAttributes: _customAttributes.isNotEmpty ? _customAttributes : null,
+        expireDateSource: expireDateSource,
+      );
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('物品已复制')),
+        );
+        Navigator.pop(context);
+      }
+      return;
+    }
+
+    // 拆分模式：创建新物品，原物品数量减少
+    if (widget.isSplit) {
+      await itemProvider.addItem(
+        houseId: widget.item.houseId,
+        spaceId: _selectedSpaceId ?? widget.item.spaceId,
+        name: _nameController.text,
+        quantity: newQuantity,
+        unit: _unitController.text.isNotEmpty ? _unitController.text : '件',
+        price: _priceController.text.isNotEmpty
+            ? double.tryParse(_priceController.text)
+            : null,
+        category: _selectedCategory ?? widget.item.category,
+        categoryId: _selectedCategoryId,
+        subcategoryId: _selectedSubcategoryId,
+        tags: _selectedTags.isNotEmpty ? _selectedTags : null,
+        imagePath: _imagePath,
+        note: _noteController.text.isNotEmpty ? _noteController.text : null,
+        expireDate: finalExpireDate,
+        customAttributes: _customAttributes.isNotEmpty ? _customAttributes : null,
+        expireDateSource: expireDateSource,
+      );
+      
+      // 减少原物品数量
+      final remainingQuantity = widget.item.quantity - newQuantity;
+      if (remainingQuantity > 0) {
+        final updatedItem = models.Item(
+          id: widget.item.id,
+          houseId: widget.item.houseId,
+          spaceId: widget.item.spaceId,
+          name: widget.item.name,
+          quantity: remainingQuantity,
+          unit: widget.item.unit,
+          price: widget.item.price,
+          category: widget.item.category,
+          categoryId: widget.item.categoryId,
+          tags: widget.item.tags,
+          imagePath: widget.item.imagePath,
+          note: widget.item.note,
+          creatorId: widget.item.creatorId,
+          modifierId: 'user',
+          createdAt: widget.item.createdAt,
+          updatedAt: DateTime.now(),
+        );
+        await itemProvider.updateItem(updatedItem, expireDate: widget.item.expireDate);
+      }
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('物品已拆分，剩余 $remainingQuantity 个')),
+        );
+        Navigator.pop(context);
+      }
+      return;
+    }
+
+    // 普通模式：直接更新物品
+    final tagsStr = _selectedTags.isNotEmpty ? _selectedTags.join(',') : null;
+    
+    final updatedItem = models.Item(
+      id: widget.item.id,
+      houseId: widget.item.houseId,
+      spaceId: _selectedSpaceId ?? widget.item.spaceId,
+      name: _nameController.text,
+      quantity: newQuantity,
+      unit: _unitController.text.isNotEmpty ? _unitController.text : '件',
+      price: _priceController.text.isNotEmpty
+          ? double.tryParse(_priceController.text)
+          : null,
+      category: _selectedCategory ?? widget.item.category,
+      categoryId: _selectedCategoryId,
+      subcategoryId: _selectedSubcategoryId ?? widget.item.subcategoryId,
+      tags: tagsStr,
+      imagePath: _imagePath,
+      note: _noteController.text.isNotEmpty ? _noteController.text : null,
+      creatorId: widget.item.creatorId,
+      modifierId: 'user',
+      createdAt: widget.item.createdAt,
+      updatedAt: DateTime.now(),
+    );
+
+    await itemProvider.updateItem(updatedItem, customAttributes: _customAttributes, expireDate: finalExpireDate, subcategoryId: _selectedSubcategoryId, expireDateSource: expireDateSource);
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('修改已保存')),
+      );
+      Navigator.pop(context);
+    }
+  }
+
+  Future<void> _showDeleteDialog(BuildContext context) async {
+    final spaceProvider = Provider.of<SpaceProvider>(context, listen: false);
+    final space = spaceProvider.spaces.firstWhereOrNull((s) => s.id == widget.item.spaceId);
+    final isInSpecialSpace = space != null && (space.type == 'recycle' || space.type == 'trash');
+
+    // 统一确认框（U2）：取消默认焦点、确认按钮具名；确认与执行分离。
+    final confirmed = await showActionConfirmDialog(
+      context: context,
+      title: isInSpecialSpace ? '彻底删除' : '删除物品',
+      message: isInSpecialSpace
+          ? '「${widget.item.name}」将被彻底删除，此操作无法撤销。'
+          : '「${widget.item.name}」将移至回收站。',
+      confirmLabel: isInSpecialSpace ? '彻底删除' : '移至回收站',
+      danger: isInSpecialSpace,
+    );
+    if (confirmed != true || !mounted) return;
+
+    final itemProvider = Provider.of<ItemProvider>(context, listen: false);
+    if (isInSpecialSpace) {
+      await itemProvider.permanentDeleteItem(widget.item);
+    } else {
+      await itemProvider.deleteItem(widget.item);
+    }
+    if (mounted) {
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(isInSpecialSpace ? '物品已彻底删除' : '物品已移至回收站'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _launchUrl(String url) async {
+    var uri = Uri.tryParse(url);
+    if (uri == null || (!uri.hasScheme)) {
+      uri = Uri.tryParse('https://$url');
+    }
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('无法打开链接: $url')),
+        );
+      }
+    }
+  }
+}
