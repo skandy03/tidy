@@ -3,6 +3,8 @@
 part of '../space_tab.dart';
 
 mixin SpaceBatchActions on State<SpaceTab> {
+  // ignore: unused_element
+  Space? _sharedOriginalLocation(List<Item> selectedItems, SpaceProvider spaceProvider);
   // ==== 宿主 State 私有字段（同库字段满足抽象声明）====
   bool get _isSelectionMode;
   set _isSelectionMode(bool v);

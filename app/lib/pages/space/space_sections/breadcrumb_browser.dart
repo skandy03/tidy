@@ -6,15 +6,18 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
   // ==== 宿主 State 私有字段（同库字段满足抽象声明）====
   // ==== 跨分节 / 宿主方法（ignore unused）====
   // ignore: unused_element
-  Widget _buildGridSpaceCard(BuildContext context, dynamic space,;
+  Widget _buildGridSpaceCard(BuildContext context, dynamic space,
+      SpaceProvider spaceProvider, String houseId, int index);
   // ignore: unused_element
   Widget _buildItemCard(BuildContext context, Item item, [String? spaceType]);
   // ignore: unused_element
-  Widget _buildItemGridSliver(BuildContext context, List<Item> items);
+  SliverPadding _buildItemGridSliver(BuildContext context, List<Item> items, String? spaceType);
   // ignore: unused_element
-  Widget _buildReorderableSpaceCard(BuildContext context, dynamic space,;
+  Widget _buildReorderableSpaceCard(BuildContext context, dynamic space,
+      SpaceProvider spaceProvider, String houseId);
   // ignore: unused_element
-  Widget _buildSpecialSpaceCard(BuildContext context, dynamic space,;
+  Widget _buildSpecialSpaceCard(BuildContext context, dynamic space,
+      IconData icon, String title, Color color, int directItemCount, int childCount, int totalCount);
   // ignore: unused_element
   int _getChildItemsCount(SpaceProvider spaceProvider, List<Item> allItems, String parentSpaceId);
   Widget _buildBreadcrumb(BuildContext context, List<dynamic> breadcrumb, String houseName) {

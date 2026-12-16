@@ -1,9 +1,4 @@
 import 'package:flutter/material.dart';
-part 'space_sections/batch_actions.dart';
-part 'space_sections/breadcrumb_browser.dart';
-part 'space_sections/space_cards.dart';
-part 'space_sections/item_actions.dart';
-part 'space_sections/space_dialogs.dart';
 
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
@@ -35,6 +30,12 @@ import '../../widgets/error_state_view.dart';
 import '../../widgets/batch_progress.dart';
 import '../../theme/app_text.dart';
 import '../../utils/app_navigation.dart';
+
+part 'space_sections/batch_actions.dart';
+part 'space_sections/breadcrumb_browser.dart';
+part 'space_sections/space_cards.dart';
+part 'space_sections/item_actions.dart';
+part 'space_sections/space_dialogs.dart';
 
 /// 网格拖拽载荷；spaceId 用于提交前重新校验 index，避免重建后错位。
 class _GridDragPayload {

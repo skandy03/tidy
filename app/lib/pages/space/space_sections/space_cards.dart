@@ -17,6 +17,7 @@ mixin SpaceCards on State<SpaceTab> {
   int _getChildItemsCount(SpaceProvider spaceProvider, List<Item> allItems, String parentSpaceId);
   // ignore: unused_element
   Future<void> _navigateToSpace(BuildContext context, dynamic space);
+  // ignore: unused_element — 被其它分节 mixin 调用
   Widget _buildGridSpaceCard(BuildContext context, dynamic space,
       SpaceProvider spaceProvider, String houseId, int index) {
     final allItems = context.read<ItemProvider>().allItems;
@@ -216,6 +217,7 @@ mixin SpaceCards on State<SpaceTab> {
     );
   }
 
+  // ignore: unused_element — 被其它分节 mixin 调用
   Widget _buildReorderableSpaceCard(BuildContext context, dynamic space,
       SpaceProvider spaceProvider, String houseId) {
     final allItems = context.read<ItemProvider>().allItems;
@@ -313,6 +315,7 @@ mixin SpaceCards on State<SpaceTab> {
       );
   }
 
+  // ignore: unused_element — 被其它分节 mixin 调用
   Widget _buildSpecialSpaceCard(BuildContext context, dynamic space,
       IconData icon, String title, Color color, int directItemCount, int childCount, int totalCount) {
     final itemCountText = childCount > 0 && totalCount != directItemCount

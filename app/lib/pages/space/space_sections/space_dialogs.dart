@@ -7,6 +7,7 @@ mixin SpaceDialogs on State<SpaceTab> {
   // ==== 跨分节 / 宿主方法（ignore unused）====
   // ignore: unused_element
   Future<void> _refreshData({bool reloadItems = true});
+  // ignore: unused_element — 被其它分节 mixin 调用
   Future<void> _navigateToSpace(BuildContext context, dynamic space) async {
     final houseProvider = context.read<HouseProvider>();
     final spaceProvider = context.read<SpaceProvider>();
@@ -35,6 +36,7 @@ mixin SpaceDialogs on State<SpaceTab> {
     }
   }
 
+  // ignore: unused_element — 被其它分节 mixin 调用
   void _editSpace(
       BuildContext context, SpaceProvider spaceProvider, dynamic space) async {
     await Navigator.push(
@@ -52,6 +54,7 @@ mixin SpaceDialogs on State<SpaceTab> {
     }
   }
 
+  // ignore: unused_element — 被其它分节 mixin 调用
   Future<void> _deleteSpace(
       BuildContext context, SpaceProvider spaceProvider, dynamic space) async {
     // U8：如实描述行为——物品移入回收站而非删除；删除后给出成功反馈。
@@ -79,6 +82,7 @@ mixin SpaceDialogs on State<SpaceTab> {
     );
   }
 
+  // ignore: unused_element — 被其它分节 mixin 调用
   int _getChildItemsCount(SpaceProvider spaceProvider, List<Item> allItems, String parentSpaceId) {
     int count = 0;
     final childSpaces = spaceProvider.getChildSpaces(parentSpaceId);
