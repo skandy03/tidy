@@ -5,7 +5,6 @@ part of '../item_detail_page.dart';
 mixin DetailQuantityFields on State<ItemDetailPage> {
   // ==== 宿主 State 私有字段（同库字段满足以下抽象声明）====
   Map<String, String> get _customAttributes;
-  set _customAttributes(Map<String, String> v);
   bool get _isCalculating;
   set _isCalculating(bool v);
   TextEditingController get _lowStockThresholdController;
@@ -16,6 +15,7 @@ mixin DetailQuantityFields on State<ItemDetailPage> {
   // ==== 跨分节 / 宿主方法（with 装配时由实现满足）====
   models.Attribute? _findAttributeByName(String name);
   String formatDate(DateTime date); // ItemEditShared 提供
+  // ignore: unused_element — 被其它分节 mixin 调用
   Widget _buildQuantitySection() {
     final maxQuantity = widget.isSplit ? widget.item.quantity - 1 : null;
     return Row(
@@ -78,6 +78,7 @@ mixin DetailQuantityFields on State<ItemDetailPage> {
     );
   }
 
+  // ignore: unused_element — 被其它分节 mixin 调用
   Widget _buildLowStockReminderSection() {
     return TextFormField(
       controller: _lowStockThresholdController,

@@ -11,6 +11,7 @@ mixin ItemDetailCover on State<ItemDetailPage> {
   File? get _localPickedFile;
   set _localPickedFile(File? v);
 
+  // ignore: unused_element — 被其它分节 mixin 调用
   Widget _buildCoverThumb() {
     final hasImage = _localPickedFile != null ||
         (_imagePath != null && _imagePath!.isNotEmpty);

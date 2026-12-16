@@ -5,25 +5,18 @@ part of '../item_detail_page.dart';
 mixin DetailSaveFlow on State<ItemDetailPage> {
   // ==== 宿主 State 私有字段（同库字段满足以下抽象声明）====
   Map<String, String> get _customAttributes;
-  set _customAttributes(Map<String, String> v);
   GlobalKey<FormState> get _formKey;
   String? get _imagePath;
-  set _imagePath(String? v);
   TextEditingController get _lowStockThresholdController;
   TextEditingController get _nameController;
   TextEditingController get _noteController;
   TextEditingController get _priceController;
   TextEditingController get _quantityController;
   String? get _selectedCategory;
-  set _selectedCategory(String? v);
   String? get _selectedCategoryId;
-  set _selectedCategoryId(String? v);
   String? get _selectedSpaceId;
-  set _selectedSpaceId(String? v);
   String? get _selectedSubcategoryId;
-  set _selectedSubcategoryId(String? v);
   List<String> get _selectedTags;
-  set _selectedTags(List<String> v);
   TextEditingController get _unitController;
   // ==== 跨分节 / 宿主方法（with 装配时由实现满足）====
   models.Attribute? _findAttributeByName(String name);

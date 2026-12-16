@@ -6,14 +6,12 @@ mixin DetailLocationFields on State<ItemDetailPage> {
   // ==== 宿主 State 私有字段（同库字段满足以下抽象声明）====
   String? get _selectedCategory;
   set _selectedCategory(String? v);
-  String? get _selectedCategoryId;
   set _selectedCategoryId(String? v);
   String? get _selectedSpaceId;
-  set _selectedSpaceId(String? v);
-  String? get _selectedSubcategoryId;
   set _selectedSubcategoryId(String? v);
   // ItemEditShared 提供的 public 方法（宿主 with ItemEditShared）
   void showSpacePickerBottomSheet(SpaceProvider spaceProvider, String houseId);
+  // ignore: unused_element — 被其它分节 mixin 调用
   Widget _buildLocationSelector() {
     return Consumer2<SpaceProvider, HouseProvider>(
       builder: (context, spaceProvider, houseProvider, _) {

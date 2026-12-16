@@ -11,6 +11,7 @@ mixin DetailCategoryFields on State<ItemDetailPage> {
   set _selectedCategoryId(String? v);
   String? get _selectedSubcategoryId;
   set _selectedSubcategoryId(String? v);
+  // ignore: unused_element — 被其它分节 mixin 调用
   Widget _buildNameField() {
     return TextFormField(
       controller: _nameController,
@@ -39,6 +40,7 @@ mixin DetailCategoryFields on State<ItemDetailPage> {
     );
   }
 
+  // ignore: unused_element — 被其它分节 mixin 调用
   Widget _buildCategoryRow() {
     return Consumer2<CategoryProvider, HouseProvider>(
       builder: (context, categoryProvider, houseProvider, _) {

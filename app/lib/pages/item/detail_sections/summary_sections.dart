@@ -5,18 +5,12 @@ part of '../item_detail_page.dart';
 mixin DetailSummarySections on State<ItemDetailPage> {
   // ==== 宿主 State 私有字段（同库字段满足以下抽象声明）====
   Map<String, String> get _customAttributes;
-  set _customAttributes(Map<String, String> v);
   TextEditingController get _noteController;
   String? get _selectedCategory;
-  set _selectedCategory(String? v);
   String? get _selectedCategoryId;
-  set _selectedCategoryId(String? v);
   String? get _selectedSpaceId;
-  set _selectedSpaceId(String? v);
   String? get _selectedSubcategoryId;
-  set _selectedSubcategoryId(String? v);
   List<String> get _selectedTags;
-  set _selectedTags(List<String> v);
   // ==== 跨分节 / 宿主方法（with 装配时由实现满足）====
   Widget _buildCategoryRow();
   Widget _buildCoverThumb();
