@@ -250,13 +250,17 @@ class NotificationPage extends StatelessWidget {
 
   String _formatTimeAgo(DateTime dateTime) {
     final now = DateTime.now();
+    // v1.10.0：服务端时间点带 Z，_parseDate 解析为 UTC DateTime。
+    // difference 基于绝对时刻不受影响；但月/日字段需按本地时区显示，
+    // 否则北京时间凌晨 0~8 点创建的通知会显示为前一天。
+    final local = dateTime.toLocal();
     final diff = now.difference(dateTime);
 
     if (diff.inMinutes < 1) return '刚刚';
     if (diff.inMinutes < 60) return '${diff.inMinutes}分钟前';
     if (diff.inHours < 24) return '${diff.inHours}小时前';
     if (diff.inDays < 7) return '${diff.inDays}天前';
-    return '${dateTime.month}月${dateTime.day}日';
+    return '${local.month}月${local.day}日';
   }
 
   Future<void> _showClearAllDialog(
