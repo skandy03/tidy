@@ -132,7 +132,7 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 
 本仓库 CI 自动构建 APK：
 
-- **日常使用（推荐）**：GitHub **Releases** 页直接下载对应版本的 APK（如 `tidy-v1.7.21-arm64.apk`，约 38MB，自用可直装），无需登录 GitHub
+- **日常使用（推荐）**：GitHub **Releases** 页直接下载对应版本的 APK（如 `tidy-v1.9.10-arm64.apk`，约 38MB，自用可直装），无需登录 GitHub
 - **手动触发**：Actions → build-apk 工作流（`workflow_dispatch`）构建 release 版 → Artifacts 下载（需登录，且 Artifacts 仅保留 90 天）
 - **开发调试**：每次 push 自动构建 **debug** 版（体积大，仅调试用）
 
