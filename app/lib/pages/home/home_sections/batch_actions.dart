@@ -10,6 +10,8 @@ mixin HomeBatchActions on State<HomeTab> {
   // ==== 跨分节 / 宿主方法（ignore unused）====
   // ignore: unused_element
   void _setSpecialSpaceIds(SpaceProvider spaceProvider, ItemProvider itemProvider, String houseId);
+  // ignore: unused_element
+  String _getSpacePath(Space space, SpaceProvider spaceProvider);
   void _toggleSelectionMode() {
     // v6 5.4：查看角色只读——长按不进入批量选择模式（编辑/删除/移库全隐藏）
     if (!_isSelectionMode && !context.read<HouseProvider>().canEdit) return;
