@@ -28,6 +28,45 @@ class AiCandidateChain {
   /// 决策 3：候选链整体最多 3 项（主 + 2 备），按组装顺序截断。
   static const int _maxChain = 3;
 
+  /// 候选链为空的提示原因（坑 D：单勾严格模式指明具体原因，不笼统报「请先配置 Key」）。
+  ///
+  /// 供四个调用点（识图页 / 表单识图 / 聊天页 / 订单抽取）在 `build()` 返回空时
+  /// 弹提示复用，保证文案口径一致。
+  static String emptyReason({
+    required AiCandidateTask task,
+    required AiProviderProvider ai,
+    required FamilyAiProvider family,
+  }) {
+    final isChat = task == AiCandidateTask.chat;
+    final lineName = isChat ? '聊天' : '识图';
+    final sources = isChat ? ai.chatAllowedSources : ai.visionAllowedSources;
+    if (sources.isEmpty) {
+      return '未启用$lineName线路（请在 AI 设置中勾选至少一条线路）';
+    }
+    // 本机是否有可用模型（enabledModels / visionModels 已含「provider 有 Key」过滤）。
+    final localPool = isChat ? ai.enabledModels : ai.visionModels;
+    final localHas = localPool.isNotEmpty;
+    // 家庭是否有可用模型（候选过滤：is_enabled + provider usable）。
+    final familyPool = isChat ? family.allModelIds : family.visionModelIds;
+    final familyHas = familyPool
+        .any((e) => e.isEnabled && family.isProviderUsable(e.providerId));
+
+    final onlyLocal = sources.contains('local') && !sources.contains('family');
+    final onlyFamily = !sources.contains('local') && sources.contains('family');
+    if (onlyLocal) {
+      return localHas
+          ? '本机线路暂无可用的候选'
+          : '$lineName线路已启用本机，但本机未配置可用的模型（请到 AI 设置配置自填 Key）';
+    }
+    if (onlyFamily) {
+      return familyHas
+          ? '家庭线路暂无可用的候选'
+          : '$lineName线路已启用家庭，但家庭公用 AI 暂不可用（请到 AI 设置检查家庭线路）';
+    }
+    if (localHas || familyHas) return '所选线路暂无可用的候选';
+    return '本机与家庭均未配置可用的模型';
+  }
+
   /// 组装候选链。
   ///
   /// 都不勾（对应线路集合为空）→ 返回空列表，调用方提示「未启用 AI 线路」。

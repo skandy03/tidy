@@ -18,13 +18,23 @@ mixin ItemFormVisionFlow on State<ItemFormPage> {
   VisionScanResult? _parseAiVisionResponse(String content, String source);
   Future<void> _navigateToAiVision(BuildContext context) async {
     final aiProvider = context.read<AiProviderProvider>();
-    // v1.9.5 K4：本机优先、家庭回退——有效模型 ID 为空才拦
-    if (aiProvider.effectiveVisionModelId.isEmpty) {
+    final family = context.read<FamilyAiProvider>();
+    // v1.11.1（坑 D）：按识图线路勾选组候选链，不再用 effectiveVisionModelId 硬判决。
+    final candidates = AiCandidateChain.build(
+      task: AiCandidateTask.vision,
+      aiProvider: aiProvider,
+      family: family,
+    );
+    if (candidates.isEmpty) {
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: const Text('请先在"我的 → AI设置"中配置默认识图模型（本机或家庭公用）'),
+            content: Text(AiCandidateChain.emptyReason(
+              task: AiCandidateTask.vision,
+              ai: aiProvider,
+              family: family,
+            )),
             duration: const Duration(seconds: 4),
             action: SnackBarAction(
               label: '去设置',
@@ -107,65 +117,47 @@ mixin ItemFormVisionFlow on State<ItemFormPage> {
 
   Future<void> _startAiVisionRecognition(String imagePath) async {
     final aiProvider = context.read<AiProviderProvider>();
+    final family = context.read<FamilyAiProvider>();
     final categoryProvider = context.read<CategoryProvider>();
 
-    // v1.9.5 K4：本机优先、家庭回退
-    final effectiveModelId = aiProvider.effectiveVisionModelId;
-    if (effectiveModelId.isEmpty) {
+    // v1.11.1（坑 D）：按识图线路勾选组候选链，不再用 effectiveVisionModelId 硬判决。
+    final candidates = AiCandidateChain.build(
+      task: AiCandidateTask.vision,
+      aiProvider: aiProvider,
+      family: family,
+    );
+    if (candidates.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('请先在"我的 → AI设置"中配置默认识图模型（本机或家庭公用）')),
+          SnackBar(
+            content: Text(AiCandidateChain.emptyReason(
+              task: AiCandidateTask.vision,
+              ai: aiProvider,
+              family: family,
+            )),
+          ),
         );
       }
       return;
     }
-    models.AiProvider provider;
-    String modelId;
-    final localVisionModel = aiProvider.getModel(effectiveModelId);
-    if (localVisionModel != null) {
-      modelId = localVisionModel.modelId;
-      final localProvider = aiProvider.getProvider(localVisionModel.providerId);
-      if (localProvider == null) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('提供商不存在，请重新配置')),
-          );
-        }
-        return;
-      }
-      provider = localProvider;
-    } else {
-      // 家庭公用 AI：轻量 provider（apiKey 空 → AiGateway 走 /api/ai/proxy）
-      modelId = effectiveModelId;
-      final now = DateTime.now();
-      provider = models.AiProvider(
-        id: 'family-proxy',
-        name: '家庭公用',
-        apiBaseUrl: '',
-        apiPath: '/chat/completions',
-        apiKey: '',
-        builtInApiKey: '',
-        customHeaders: '{}',
-        isBuiltIn: false,
-        isEnabled: true,
-        sortOrder: 0,
-        createdAt: now,
-        updatedAt: now,
-      );
-    }
     final houseId = context.read<HouseProvider>().currentHouse?.id;
 
     bool dialogOpen = true;
+    // 回落后对话框文案实时更新（坑 C：最坏 3 分钟，不显示档位用户会以为卡死）。
+    final progressText = ValueNotifier<String>('正在识别物品...');
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => const AlertDialog(
-        content: Row(
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(width: AppSpacing.lg),
-            Text('正在识别物品...'),
-          ],
+      builder: (context) => ValueListenableBuilder<String>(
+        valueListenable: progressText,
+        builder: (context, text, _) => AlertDialog(
+          content: Row(
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(child: Text(text)),
+            ],
+          ),
         ),
       ),
     ).then((_) => dialogOpen = false);
@@ -173,22 +165,6 @@ mixin ItemFormVisionFlow on State<ItemFormPage> {
     try {
       final imageBytes = await File(imagePath).readAsBytes();
       final base64Image = base64Encode(imageBytes);
-
-      final baseUrl = provider.apiBaseUrl.replaceAll(RegExp(r'/+$'), '');
-      final apiPath = provider.apiPath.startsWith('/') ? provider.apiPath : '/${provider.apiPath}';
-      final url = Uri.parse('$baseUrl$apiPath');
-
-      final headers = <String, String>{
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ${aiProvider.getEffectiveApiKey(provider)}',
-      };
-
-      if (provider.customHeaders.isNotEmpty && provider.customHeaders != '{}') {
-        try {
-          final custom = jsonDecode(provider.customHeaders) as Map<String, dynamic>;
-          custom.forEach((k, v) => headers[k] = v.toString());
-        } catch (_) {}
-      }
 
       final categoryNames = categoryProvider.categories.map((c) => c.name).toList();
       final categoryList = categoryNames.isNotEmpty ? categoryNames.join('/') : '食品/药品/美妆/日用品/数码/其他';
@@ -218,32 +194,63 @@ mixin ItemFormVisionFlow on State<ItemFormPage> {
           '}\n'
           '注意：若某字段无信息，其值应为null，不要返回"无品牌"、"无厂商"等文字，也不要返回空字符串。';
 
-      final body = jsonEncode({
-        'model': modelId,
-        'messages': [
-          {
-            'role': 'user',
-            'content': [
-              {'type': 'text', 'text': prompt},
+      // 候选按 (provider, modelId, type) 重建请求：vision 链候选均为 vision 型，
+      // body 结构一致（带 base64 图）；但 provider 可能本机/家庭，url + headers 不同。
+      Uri urlBuilder(AiCandidate c) {
+        final baseUrl = c.provider.apiBaseUrl.replaceAll(RegExp(r'/+$'), '');
+        final apiPath = c.provider.apiPath.startsWith('/') ? c.provider.apiPath : '/${c.provider.apiPath}';
+        return Uri.parse('$baseUrl$apiPath');
+      }
+      Map<String, String> headersBuilder(AiCandidate c) {
+        final headers = <String, String>{
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ${aiProvider.getEffectiveApiKey(c.provider)}',
+        };
+        if (c.provider.customHeaders.isNotEmpty && c.provider.customHeaders != '{}') {
+          try {
+            final custom = jsonDecode(c.provider.customHeaders) as Map<String, dynamic>;
+            custom.forEach((k, v) => headers[k] = v.toString());
+          } catch (_) {}
+        }
+        return headers;
+      }
+      String bodyBuilder(AiCandidate c) => jsonEncode({
+            'model': c.modelId,
+            'messages': [
               {
-                'type': 'image_url',
-                'image_url': {'url': 'data:image/jpeg;base64,$base64Image'},
+                'role': 'user',
+                'content': [
+                  {'type': 'text', 'text': prompt},
+                  {
+                    'type': 'image_url',
+                    'image_url': {'url': 'data:image/jpeg;base64,$base64Image'},
+                  },
+                ],
               },
             ],
-          },
-        ],
-        'max_tokens': 500,
-      });
+            'max_tokens': 500,
+          });
 
-      final response = await AiGateway.postCompletion(
-        url: url,
-        headers: headers,
-        body: body,
-        timeout: const Duration(seconds: 60),
-        provider: provider,
+      VisionScanResult? lastResult;
+      final response = await AiGateway.postCompletionWithFallback(
+        candidates: candidates,
         houseId: houseId,
-        builtInKey: provider.builtInApiKey,
         client: http.Client(),
+        timeout: const Duration(seconds: 60),
+        urlBuilder: urlBuilder,
+        headersBuilder: headersBuilder,
+        bodyBuilder: bodyBuilder,
+        parseOk: (r) {
+          if (r.statusCode != 200) return false;
+          lastResult = _parseAiVisionResponse(_extractVisionContent(r.body), imagePath);
+          return lastResult != null;
+        },
+        enabled: aiProvider.fallbackEnabled,
+        onAttempt: (i, total, c) {
+          if (i > 0) {
+            progressText.value = '正在尝试备用源 ${i + 1}/$total（${_visionSourceLabel(c)}）...';
+          }
+        },
       );
 
       if (dialogOpen && mounted) {
@@ -251,7 +258,10 @@ mixin ItemFormVisionFlow on State<ItemFormPage> {
         Navigator.pop(context);
       }
 
-      if (response.statusCode != 200) {
+      if (response.statusCode != 200 || lastResult == null) {
+        if (response.statusCode == 200) {
+          throw Exception('识别结果解析失败，请重试');
+        }
         String errorMsg = 'HTTP ${response.statusCode}';
         try {
           final errorBody = jsonDecode(response.body) as Map<String, dynamic>;
@@ -261,11 +271,8 @@ mixin ItemFormVisionFlow on State<ItemFormPage> {
         throw Exception(errorMsg);
       }
 
-      final responseBody = jsonDecode(response.body) as Map<String, dynamic>;
-      final content = responseBody['choices']?[0]?['message']?['content'] as String? ?? '';
-
-      final result = _parseAiVisionResponse(content, imagePath);
-      if (result != null && mounted) {
+      final result = lastResult!;
+      if (mounted) {
         await _applyVisionResult(result);
         if (mounted) {
           // P3：识别完成反馈带品名摘要（识别到什么一眼可见）。
@@ -287,8 +294,24 @@ mixin ItemFormVisionFlow on State<ItemFormPage> {
           const SnackBar(content: Text('识别失败，请检查网络后重试')),
         );
       }
+    } finally {
+      progressText.dispose();
     }
   }
+
+  /// 从 OpenAI 兼容响应体取 `choices[0].message.content`（解析失败返回空串）。
+  String _extractVisionContent(String body) {
+    try {
+      final decoded = jsonDecode(body) as Map<String, dynamic>;
+      return decoded['choices']?[0]?['message']?['content'] as String? ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// 候选的实际来源标签（坑 D：角标显示实际来源，配置态不能代替）。
+  String _visionSourceLabel(AiCandidate c) =>
+      c.provider.apiKey.isEmpty ? '家庭公用' : c.provider.name.split('/').first;
 
   Future<void> _navigateToScanner(BuildContext context) async {
     // 图书查询已并入主服务（只需登录），这里不再前置拦截；

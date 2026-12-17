@@ -3,8 +3,9 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
-import '../models/models.dart';
 import '../providers/ai_provider.dart';
+import '../providers/family_ai_provider.dart';
+import 'ai_candidate_chain.dart';
 import 'ai_gateway.dart';
 
 /// 订单草稿行：双通道（截图 AI 提取 / CSV·Excel 列映射）的统一输出模型，
@@ -71,98 +72,110 @@ class OrderExtractService {
       '"purchase_date": "2026-11-20"}]';
 
   /// 提取一张截图中的商品条目。失败抛 [OrderExtractException]。
+  ///
+  /// v1.11.1：改走识图候选链（本机 → 家庭）+ 失败自动换源，
+  /// 候选为空 / 用户关了自动换源时的口径与其它三个调用点一致。
   Future<List<OrderDraftItem>> extractFromImage({
     required File imageFile,
     required AiProviderProvider aiProvider,
+    required FamilyAiProvider family,
     String? houseId,
   }) async {
-    // v1.9.5 K4：本机优先、家庭回退——有效模型 ID 为空才拦
-    final effectiveModelId = aiProvider.effectiveVisionModelId;
-    if (effectiveModelId.isEmpty) {
-      throw OrderExtractException('请先在"我的 → AI设置"中配置默认识图模型（本机或家庭公用）');
-    }
-    AiProvider provider;
-    String modelId;
-    final localVisionModel = aiProvider.getModel(effectiveModelId);
-    if (localVisionModel != null) {
-      modelId = localVisionModel.modelId;
-      final localProvider = aiProvider.getProvider(localVisionModel.providerId);
-      if (localProvider == null) {
-        throw OrderExtractException('提供商不存在，请重新配置');
-      }
-      provider = localProvider;
-    } else {
-      // 家庭公用 AI：轻量 provider（apiKey 空 → AiGateway 走 /api/ai/proxy）
-      modelId = effectiveModelId;
-      final now = DateTime.now();
-      provider = AiProvider(
-        id: 'family-proxy',
-        name: '家庭公用',
-        apiBaseUrl: '',
-        apiPath: '/chat/completions',
-        apiKey: '',
-        builtInApiKey: '',
-        customHeaders: '{}',
-        isBuiltIn: false,
-        isEnabled: true,
-        sortOrder: 0,
-        createdAt: now,
-        updatedAt: now,
+    final candidates = AiCandidateChain.build(
+      task: AiCandidateTask.vision,
+      aiProvider: aiProvider,
+      family: family,
+    );
+    if (candidates.isEmpty) {
+      throw OrderExtractException(
+        AiCandidateChain.emptyReason(
+          task: AiCandidateTask.vision,
+          ai: aiProvider,
+          family: family,
+        ),
       );
     }
 
     final bytes = await imageFile.readAsBytes();
     final base64Image = base64Encode(bytes);
 
-    final baseUrl = provider.apiBaseUrl.replaceAll(RegExp(r'/+$'), '');
-    final path =
-        provider.apiPath.startsWith('/') ? provider.apiPath : '/${provider.apiPath}';
-
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer ${aiProvider.getEffectiveApiKey(provider)}',
-    };
-    if (provider.customHeaders.isNotEmpty && provider.customHeaders != '{}') {
-      try {
-        final custom = jsonDecode(provider.customHeaders) as Map<String, dynamic>;
-        custom.forEach((k, v) => headers[k] = v.toString());
-      } catch (_) {}
+    Uri urlBuilder(AiCandidate c) {
+      final baseUrl =
+          c.provider.apiBaseUrl.replaceAll(RegExp(r'/+$'), '');
+      final apiPath =
+          c.provider.apiPath.startsWith('/') ? c.provider.apiPath : '/${c.provider.apiPath}';
+      return Uri.parse('$baseUrl$apiPath');
     }
 
-    final body = jsonEncode({
-      'model': modelId,
-      'messages': [
-        {
-          'role': 'user',
-          'content': [
-            {'type': 'text', 'text': _prompt},
-            {
-              'type': 'image_url',
-              'image_url': {'url': 'data:image/jpeg;base64,$base64Image'},
-            },
-          ],
-        },
-      ],
-      // 多条目数组输出比单品识别长得多，放宽 token 上限
-      'max_tokens': 2000,
-    });
-
-    late final http.Response response;
-    try {
-      response = await AiGateway.postCompletion(
-        url: Uri.parse('$baseUrl$path'),
-        headers: headers,
-        body: body,
-        timeout: aiInferenceTimeout,
-        provider: provider,
-        houseId: houseId,
-        builtInKey: provider.builtInApiKey,
-        client: _client,
-      );
-    } catch (_) {
-      throw OrderExtractException('网络异常，请检查网络后重试');
+    Map<String, String> headersBuilder(AiCandidate c) {
+      final headers = <String, String>{
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ${aiProvider.getEffectiveApiKey(c.provider)}',
+      };
+      if (c.provider.customHeaders.isNotEmpty &&
+          c.provider.customHeaders != '{}') {
+        try {
+          final custom =
+              jsonDecode(c.provider.customHeaders) as Map<String, dynamic>;
+          custom.forEach((k, v) => headers[k] = v.toString());
+        } catch (_) {}
+      }
+      return headers;
     }
-    if (response.statusCode != 200) {
+
+    String bodyBuilder(AiCandidate c) {
+      return jsonEncode({
+        'model': c.modelId,
+        'messages': [
+          {
+            'role': 'user',
+            'content': [
+              {'type': 'text', 'text': _prompt},
+              {
+                'type': 'image_url',
+                'image_url': {'url': 'data:image/jpeg;base64,$base64Image'},
+              },
+            ],
+          },
+        ],
+        // 多条目数组输出比单品识别长得多，放宽 token 上限
+        'max_tokens': 2000,
+      });
+    }
+
+    List<OrderDraftItem>? lastResult;
+    String? lastParseError;
+
+    final response = await AiGateway.postCompletionWithFallback(
+      candidates: candidates,
+      houseId: houseId,
+      client: _client,
+      timeout: aiInferenceTimeout,
+      urlBuilder: urlBuilder,
+      headersBuilder: headersBuilder,
+      bodyBuilder: bodyBuilder,
+      parseOk: (r) {
+        if (r.statusCode != 200) return false;
+        try {
+          final decoded = jsonDecode(r.body) as Map<String, dynamic>;
+          final content =
+              decoded['choices']?[0]?['message']?['content'] as String? ?? '';
+          lastResult = parseDraftItems(content);
+          return true;
+        } catch (e) {
+          lastParseError = e is OrderExtractException ? e.message : null;
+          return false;
+        }
+      },
+      enabled: aiProvider.fallbackEnabled,
+    );
+
+    if (response.statusCode != 200 || lastResult == null) {
+      if (response.statusCode == 200) {
+        throw OrderExtractException(
+          lastParseError ?? 'AI 返回格式异常，未能提取到条目',
+        );
+      }
       String msg = 'HTTP ${response.statusCode}';
       try {
         final errorBody = jsonDecode(response.body) as Map<String, dynamic>;
@@ -172,10 +185,7 @@ class OrderExtractService {
       throw OrderExtractException(msg);
     }
 
-    final responseBody = jsonDecode(response.body) as Map<String, dynamic>;
-    final content =
-        responseBody['choices']?[0]?['message']?['content'] as String? ?? '';
-    return parseDraftItems(content);
+    return lastResult!;
   }
 
   /// 解析 AI 返回内容为草稿列表。与识图链同款容错：

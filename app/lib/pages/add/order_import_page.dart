@@ -11,7 +11,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/ai_provider.dart';
+import '../../providers/family_ai_provider.dart';
 import '../../providers/house_provider.dart';
+import '../../services/ai_candidate_chain.dart';
 import '../../services/order_extract_service.dart';
 import '../../services/xlsx_reader.dart';
 import '../../theme/app_spacing.dart';
@@ -197,9 +199,21 @@ class _OrderImportPageState extends State<OrderImportPage> {
     }
 
     final aiProvider = context.read<AiProviderProvider>();
-    // v1.9.5 K4：本机优先、家庭回退——有效模型 ID 为空才拦
-    if (aiProvider.effectiveVisionModelId.isEmpty) {
-      _showNeedAiConfigSnack('请先在"我的 → AI设置"中配置默认识图模型（本机或家庭公用）');
+    final familyAi = context.read<FamilyAiProvider>();
+    // v1.11.1：候选链为空才拦（旧口径只看 effectiveVisionModelId 太窄，
+    // 无法表达「家庭线路可用但本机没 Key」；改由 AiCandidateChain.emptyReason 提示）。
+    if (AiCandidateChain.build(
+          task: AiCandidateTask.vision,
+          aiProvider: aiProvider,
+          family: familyAi,
+        ).isEmpty) {
+      _showNeedAiConfigSnack(
+        AiCandidateChain.emptyReason(
+          task: AiCandidateTask.vision,
+          ai: aiProvider,
+          family: familyAi,
+        ),
+      );
       return;
     }
 
@@ -234,6 +248,7 @@ class _OrderImportPageState extends State<OrderImportPage> {
           final items = await service.extractFromImage(
             imageFile: File(compressed),
             aiProvider: aiProvider,
+            family: familyAi,
             houseId: context.read<HouseProvider>().currentHouse?.id,
           );
           drafts.addAll(items);

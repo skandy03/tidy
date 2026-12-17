@@ -11,9 +11,10 @@ import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
 import '../../services/ai_gateway.dart';
+import '../../services/ai_candidate_chain.dart';
 import '../../services/image_rotate.dart';
-import '../../models/models.dart';
 import '../../providers/ai_provider.dart';
+import '../../providers/family_ai_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/house_provider.dart';
 import 'item_form_page.dart';
@@ -357,7 +358,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              '1. 识图模型在"我的 → AI设置"中配置（家庭公用 AI 不用于识图）\n'
+              '1. 识图模型在"我的 → AI设置"中配置（本机与家庭公用均可用于识图，失败可自动换源）\n'
               '2. 拍照时请确保物品在画面中清晰可见\n'
               '3. 单个物品识别效果最佳\n'
               '4. 识别结果可手动修改\n'
@@ -560,15 +561,24 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
     if (_compressedImagePath == null) return;
 
     final aiProvider = context.read<AiProviderProvider>();
+    final family = context.read<FamilyAiProvider>();
 
-    // v1.9.5 K4：本机优先、家庭回退——有效模型 ID 为空才拦
-    final effectiveModelId = aiProvider.effectiveVisionModelId;
-    if (effectiveModelId.isEmpty) {
+    // v1.11.1（坑 D）：不再用 effectiveVisionModelId 单路硬判决——按识图线路勾选组候选链。
+    final candidates = AiCandidateChain.build(
+      task: AiCandidateTask.vision,
+      aiProvider: aiProvider,
+      family: family,
+    );
+    if (candidates.isEmpty) {
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: const Text('请先在"我的 → AI设置"中配置默认识图模型（本机或家庭公用）'),
+            content: Text(AiCandidateChain.emptyReason(
+              task: AiCandidateTask.vision,
+              ai: aiProvider,
+              family: family,
+            )),
             duration: const Duration(seconds: 4),
             action: SnackBarAction(
               label: '去设置',
@@ -586,41 +596,6 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
       return;
     }
 
-    // 本机场景：取本地模型对象 + 其提供商（直连或内置 Key）
-    // 家庭场景：本机取不到模型对象 → 构造轻量 provider（apiKey 空触发 AiGateway 代理分支），
-    //           modelId 用家庭 ID，服务端按它匹配 provider 注入 Key（Key 不下发）
-    AiProvider provider;
-    String modelId;
-    final localVisionModel = aiProvider.getModel(effectiveModelId);
-    if (localVisionModel != null) {
-      modelId = localVisionModel.modelId;
-      final localProvider = aiProvider.getProvider(localVisionModel.providerId);
-      if (localProvider == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('提供商不存在，请重新配置')),
-        );
-        return;
-      }
-      provider = localProvider;
-    } else {
-      // 家庭公用 AI：轻量 provider，apiKey/apiBaseUrl 留空 → AiGateway 走 /api/ai/proxy
-      modelId = effectiveModelId;
-      final now = DateTime.now();
-      provider = AiProvider(
-        id: 'family-proxy',
-        name: '家庭公用',
-        apiBaseUrl: '',
-        apiPath: '/chat/completions',
-        apiKey: '',
-        builtInApiKey: '',
-        customHeaders: '{}',
-        isBuiltIn: false,
-        isEnabled: true,
-        sortOrder: 0,
-        createdAt: now,
-        updatedAt: now,
-      );
-    }
     final houseId = context.read<HouseProvider>().currentHouse?.id;
 
     setState(() {
@@ -632,24 +607,6 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
       // 读取图片并转为 base64
       final imageBytes = await File(_compressedImagePath!).readAsBytes();
       final base64Image = base64Encode(imageBytes);
-
-      // 构建 API 请求
-      final baseUrl = provider.apiBaseUrl.replaceAll(RegExp(r'/+$'), '');
-      final path = provider.apiPath.startsWith('/') ? provider.apiPath : '/${provider.apiPath}';
-      final url = Uri.parse('$baseUrl$path');
-
-      final headers = <String, String>{
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ${aiProvider.getEffectiveApiKey(provider)}',
-      };
-
-      // 添加自定义 Headers
-      if (provider.customHeaders.isNotEmpty && provider.customHeaders != '{}') {
-        try {
-          final custom = jsonDecode(provider.customHeaders) as Map<String, dynamic>;
-          custom.forEach((k, v) => headers[k] = v.toString());
-        } catch (_) {}
-      }
 
       // 获取用户分类列表及二级分类
       final categoryProvider = context.read<CategoryProvider>();
@@ -681,35 +638,68 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
           '}\n'
           '注意：若某字段无信息，其值应为null，不要返回"无品牌"、"无厂商"等文字，也不要返回空字符串。';
 
-      final body = jsonEncode({
-        'model': modelId,
-        'messages': [
-          {
-            'role': 'user',
-            'content': [
-              {'type': 'text', 'text': prompt},
+      // 候选按 (provider, modelId, type) 重建请求：vision 链候选均为 vision 型，
+      // body 结构一致（带 base64 图）；但 provider 可能本机/家庭，url + headers 不同。
+      Uri urlBuilder(AiCandidate c) {
+        final baseUrl = c.provider.apiBaseUrl.replaceAll(RegExp(r'/+$'), '');
+        final path = c.provider.apiPath.startsWith('/') ? c.provider.apiPath : '/${c.provider.apiPath}';
+        return Uri.parse('$baseUrl$path');
+      }
+      Map<String, String> headersBuilder(AiCandidate c) {
+        final headers = <String, String>{
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ${aiProvider.getEffectiveApiKey(c.provider)}',
+        };
+        if (c.provider.customHeaders.isNotEmpty && c.provider.customHeaders != '{}') {
+          try {
+            final custom = jsonDecode(c.provider.customHeaders) as Map<String, dynamic>;
+            custom.forEach((k, v) => headers[k] = v.toString());
+          } catch (_) {}
+        }
+        return headers;
+      }
+      String bodyBuilder(AiCandidate c) => jsonEncode({
+            'model': c.modelId,
+            'messages': [
               {
-                'type': 'image_url',
-                'image_url': {'url': 'data:image/jpeg;base64,$base64Image'},
+                'role': 'user',
+                'content': [
+                  {'type': 'text', 'text': prompt},
+                  {'type': 'image_url', 'image_url': {'url': 'data:image/jpeg;base64,$base64Image'}},
+                ],
               },
             ],
-          },
-        ],
-        'max_tokens': 500,
-      });
+            'max_tokens': 500,
+          });
 
-      final response = await AiGateway.postCompletion(
-        url: url,
-        headers: headers,
-        body: body,
-        timeout: aiInferenceTimeout,
-        provider: provider,
+      VisionScanResult? lastResult;
+      final response = await AiGateway.postCompletionWithFallback(
+        candidates: candidates,
         houseId: houseId,
-        builtInKey: provider.builtInApiKey,
         client: http.Client(),
+        timeout: aiInferenceTimeout,
+        urlBuilder: urlBuilder,
+        headersBuilder: headersBuilder,
+        bodyBuilder: bodyBuilder,
+        parseOk: (r) {
+          if (r.statusCode != 200) return false;
+          lastResult = _parseAiResponse(_extractContent(r.body));
+          return lastResult != null;
+        },
+        enabled: aiProvider.fallbackEnabled,
+        onAttempt: (i, total, c) {
+          if (i > 0) {
+            setState(() {
+              _statusText = '正在尝试备用源 ${i + 1}/$total（${_sourceLabel(c)}）...';
+            });
+          }
+        },
       );
 
-      if (response.statusCode != 200) {
+      if (response.statusCode != 200 || lastResult == null) {
+        if (response.statusCode == 200) {
+          throw Exception('识别结果解析失败，请重试');
+        }
         String errorMsg = 'HTTP ${response.statusCode}';
         try {
           final errorBody = jsonDecode(response.body) as Map<String, dynamic>;
@@ -719,18 +709,14 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
         throw Exception(errorMsg);
       }
 
-      final responseBody = jsonDecode(response.body) as Map<String, dynamic>;
-      final content = responseBody['choices']?[0]?['message']?['content'] as String? ?? '';
-
-      // 解析 AI 返回的 JSON
-      final result = _parseAiResponse(content);
+      final result = lastResult!;
 
       setState(() {
         _isProcessing = false;
         _statusText = '';
       });
 
-      if (result != null && mounted) {
+      if (mounted) {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
@@ -753,6 +739,23 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
       }
     }
   }
+
+  /// 从 OpenAI 兼容响应体取 `choices[0].message.content`（解析失败返回空串）。
+  String _extractContent(String body) {
+    try {
+      final decoded = jsonDecode(body) as Map<String, dynamic>;
+      return decoded['choices']?[0]?['message']?['content'] as String? ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// 候选的实际来源标签（坑 D：角标显示实际来源，配置态不能代替）。
+  ///
+  /// 家庭代理候选的 provider.apiKey 为空（由 AiGateway 走 /api/ai/proxy）；
+  /// 本机候选显示厂商名（provider.name 取 `/` 前段，与模型选择器口径一致）。
+  String _sourceLabel(AiCandidate c) =>
+      c.provider.apiKey.isEmpty ? '家庭公用' : c.provider.name.split('/').first;
 
   VisionScanResult? _parseAiResponse(String content) {
     try {

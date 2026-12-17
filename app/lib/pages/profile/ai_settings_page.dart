@@ -36,6 +36,8 @@ class AiSettingsPage extends StatelessWidget {
               ),
               _buildDefaultModelSection(context, aiProvider),
               const SizedBox(height: AppSpacing.lg),
+              _buildFallbackSection(context, aiProvider),
+              const SizedBox(height: AppSpacing.lg),
               _buildProviderSection(context, aiProvider),
             ],
           );
@@ -175,6 +177,144 @@ class AiSettingsPage extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+
+    /// v1.11.1 多源回落设置（决策 4）：两组线路勾选（聊天 / 识图，各 本机+家庭）
+  /// + 一个全局「失败自动换源」Switch + 家庭识图耗额度提示。
+  ///
+  /// 语义见计划文档 §2.1：双勾=自动回落、单勾=严格线路、都不勾=该线路关闭；
+  /// Switch 控制「是否允许尝试下一候选」，勾选控制「允许哪些线路」。
+  Widget _buildFallbackSection(BuildContext context, AiProviderProvider aiProvider) {
+    final scheme = Theme.of(context).colorScheme;
+    final bodySmall = AppText.bodySmall(context).copyWith(color: scheme.onSurfaceVariant);
+
+    Widget lineCheck({
+      required String groupTitle,
+      required String groupSubtitle,
+      required bool useLocal,
+      required bool useFamily,
+      required ValueChanged<bool> onLocal,
+      required ValueChanged<bool> onFamily,
+      required bool isVision,
+    }) {
+      final noneChecked = !useLocal && !useFamily;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(0, AppSpacing.md, 0, AppSpacing.xs),
+            child: Text(groupTitle, style: Theme.of(context).textTheme.titleSmall),
+          ),
+          if (groupSubtitle.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: Text(groupSubtitle, style: bodySmall),
+            ),
+          CheckboxListTile(
+            value: useLocal,
+            onChanged: (v) => onLocal(v ?? false),
+            title: const Text('本机 AI'),
+            subtitle: Text('本设备自填 Key，直连模型服务商', style: bodySmall),
+            dense: true,
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+          ),
+          CheckboxListTile(
+            value: useFamily,
+            onChanged: (v) => onFamily(v ?? false),
+            title: const Text('家庭公用 AI'),
+            subtitle: Text('经 NAS 服务端中转 · 全家共享 · 消耗屋主模型额度', style: bodySmall),
+            dense: true,
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+          ),
+          if (noneChecked)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: Text(
+                isVision
+                    ? '识图线路已关闭：识图页 / 表单识图 / 订单截图抽取均不发 AI 请求'
+                    : '聊天线路已关闭：AI 聊天录入不发 AI 请求',
+                style: bodySmall.copyWith(color: scheme.error),
+              ),
+            ),
+        ],
+      );
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.alt_route, size: 20, color: scheme.primary),
+                const SizedBox(width: AppSpacing.sm),
+                Text('AI 多源回落', style: Theme.of(context).textTheme.titleMedium),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xs),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    border: Border.all(color: scheme.outlineVariant),
+                  ),
+                  child: Text('本机 + 家庭', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              '识图失败可自动切换到备用来源；勾选只影响对应线路，两条链互不交叉',
+              style: bodySmall,
+            ),
+            // 聊天线路组
+            lineCheck(
+              groupTitle: '聊天线路',
+              groupSubtitle: '控制 AI 聊天录入的候选来源（含书籍封面「AI 描述录入」）',
+              useLocal: aiProvider.chatUseLocal,
+              useFamily: aiProvider.chatUseFamily,
+              onLocal: (v) => aiProvider.setChatUseLocal(v),
+              onFamily: (v) => aiProvider.setChatUseFamily(v),
+              isVision: false,
+            ),
+            const Divider(height: AppSpacing.xl),
+            // 识图线路组
+            lineCheck(
+              groupTitle: '识图线路',
+              groupSubtitle: '控制识图页 / 表单识图 / 订单截图抽取的候选来源（共用同一条链）',
+              useLocal: aiProvider.visionUseLocal,
+              useFamily: aiProvider.visionUseFamily,
+              onLocal: (v) => aiProvider.setVisionUseLocal(v),
+              onFamily: (v) => aiProvider.setVisionUseFamily(v),
+              isVision: true,
+            ),
+            const Divider(height: AppSpacing.xl),
+            SwitchListTile(
+              value: aiProvider.fallbackEnabled,
+              onChanged: (v) => aiProvider.setFallbackEnabled(v),
+              title: const Text('失败自动换源'),
+              subtitle: Text(
+                aiProvider.fallbackEnabled
+                    ? '某来源失败（网络 / 限流 / 解析失败）时自动尝试下一候选'
+                    : '已关闭：只跑首选来源，失败直接报错',
+                style: bodySmall,
+              ),
+              contentPadding: EdgeInsets.zero,
+            ),
+            // 额度提示（两组共用一条；识图/聊天家庭线路都耗屋主额度）
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              child: Text(
+                '提示：家庭公用线路（含家庭识图）经 NAS 中转，会消耗屋主配置的模型额度',
+                style: bodySmall.copyWith(fontStyle: FontStyle.italic),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

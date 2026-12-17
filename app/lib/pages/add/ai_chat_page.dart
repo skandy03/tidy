@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
 import '../../services/ai_gateway.dart';
+import '../../services/ai_candidate_chain.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import '../../providers/ai_provider.dart';
+import '../../providers/family_ai_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/house_provider.dart';
@@ -80,19 +82,34 @@ class _AiChatPageState extends State<AiChatPage> {
     // 必须至少有一种输入
     if ((text.isEmpty && !hasImage) || _isProcessing) return;
 
-    // 聊天模型（非识图模型）下，不能只发图片不发文字
-    if (hasImage && text.isEmpty) {
-      final aiProvider = context.read<AiProviderProvider>();
-      final chatModel = aiProvider.getModel(aiProvider.effectiveChatModelId);
-      // 家庭模型 type 不下发，保守按文字模型处理（图片仅作封面）
-      final isVisionModel = chatModel != null && chatModel.type == 'vision';
-      if (!isVisionModel) {
-        setState(() {
-          _addAiMessage('当前使用的是文字聊天模型，无法识别图片内容。请用文字描述一下这个物品。');
-        });
-        _scrollToBottom();
-        return;
-      }
+    // v1.11.1（坑 D）：按聊天线路勾选组候选链，不再用 effectiveChatModelId 硬判决。
+    final aiProvider = context.read<AiProviderProvider>();
+    final family = context.read<FamilyAiProvider>();
+    final candidates = AiCandidateChain.build(
+      task: AiCandidateTask.chat,
+      aiProvider: aiProvider,
+      family: family,
+    );
+    if (candidates.isEmpty) {
+      setState(() {
+        _addAiMessage(AiCandidateChain.emptyReason(
+          task: AiCandidateTask.chat,
+          ai: aiProvider,
+          family: family,
+        ));
+      });
+      _scrollToBottom();
+      return;
+    }
+
+    // 聊天模型（非识图模型）下，不能只发图片不发文字。
+    // 坑 E#2：按候选链首项 type 判（家庭模型不再被误判为文字模型而拦截）。
+    if (hasImage && text.isEmpty && candidates.first.type != 'vision') {
+      setState(() {
+        _addAiMessage('当前使用的是文字聊天模型，无法识别图片内容。请用文字描述一下这个物品。');
+      });
+      _scrollToBottom();
+      return;
     }
 
     // 构建用户消息显示文本
@@ -116,7 +133,7 @@ class _AiChatPageState extends State<AiChatPage> {
     _scrollToBottom();
 
     try {
-      final result = await _callChatLlm(text, imagePath);
+      final result = await _callChatLlm(text, imagePath, candidates);
       // 拍照来源：发送成功后删除本地压缩副本（相册图片不动）
       if (result != null && _pickedFromCamera && imagePath != null) {
         try {
@@ -166,52 +183,11 @@ class _AiChatPageState extends State<AiChatPage> {
     return parts.join('\n');
   }
 
-  Future<VisionScanResult?> _callChatLlm(String userMessage, String? imagePath) async {
+  Future<VisionScanResult?> _callChatLlm(
+      String userMessage, String? imagePath, List<AiCandidate> candidates) async {
     final aiProvider = context.read<AiProviderProvider>();
     final categoryProvider = context.read<CategoryProvider>();
     final hasImage = imagePath != null && imagePath.isNotEmpty;
-
-    // v1.9.5 K4：本机优先、家庭回退——有效模型 ID 为空才拦
-    final effectiveModelId = aiProvider.effectiveChatModelId;
-    if (effectiveModelId.isEmpty) {
-      throw Exception('请先在"我的 → AI设置"中配置默认聊天模型（本机或家庭公用）');
-    }
-
-    models.AiProvider provider;
-    String modelId;
-    bool isVisionModel;
-    final localChatModel = aiProvider.getModel(effectiveModelId);
-    if (localChatModel != null) {
-      modelId = localChatModel.modelId;
-      isVisionModel = localChatModel.type == 'vision';
-      final localProvider = aiProvider.getProvider(localChatModel.providerId);
-      if (localProvider == null) {
-        throw Exception('提供商不存在，请重新配置');
-      }
-      provider = localProvider;
-    } else {
-      // 家庭公用 AI：轻量 provider（apiKey 空 → AiGateway 走 /api/ai/proxy）
-      modelId = effectiveModelId;
-      isVisionModel = false; // 家庭模型 type 不下发，保守按文字模型（图片仅作封面）
-      final now = DateTime.now();
-      provider = models.AiProvider(
-        id: 'family-proxy',
-        name: '家庭公用',
-        apiBaseUrl: '',
-        apiPath: '/chat/completions',
-        apiKey: '',
-        builtInApiKey: '',
-        customHeaders: '{}',
-        isBuiltIn: false,
-        isEnabled: true,
-        sortOrder: 0,
-        createdAt: now,
-        updatedAt: now,
-      );
-    }
-
-    // 判断是否使用识图模型：有图片且当前模型支持vision
-    final useVision = hasImage && isVisionModel;
 
     // 获取分类列表
     final categoryNames = categoryProvider.categories.map((c) => c.name).toList();
@@ -274,10 +250,13 @@ class _AiChatPageState extends State<AiChatPage> {
         '6. expireDate：用户说过期日期时直接填；用户说保质期+生产日期时由你推算\n'
         '7. warrantyExpireDate：由购买日期+保修期推算\n';
 
-    final String systemPrompt;
-    if (useVision) {
-      // 有图片时的提示词：强调视觉特征识别
-      systemPrompt = '你是家庭物品信息提取器。根据用户发送的物品图片和文字描述，提取信息并严格按JSON格式返回，不要输出任何其他内容。\n\n'
+    // 按候选能力重建提示词（坑 E#3）：vision 候选用视觉提示词，chat 候选用纯文字提示词。
+    // 家庭模型的 type 来自服务端下发的 models[].type（坑 E#1），不再硬编码 false。
+    String buildSystemPrompt(AiCandidate c) {
+      final useVision = hasImage && c.type == 'vision';
+      if (useVision) {
+        // 有图片时的提示词：强调视觉特征识别
+        return '你是家庭物品信息提取器。根据用户发送的物品图片和文字描述，提取信息并严格按JSON格式返回，不要输出任何其他内容。\n\n'
           '$contextInfo'
           '$jsonSpec'
           '示例1：用户发送混合坚果仁罐装图片 → {"name":"混合坚果仁","category":"食品","subcategory":"零食","brand":null,"manufacturer":null,"spec":null,"color":"混合色","price":null,"quantity":1,"unit":"罐","location":null,"purchaseDate":null,"warrantyPeriod":null,"warrantyExpireDate":null,"productionDate":null,"shelfLife":null,"expireDate":null,"description":"透明罐装混合坚果仁，标签上有生产日期"}\n'
@@ -289,9 +268,9 @@ class _AiChatPageState extends State<AiChatPage> {
           '- name：图片中的品牌名、商品名\n'
           '- brand：图片包装上的品牌文字（有则必填）\n'
           '- spec：图片包装上的规格信息（有则必填）';
-    } else {
+      }
       // 无图片时的提示词：基于文字描述
-      systemPrompt = '你是家庭物品信息提取器。根据用户的文字描述，提取物品信息并严格按JSON格式返回，不要输出任何其他内容。\n\n'
+      return '你是家庭物品信息提取器。根据用户的文字描述，提取物品信息并严格按JSON格式返回，不要输出任何其他内容。\n\n'
           '$contextInfo'
           '$jsonSpec'
           '示例1：用户说"买了3瓶可口可乐，放在冰箱里" → {"name":"可口可乐","category":"食品","subcategory":"饮料","brand":null,"manufacturer":null,"spec":null,"color":null,"price":null,"quantity":3,"unit":"瓶","location":"冰箱","purchaseDate":null,"warrantyPeriod":null,"warrantyExpireDate":null,"productionDate":null,"shelfLife":null,"expireDate":null,"description":null}\n'
@@ -300,53 +279,57 @@ class _AiChatPageState extends State<AiChatPage> {
           '示例4：用户说"买了1瓶牛奶，花了9元，10天后过期，放冰箱里了" → {"name":"牛奶","category":"食品","subcategory":"乳品","brand":null,"manufacturer":null,"spec":null,"color":null,"price":9,"quantity":1,"unit":"瓶","location":"冰箱","purchaseDate":null,"warrantyPeriod":null,"warrantyExpireDate":null,"productionDate":null,"shelfLife":null,"expireDate":"${_addShelfLife(today, '10天') ?? today}","description":null}';
     }
 
-    final baseUrl = provider.apiBaseUrl.replaceAll(RegExp(r'/+$'), '');
-    final apiPath = provider.apiPath.startsWith('/') ? provider.apiPath : '/${provider.apiPath}';
-    final url = Uri.parse('$baseUrl$apiPath');
+    // 预读图片 base64（仅当有图时；chat 候选不用、vision 候选用）。
+    final String? base64Image =
+        hasImage ? base64Encode(await File(imagePath).readAsBytes()) : null;
 
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer ${aiProvider.getEffectiveApiKey(provider)}',
-    };
-
-    if (provider.customHeaders.isNotEmpty && provider.customHeaders != '{}') {
-      try {
-        final custom = jsonDecode(provider.customHeaders) as Map<String, dynamic>;
-        custom.forEach((k, v) => headers[k] = v.toString());
-      } catch (_) {}
+    Uri urlBuilder(AiCandidate c) {
+      final baseUrl = c.provider.apiBaseUrl.replaceAll(RegExp(r'/+$'), '');
+      final apiPath = c.provider.apiPath.startsWith('/') ? c.provider.apiPath : '/${c.provider.apiPath}';
+      return Uri.parse('$baseUrl$apiPath');
     }
-
-    late String body;
-
-    if (useVision) {
-      // 识图模型：发送文字+图片
-      final imageBytes = await File(imagePath).readAsBytes();
-      final base64Image = base64Encode(imageBytes);
-
-      body = jsonEncode({
-        'model': modelId,
-        'messages': [
-          {'role': 'system', 'content': systemPrompt},
-          {
-            'role': 'user',
-            'content': [
-              if (userMessage.isNotEmpty)
-                {'type': 'text', 'text': userMessage}
-              else
-                {'type': 'text', 'text': '请识别图片中的物品'},
-              {
-                'type': 'image_url',
-                'image_url': {'url': 'data:image/jpeg;base64,$base64Image'},
-              },
-            ],
-          },
-        ],
-        'max_tokens': 1200,
-      });
-    } else {
-      // 聊天模型：只发送文字（图片作为封面，不发给AI）
-      body = jsonEncode({
-        'model': modelId,
+    Map<String, String> headersBuilder(AiCandidate c) {
+      final headers = <String, String>{
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ${aiProvider.getEffectiveApiKey(c.provider)}',
+      };
+      if (c.provider.customHeaders.isNotEmpty && c.provider.customHeaders != '{}') {
+        try {
+          final custom = jsonDecode(c.provider.customHeaders) as Map<String, dynamic>;
+          custom.forEach((k, v) => headers[k] = v.toString());
+        } catch (_) {}
+      }
+      return headers;
+    }
+    String bodyBuilder(AiCandidate c) {
+      // 坑 E#3：按候选 type 重建消息体——vision 带 base64 图 + 视觉 prompt；
+      // chat 纯文字（图片仅作封面不进 messages），跨能力换源不再触发 400。
+      final useVision = hasImage && c.type == 'vision';
+      final systemPrompt = buildSystemPrompt(c);
+      if (useVision) {
+        return jsonEncode({
+          'model': c.modelId,
+          'messages': [
+            {'role': 'system', 'content': systemPrompt},
+            {
+              'role': 'user',
+              'content': [
+                if (userMessage.isNotEmpty)
+                  {'type': 'text', 'text': userMessage}
+                else
+                  {'type': 'text', 'text': '请识别图片中的物品'},
+                {
+                  'type': 'image_url',
+                  'image_url': {'url': 'data:image/jpeg;base64,$base64Image'},
+                },
+              ],
+            },
+          ],
+          'max_tokens': 1200,
+        });
+      }
+      return jsonEncode({
+        'model': c.modelId,
         'messages': [
           {'role': 'system', 'content': systemPrompt},
           {'role': 'user', 'content': userMessage.isNotEmpty ? userMessage : '请识别图片中的物品'},
@@ -355,18 +338,27 @@ class _AiChatPageState extends State<AiChatPage> {
       });
     }
 
-    final response = await AiGateway.postCompletion(
-      url: url,
-      headers: headers,
-      body: body,
-      timeout: aiInferenceTimeout,
-      provider: provider,
+    VisionScanResult? lastResult;
+    final response = await AiGateway.postCompletionWithFallback(
+      candidates: candidates,
       houseId: currentHouse?.id,
-      builtInKey: provider.builtInApiKey,
       client: http.Client(),
+      timeout: aiInferenceTimeout,
+      urlBuilder: urlBuilder,
+      headersBuilder: headersBuilder,
+      bodyBuilder: bodyBuilder,
+      parseOk: (r) {
+        if (r.statusCode != 200) return false;
+        lastResult = _parseAiResponse(_extractChatContent(r.body), userMessage, imagePath);
+        return lastResult != null;
+      },
+      enabled: aiProvider.fallbackEnabled,
     );
 
-    if (response.statusCode != 200) {
+    if (response.statusCode != 200 || lastResult == null) {
+      if (response.statusCode == 200) {
+        throw Exception('识别结果解析失败，请重试');
+      }
       String errorMsg = 'HTTP ${response.statusCode}';
       try {
         final errorBody = jsonDecode(response.body) as Map<String, dynamic>;
@@ -376,10 +368,17 @@ class _AiChatPageState extends State<AiChatPage> {
       throw Exception(errorMsg);
     }
 
-    final responseBody = jsonDecode(response.body) as Map<String, dynamic>;
-    final content = responseBody['choices']?[0]?['message']?['content'] as String? ?? '';
+    return lastResult;
+  }
 
-    return _parseAiResponse(content, userMessage, imagePath);
+  /// 从 OpenAI 兼容响应体取 `choices[0].message.content`（解析失败返回空串）。
+  String _extractChatContent(String body) {
+    try {
+      final decoded = jsonDecode(body) as Map<String, dynamic>;
+      return decoded['choices']?[0]?['message']?['content'] as String? ?? '';
+    } catch (_) {
+      return '';
+    }
   }
 
   VisionScanResult? _parseAiResponse(String content, String userMessage, String? imagePath) {
