@@ -1,0 +1,150 @@
+import '../models/models.dart';
+import '../providers/ai_provider.dart';
+import '../providers/family_ai_provider.dart';
+import 'ai_gateway.dart';
+
+/// 回落候选链的任务类型（v1.11.1，决策 4）。
+///
+/// - [chat]：聊天线路（AI 聊天录入）——候选池含 vision 型模型（§3.2a）；
+/// - [vision]：识图线路（识图页 + 表单内识图 + 订单截图抽取共用）。
+enum AiCandidateTask { chat, vision }
+
+/// 回落候选链组装器（v1.11.1）。
+///
+/// 职责：读「聊天线路 / 识图线路」勾选状态（[AiProviderProvider] 新增的
+/// `chatAllowedSources` / `visionAllowedSources`）+ 本机模型池 + 家庭脱敏模型列表，
+/// 产出 `(provider, modelId, type)` 候选（[AiCandidate]）。
+///
+/// 顺序固定为 **本机 → 家庭**（内置档当前无 Key、恒空；[includeBuiltIn] 为将来钩子）。
+/// 段内默认模型排第一，其余按 provider/model `sort_order` 顺延、去重。
+/// 两条链互不交叉：聊天勾选只影响 chat 链，识图勾选只影响 vision 链。
+/// 结果按 §3.4 截断到最多 [_maxChain] 项（决策 3：主 + 2 备）。
+///
+/// **vision 链被三个消费方共用**：识图页、录入表单内识图、订单截图抽取拿到
+/// 同一个候选列表（仅 prompt / max_tokens / 解析器不同，见 §3.0 / §3.3）。
+class AiCandidateChain {
+  AiCandidateChain._();
+
+  /// 决策 3：候选链整体最多 3 项（主 + 2 备），按组装顺序截断。
+  static const int _maxChain = 3;
+
+  /// 组装候选链。
+  ///
+  /// 都不勾（对应线路集合为空）→ 返回空列表，调用方提示「未启用 AI 线路」。
+  static List<AiCandidate> build({
+    required AiCandidateTask task,
+    required AiProviderProvider aiProvider,
+    required FamilyAiProvider family,
+    bool includeBuiltIn = false,
+  }) {
+    final isChat = task == AiCandidateTask.chat;
+    final sources =
+        isChat ? aiProvider.chatAllowedSources : aiProvider.visionAllowedSources;
+    if (sources.isEmpty) return const [];
+
+    final wantLocal = sources.contains('local');
+    final wantFamily = sources.contains('family');
+
+    // 本机段：候选 provider 带自填 Key（enabledModels 已保证），AiGateway 走本机直连。
+    final localCandidates =
+        wantLocal ? _buildLocal(aiProvider, isChat) : const <AiCandidate>[];
+    // 家庭段：轻量 proxy provider（apiKey 空）→ AiGateway 走 /api/ai/proxy。
+    final familyCandidates =
+        wantFamily ? _buildFamily(family, isChat) : const <AiCandidate>[];
+
+    // 内置档：当前无内置 Key（§1.5），恒为空。includeBuiltIn 为将来钩子——
+    // 真正恢复内置 Key 时，把「仅有内置 Key 的 provider 模型」在此追加
+    // （候选 provider 带 builtInApiKey，postCompletion 内置分支天然兜底）。
+
+    // 决策 3（§3.4）按组装顺序截断：`本机主 → 本机备 → 家庭主 → 家庭备 …` 取前 3 项。
+    // 双勾时本机段只留「主 + 1 备」，把第 3 槽留给家庭主——否则本机模型 ≥3 时家庭段
+    // 被整段挤出，跨线路回落不可达（§3.1「本机主 + 本机备 + 家庭主 = 3 项封顶」）。
+    // 单勾时该线路独占 3 槽（仅本机最多 3 项本机候选；仅家庭同理）。
+    final localPart = (wantLocal && wantFamily) ? localCandidates.take(2) : localCandidates;
+    final candidates = <AiCandidate>[...localPart, ...familyCandidates];
+
+    return candidates.take(_maxChain).toList();
+  }
+
+  /// 本机段候选：`enabledModels`（chat 链）/ `visionModels`（vision 链），
+  /// 默认模型排第一，其余按原顺序（provider sort_order → model sort_order）去重。
+  static List<AiCandidate> _buildLocal(AiProviderProvider ai, bool isChat) {
+    final pool = isChat ? ai.enabledModels : ai.visionModels;
+    final defaultId = isChat ? ai.defaultChatModelId : ai.defaultVisionModelId;
+
+    final ordered = <AiModel>[];
+    AiModel? def;
+    for (final m in pool) {
+      if (m.id == defaultId) {
+        def = m;
+        continue;
+      }
+      ordered.add(m);
+    }
+    final result = <AiModel>[];
+    if (def != null) result.add(def);
+    result.addAll(ordered);
+
+    final seen = <String>{};
+    return result
+        .where((m) => seen.add(m.modelId) && ai.getProvider(m.providerId) != null)
+        .map((m) => AiCandidate(
+              provider: ai.getProvider(m.providerId)!,
+              modelId: m.modelId,
+              type: m.type,
+            ))
+        .toList();
+  }
+
+  /// 家庭段候选：`allModelIds`（chat 链，vision/chat 都纳入，§3.2a）/
+  /// `visionModelIds`（vision 链）；过滤 `is_enabled` + provider 可用
+  /// （has_key && is_enabled）；默认模型排第一，其余按 sort_order 去重。
+  static List<AiCandidate> _buildFamily(FamilyAiProvider family, bool isChat) {
+    final pool = isChat ? family.allModelIds : family.visionModelIds;
+    final defaultId =
+        isChat ? family.defaultChatModelId : family.defaultVisionModelId;
+
+    final usable = pool
+        .where((e) => e.isEnabled && family.isProviderUsable(e.providerId))
+        .toList()
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+
+    FamilyAiModelEntry? def;
+    if (defaultId.isNotEmpty) {
+      final idx = usable.indexWhere((e) => e.modelId == defaultId);
+      if (idx >= 0) def = usable.removeAt(idx);
+    }
+    final result = <FamilyAiModelEntry>[];
+    if (def != null) result.add(def);
+    result.addAll(usable);
+
+    final seen = <String>{};
+    return result
+        .where((e) => seen.add(e.modelId))
+        .map((e) => AiCandidate(
+              provider: _familyProxyProvider(),
+              modelId: e.modelId,
+              type: e.type,
+            ))
+        .toList();
+  }
+
+  /// 家庭代理轻量 provider：apiKey 空 → [AiGateway] 走 `/api/ai/proxy`（Key 留服务端）。
+  static AiProvider _familyProxyProvider() {
+    final now = DateTime.now();
+    return AiProvider(
+      id: 'family-proxy',
+      name: '家庭公用',
+      apiBaseUrl: '',
+      apiPath: '/chat/completions',
+      apiKey: '',
+      builtInApiKey: '',
+      customHeaders: '{}',
+      isBuiltIn: false,
+      isEnabled: true,
+      sortOrder: 0,
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+}

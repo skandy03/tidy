@@ -2,6 +2,29 @@ import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
 
+/// 家庭脱敏模型条目（v1.11.1）。
+///
+/// 来自服务端 `/api/houses/{id}/ai-config` 的 `models[]`——该数组**原样下发**，
+/// `model_id` / `provider_id` / `type` / `sort_order` / `is_enabled` 均为真实值
+/// （只有 provider 的 `api_key` 会脱敏成占位串，`routers/ai.py:86-93`）。
+/// 客户端据此即可拼出回落候选：`body.model` 用真实 [modelId]，服务端代理自动
+/// 按 `provider_id` 注入对应 Key，Key 始终不下发。
+class FamilyAiModelEntry {
+  final String modelId;
+  final String providerId;
+  final String type; // 'vision' | 'chat'（服务端透传真实值）
+  final int sortOrder;
+  final bool isEnabled;
+
+  const FamilyAiModelEntry({
+    required this.modelId,
+    required this.providerId,
+    required this.type,
+    required this.sortOrder,
+    required this.isEnabled,
+  });
+}
+
 /// 家庭公用 AI 的全局只读概览（v1.9.5 K1）。
 ///
 /// 只保存脱敏字段——默认聊天/识图模型 ID、提供商与模型数量、是否有 Key。
@@ -23,6 +46,10 @@ class FamilyAiProvider extends ChangeNotifier {
   bool _loaded = false;
   String? _error;
 
+  // v1.11.1：模型条目列表（含真实 type）+ 可用 provider id 集合（has_key && is_enabled）。
+  List<FamilyAiModelEntry> _allModelIds = [];
+  Set<String> _usableProviderIds = {};
+
   String get defaultChatModelId => _defaultChatModelId;
   String get defaultVisionModelId => _defaultVisionModelId;
   int get providerCount => _providerCount;
@@ -30,6 +57,16 @@ class FamilyAiProvider extends ChangeNotifier {
   bool get hasKey => _hasKey;
   bool get loaded => _loaded;
   String? get error => _error;
+
+  /// 全部可用模型条目（vision + chat 都含）——聊天候选链用（§3.2a：家庭 vision 也能看图）。
+  List<FamilyAiModelEntry> get allModelIds => _allModelIds;
+
+  /// 仅识图型模型条目——vision 候选链用。
+  List<FamilyAiModelEntry> get visionModelIds =>
+      _allModelIds.where((m) => m.type == 'vision').toList();
+
+  /// 该家庭 provider 是否可用（有 Key 且启用）——候选过滤用。
+  bool isProviderUsable(String providerId) => _usableProviderIds.contains(providerId);
 
   /// 家庭聊天 AI 是否可用：服务端有 Key + 设了默认聊天模型。
   bool get chatConfigured => _hasKey && _defaultChatModelId.isNotEmpty;
@@ -57,6 +94,23 @@ class FamilyAiProvider extends ChangeNotifier {
       _providerCount = providers.length;
       _modelCount = models.length;
       _hasKey = providers.any((p) => p['has_key'] == true);
+      // v1.11.1：可用 provider（has_key && is_enabled）集合 + 模型条目列表。
+      _usableProviderIds = providers
+          .where((p) => p['has_key'] == true && p['is_enabled'] != false)
+          .map((p) => p['id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet();
+      _allModelIds = models
+          .whereType<Map<String, dynamic>>()
+          .map((m) => FamilyAiModelEntry(
+                modelId: m['model_id']?.toString() ?? '',
+                providerId: m['provider_id']?.toString() ?? '',
+                type: m['type']?.toString() ?? 'chat',
+                sortOrder: (m['sort_order'] as num?)?.toInt() ?? 0,
+                isEnabled: m['is_enabled'] != false,
+              ))
+          .where((m) => m.modelId.isNotEmpty)
+          .toList();
       _loaded = true;
       _error = null;
     } on ApiException catch (e) {
@@ -75,5 +129,24 @@ class FamilyAiProvider extends ChangeNotifier {
     _hasKey = false;
     _loaded = true;
     _error = error;
+    _allModelIds = [];
+    _usableProviderIds = {};
+  }
+
+  /// 仅测试注入：绕过网络 load() 直接填充脱敏数据（家庭候选链组装单测用）。
+  @visibleForTesting
+  void debugSetFamilyData({
+    List<FamilyAiModelEntry>? models,
+    Set<String>? usableProviderIds,
+    String? defaultChatModelId,
+    String? defaultVisionModelId,
+  }) {
+    _allModelIds = models ?? _allModelIds;
+    _usableProviderIds = usableProviderIds ?? _usableProviderIds;
+    if (defaultChatModelId != null) _defaultChatModelId = defaultChatModelId;
+    if (defaultVisionModelId != null) _defaultVisionModelId = defaultVisionModelId;
+    _hasKey = true;
+    _loaded = true;
+    _error = null;
   }
 }

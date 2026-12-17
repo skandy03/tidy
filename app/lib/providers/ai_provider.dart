@@ -30,15 +30,90 @@ class AiProviderProvider extends ChangeNotifier {
   static const String _keyDefaultChatModelId = 'default_chat_model_id';
   static const String _keyDefaultVisionModelId = 'default_vision_model_id';
 
+  // v1.11.1：线路勾选（决策 4）+ 全局「失败自动换源」开关（均默认 true）。
+  static const String _keyChatUseLocal = 'ai_chat_use_local';
+  static const String _keyChatUseFamily = 'ai_chat_use_family';
+  static const String _keyVisionUseLocal = 'ai_vision_use_local';
+  static const String _keyVisionUseFamily = 'ai_vision_use_family';
+  static const String _keyFallbackEnabled = 'ai_fallback_enabled';
+
   List<AiProvider> _providers = [];
   List<AiModel> _models = [];
   String _defaultChatModelId = '';
   String _defaultVisionModelId = '';
+  bool _chatUseLocal = true;
+  bool _chatUseFamily = true;
+  bool _visionUseLocal = true;
+  bool _visionUseFamily = true;
+  bool _fallbackEnabled = true;
 
   List<AiProvider> get providers => _providers;
   List<AiModel> get models => _models;
   String get defaultChatModelId => _defaultChatModelId;
   String get defaultVisionModelId => _defaultVisionModelId;
+
+  // ===== v1.11.1：线路勾选与回落开关 =====
+  /// 聊天线路是否允许本机直连。
+  bool get chatUseLocal => _chatUseLocal;
+  /// 聊天线路是否允许家庭代理。
+  bool get chatUseFamily => _chatUseFamily;
+  /// 识图线路（含订单抽取）是否允许本机直连。
+  bool get visionUseLocal => _visionUseLocal;
+  /// 识图线路（含订单抽取）是否允许家庭代理。
+  bool get visionUseFamily => _visionUseFamily;
+  /// 全局：失败后是否允许尝试下一候选（决策 4 / §3.0）。
+  bool get fallbackEnabled => _fallbackEnabled;
+
+  /// 聊天允许的线路集合（'local' / 'family'）——候选链组装用。
+  Set<String> get chatAllowedSources => {
+        if (_chatUseLocal) 'local',
+        if (_chatUseFamily) 'family',
+      };
+
+  /// 识图（含订单抽取）允许的线路集合（'local' / 'family'）。
+  Set<String> get visionAllowedSources => {
+        if (_visionUseLocal) 'local',
+        if (_visionUseFamily) 'family',
+      };
+
+  Future<void> setChatUseLocal(bool v) async {
+    _chatUseLocal = v;
+    await _saveLineSettings();
+    notifyListeners();
+  }
+
+  Future<void> setChatUseFamily(bool v) async {
+    _chatUseFamily = v;
+    await _saveLineSettings();
+    notifyListeners();
+  }
+
+  Future<void> setVisionUseLocal(bool v) async {
+    _visionUseLocal = v;
+    await _saveLineSettings();
+    notifyListeners();
+  }
+
+  Future<void> setVisionUseFamily(bool v) async {
+    _visionUseFamily = v;
+    await _saveLineSettings();
+    notifyListeners();
+  }
+
+  Future<void> setFallbackEnabled(bool v) async {
+    _fallbackEnabled = v;
+    await _saveLineSettings();
+    notifyListeners();
+  }
+
+  Future<void> _saveLineSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyChatUseLocal, _chatUseLocal);
+    await prefs.setBool(_keyChatUseFamily, _chatUseFamily);
+    await prefs.setBool(_keyVisionUseLocal, _visionUseLocal);
+    await prefs.setBool(_keyVisionUseFamily, _visionUseFamily);
+    await prefs.setBool(_keyFallbackEnabled, _fallbackEnabled);
+  }
 
   List<AiModel> get enabledModels {
     final enabled = _models.where((m) {
@@ -290,6 +365,11 @@ class AiProviderProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _defaultChatModelId = prefs.getString(_keyDefaultChatModelId) ?? '';
     _defaultVisionModelId = prefs.getString(_keyDefaultVisionModelId) ?? '';
+    _chatUseLocal = prefs.getBool(_keyChatUseLocal) ?? true;
+    _chatUseFamily = prefs.getBool(_keyChatUseFamily) ?? true;
+    _visionUseLocal = prefs.getBool(_keyVisionUseLocal) ?? true;
+    _visionUseFamily = prefs.getBool(_keyVisionUseFamily) ?? true;
+    _fallbackEnabled = prefs.getBool(_keyFallbackEnabled) ?? true;
   }
 
   AiProvider? getProvider(String id) {
