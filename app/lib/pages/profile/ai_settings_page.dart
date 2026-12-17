@@ -157,7 +157,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           children: [
             _sectionHeader(
               number: '①',
-              icon: Icons.psyche_outlined,
+              icon: Icons.computer_outlined,
               title: '本机 AI',
               subtitle: '大模型提供商与默认模型 · 仅本设备生效',
               badge: _localScopeBadge(context),
