@@ -1,6 +1,6 @@
 # tidy 数据库说明
 
-后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，当前 **schema v7，共 16 张表**：`users` + 10 张 NestBack Drift schema v17 业务表（houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications；AiProviders / AiModels 留在客户端不上服务端）+ 服务端陆续新增的 `quantity_logs`（v4 流水）、`house_memberships` / `house_invites` / `house_activity_logs`（v6 家庭协作）、`house_ai_config`（v7 家庭 AI 配置）。v1.9.12 为纯客户端代码结构批，无 schema 变更。
+后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，当前 **schema v8，共 22 张表**：`users` + 10 张 NestBack Drift schema v17 业务表（houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications；AiProviders / AiModels 留在客户端不上服务端）+ 服务端陆续新增的 `quantity_logs`（v4 流水）、`house_memberships` / `house_invites` / `house_activity_logs`（v6 家庭协作）、`house_ai_config`（v7 家庭 AI 配置）、`inventory_sessions` / `inventory_assignments` / `inventory_checks`（v8 分工盘点）、`item_loans` / `loan_lines` / `loan_events`（v8 借出归还）。
 
 ## 连接与 PRAGMA 配置
 
@@ -88,6 +88,7 @@
 | name | String(200) | |
 | quantity | Integer, 默认 1 | 原子增减由服务端事务保证 |
 | unit | String(20), 默认 "个" | |
+| tracking_mode | String(20), 默认 "qty" | **v8 新增**：`qty` 按数量 / `serial` 逐件；serial 强制 `quantity=1`，借出与盘点按件跟踪 |
 | price | Float nullable | |
 | production_date / expire_date / opened_date / purchase_date | datetime nullable | |
 | shelf_life | Integer nullable | 天 |
@@ -224,21 +225,123 @@
 
 **安全约束**：api_key 原文只存本表，GET 时掩码返回；**本表不进 `/api/export` 导出包**，防止 Key 随备份外泄。仅屋主可写。
 
+### 17. inventory_sessions（盘点任务，v8 新增，A 组）
+
+| 字段 | 说明 |
+| --- | --- |
+| id PK | |
+| house_id String(36) | FK → houses.id，ON DELETE CASCADE |
+| space_id String(36) | **无外键**（空间删除不销毁盘点历史，对齐 items.space_id）；一次盘点对一个空间，是「同空间最近 closed」差异查询的落点 |
+| title String(200) | 盘点标题 |
+| status String(20) 默认 "active" | active / closed |
+| due_date String(10) nullable | 日历日期 `YYYY-MM-DD`（可空：不设到期则不参与逾期） |
+| created_by / created_at | 发起人 / 时间 |
+| closed_by / closed_at | 关闭人 / 时间（nullable） |
+| note Text nullable | 备注 |
+
+索引：`(house_id, status)`、`(house_id, space_id, status)`。
+
+### 18. inventory_assignments（盘点分派快照，v8 新增，A 组）
+
+| 字段 | 说明 |
+| --- | --- |
+| id PK | |
+| session_id String(36) | FK → inventory_sessions.id，ON DELETE CASCADE |
+| house_id String(36) | |
+| assignee_user_id String(36) | 被分派成员 |
+| space_id String(36) | **无外键**（空间删除不销毁快照历史） |
+| expected_item_ids Text | 创建分派那一刻的物品 id 快照（JSON 数组）；之后物品增删改移只影响实时表，**进度与差异一律按快照算** |
+| total_count / found_count / missing_count Integer | 快照总数 / 已找到 / 缺失（服务端事务维护） |
+| skipped_count Integer | **v8 新增**：借出中物品计入 skipped，不占 found_count |
+| status String(20) 默认 "pending" | pending / done |
+| started_at / completed_at datetime nullable | 开始 / 完成时间 |
+
+唯一索引 `(session_id, assignee_user_id, space_id)` + `(session_id)`。
+
+### 19. inventory_checks（盘点三态确认，v8 新增，A 组）
+
+| 字段 | 说明 |
+| --- | --- |
+| id PK | |
+| assignment_id String(36) | FK → inventory_assignments.id，ON DELETE CASCADE |
+| session_id String(36) | |
+| item_id String(36) | **无外键**（快照物品删除后仍保留） |
+| result String(20) | present / missing / skipped |
+| checked_by / checked_at | 确认人 / 时间 |
+| note Text nullable | 备注 |
+
+唯一索引 `(assignment_id, item_id)`——重复扫码 upsert 覆盖，保留最后一次结果；另 `(assignment_id)`、`(item_id)`。
+
+### 20. item_loans（借出主单，v8 新增，B 组）
+
+| 字段 | 说明 |
+| --- | --- |
+| id PK | |
+| house_id String(36) | |
+| item_id String(36) | **无外键**（物品删除业务取消，不删历史） |
+| borrower_user_id String(36) nullable | 家庭成员借用人为其 id；外部借用人为空（名字快照到 `borrower_name_snapshot`） |
+| borrower_name_snapshot String(100) | 借用人名字快照 |
+| quantity Integer | 借出总数 |
+| returned_quantity Integer 默认 0 | 汇总冗余（服务端事务维护） |
+| loaned_at datetime | 借出时间 |
+| due_date String(10) nullable | 日历日期 `YYYY-MM-DD`，**无 due_at** |
+| returned_at datetime nullable | 全部归还时间 |
+| loaned_by String(36) | 经办人 |
+| status String(20) 默认 "active" | active / returned / cancelled |
+| note Text nullable | 备注 |
+
+索引：`(house_id, status, due_date)`、`(borrower_user_id, status)`。**借出/归还不写 `quantity_logs`、不直接改 `items.quantity`**；可用量由服务端实时计算。
+
+### 21. loan_lines（借出明细行，v8 新增，B 组）
+
+| 字段 | 说明 |
+| --- | --- |
+| id PK | |
+| loan_id String(36) | FK → item_loans.id，ON DELETE CASCADE |
+| item_id String(36) | |
+| quantity Integer | 本行数量（serial 型一行一件 quantity=1；qty 型一行一批） |
+| returned_quantity Integer 默认 0 | 本行已还数量 |
+| status String(20) 默认 "active" | active / returned / damaged / lost；qty 型部分归还出现混合结果时按结果拆行，单行只承载一种结果 |
+| returned_at / returned_by | 归还时间 / 归还人（nullable） |
+| note Text nullable | 备注 |
+
+索引 `(loan_id)`。
+
+### 22. loan_events（借出事件流水，v8 新增，B 组）
+
+| 字段 | 说明 |
+| --- | --- |
+| id PK | |
+| loan_id String(36) | FK → item_loans.id，ON DELETE CASCADE |
+| line_id String(36) nullable | 事件关联行 |
+| event_type String(20) | created / returned / extended / cancelled / lost |
+| actor_user_id String(36) | 操作人 |
+| quantity Integer 默认 0 | 本事件数量 |
+| note Text nullable | 备注 |
+| created_at datetime | 时间 |
+
+索引 `(loan_id)`。**只追加不修改**（追责与回放）；借出/归还只记本表，不写 `quantity_logs`。
+
 ## 外键与级联汇总
 
 | 外键 | ondelete | 备注 |
 | --- | --- | --- |
 | spaces.house_id → houses.id | CASCADE | 删家庭级联删空间（DB 级） |
 | item_attributes.item_id → items.id | CASCADE | 删物品级联删属性值（DB 级） |
+| inventory_sessions.house_id → houses.id | CASCADE | 删家庭级联删盘点会话（DB 级） |
+| inventory_assignments.session_id → inventory_sessions.id | CASCADE | 删会话级联删分派（DB 级） |
+| inventory_checks.assignment_id → inventory_assignments.id | CASCADE | 删分派级联删确认（DB 级） |
+| loan_lines.loan_id → item_loans.id | CASCADE | 删借出主单级联删明细行（DB 级） |
+| loan_events.loan_id → item_loans.id | CASCADE | 删借出主单级联删事件流水（DB 级） |
 
-其余关联（items↔house/space、categories↔subcategories、绑定表等）**没有数据库级外键**，一致性全部由路由层代码维护（先查后改、批量置 null、级联 delete 语句等）。`PRAGMA foreign_keys=ON` 只影响上述两条真实外键。
+其余关联（items↔house/space、categories↔subcategories、绑定表等）**没有数据库级外键**，一致性全部由路由层代码维护（先查后改、批量置 null、级联 delete 语句等）。`PRAGMA foreign_keys=ON` 只影响上述七条真实外键。
 
 ## 迁移机制
 
 见 `server/app/migrations.py`，启动时（FastAPI lifespan）自动执行：
 
 1. `Base.metadata.create_all` —— 新库直接建全部表；旧库只补缺的表（create_all 幂等）。
-2. 读 `PRAGMA user_version` 与代码内 `SCHEMA_VERSION`（当前为 **7**）比较：
+2. 读 `PRAGMA user_version` 与代码内 `SCHEMA_VERSION`（当前为 **8**）比较：
    - 新库（user_version=0 且为空）：建表后直接写 `user_version = SCHEMA_VERSION`；
    - 旧库且版本落后：**先自动备份** `tidy.db.pre-vN-<时间戳>.bak`（保留最近 3 份，旧的删除），再按版本号顺序执行 `_migrations()` 中注册的迁移函数，最后写 user_version。已注册迁移：
      - v2：categories 加 `description` 列；
@@ -246,7 +349,8 @@
      - v4：新增 `quantity_logs` 数量流水表；
      - v5：spaces/items 加 `short_code` 列 + `(house_id, short_code)` 联合唯一索引；
      - v6：users 加 `token_version`，兜底建 `house_memberships` / `house_invites` / `house_activity_logs` 三表，幂等回填 owner membership；
-     - v7：users 加 `avatar_file`，兜底建 `house_ai_config` 表。
+     - v7：users 加 `avatar_file`，兜底建 `house_ai_config` 表；
+     - v8：`items` 加 `tracking_mode`（默认 `qty`，回填存量行），兜底建 `inventory_sessions` / `inventory_assignments` / `inventory_checks` / `item_loans` / `loan_lines` / `loan_events` 六表。
 3. 迁移日志以 `[migrate]` 前缀打印到 stdout，`docker logs tidy | grep migrate` 可查。
 
 ## 与 NestBack 客户端 schema 的差异

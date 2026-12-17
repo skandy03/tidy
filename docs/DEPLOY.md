@@ -149,7 +149,7 @@ docker exec tidy python -c "import sqlite3;s=sqlite3.connect('/app/data/tidy.db'
 
 **恢复**：解压回原目录 → `docker start tidy`。迁移到新 NAS = 拷贝整个目录 + 重新 `docker run`，无需任何额外步骤。
 
-**自动备份说明**：程序在每次数据库版本迁移（schema 升级）前自动生成 `tidy.db.pre-v<N>-<时间戳>.bak`，自动保留最近 3 份。这是迁移兜底，**不能替代**你自己的定期备份（它只在迁移时产生，不含图片）。
+**自动备份说明**：程序在每次数据库版本迁移（schema 升级）前自动生成 `tidy.db.pre-v<N>-<时间戳>.bak`，自动保留最近 3 份。这是迁移兜底，**不能替代**你自己的定期备份（它只在迁移时产生，不含图片）。**v1.11.0 升级会从 schema v7 迁到 v8**（新增盘点 / 借出 6 张表、`items` 加 `tracking_mode` 列并回填），升级前自动留一份 `tidy.db.pre-v8-*.bak`；`/api/export` 备份包同步升到 **v3**（含新 6 表、按家庭过滤），**v1 / v2 旧备份仍长期可导入**。
 
 ## 镜像更新
 
@@ -217,7 +217,9 @@ sh scripts/deploy.sh upgrade   # 升级：先备份 → 拉新 → 重建 → �
 
 > **⚠️ v1.9.7+ 服务端端点**：「我的 → 图片清理」的孤儿图全量预览与屋主只读图片端点由 v1.9.7 服务端提供（无 schema 变更）。旧服务端配新 APK 时该页会缺少屋主端点；跨版本升级（如从 v1.9.6 直接到 v1.9.12）请先执行 `sh deploy.sh upgrade`。
 
-> **当前版本 v1.10.0**：时间字段规范化批（API 时间点输出 UTC `Z`、备份升 v2），**服务端与 APK 需同时升级到 v1.10.0+，无数据库迁移、无需迁移历史数据**；部署镜像用 `ghcr.io/skandy03/tidy:1.10.0`。旧 App（≥v1.8.4）仍可读取新服务端，v1 旧备份长期可导入。时间口径详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。
+> **⚠️ v1.11.0+ / schema v8 前置**：家庭协作增强批（分工盘点 + 借出归还）需 schema v8（新增 6 张表：`inventory_sessions` / `inventory_assignments` / `inventory_checks` / `item_loans` / `loan_lines` / `loan_events`，`items` 加 `tracking_mode`）。旧库升级自动跑 v7→v8 迁移并**备份 `tidy.db.pre-v8-*.bak`**；**APK 与服务端必须同时升级**——旧服务端（≤v7）配新 APK 时盘点 / 借出接口不可用。
+
+> **当前版本 v1.11.0**：家庭协作增强批（A 分工盘点 + B 借出归还），**服务端与 APK 需同时升级到 v1.11.0+，含 schema v7→v8 数据库迁移（旧库自动备份 `tidy.db.pre-v8-*.bak` 后迁移，无需手工处理）**；部署镜像用 `ghcr.io/skandy03/tidy:1.11.0`。旧 App（≥v1.8.4）仍可读取新服务端既有功能；备份升 v3（含新 6 表），v1 / v2 旧备份长期可导入。时间口径详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。
 
 ## AI 部署助手提示词
 

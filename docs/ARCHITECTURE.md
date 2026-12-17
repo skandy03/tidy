@@ -1,6 +1,6 @@
 # tidy 架构总览
 
-tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 + 图片三档目录 + 图书缓存）全部存在用户自己的服务器上，手机只保留可控上限的缓存。客户端改造自开源项目 NestBack（数据从本地 Drift/SQLite 改为 REST API 访问远端）。当前客户端版本 v1.9.12；服务端 schema v7，无数据库迁移需求（v1.9.12 为纯客户端代码结构批）。
+tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 + 图片三档目录 + 图书缓存）全部存在用户自己的服务器上，手机只保留可控上限的缓存。客户端改造自开源项目 NestBack（数据从本地 Drift/SQLite 改为 REST API 访问远端）。当前客户端版本 v1.11.0；服务端 schema v8（v1.11.0 含 schema v7→v8 迁移，旧库自动备份 `tidy.db.pre-v8-*.bak` 后迁移）。
 
 ## 分层架构
 
@@ -21,13 +21,14 @@ tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 
 │     │                                            │
 │  routers/（auth/houses/spaces/items/stats/       │
 │  categories/tags/attributes/notifications/       │  ← 校验、权限、业务语义
-│  images/export/books/maintenance/codes/ai）      │
+│  images/export/books/maintenance/codes/ai/       │
+│  inventory/loans）                               │
 │     │                                            │
 │  schemas.py（Pydantic 请求/响应）                 │
 │     │                                            │
 │  deps.py（get_db 会话 / get_current_user JWT）   │
 │     │                                            │
-│  models.py（SQLAlchemy 2.0 ORM，16 张表/schema v7）│
+│  models.py（SQLAlchemy 2.0 ORM，22 张表/schema v8）│
 │  migrations.py（create_all + user_version 迁移） │
 │  auth.py（bcrypt + PyJWT HS256）                 │
 │  images_utils.py（文件名安全 / 三档清理）         │
@@ -36,7 +37,7 @@ tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 
             ▼
 ┌──────────────────────┐   ┌────────────────────────────────┐
 │  SQLite tidy.db      │   │  文件系统（同一 /app/data 卷）  │
-│  16 张表 (v7)        │   │  images/<uuid>.webp 原图      │
+│  22 张表 (v8)        │   │  images/<uuid>.webp 原图      │
 └──────────────────────┘   │  medium/<uuid>_m.webp 1080px   │
                            │  thumbs/<uuid>_t.webp 200px    │
                            │  .secret_key  JWT 密钥         │
@@ -92,6 +93,9 @@ SQLite 单文件存 BLOB 会让库体积暴涨、备份变慢、WAL 压力大；
 **原子数量接口**
 `POST /api/items/{id}/quantity` 把"数量加减"放在服务端单事务内做，而不是客户端读-改-写。多端并发（两台手机同时 +1/-1）不会丢失更新。减到 0 的业务语义（移入垃圾桶、重置为 1）也集中在服务端，保证所有端行为一致。
 
+**借出不改库存数量（v1.11.0）**
+借出/归还不写 `quantity_logs`、不直接改 `items.quantity`——`items.quantity` 是「在库」口径，借出是「离开」状态；可用量由服务端实时计算（`items.quantity` − 活跃借出量）。这样借出/归还不会污染消耗统计流水，也不会与手动数量调整产生竞态；盘点确认时借出中物品计入 `skipped`（不占 found）。
+
 **首用户注册制 + 邀请制加入**
 家庭自用模型：`users` 表为空时开放注册，第一个注册的用户即管理员；之后公开注册接口一律 403，新用户必须凭家庭邀请码走 `POST /api/auth/join` 或由已登录用户 `POST /api/houses/{id}/join` 加入（v6 起）。避免公网 / NAS 场景下被陌生人注册出垃圾账号；多用户协作已落地，见 `docs/FAMILY_SHARING.md`。
 
@@ -111,6 +115,7 @@ NestBack（本地版）架构 → tidy（自托管版）改造：
 | 图片 | 本地文件 | 服务端三档存储（原图/1080px/200px），带鉴权拉取 |
 | 用户体系 | 无 | JWT 30 天 + bcrypt + 首用户注册制；之后凭家庭邀请码加入 |
 | 家庭协作 | 无 | 4 位邀请码 / 二维码、屋主 / 成员 / 查看三级角色、家庭动态留痕与一键撤销（v6） |
+| 盘点与借出 | 无 | 分工盘点（快照分派 + 三态确认，进度按快照算）+ 借出归还（逐行明细 + 事件流水，借出不改库存数量、可用量服务端算）（v8） |
 | 数量增减 | 客户端本地操作 | 服务端原子接口，减 0 自动进垃圾桶 |
 | 分类/标签/属性 | 按 house 或全局（v17 语义） | 服务端全局唯一，多端共享 |
 | 通知 | 本地通知 + 本地记录 | 本地触发 + 服务端 app_notifications（多端已读一致） |

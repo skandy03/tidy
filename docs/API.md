@@ -1,6 +1,6 @@
 # tidy REST API 参考
 
-适用版本：当前客户端 v1.10.0，服务端 schema **v7**（tag 与构建记录见 `docs/RELEASE_STATE.md`；`/api/health` 只返回 `{"status": "ok"}`，**不返回版本号**）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI）。
+适用版本：当前客户端 v1.11.0，服务端 schema **v8**（tag 与构建记录见 `docs/RELEASE_STATE.md`；`/api/health` 只返回 `{"status": "ok"}`，**不返回版本号**）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI）。
 
 > 镜像 tag 自 S0-B2 起不再固定为 `0.1.0`：正式发版由版本 tag 驱动，镜像 tag = 去掉 `v` 的发布版本号（如 `1.10.0`）；仅手动 dispatch 触发时回退到 `main.py` 的 `version` 字段。tag-first 流水线：版本 tag 经真容器冒烟通过后才提升为 `latest`。
 
@@ -242,6 +242,55 @@ username=admin&password=secret123
 - 默认（`permanent=false`）：**软删除**——把物品 `space_id` 改为该家庭回收站空间的 id，数据不删。
 - `permanent=true`：**物理删除**（`item_attributes` 级联删除），并做图片**引用计数检查**：若还有其他物品复用同一 `image_file`（复制/拆分物品场景），则不清文件；引用为 0 时删除 `images/`、`medium/`、`thumbs/` 三档文件。
 
+**v1.11.0 / schema v8 新增**：`POST` / `PUT /api/items` 可带 `tracking_mode`（`qty` 按数量 / `serial` 逐件，默认 `qty`）；`serial` 时服务端强制 `quantity=1`。`PUT` 是全量编辑，**客户端未传 `tracking_mode` 保持原值**（否则写成 None 撞 NOT NULL）。
+
+## inventory（分工盘点，v1.11.0 / schema v8）
+
+路径均带 `/api/houses/{house_id}` 前缀，权限由 `require_house_role` 裁决（读 `viewer+`、写 `editor+`）。一次盘点 = 对一个空间，分派给一个或多个成员；进度与差异一律按**分派快照**（`expected_item_ids`）计算。
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| POST | `/api/houses/{house_id}/inventory/sessions` | editor+ | 创建盘点任务并批量分派，`201` |
+| GET | `/api/houses/{house_id}/inventory/sessions` | viewer+ | 会话列表（每项带 `progress` 进度汇总） |
+| GET | `/api/houses/{house_id}/inventory/sessions/{session_id}` | viewer+ | 单个会话 |
+| POST | `/api/houses/{house_id}/inventory/sessions/{session_id}/close` | editor+ | 关闭会话 |
+| GET | `/api/houses/{house_id}/inventory/sessions/{session_id}/diff` | viewer+ | 差异报告（`InventorySessionDiffOut`） |
+| GET | `/api/houses/{house_id}/inventory/assignments/mine` | viewer+ | 我名下的分派列表 |
+| GET | `/api/houses/{house_id}/inventory/assignments/{assignment_id}` | viewer+ | 分派详情（`InventoryAssignmentDetailOut`） |
+| POST | `/api/houses/{house_id}/inventory/assignments/{assignment_id}/check` | editor+ | 单件三态确认（upsert 覆盖） |
+
+**POST .../sessions** 请求体：`{"space_id", "title", "assignee_user_ids": ["…"], "due_date"?: "YYYY-MM-DD", "note"?}`。`assignee_user_ids` 至少 1 人（「自领」= 把自己 id 放进来）；每个被分派人各建一行 `inventory_assignments`，`expected_item_ids` 是**创建分派那一刻的快照**。
+
+**POST .../check** 请求体：`{"item_id", "result": "present|missing|skipped", "note"?}`。客户端先 `GET /api/resolve-code/{code}` 解析出物品 id，再带 `item_id` 进来；同一 `(assignment_id, item_id)` 重复确认覆盖为最后一次结果。
+
+**响应要点**：
+
+- `InventorySessionListItem` = 会话字段 + `progress`：`{total, found, missing, skipped, done, assignees}`（跨该任务全部分派合计）。
+- `InventoryAssignmentDetailOut` = `{assignment, items}`；`items[]` 每项 `{item_id, name, quantity, unit, result, on_loan, borrower_name, deleted, checked_note}`——`on_loan=true`（借出中）建议 `skipped`、不占 `found_count`；`deleted=true`（快照物品已物理删除）仍保留为失效行。
+- `InventorySessionDiffOut` = `{session, first_inventory, previous_session, rows, summary}`；`previous_session` 是**同空间最近 closed** 的会话 `{id, title, closed_at}`，`first_inventory=true` 时为空。
+- 借出中物品计入 `skipped_count`，不占 `found_count`；盘点**不写 `quantity_logs`**。
+
+## loans（借出归还，v1.11.0 / schema v8）
+
+路径均带 `/api/houses/{house_id}` 前缀，权限由 `require_house_role` 裁决（读 `viewer+`、写 `editor+`）。三层结构：借出主单 `item_loans` + 逐行明细 `loan_lines` + 事件流水 `loan_events`（只追加）。
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| POST | `/api/houses/{house_id}/loans` | editor+ | 创建借出，`201` |
+| GET | `/api/houses/{house_id}/loans` | viewer+ | 借出列表 |
+| GET | `/api/houses/{house_id}/loans/{loan_id}` | viewer+ | 借出详情（`LoanDetailOut`） |
+| POST | `/api/houses/{house_id}/loans/{loan_id}/return` | editor+ | 逐行归还 |
+| POST | `/api/houses/{house_id}/loans/{loan_id}/extend` | editor+ | 延期 |
+| POST | `/api/houses/{house_id}/loans/{loan_id}/cancel` | editor+ | 取消 |
+
+**POST .../loans** 请求体：`{"item_id", "borrower_user_id"?: "…", "borrower_name"?: "…", "quantity": 1, "due_date"?: "YYYY-MM-DD", "note"?}`。借用人二选一：家庭成员传 `borrower_user_id`，**外部借用人仅填 `borrower_name`**（服务端快照到 `borrower_name_snapshot`）。
+
+**POST .../return** 请求体：`{"line_id", "quantity", "result": "returned|damaged|lost", "note"?}`。qty 型部分归还出现混合结果时按结果拆行，单行 `status` 只承载一种结果。
+
+**POST .../extend** 请求体：`{"due_date": "YYYY-MM-DD", "note"?}`。**POST .../cancel** 请求体：`{"note"?}`。
+
+**响应要点**：`LoanDetailOut` = `{loan, lines, events}`；`loan` 含服务端 join 填充的 `item_name` 与汇总冗余 `returned_quantity`。**借出/归还不写 `quantity_logs`、不直接改 `items.quantity`**——可用量由服务端实时计算（`items.quantity` − 活跃借出量）。物品被物理删除时其活跃借出自动置 `cancelled` 并写一条 `loan_due` 通知。
+
 ## codes（扫码短码，v5 起）
 
 短码为 **4 位 Crockford Base32 变体**（字符集 `23456789ABCDEFGHJKMNPQRSTVWXYZ`，去掉 0/O/1/I/L/U 防混淆）；按家庭隔离，`(house_id, short_code)` 联合唯一，跨家庭允许同码。`GET /api/resolve-code/{code}` 只在我为成员的家庭内查找，跨家庭同码不会串台。
@@ -253,6 +302,8 @@ username=admin&password=secret123
 | GET | `/api/resolve-code/{code}` | 扫码解析，返回 `{"type":"space\|item","id","house_id"}`；未绑定 / 格式非法 / 非我家庭成员 → `{"type": null}`（不 404） |
 
 绑码会写家庭动态（`code_bind`）；打印中心「空白码自动发码」走不传 code 的随机发码路径。跨家庭转移若目标家庭存在同码，转移时自动解绑冲突短码并提示重置数量。
+
+> **盘点确认扫空间码（v1.11.0，B7）**：客户端在盘点确认页扫到 `type=space` 的码时，先 `GET /api/resolve-code/{code}` 定位到空间，再**按分派快照 `expected_item_ids` 过滤**——只有快照内且属于本次任务的物品才进入确认，快照外/非本任务物品提示「这件不在本次任务」；`type=item` 的码则直接定位到该物品行。
 
 ## categories / subcategories（分类）
 
@@ -302,7 +353,7 @@ username=admin&password=secret123
 | PUT | `/api/notifications/read-all` | 全部标记已读，`204` |
 | DELETE | `/api/notifications/{notification_id}` | 删除单条 |
 
-`item_id` 为纯字符串引用（无外键，对齐原设计）。
+`item_id` 为纯字符串引用（无外键，对齐原设计）。`type` 除默认 `expire` 外，**v1.11.0 新增 `loan_due`（借出到期提醒）**——由借出创建时预写，归还 / 取消 / 延期后服务端把该借用人未读的 `loan_due` 标记已读，避免陈旧提醒。
 
 ## images（图片）
 
@@ -333,20 +384,21 @@ username=admin&password=secret123
 
 **GET /api/export**
 
-- `include_images=false`（默认）：返回 `tidy-export.json`——`{"schema_version": 2, "time_convention", "exported_at", "tables": {...}}`。
+- `include_images=false`（默认）：返回 `tidy-export.json`——`{"schema_version": 3, "time_convention", "exported_at", "tables": {...}}`。
   - **v1.10.0 时间规范**：`time_convention = "instant=utc_iso8601_z;civil_date=YYYY-MM-DD"`；`exported_at` 为 UTC `Z`（如 `2026-12-16T08:38:20.123456Z`）。
   - **时间点字段**（`created_at`/`updated_at`/`joined_at`/`expires_at`/`used_at`）输出 ISO 8601 UTC `Z`；**日历日期字段**（`purchase_date`/`production_date`/`expire_date`/`opened_date`）输出 `YYYY-MM-DD`，不参与时区换算。
   - 详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。
-- **导出表范围**（`export.py` 的 `TABLES`）：houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications 共 10 张。**安全排除**：`users`（含密码哈希与头像）、`house_ai_config`（含明文 AI Key）、house_memberships / house_invites / house_activity_logs / quantity_logs 均不进导出包——**Key 与凭据不随备份外泄**。
+- **导出表范围**（`export.py` 的 `TABLES`）：houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications + **v1.11.0 新增 6 张**（`inventory_sessions` / `inventory_assignments` / `inventory_checks` / `item_loans` / `loan_lines` / `loan_events`）共 **16 张**。**安全排除**：`users`（含密码哈希与头像）、`house_ai_config`（含明文 AI Key）、house_memberships / house_invites / house_activity_logs / quantity_logs 均不进导出包——**Key 与凭据不随备份外泄**。
+  - **家庭过滤（v1.11.0）**：新 6 表按调用者所属家庭过滤——`inventory_sessions` / `item_loans` 直接按 `house_id` 取；`inventory_assignments` / `inventory_checks` 经 `session_id`、`loan_lines` / `loan_events` 经 `loan_id` 派生过滤，避免跨家庭数据外泄。
 - `include_images=true`：返回 `tidy-export.zip`——`manifest.json` + `images/`、`medium/`、`thumbs/` 三个目录全部文件。
 
 **POST /api/import**
 
 - 上传 JSON 文件或 zip（含 `manifest.json`）；压缩后大小上限 **200MB**（`413`）；zip 另有三重解压预算：条目数 **2000**、单文件解压 **100MB**、累计解压 **400MB**（超限 `400` 中文提示）；空文件 / 解析失败 / 缺 `tables` 字段 → `400`。
-- **备份版本**：v2（`schema_version=2`，时间点带 `Z`、日历日期 `YYYY-MM-DD`）与 v1（旧 naive UTC 串）均可导入；导入端统一归一为库内 naive UTC，时间点与日历日期往返不漂移。v2 备份需 v1.10.0+ 服务端，v1 备份长期兼容。
+- **备份版本**：v3（`schema_version=3`，时间点带 `Z`、日历日期 `YYYY-MM-DD`、含新 6 表）、v2（`schema_version=2`，时间点带 `Z`、日历日期 `YYYY-MM-DD`、不含新 6 表）与 v1（旧 naive UTC 串）均可导入；导入端统一归一为库内 naive UTC，时间点与日历日期往返不漂移。v3 备份需 v1.11.0+ 服务端，v2 备份需 v1.10.0+ 服务端，v1 备份长期兼容。
 - `dry_run=true`（默认）：走完整导入流程后 **rollback**，不写任何数据，**图片也不落盘**，只返回"会发生什么"；要真写必须**显式**传 `dry_run=false`。App 的「导入预览」走此模式。
 - 整个导入是**一个事务**，任何错误整体回滚（`400 导入失败已回滚：...`）。
-- **幂等**：houses/spaces/items 等 10 张表按主键识别已存在的记录（复用不重建），重复导入不会翻倍；复合主键表（如 `item_attributes`）缺任一主键列的行计入 `skipped`，不插入。
+- **幂等**：houses/spaces/items 等 16 张表按主键识别已存在的记录（复用不重建），重复导入不会翻倍；复合主键表（如 `item_attributes`）缺任一主键列的行计入 `skipped`，不插入。新 6 表按 `TABLES` 定义序**逐表 flush**（表间无 relationship，避免 `inventory_assignments` 先于 `inventory_sessions` 撞 FOREIGN KEY）。
 - zip 导入时图片按**去掉目录前缀后**的文件名白名单（`[\w.\-]+`）校验并落盘到对应三档目录；非法名字跳过。
 - 响应：`{"ok": true, "dry_run", "file", "format": "json|zip", "created": {表: 数}, "reused": {表: 数}, "skipped": {表: 数}, "totals": {表: 数}, "images_written": 数}`（`dry_run=true` 时 `images_written` 是"将会写入"的数量）。
 

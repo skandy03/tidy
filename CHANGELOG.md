@@ -1,5 +1,20 @@
 # 更新说明
 
+## v1.11.0
+
+家庭协作增强批：**A 分工盘点 + B 借出归还**，服务端与 APK 需同时升级（**schema v7→v8 迁移，旧库自动备份 `tidy.db.pre-v8-*.bak` 后迁移**），无 iCal/邮件/SMTP/FCM 新提醒通道。
+
+此版本更新内容包括：
+
+1. **schema v8 / 22 表**：新增 6 张表——盘点三表（`inventory_sessions` / `inventory_assignments` / `inventory_checks`）+ 借出三表（`item_loans` / `loan_lines` / `loan_events`）；`items` 加 `tracking_mode`（`qty` 按数量 / `serial` 逐件，默认 `qty`；serial 强制 `quantity=1`）
+2. **A 分工盘点**：对一个空间发起轻量盘点，快照分派给成员；三条确认路径（扫码 / 手输物品短码 / 清单勾选）逐件三态确认 `present/missing/skipped`，进度与差异（`InventorySessionDiff`：total/found/missing/skipped）一律按分派快照计算，借出中物品计入 `skipped`；盘点不写 `quantity_logs`
+3. **B 借出归还**：借出主单（`item_loans`）+ 逐行明细（`loan_lines`，serial 型一行一件 / qty 型一行一批）+ 事件流水（`loan_events`，只追加）；借用人可为家庭成员或仅填名字（外部借用人名字快照）；逐行归还 / 部分归还 / 外部代还；归还、延期、取消、丢失均留痕；**借出/归还不写 `quantity_logs`、不直接改 `items.quantity`**，可用量由服务端实时计算
+4. **客户端入口**：家庭协作卡新增「盘点」「借出归还」入口 + 路由 `/inventory` `/loans`；物品详情页「借出 / 归还」区块（活跃借用列表 / 发起借出 / 跳转借出详情）；物品列表「借出中」角标（列表副标题 / 价格卡 / 网格图左上，`enableLoans` 关闭即隐藏）；物品表单与详情页「计数方式」选择（`tracking_mode` 从模型 → provider → 表单/详情保存全链路贯通）
+5. **提醒与开关**：复用现有本地提醒通道，新增借出到期提醒（到期前 2 天 + 到期当天，固定 id 先取消再排）；巡检汇总可勾选「借出中」；模块开关 `enable_loans` / `enable_inventory`（默认开）
+6. **备份升 v3**：导出 manifest 兼容 v1 / v2 / v3；`TABLES` 由 10 张增至 **16 张**（新 6 表全进，按家庭过滤，`house_ai_config` / `users` / 凭据表仍安全排除），`schema_version=3`
+
+> 兼容口径：新服务端 + 旧 App（≥v1.8.4）可正常读取既有功能；v3 备份需 v1.11.0+ 服务端导入，v1 / v2 备份长期兼容。**服务端与 APK 必须同时升级**：旧服务端（≤v7）配新 APK 时盘点 / 借出接口不可用。
+
 ## v1.10.0
 
 时间字段规范化批：按国内主流 App「后端 UTC + 展示本地化 + 日历日期不换时区」实践，统一时间点语义与对外格式。涉及服务端 API 输出与备份格式（向后兼容），**服务端需与 APK 同时升级到 v1.10.0+；旧库无需数据迁移，v1.8.4+ 旧 App 仍可读取新服务端**。
