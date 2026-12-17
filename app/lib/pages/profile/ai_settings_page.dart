@@ -14,6 +14,9 @@ import '../../theme/app_spacing.dart';
 ///
 /// 顺序：**① 本机 AI（源）→ ↓ 从本机同步到家庭 → ② 家庭公用 AI（目标）
 /// → ③ 启用线路 → ④ 候选链**——资源 → 约束 → 编排。
+///
+/// v1.11.2 批次Bfix：移除 `_buildLocalSection` 中未使用的 `scheme` 局部变量
+/// （CI `flutter analyze --no-fatal-infos` 把 warning 视为致命，故必须清零）。
 class AiSettingsPage extends StatefulWidget {
   const AiSettingsPage({super.key});
 
@@ -148,7 +151,6 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   // ===== ① 本机 AI（大模型提供商 + 默认模型） =====
 
   Widget _buildLocalSection(BuildContext context, AiProviderProvider aiProvider) {
-    final scheme = Theme.of(context).colorScheme;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
