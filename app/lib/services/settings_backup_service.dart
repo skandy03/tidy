@@ -32,6 +32,10 @@ class SettingsBackupService {
       'apiKeyApizeroPro': prefs.getString('barcode_api_key_apizero_pro') ?? '',
       'apiKeyApibyte': prefs.getString('barcode_api_key_apibyte') ?? '',
       'apiKeyRollapi': prefs.getString('barcode_api_key_rollapi') ?? '',
+      // v1.11.3
+      'backupProvider': prefs.getString('barcode_backup_provider') ?? 'apizero-pro',
+      'intlFallbackEnabled': prefs.getBool('barcode_intl_fallback_enabled') ?? true,
+      'upcitemdbEnabled': prefs.getBool('barcode_upcitemdb_enabled') ?? false,
       'bookSvcUrl': prefs.getString('book_svc_url') ?? '',
       'bookSourceConfig': prefs.getString('book_source_config') ?? '',
     };
@@ -93,6 +97,19 @@ class SettingsBackupService {
         }
         if (barcode.containsKey('apiKeyRollapi')) {
           await prefs.setString('barcode_api_key_rollapi', barcode['apiKeyRollapi'] as String);
+        }
+        // v1.11.3：缺字段不写（保持默认）；旧备份无这 3 字段时导入不改变设置
+        if (barcode.containsKey('backupProvider')) {
+          await prefs.setString(
+              'barcode_backup_provider', barcode['backupProvider'] as String);
+        }
+        if (barcode.containsKey('intlFallbackEnabled')) {
+          await prefs.setBool(
+              'barcode_intl_fallback_enabled', barcode['intlFallbackEnabled'] == true);
+        }
+        if (barcode.containsKey('upcitemdbEnabled')) {
+          await prefs.setBool(
+              'barcode_upcitemdb_enabled', barcode['upcitemdbEnabled'] == true);
         }
         if (barcode.containsKey('bookSvcUrl')) {
           await prefs.setString('book_svc_url', barcode['bookSvcUrl'] as String);

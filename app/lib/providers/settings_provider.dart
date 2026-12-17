@@ -27,6 +27,10 @@ class SettingsProvider extends ChangeNotifier {
   static const String _keyBarcodeApiKeyApizeroPro = 'barcode_api_key_apizero_pro';
   static const String _keyBarcodeApiKeyApibyte = 'barcode_api_key_apibyte';
   static const String _keyBarcodeApiKeyRollapi = 'barcode_api_key_rollapi';
+  // v1.11.3：扫码国内备用源 / 国际源开关 / UPCitemdb 兜底开关
+  static const String _keyBarcodeBackupProvider = 'barcode_backup_provider';
+  static const String _keyBarcodeIntlFallbackEnabled = 'barcode_intl_fallback_enabled';
+  static const String _keyBarcodeUpcitemdbEnabled = 'barcode_upcitemdb_enabled';
   static const String _keyBookSvcUrl = 'book_svc_url';
   static const String _keyBookSourceConfig = 'book_source_config';
   static const String _keyDataSaverMode = 'data_saver_mode';
@@ -56,6 +60,10 @@ class SettingsProvider extends ChangeNotifier {
   String _barcodeApiKeyApizeroPro = '';
   String _barcodeApiKeyApibyte = '';
   String _barcodeApiKeyRollapi = '';
+  // v1.11.3
+  String _barcodeBackupProvider = 'apizero-pro';
+  bool _barcodeIntlFallbackEnabled = true;
+  bool _barcodeUpcitemdbEnabled = false;
   String _bookSvcUrl = '';
   BookSourceConfig _bookSourceConfig = BookSourceConfig.defaults();
   bool _dataSaverMode = false;
@@ -86,6 +94,10 @@ class SettingsProvider extends ChangeNotifier {
   String get barcodeApiKeyApizeroPro => _barcodeApiKeyApizeroPro;
   String get barcodeApiKeyApibyte => _barcodeApiKeyApibyte;
   String get barcodeApiKeyRollapi => _barcodeApiKeyRollapi;
+  // v1.11.3
+  String get barcodeBackupProvider => _barcodeBackupProvider;
+  bool get barcodeIntlFallbackEnabled => _barcodeIntlFallbackEnabled;
+  bool get barcodeUpcitemdbEnabled => _barcodeUpcitemdbEnabled;
   String get bookSvcUrl => _bookSvcUrl;
   BookSourceConfig get bookSourceConfig => _bookSourceConfig;
   bool get dataSaverMode => _dataSaverMode;
@@ -193,6 +205,10 @@ class SettingsProvider extends ChangeNotifier {
     _barcodeApiKeyApizeroPro = prefs.getString(_keyBarcodeApiKeyApizeroPro) ?? '';
     _barcodeApiKeyApibyte = prefs.getString(_keyBarcodeApiKeyApibyte) ?? '';
     _barcodeApiKeyRollapi = prefs.getString(_keyBarcodeApiKeyRollapi) ?? '';
+    // v1.11.3
+    _barcodeBackupProvider = prefs.getString(_keyBarcodeBackupProvider) ?? 'apizero-pro';
+    _barcodeIntlFallbackEnabled = prefs.getBool(_keyBarcodeIntlFallbackEnabled) ?? true;
+    _barcodeUpcitemdbEnabled = prefs.getBool(_keyBarcodeUpcitemdbEnabled) ?? false;
     _bookSvcUrl = prefs.getString(_keyBookSvcUrl) ?? '';
     _bookSourceConfig =
         BookSourceConfig.fromPrefsString(prefs.getString(_keyBookSourceConfig) ?? '');
@@ -345,6 +361,30 @@ class SettingsProvider extends ChangeNotifier {
         await prefs.setString(_keyBarcodeApiKeyRollapi, key);
         break;
     }
+    notifyListeners();
+  }
+
+  /// v1.11.3：国内备用源（'none' = 不启用；其余 3 国内源复用该源已配 Key）。
+  Future<void> setBarcodeBackupProvider(String provider) async {
+    _barcodeBackupProvider = provider;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyBarcodeBackupProvider, provider);
+    notifyListeners();
+  }
+
+  /// v1.11.3：国际源（OFF 四库）总开关，默认开。
+  Future<void> setBarcodeIntlFallbackEnabled(bool value) async {
+    _barcodeIntlFallbackEnabled = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyBarcodeIntlFallbackEnabled, value);
+    notifyListeners();
+  }
+
+  /// v1.11.3：UPCitemdb 兜底开关，默认关；与 [barcodeIntlFallbackEnabled] 互不依赖。
+  Future<void> setBarcodeUpcitemdbEnabled(bool value) async {
+    _barcodeUpcitemdbEnabled = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyBarcodeUpcitemdbEnabled, value);
     notifyListeners();
   }
 
