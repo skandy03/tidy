@@ -182,6 +182,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
           description: (book?.intro ?? '').isNotEmpty ? _clip(book!.intro, 200) : null,
           coverUrl: book?.coverUrl,
           subcategory: (book?.subcategory ?? '').isNotEmpty ? book!.subcategory : null,
+          source: null,
         ));
         return;
       } on BookSvcUnavailable catch (_) {
@@ -194,6 +195,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
           barcode: isbn,
           found: false,
           category: '书籍',
+          source: null,
         ));
         return;
       } catch (_) {
@@ -203,6 +205,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
           barcode: isbn,
           found: false,
           category: '书籍',
+          source: null,
         ));
         return;
       }
@@ -211,16 +214,26 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
     if (!settingsProvider.isBarcodeConfigured) {
       if (mounted) {
         setState(() => _isProcessing = false);
-        Navigator.pop(context, BarcodeScanResult(barcode: rawBarcode, found: false));
+        Navigator.pop(context, BarcodeScanResult(
+          barcode: rawBarcode,
+          found: false,
+          source: null,
+        ));
       }
       return;
     }
 
     try {
-      final result = await BarcodeService.queryBarcode(
-        provider: settingsProvider.barcodeApiProvider,
-        apiKey: settingsProvider.getBarcodeApiKey(settingsProvider.barcodeApiProvider),
+      // v1.11.3：本机三级链——主源 → 国内备源 →（开关开）OFF 四库轮询 →（开关开，独立）UPCitemdb。
+      // 命中即停不合并；任一级抛错都被链层吞掉继续下一级，全失败返回 found=false 不抛。
+      final result = await BarcodeService.queryBarcodeWithFallback(
         barcode: rawBarcode,
+        provider: settingsProvider.barcodeApiProvider,
+        backupProvider: settingsProvider.barcodeBackupProvider,
+        apiKey: settingsProvider.getBarcodeApiKey(settingsProvider.barcodeApiProvider),
+        backupApiKey: settingsProvider.getBarcodeApiKey(settingsProvider.barcodeBackupProvider),
+        intlEnabled: settingsProvider.barcodeIntlFallbackEnabled,
+        upcEnabled: settingsProvider.barcodeUpcitemdbEnabled,
       );
 
       if (mounted) {
@@ -236,12 +249,17 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
           category: result.category,
           description: result.description,
           imageUrl: result.imageUrl,
+          source: result.source,
         ));
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isProcessing = false);
-        Navigator.pop(context, BarcodeScanResult(barcode: rawBarcode, found: false));
+        Navigator.pop(context, BarcodeScanResult(
+          barcode: rawBarcode,
+          found: false,
+          source: null,
+        ));
       }
     }
   }
@@ -811,6 +829,9 @@ class BarcodeScanResult {
   final String? category;
   final String? description;
   final String? imageUrl;
+  // v1.11.3：来源标识（local:apizero / local:off / local:upcitemdb ...），
+  // 商品表单据此显示「来源角标」；书籍分支与异常/未命中保持 null（不显示角标）。
+  final String? source;
   // Book-only fields. Optional so all existing product call sites stay valid.
   final String? authors;
   final String? publisher;
@@ -828,6 +849,7 @@ class BarcodeScanResult {
     this.category,
     this.description,
     this.imageUrl,
+    this.source,
     this.authors,
     this.publisher,
     this.coverUrl,

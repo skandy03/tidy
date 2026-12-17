@@ -33,6 +33,7 @@ import 'family_activity_page.dart';
 import 'house_manager_page.dart';
 import 'house_members_page.dart';
 import 'barcode_settings_page.dart';
+import 'book_barcode_settings_page.dart';
 import 'backup_transfer_page.dart';
 import 'server_connection_page.dart';
 import 'ai_settings_page.dart';
@@ -706,16 +707,26 @@ class _ProfileTabState extends State<ProfileTab> {
                 builder: (context, settingsProvider, _) {
                   return Column(
                     children: [
+                      // v1.11.3 F2：扫码设置拆两页——商品（主源/备源/国际四库/
+                      // UPCitemdb/缓存）与图书（ISBN 查书数据源）各自独立入口。
                       _buildSettingTile(
                         context,
                         icon: Icons.qr_code_outlined,
-                        title: '扫码设置',
-                        subtitle: '商品 API · 图书数据源',
+                        title: '商品扫码设置',
+                        subtitle: '主源 · 备源 · 国际源 · UPC',
                         configured: settingsProvider.isBarcodeConfigured,
                         statusText: settingsProvider.isBarcodeConfigured
                             ? settingsProvider.barcodeApiProvider
                             : null,
                         onTap: () => _showBarcodeSettings(context),
+                      ),
+                      ListTile(
+                        leading: _tintedIcon(Icons.menu_book_outlined,
+                            const Color(0xFFFFA726)),
+                        title: const Text('图书扫码设置'),
+                        subtitle: const Text('ISBN 查书数据源'),
+                        trailing: const Icon(Icons.chevron_right_outlined),
+                        onTap: () => _showBookBarcodeSettings(context),
                       ),
                       ListTile(
                         leading: _tintedIcon(Icons.notifications_outlined,
@@ -925,6 +936,16 @@ class _ProfileTabState extends State<ProfileTab> {
       context,
       MaterialPageRoute(
         builder: (context) => const BarcodeSettingsPage(),
+      ),
+    );
+  }
+
+  /// v1.11.3 F2：图书扫码设置（从原「扫码设置」页拆出的独立页）。
+  void _showBookBarcodeSettings(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const BookBarcodeSettingsPage(),
       ),
     );
   }

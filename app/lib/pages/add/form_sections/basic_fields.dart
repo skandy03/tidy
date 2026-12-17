@@ -54,6 +54,9 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
             _buildCoverSection(),
             const SizedBox(height: AppSpacing.lg),
             _buildNameField(),
+            // v1.11.3：扫码来源角标（如 来源 off / 来源 upcitemdb / 来源 apizero）。
+            // 仅商品扫码命中带 source 时显示；书籍分支 / 未命中 / 异常保持隐藏。
+            _buildBarcodeSourceBadge(),
             const SizedBox(height: AppSpacing.lg),
             _buildLocationSelector(),
             const SizedBox(height: AppSpacing.lg),
@@ -73,6 +76,33 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
             const SizedBox(height: AppSpacing.lg),
             _buildNoteField(),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// v1.11.3：商品扫码来源角标。`BarcodeScanResult.source` 形如 `local:off`，
+  /// `badgeLabel` 去前缀得英文原名（off / upcitemdb / apizero / ...）。
+  /// 书籍、未命中、异常一律 source=null → 不渲染。
+  Widget _buildBarcodeSourceBadge() {
+    final source = widget.barcodeResult?.source;
+    if (source == null) return const SizedBox.shrink();
+    final label = BarcodeSources.badgeLabel(source);
+    if (label == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: 3,
+        ),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(AppSpacing.sm),
+        ),
+        child: Text(
+          '来源 $label',
+          style: Theme.of(context).textTheme.labelSmall,
         ),
       ),
     );

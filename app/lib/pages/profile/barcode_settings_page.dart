@@ -5,11 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../providers/settings_provider.dart';
-import '../../config/book_config.dart';
 import '../../services/barcode_service.dart';
-import '../../api/api_client.dart';
-import '../../api/book_transport.dart';
-import '../../api/books_api.dart';
+import '../../services/barcode_cache.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/app_section_title.dart';
 import '../../theme/app_spacing.dart';
@@ -28,28 +25,13 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   final _rollapiAppIdController = TextEditingController();
   final _rollapiAppSecretController = TextEditingController();
   final _testBarcodeController = TextEditingController(text: '6921168509256');
-  // #148 P9：图书测试卡与商品连通性测试同款形式——ISBN 输入框预填样书号，
-  // 不输也能一键探活，替换成自己的书号可验证数据源对具体书的覆盖。
-  final _testIsbnController = TextEditingController(text: '9787536692930');
   bool _isTesting = false;
   String? _testResult;
-  bool _isTestingBookSvc = false;
-  String? _bookSvcTestResult;
-  late BookSourceConfig _sourceConfig;
-  late Map<String, TextEditingController> _sourceKeyControllers;
-  late TextEditingController _dailyLimitController;
 
   @override
   void initState() {
     super.initState();
     final provider = context.read<SettingsProvider>();
-    _sourceConfig = provider.bookSourceConfig;
-    _sourceKeyControllers = {
-      for (final entry in kBookSourceKeyField.keys)
-        entry: TextEditingController(text: _sourceConfig.keys[entry] ?? ''),
-    };
-    _dailyLimitController =
-        TextEditingController(text: _sourceConfig.limit.toString());
     final currentProvider = provider.barcodeApiProvider;
     if (currentProvider == 'rollapi') {
       _loadRollapiKeys(provider.getBarcodeApiKey('rollapi'));
@@ -76,11 +58,6 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     _rollapiAppIdController.dispose();
     _rollapiAppSecretController.dispose();
     _testBarcodeController.dispose();
-    _testIsbnController.dispose();
-    for (final controller in _sourceKeyControllers.values) {
-      controller.dispose();
-    }
-    _dailyLimitController.dispose();
     super.dispose();
   }
 
@@ -153,25 +130,26 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('扫码设置'),
+        // v1.11.3 F2：图书扫码拆为独立页（BookBarcodeSettingsPage）。
+        title: const Text('商品扫码设置'),
       ),
       body: Consumer<SettingsProvider>(
         builder: (context, settingsProvider, _) {
           return ListView(
             padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
-              // v1.7.19 P2：分「商品扫码 / 图书扫码」两大块——
-              // 页面早有图书能力（ISBN 走主服务器 + 豆瓣/OpenLibrary 源），
-              // 此前平铺无分组，商品与图书边界不清。
-              const AppSectionTitle('商品扫码', first: true),
+              const AppSectionTitle('主源', first: true),
               _buildProviderCard(settingsProvider),
               const SizedBox(height: AppSpacing.lg),
               _buildApiKeyCard(settingsProvider),
-              const SizedBox(height: AppSpacing.lg),
-              _buildTestCard(settingsProvider),
               const SizedBox(height: AppSpacing.xl),
-              const AppSectionTitle('图书扫码'),
-              _buildBookSvcCard(settingsProvider),
+              // v1.11.3：三级链的后备开关集中一卡——备用源 / 国际源四库 / UPCitemdb /
+              // 缓存清理。本机只走单线路，命中即停不合并。
+              const AppSectionTitle('回落与补充查询'),
+              _buildFallbackCard(settingsProvider),
+              const SizedBox(height: AppSpacing.xl),
+              const AppSectionTitle('连通性测试'),
+              _buildTestCard(settingsProvider),
             ],
           );
         },
@@ -708,127 +686,73 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     );
   }
 
-  Widget _buildBookSvcCard(SettingsProvider settingsProvider) {
+  /// v1.11.3 F2：回落与补充查询卡。本机三级链（主源 → 备源 → 国际四库 → UPCitemdb）
+  /// 的开关集中于此；UPC 开关与四库总开关互不依赖（v9 拍板）。
+  Widget _buildFallbackCard(SettingsProvider settingsProvider) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(Icons.menu_book_outlined,
-                    size: 20, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: AppSpacing.sm),
-                // v1.7.20 P8b：卡标题明确「图书」归属。
-                Text('图书数据源配置',
-                    style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600)),
-              ],
+            Text(
+              '国内备用源',
+              style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: AppSpacing.sm),
-            // v1.7.20 P8b：去「图书查询已并入主服务」突兀前半句，直说行为。
             Text(
-              '扫到图书 ISBN 时自动通过主服务器查询（需已登录）。',
+              '主源未命中时再试备用源；与主源相同或「不启用」时跳过。',
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: AppSpacing.md),
-            // #148 P9：与商品连通性测试同款——ISBN 输入框预填样书号，
-            // 替换成自己的书号可验证数据源对具体书的覆盖。
-            TextField(
-              controller: _testIsbnController,
+            DropdownButtonFormField<String>(
+              value: settingsProvider.barcodeBackupProvider,
               decoration: const InputDecoration(
-                hintText: '输入 ISBN（10 或 13 位）',
                 border: OutlineInputBorder(),
+                contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
               ),
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(13),
+              items: const [
+                DropdownMenuItem(value: 'none', child: Text('不启用备用源')),
+                DropdownMenuItem(value: 'apizero', child: Text('apizero')),
+                DropdownMenuItem(value: 'apizero-pro', child: Text('apizero-pro')),
+                DropdownMenuItem(value: 'apibyte', child: Text('apibyte')),
+                DropdownMenuItem(value: 'rollapi', child: Text('rollapi')),
               ],
+              onChanged: (value) {
+                if (value == null) return;
+                settingsProvider.setBarcodeBackupProvider(value);
+              },
             ),
-            const SizedBox(height: AppSpacing.md),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _isTestingBookSvc
-                    ? null
-                    : () => _testBookSvc(settingsProvider),
-                icon: _isTestingBookSvc
-                    ? const SizedBox(
-                        width: AppSpacing.lg,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.play_arrow_outlined),
-                label: Text(_isTestingBookSvc ? '测试中...' : '测试连接'),
-              ),
-            ),
-            if (_bookSvcTestResult != null) ...[
-              const SizedBox(height: AppSpacing.md),
-              // #148 P9：结果横幅与商品连通性测试同款（分级着色+图标）。
-              _buildTestResultBanner(
-                _bookSvcTestResult!,
-                isSuccess: _bookSvcTestResult!.startsWith('已连接：'),
-                isWarning: _bookSvcTestResult!.startsWith('已连接'),
-              ),
-            ],
             const Divider(height: 24),
-            Text('启用数据源',
-                style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600)),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              '勾选后按此顺序查找；豆瓣与 OpenLibrary 无 Key。留空的 Key 沿用服务端设置。',
-              style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('国际源（OFF 四库）',
+                  style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600)),
+              subtitle: Text('Open Food / Beauty / Products / Pet Food 轮询，命中即停'),
+              value: settingsProvider.barcodeIntlFallbackEnabled,
+              onChanged: (value) => settingsProvider.setBarcodeIntlFallbackEnabled(value),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('UPCitemdb 兜底',
+                  style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600)),
+              subtitle: Text('需 VPN；与四库互不依赖（intl 关闭仍可补查）'),
+              value: settingsProvider.barcodeUpcitemdbEnabled,
+              onChanged: (value) => settingsProvider.setBarcodeUpcitemdbEnabled(value),
             ),
             const SizedBox(height: AppSpacing.sm),
-            ...kBookSources.map((source) => SwitchListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(kBookSourceLabels[source] ?? source,
-                      style: AppText.bodyMedium(context)),
-                  value: _sourceConfig.enabled[source] ?? false,
-                  onChanged: (value) => setState(() {
-                    _sourceConfig = _sourceConfig.copyWith(
-                      enabled: {
-                        ..._sourceConfig.enabled,
-                        source: value,
-                      },
-                    );
-                  }),
-                )),
-            const SizedBox(height: AppSpacing.sm),
-            ...kBookSourceKeyField.entries.map((entry) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: TextField(
-                    controller: _sourceKeyControllers[entry.key],
-                    obscureText: entry.key.toLowerCase().contains('secret'),
-                    decoration: InputDecoration(
-                      labelText: entry.value,
-                      hintText: '留空则沿用服务端',
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                )),
-            const SizedBox(height: AppSpacing.sm),
-            TextField(
-              controller: _dailyLimitController,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(
-                labelText: '每日查询上限',
-                hintText: '1 ~ 100000，默认 300',
-                helperText: '超过后当日查询返回配额不足；保存后立即生效',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
-                onPressed: () => _saveSourceConfig(settingsProvider),
-                icon: const Icon(Icons.save_outlined),
-                label: const Text('保存数据源设置'),
+                onPressed: () => _clearBarcodeCache(),
+                icon: const Icon(Icons.delete_sweep_outlined),
+                label: const Text('清除扫码缓存'),
               ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              '命中缓存保留 30 天，未命中 7 天；上限 500 条；换主源/备源/开关即隔离。',
+              style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -836,76 +760,11 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     );
   }
 
-  BookSourceConfig _collectSourceConfig() {
-    final keys = <String, String>{};
-    for (final entry in _sourceKeyControllers.entries) {
-      keys[entry.key] = entry.value.text.trim();
-    }
-    return BookSourceConfig(
-      enabled: Map<String, bool>.from(_sourceConfig.enabled),
-      keys: keys,
-      limit: (int.tryParse(_dailyLimitController.text.trim())
-              ?.clamp(1, 100000) ??
-          BookSourceConfig.defaultLimit)
-          .toInt(),
-    );
-  }
-
-  Future<void> _saveSourceConfig(SettingsProvider settingsProvider) async {
-    final config = _collectSourceConfig();
-    setState(() => _sourceConfig = config);
-    await settingsProvider.setBookSourceConfig(config);
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-        ..removeCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('查书数据源设置已保存')));
-    }
-  }
-
-  Future<void> _testBookSvc(SettingsProvider settingsProvider) async {
-    final config = _collectSourceConfig();
-    await settingsProvider.setBookSourceConfig(config);
-    if (ApiClient.instance.baseUrl.isEmpty) {
-      setState(() => _bookSvcTestResult = '请先配置并登录主服务');
-      return;
-    }
-    // #148 P9：用输入的 ISBN 查书（空值回退样书号），可验证数据源对具体书的覆盖。
-    final isbn = _testIsbnController.text.trim();
-    final probeIsbn =
-        (isbn.length == 10 || isbn.length == 13) ? isbn : '9787536692930';
-    setState(() {
-      _isTestingBookSvc = true;
-      _bookSvcTestResult = null;
-    });
-    try {
-      final api = BooksApi(const BookMainTransport(), sourceConfig: config);
-      final result = await api.lookup(probeIsbn);
-      if (!mounted) return;
-      setState(() {
-        _isTestingBookSvc = false;
-        if (result != null && result.found && result.title.isNotEmpty) {
-          _bookSvcTestResult = '已连接：${result.title}';
-        } else if (result?.reason == 'offline') {
-          _bookSvcTestResult = '已连接（离线模式）';
-        } else {
-          _bookSvcTestResult = '已连接，但查无此书';
-        }
-      });
-    } on BookSvcUnavailable catch (_) {
-      if (mounted) {
-        setState(() {
-          _isTestingBookSvc = false;
-          _bookSvcTestResult = '未连接：请检查主服务地址与登录状态';
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isTestingBookSvc = false;
-          _bookSvcTestResult = '未连接：请检查主服务地址与登录状态';
-          debugPrint('查书服务连接失败: ' + e.toString());
-        });
-      }
-    }
+  Future<void> _clearBarcodeCache() async {
+    await BarcodeCache.clear();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('扫码缓存已清除')));
   }
 }
