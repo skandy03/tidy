@@ -1,0 +1,450 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../api/api_client.dart';
+import '../../api/family_api.dart';
+import '../../models/models.dart';
+import '../../providers/house_provider.dart';
+import '../../providers/inventory_provider.dart';
+import '../../providers/server_settings_provider.dart';
+import '../../providers/space_provider.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_text.dart';
+import '../../widgets/empty_state_view.dart';
+import '../../widgets/error_state_view.dart';
+import 'inventory_session_page.dart';
+
+/// v1.11.0 C2：分工盘点任务列表页（§4.1 入口「分工盘点」）。
+///
+/// 建任务 = 选空间 + 标题 + 截止日 + 批量分派（owner/editor）；成员只读查看。
+class InventoryListPage extends StatefulWidget {
+  const InventoryListPage({super.key});
+
+  @override
+  State<InventoryListPage> createState() => _InventoryListPageState();
+}
+
+class _InventoryListPageState extends State<InventoryListPage> {
+  bool _showClosed = false;
+
+  String get _houseId =>
+      context.read<HouseProvider>().currentHouse?.id ?? '';
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('分工盘点')),
+      floatingActionButton: context.read<HouseProvider>().canEdit
+          ? FloatingActionButton.extended(
+              onPressed: () => _openCreateSheet(context),
+              icon: const Icon(Icons.add),
+              label: const Text('新建任务'),
+            )
+          : null,
+      body: Consumer<InventoryProvider>(
+        builder: (context, provider, _) {
+          final sessions = _showClosed
+              ? provider.sessions.where((s) => s.isClosed).toList()
+              : provider.sessions.where((s) => s.isActive).toList();
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpacing.gutter,
+                    AppSpacing.md, AppSpacing.gutter, AppSpacing.sm),
+                child: Row(
+                  children: [
+                    ChoiceChip(
+                      label: Text(
+                          '进行中 (${provider.sessions.where((s) => s.isActive).length})'),
+                      selected: !_showClosed,
+                      onSelected: (_) => setState(() => _showClosed = false),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    ChoiceChip(
+                      label: const Text('已完成'),
+                      selected: _showClosed,
+                      onSelected: (_) => setState(() => _showClosed = true),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: _buildBody(context, provider, sessions),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context, InventoryProvider provider,
+      List<InventorySession> sessions) {
+    if (provider.loading && provider.sessions.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (provider.error != null && provider.sessions.isEmpty) {
+      return ErrorStateView(
+        message: '盘点任务加载失败',
+        detail: provider.error,
+        onRetry: () => provider.loadSessions(_houseId),
+      );
+    }
+    if (sessions.isEmpty) {
+      return EmptyStateView(
+        icon: Icons.fact_check_outlined,
+        title: _showClosed ? '暂无已完成任务' : '暂无进行中的盘点任务',
+        message: '点右下角「新建任务」按空间发起一次清点',
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: () => provider.loadSessions(_houseId),
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.gutter, AppSpacing.xs, AppSpacing.gutter, AppSpacing.xxl),
+        itemCount: sessions.length,
+        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+        itemBuilder: (context, index) =>
+            _SessionTile(session: sessions[index]),
+      ),
+    );
+  }
+
+  Future<void> _openCreateSheet(BuildContext context) async {
+    final created = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _InventoryCreateSheet(houseId: _houseId),
+    );
+    if (created == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('盘点任务已创建')),
+      );
+    }
+  }
+}
+
+class _SessionTile extends StatelessWidget {
+  final InventorySession session;
+  const _SessionTile({required this.session});
+
+  String _dateStr(DateTime? d) {
+    if (d == null) return '';
+    return '${d.month}月${d.day}日';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final total = session.progressTotal ?? 0;
+    final done = session.progressFound ?? 0;
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => InventorySessionPage(sessionId: session.id),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(session.title,
+                        style: AppText.bodyMedium(context)
+                            .copyWith(fontWeight: FontWeight.w600),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: session.isActive
+                          ? scheme.primaryContainer
+                          : scheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                    ),
+                    child: Text(
+                      session.isActive ? '进行中' : '已完成',
+                      style: AppText.bodySmall(context).copyWith(
+                          color: session.isActive
+                              ? scheme.onPrimaryContainer
+                              : scheme.onSurfaceVariant),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text('任务截止：${session.dueDate != null ? _dateStr(session.dueDate) : '未设'}'),
+              const SizedBox(height: AppSpacing.sm),
+              if (total > 0) ...[
+                LinearProgressIndicator(
+                  value: total == 0 ? 0 : done / total,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text('已确认在位 $done / $total 件'),
+              ] else
+                Text('等待成员开始盘点'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 新建盘点任务 bottom sheet：选空间 + 标题 + 截止日 + 批量分派（"自领"=选自己）。
+class _InventoryCreateSheet extends StatefulWidget {
+  final String houseId;
+  const _InventoryCreateSheet({required this.houseId});
+
+  @override
+  State<_InventoryCreateSheet> createState() => _InventoryCreateSheetState();
+}
+
+class _InventoryCreateSheetState extends State<_InventoryCreateSheet> {
+  final _titleCtrl = TextEditingController();
+  Space? _selectedSpace;
+  DateTime? _dueDate;
+  final Set<String> _assigneeIds = {};
+  List<Map<String, dynamic>> _members = [];
+  bool _loading = true;
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _init() async {
+    try {
+      final members = await FamilyApi(ApiClient.instance).members(widget.houseId);
+      // "自领"：默认把自己选上（按 username 匹配成员列表）
+      final username =
+          context.read<ServerSettingsProvider>().username;
+      for (final m in members) {
+        if (m['username']?.toString() == username) {
+          _assigneeIds.add(m['user_id'] as String);
+          break;
+        }
+      }
+      if (mounted) setState(() => _members = members);
+    } catch (_) {
+      // 成员拉取失败不阻塞；仍可建任务（分派后续看）
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _memberName(Map<String, dynamic> m) {
+    final display = m['display_name'];
+    if (display is String && display.isNotEmpty) return display;
+    final nickname = m['nickname'];
+    if (nickname is String && nickname.isNotEmpty) return nickname;
+    return (m['username'] as String?) ?? '成员';
+  }
+
+  String? _dateStr(DateTime? d) {
+    if (d == null) return null;
+    return '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _pickSpace(BuildContext context) async {
+    final spaces = context.read<SpaceProvider>().spaces;
+    if (spaces.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('当前家庭还没有空间，请先添加')),
+      );
+      return;
+    }
+    final picked = await showModalBottomSheet<Space>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(ctx).size.height * 0.6,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Text('选择要盘点的空间', style: AppText.titleLarge(ctx)),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: spaces.length,
+                  itemBuilder: (ctx, i) {
+                    final s = spaces[i];
+                    return ListTile(
+                      title: Text(s.name),
+                      subtitle: Text(s.type),
+                      onTap: () => Navigator.pop(ctx, s),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked != null) setState(() => _selectedSpace = picked);
+  }
+
+  Future<void> _pickDueDate(BuildContext context) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: now.add(const Duration(days: 7)),
+      firstDate: now.subtract(const Duration(days: 1)),
+      lastDate: now.add(const Duration(days: 3650)),
+    );
+    if (picked != null) setState(() => _dueDate = picked);
+  }
+
+  Future<void> _submit() async {
+    if (_selectedSpace == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('请选择要盘点的空间')),
+      );
+      return;
+    }
+    if (_titleCtrl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('请填写任务标题')),
+      );
+      return;
+    }
+    if (_assigneeIds.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('请至少指派一名成员')),
+      );
+      return;
+    }
+    setState(() => _submitting = true);
+    try {
+      await context.read<InventoryProvider>().createSession(
+            widget.houseId,
+            spaceId: _selectedSpace!.id,
+            title: _titleCtrl.text.trim(),
+            dueDate: _dateStr(_dueDate),
+            assigneeUserIds: _assigneeIds.toList(),
+          );
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      setState(() => _submitting = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString())),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        left: AppSpacing.lg,
+        right: AppSpacing.lg,
+        top: AppSpacing.lg,
+        bottom: MediaQuery.of(context).viewInsets.bottom + AppSpacing.lg,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('新建盘点任务', style: AppText.titleLarge(context)),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: _titleCtrl,
+              decoration: const InputDecoration(
+                labelText: '任务标题',
+                hintText: '如：客厅月度清点',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            InkWell(
+              onTap: () => _pickSpace(context),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: '盘点空间',
+                  border: OutlineInputBorder(),
+                  suffixIcon: Icon(Icons.arrow_drop_down),
+                ),
+                child: Text(_selectedSpace?.name ?? '选择空间'),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            InkWell(
+              onTap: () => _pickDueDate(context),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: '截止日',
+                  border: OutlineInputBorder(),
+                  suffixIcon: Icon(Icons.event_outlined),
+                ),
+                child: Text(_dueDate == null ? '未设（可选）' : _dateStr(_dueDate)!),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text('指派成员', style: AppText.titleMedium(context)),
+            const SizedBox(height: AppSpacing.xs),
+            if (_loading)
+              const Center(child: CircularProgressIndicator())
+            else
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: _members.map((m) {
+                  final uid = m['user_id'] as String;
+                  final selected = _assigneeIds.contains(uid);
+                  return FilterChip(
+                    label: Text(_memberName(m)),
+                    selected: selected,
+                    onSelected: (v) => setState(() {
+                      if (v) {
+                        _assigneeIds.add(uid);
+                      } else {
+                        _assigneeIds.remove(uid);
+                      }
+                    }),
+                  );
+                }).toList(),
+              ),
+            const SizedBox(height: AppSpacing.lg),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _submitting ? null : _submit,
+                child: _submitting
+                    ? const SizedBox(
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('创建任务'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

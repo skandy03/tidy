@@ -18,7 +18,11 @@ import '../../providers/attribute_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/tag_provider.dart';
+import '../../providers/loan_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../qr/qr_label_page.dart';
+import '../loan/loan_create_sheet.dart';
+import '../loan/loan_detail_page.dart';
 import '../../widgets/remote_image.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/space_target_selector.dart';
@@ -65,6 +69,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
   String? _selectedCategoryId;
   String? _selectedSubcategoryId;
   String? _selectedSpaceId;
+
+  // v1.11.0 C2：计数方式（'qty' 按数量 / 'serial' 逐件，§2.2 A6）。
+  String _trackingMode = 'qty';
 
   // 扩展属性 Future 必须缓存：写在 build 里每次重建都重发请求，错误态也显示不出来
   // 数量流水（同样缓存，避免 rebuild 重发）
@@ -161,6 +168,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     _selectedCategoryId = widget.item.categoryId;
     _selectedSubcategoryId = widget.item.subcategoryId;
     _selectedSpaceId = widget.item.spaceId;
+    _trackingMode = widget.item.trackingMode;
     _selectedTags = widget.item.tags != null 
         ? (widget.item.tags!.split(',').where((t) => t.isNotEmpty).toList()) 
         : [];
@@ -271,6 +279,10 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
             const SizedBox(height: AppSpacing.lg),
             _buildQuantityPriceCard(),
             const SizedBox(height: AppSpacing.lg),
+            if (!widget.isCopy && !widget.isSplit) ...[
+              _buildLoanSection(),
+              const SizedBox(height: AppSpacing.lg),
+            ],
             _buildNoteTagCard(),
             const SizedBox(height: AppSpacing.lg),
             _buildExtendedInfoSection(),
@@ -341,6 +353,85 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
 
 
 
+  /// v1.11.0 C2：物品详情页「借出/归还」区块。
+  ///
+  /// - 模块开关 [SettingsProvider.enableLoans] 关闭时整块不渲染；
+  /// - 该物品有 active 借出 → 逐条显示借用人/剩余数量/到期，点击进借出详情；
+  /// - 无 active 借出且可编辑 → 显示「借出」按钮（预选本物品）。
+  Widget _buildLoanSection() {
+    final sp = context.watch<SettingsProvider>();
+    if (!sp.enableLoans) return const SizedBox.shrink();
+    final house = context.watch<HouseProvider>().currentHouse;
+    if (house == null) return const SizedBox.shrink();
+    final loanProvider = context.watch<LoanProvider>();
+    final activeLoans = loanProvider.loans
+        .where((l) => l.itemId == widget.item.id && l.isActive)
+        .toList();
+    final canEdit = context.watch<HouseProvider>().canEdit;
+    final theme = Theme.of(context);
+
+    final Widget content;
+    if (activeLoans.isNotEmpty) {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final loan in activeLoans) ...[
+            _LoanRow(loan: loan),
+            if (loan != activeLoans.last)
+              const Divider(height: AppSpacing.lg),
+          ],
+        ],
+      );
+    } else {
+      content = canEdit
+          ? Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.tonalIcon(
+                onPressed: () async {
+                  final created = await showLoanCreateSheet(context,
+                      houseId: house.id, preselectedItem: widget.item);
+                  if (created != null && mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                          content: Text(
+                              '已借出「${created.itemName ?? widget.item.name}」')),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.arrow_outward_outlined, size: 18),
+                label: const Text('借出'),
+              ),
+            )
+          : Text(
+              '当前无借出',
+              style: AppText.bodySmall(context)
+                  .copyWith(color: theme.colorScheme.onSurfaceVariant),
+            );
+    }
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.swap_horiz_outlined,
+                    size: 18, color: theme.colorScheme.primary),
+                const SizedBox(width: AppSpacing.sm),
+                Text('借出 / 归还', style: AppText.titleMedium(context)),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            content,
+          ],
+        ),
+      ),
+    );
+  }
+
   models.Attribute? _findAttributeByName(String name) {
     final attributeProvider = Provider.of<AttributeProvider>(context, listen: false);
     final houseProvider = Provider.of<HouseProvider>(context, listen: false);
@@ -378,3 +469,64 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
 
 
 }
+
+/// v1.11.0 C2：借出行（物品详情页）——借用人 + 已借/待还 + 到期，点击进借出详情。
+class _LoanRow extends StatelessWidget {
+  final models.ItemLoan loan;
+  const _LoanRow({required this.loan});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => LoanDetailPage(loanId: loan.id)),
+      ),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 14,
+              backgroundColor: theme.colorScheme.tertiaryContainer,
+              child: Icon(
+                Icons.person_outline,
+                size: 16,
+                color: theme.colorScheme.onTertiaryContainer,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    loan.borrowerNameSnapshot,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.bodyMedium(context).copyWith(
+                        fontWeight: FontWeight.w500),
+                  ),
+                  Text(
+                    '已借 ${loan.quantity} · 待还 ${loan.remaining}'
+                    '${loan.dueDate != null ? ' · 到期 ${_fmtLoanDate(loan.dueDate!)}' : ''}',
+                    style: AppText.bodySmall(context).copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right,
+                color: theme.colorScheme.onSurfaceVariant),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _fmtLoanDate(DateTime d) =>
+    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';

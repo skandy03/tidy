@@ -20,6 +20,7 @@ mixin DetailSummarySections on State<ItemDetailPage> {
   Widget _buildNoteField();
   Widget _buildPriceSection();
   Widget _buildQuantitySection();
+  Widget _buildTrackingModeSection();
   Widget _buildTagSection();
   void _showQrLabel(BuildContext context) {
     Navigator.push(
@@ -348,6 +349,8 @@ mixin DetailSummarySections on State<ItemDetailPage> {
   Widget _buildQuantityPriceCard() {
     return _sectionCard('数量与价格', [
       _buildQuantitySection(),
+      const SizedBox(height: AppSpacing.lg),
+      _buildTrackingModeSection(),
       const SizedBox(height: AppSpacing.lg),
       _buildLowStockReminderSection(),
       const SizedBox(height: AppSpacing.lg),

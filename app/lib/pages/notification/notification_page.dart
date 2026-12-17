@@ -6,7 +6,9 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 import '../../models/models.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/item_provider.dart';
+import '../../providers/loan_provider.dart';
 import '../item/item_detail_page.dart';
+import '../loan/loan_detail_page.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../widgets/slidable_action_button.dart';
@@ -100,6 +102,26 @@ class NotificationPage extends StatelessWidget {
         onTap: () {
           if (isUnread) {
             provider.markAsRead(notification.id);
+          }
+          // v1.11.0 §4：loan_due 通知跳借出详情（服务端通知只带 item_id，
+          // 客户端按当前家庭 active 借出里该物品那笔定位，找不到回退物品详情）。
+          if (notification.type == 'loan_due' &&
+              notification.itemId != null) {
+            final loan = context
+                .read<LoanProvider>()
+                .loans
+                .where((l) =>
+                    l.itemId == notification.itemId && l.isActive)
+                .toList();
+            if (loan.isNotEmpty && context.mounted) {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => LoanDetailPage(loanId: loan.first.id),
+                ),
+              );
+              return;
+            }
           }
           // U4：关联了物品的通知点击跳详情。
           if (notification.itemId != null) {
@@ -228,13 +250,16 @@ class NotificationPage extends StatelessWidget {
         return Icons.inventory_2_outlined;
       case 'update':
         return Icons.system_update_outlined;
+      case 'loan_due':
+        // v1.11.0 §2.2 B10：借出箭头图标
+        return Icons.arrow_outward_outlined;
       default:
         return Icons.notifications_outlined;
     }
   }
 
   /// 通知类型语义色：expire=临期(warning)、low_stock=缺货(error)、
-  /// update=更新(primary)，走主题 token，不再硬编码 Material 色。
+  /// update=更新(primary)、loan_due=借出(tertiary 专属色)，走主题 token。
   Color _typeColor(BuildContext context, String type) {
     final scheme = Theme.of(context).colorScheme;
     switch (type) {
@@ -242,6 +267,8 @@ class NotificationPage extends StatelessWidget {
         return AppColors.of(context).warning;
       case 'low_stock':
         return scheme.error;
+      case 'loan_due':
+        return scheme.tertiary;
       case 'update':
       default:
         return scheme.primary;

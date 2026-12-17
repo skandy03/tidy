@@ -11,6 +11,7 @@ import '../api/api_client.dart';
 import '../api/family_api.dart';
 import '../api/houses_api.dart';
 import '../api/items_api.dart';
+import '../api/loans_api.dart';
 import '../api/meta_api.dart';
 import '../models/models.dart';
 import '../providers/settings_provider.dart';
@@ -217,6 +218,105 @@ class NotificationService {
       await _notificationsPlugin.cancel(notificationId);
     } catch (_) {
     // 失败不阻塞主流程
+    }
+  }
+
+  // ==================== v1.11.0 B：借出到期提醒（§3.4 通路②，复用现有提醒能力，不新增通道） ====================
+
+  /// 借出到期提醒偏移（天）：到期前 2 天与到期当天各一条。
+  static const List<int> loanReminderOffsets = [2, 0];
+
+  /// 借出提醒 notificationId 派生：与过期提醒同思路（id.hashCode + offset）；
+  /// loan 与 item 的 id 空间不同，碰撞概率可忽略。
+  int _loanNotificationId(String loanId, int offset) => loanId.hashCode + offset;
+
+  /// 排一条借出到期提醒（复用 zonedSchedule 与精确闹钟降级；失败不阻塞主流程）。
+  Future<void> scheduleLoanReminder(
+    int notificationId,
+    String title,
+    DateTime when,
+    String body,
+  ) async {
+    try {
+      if (!_initialized) {
+        await init();
+      }
+      if (!_initialized) {
+        return;
+      }
+      final scheduledTime = tz.TZDateTime.from(when.toUtc(), tz.UTC);
+      if (!scheduledTime.isAfter(tz.TZDateTime.now(tz.UTC))) {
+        return;
+      }
+      const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
+        'expire_reminder_channel',
+        '过期提醒',
+        channelDescription: '物品过期提醒通知',
+        importance: Importance.high,
+        priority: Priority.high,
+        enableVibration: true,
+        visibility: NotificationVisibility.public,
+        icon: '@mipmap/launcher_icon',
+        largeIcon: DrawableResourceAndroidBitmap('@mipmap/launcher_icon'),
+        ongoing: false,
+        autoCancel: true,
+        category: AndroidNotificationCategory.reminder,
+      );
+      const NotificationDetails notificationDetails =
+          NotificationDetails(android: androidDetails);
+      final canScheduleExact = await _canScheduleExactAlarms();
+      final scheduleMode = canScheduleExact
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle;
+      await _notificationsPlugin.zonedSchedule(
+        notificationId,
+        title,
+        body,
+        scheduledTime,
+        notificationDetails,
+        androidScheduleMode: scheduleMode,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } catch (_) {
+      // 失败不阻塞主流程
+    }
+  }
+
+  /// 按借出单重排到期提醒：重排前先 cancel 旧 id，避免重复。
+  /// 与现有过期提醒共用「提醒总开关 enableExpireNotification + 时段」；
+  /// 借出模块总开关关掉时由调用方（入口卡/列表页）跳过。
+  Future<void> rescheduleLoanReminder(ItemLoan loan, SettingsProvider settings) async {
+    await cancelLoanReminder(loan.id);
+    if (!settings.enableExpireNotification) return;
+    final due = loan.dueDate;
+    if (due == null || loan.status != 'active') return;
+    final t = settings.expireNotificationTime;
+    final itemName = loan.itemName ?? '借出物品';
+    for (final offset in loanReminderOffsets) {
+      final d = due.subtract(Duration(days: offset));
+      final when = DateTime(d.year, d.month, d.day, t.hour, t.minute);
+      final daysAhead = due.difference(d).inDays;
+      final body = daysAhead == 0
+          ? '「$itemName」今天到期，请提醒 ${loan.borrowerNameSnapshot} 归还'
+          : '「$itemName」将在 $daysAhead 天后到期（${d.month}月${d.day}日）';
+      await scheduleLoanReminder(
+          _loanNotificationId(loan.id, offset), '借出到期提醒', when, body);
+    }
+  }
+
+  /// 取消某借出单的全部到期提醒（归还 / 取消 / 延期重排前调用）。
+  Future<void> cancelLoanReminder(String loanId) async {
+    for (final offset in loanReminderOffsets) {
+      await cancelNotification(_loanNotificationId(loanId, offset));
+    }
+  }
+
+  /// 批量重排：列表页加载后调用，保证每笔 active 借出都按当前到期日排好。
+  Future<void> refreshLoanReminders(
+      List<ItemLoan> loans, SettingsProvider settings) async {
+    for (final loan in loans) {
+      await rescheduleLoanReminder(loan, settings);
     }
   }
 
@@ -620,6 +720,26 @@ class NotificationService {
         }
       }
 
+      // v1.11.0 §3.5：借出待还段（默认关）——双重门控：巡检开关 + 模块总开关，
+      // 任一关都不拉 loans 请求（对齐 summaryIncludeStock 的短路省请求做法）。
+      // 只统计逾期未还（due_date < 本地今天 且 status=active），不把在借都算进去。
+      int overdueLoans = 0;
+      if (settings.summaryIncludeLoans && settings.enableLoans) {
+        final loansApi = LoansApi(api);
+        final today = DateTime(now.year, now.month, now.day);
+        for (final house in houses) {
+          try {
+            final loans = await loansApi.list(house.id, status: 'active');
+            for (final l in loans) {
+              final dd = l.dueDate;
+              if (dd != null && dd.isBefore(today)) overdueLoans++;
+            }
+          } catch (_) {
+            // 单个 house 拉取失败跳过
+          }
+        }
+      }
+
       final parts = <String>[
         if (settings.summaryIncludeExpiry && expiring > 0)
           '即将过期 $expiring 件',
@@ -630,6 +750,8 @@ class NotificationService {
           '待耗尽 $depleting 件',
         if (settings.summaryIncludeActivity && activityCount > 0)
           '家庭动态 $activityCount 条',
+        if (settings.summaryIncludeLoans && overdueLoans > 0)
+          '借出待还 $overdueLoans 笔',
       ];
       final body = parts.isEmpty
           ? '各项指标正常，点击查看详情（以 App 内为准）'

@@ -38,6 +38,7 @@ mixin ItemFormSubmitFlow on State<ItemFormPage> {
   set _selectedSubcategoryId(String? v);
   List<String> get _selectedTags;
   set _selectedTags(List<String> v);
+  String get _trackingMode;
   set _showBookNotFoundHint(bool v);
   set _spaceCarryoverBanner(bool v);
   GlobalKey get _spaceFieldKey;
@@ -427,7 +428,9 @@ mixin ItemFormSubmitFlow on State<ItemFormPage> {
       houseId: currentHouse.id,
       spaceId: _selectedSpaceId!,
       name: _nameController.text,
-      quantity: int.tryParse(_quantityController.text) ?? 1,
+      quantity: _trackingMode == 'serial'
+          ? 1
+          : (int.tryParse(_quantityController.text) ?? 1),
       unit: _unitController.text.isNotEmpty ? _unitController.text : '件',
       price: _priceController.text.isNotEmpty
           ? double.tryParse(_priceController.text)
@@ -441,6 +444,7 @@ mixin ItemFormSubmitFlow on State<ItemFormPage> {
       expireDate: finalExpireDate,
       customAttributes: _customAttributes.isNotEmpty ? _customAttributes : null,
       expireDateSource: expireDateSource,
+      trackingMode: _trackingMode,
     );
 
     if (!mounted) return;

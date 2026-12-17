@@ -447,6 +447,20 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                             _refreshDailySummary();
                           },
                         ),
+                        // v1.11.0 §3.5：借出待还段（默认关）——逾期未还笔数进汇总；
+                        // 双重门控：另受模块总开关 enable_loans 制约（任一关都不拉请求）。
+                        SwitchListTile(
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                          dense: true,
+                          title: const Text('借出待还'),
+                          subtitle: const Text('汇总逾期未归还的借出笔数'),
+                          value: settingsProvider.summaryIncludeLoans,
+                          onChanged: (value) {
+                            settingsProvider.setSummaryIncludeLoans(value);
+                            _refreshDailySummary();
+                          },
+                        ),
                         const Divider(),
                         const SizedBox(height: AppSpacing.xs),
                         // v1.9.3 G5：汇总时间行统一 ListTile 节奏（时间右置 + 时钟图标）

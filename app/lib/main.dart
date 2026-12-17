@@ -23,6 +23,8 @@ import 'services/update_service.dart';
 import 'widgets/error_state_view.dart';
 import 'pages/home_page.dart';
 import 'pages/home/expired_items_page.dart';
+import 'pages/inventory/inventory_list_page.dart';
+import 'pages/loan/loan_list_page.dart';
 import 'pages/notification/notification_page.dart';
 import 'pages/profile/server_settings_page.dart';
 import 'utils/app_info.dart';
@@ -676,6 +678,16 @@ class NestBackApp extends StatelessWidget {
             if (settings.name == '/notifications') {
               return MaterialPageRoute(
                 builder: (context) => const NotificationPage(),
+              );
+            }
+            if (settings.name == '/inventory') {
+              return MaterialPageRoute(
+                builder: (context) => const InventoryListPage(),
+              );
+            }
+            if (settings.name == '/loans') {
+              return MaterialPageRoute(
+                builder: (context) => const LoanListPage(),
               );
             }
             return null;

@@ -71,6 +71,54 @@ mixin ItemFormQuantityFields on State<ItemFormPage> {
     );
   }
 
+  // v1.11.0 C2：计数方式（'qty' 按数量 / 'serial' 逐件，§2.2 A6）。
+  String get _trackingMode;
+  set _trackingMode(String v);
+
+  // ignore: unused_element — 被其它分节 mixin 调用
+  Widget _buildTrackingModeSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '计数方式',
+          style: AppText.bodySmall(context).copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(
+              value: 'qty',
+              label: Text('按数量'),
+              icon: Icon(Icons.numbers_outlined),
+            ),
+            ButtonSegment(
+              value: 'serial',
+              label: Text('逐件'),
+              icon: Icon(Icons.tag_outlined),
+            ),
+          ],
+          selected: {_trackingMode},
+          onSelectionChanged: (s) => setState(() {
+            _trackingMode = s.first;
+            if (_trackingMode == 'serial') _quantityController.text = '1';
+          }),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          _trackingMode == 'serial'
+              ? '逐件：每件单独编号，借出与盘点按件跟踪，数量固定为 1'
+              : '按数量：以数量为单位管理（默认）',
+          style: AppText.bodySmall(context).copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildUnitSelector() {
     final List<String> _commonUnits = ['件', '个', '瓶', '盒', '箱', '包', '袋', '罐', '支', '本', '台', '套'];
     final isInCommonUnits = _commonUnits.contains(_unitController.text);

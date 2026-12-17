@@ -29,6 +29,8 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
   // ignore: unused_element
   Widget _buildQuantitySection();
   // ignore: unused_element
+  Widget _buildTrackingModeSection();
+  // ignore: unused_element
   Widget _buildTagSection();
   // ignore: unused_element
   void _clearFieldError(String key);
@@ -60,6 +62,8 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
             _buildSubcategorySelector(),
             const SizedBox(height: AppSpacing.lg),
             _buildQuantitySection(),
+            const SizedBox(height: AppSpacing.lg),
+            _buildTrackingModeSection(),
             const SizedBox(height: AppSpacing.lg),
             _buildLowStockReminderSection(),
             const SizedBox(height: AppSpacing.lg),

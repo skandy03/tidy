@@ -18,6 +18,7 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
   String? get _selectedSubcategoryId;
   List<String> get _selectedTags;
   TextEditingController get _unitController;
+  String get _trackingMode;
   // ==== 跨分节 / 宿主方法（with 装配时由实现满足）====
   models.Attribute? _findAttributeByName(String name);
   Widget _buildSubmitButton() {
@@ -102,7 +103,9 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
     final expireDateSource = expireDate != null
         ? 'expire'
         : (warrantyExpireDate != null ? 'warranty' : null);
-    final newQuantity = int.tryParse(_quantityController.text) ?? 1;
+    final newQuantity = _trackingMode == 'serial'
+        ? 1
+        : (int.tryParse(_quantityController.text) ?? 1);
 
     // 最低库存阈值
     final thresholdText = _lowStockThresholdController.text.trim();
@@ -136,6 +139,7 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
         expireDate: finalExpireDate,
         customAttributes: _customAttributes.isNotEmpty ? _customAttributes : null,
         expireDateSource: expireDateSource,
+        trackingMode: _trackingMode,
       );
       
       if (mounted) {
@@ -167,6 +171,7 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
         expireDate: finalExpireDate,
         customAttributes: _customAttributes.isNotEmpty ? _customAttributes : null,
         expireDateSource: expireDateSource,
+        trackingMode: widget.item.trackingMode,
       );
       
       // 减少原物品数量
@@ -185,6 +190,7 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
           tags: widget.item.tags,
           imagePath: widget.item.imagePath,
           note: widget.item.note,
+          trackingMode: widget.item.trackingMode,
           creatorId: widget.item.creatorId,
           modifierId: 'user',
           createdAt: widget.item.createdAt,
@@ -221,13 +227,14 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
       tags: tagsStr,
       imagePath: _imagePath,
       note: _noteController.text.isNotEmpty ? _noteController.text : null,
+      trackingMode: _trackingMode,
       creatorId: widget.item.creatorId,
       modifierId: 'user',
       createdAt: widget.item.createdAt,
       updatedAt: DateTime.now(),
     );
 
-    await itemProvider.updateItem(updatedItem, customAttributes: _customAttributes, expireDate: finalExpireDate, subcategoryId: _selectedSubcategoryId, expireDateSource: expireDateSource);
+    await itemProvider.updateItem(updatedItem, customAttributes: _customAttributes, expireDate: finalExpireDate, subcategoryId: _selectedSubcategoryId, expireDateSource: expireDateSource, trackingMode: _trackingMode);
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

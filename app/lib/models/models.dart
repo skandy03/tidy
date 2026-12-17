@@ -271,6 +271,8 @@ class Item {
   final DateTime? openedDate;
   final DateTime? purchaseDate;
   final int? warrantyMonths;
+  // v1.11.0：计数方式——qty（数量）/ serial（逐件）；默认 qty，老数据回填 qty。
+  final String trackingMode;
   final String? shortCode; // v5 扫码短码（服务端 bind-code 管理，客户端只读）
   final String creatorId;
   final String modifierId;
@@ -305,6 +307,7 @@ class Item {
     this.openedDate,
     this.purchaseDate,
     this.warrantyMonths,
+    this.trackingMode = 'qty',
     this.shortCode,
     required this.creatorId,
     required this.modifierId,
@@ -340,6 +343,7 @@ class Item {
         openedDate: _parseDateOrNull(json['opened_date']),
         purchaseDate: _parseDateOrNull(json['purchase_date']),
         warrantyMonths: _parseIntOrNull(json['warranty_months']),
+        trackingMode: _parseString(json['tracking_mode'], 'qty'),
         shortCode: _parseStringOrNull(json['short_code']),
         creatorId: _parseString(json['creator_id']),
         modifierId: _parseString(json['modifier_id']),
@@ -375,6 +379,7 @@ class Item {
         'opened_date': _dateToJson(openedDate),
         'purchase_date': _dateToJson(purchaseDate),
         'warranty_months': warrantyMonths,
+        'tracking_mode': trackingMode,
         'creator_id': creatorId,
         'modifier_id': modifierId,
         'created_at': _dateToJson(createdAt),
@@ -409,6 +414,7 @@ class Item {
     DateTime? openedDate,
     DateTime? purchaseDate,
     int? warrantyMonths,
+    String? trackingMode,
     String? shortCode,
     String? creatorId,
     String? modifierId,
@@ -443,6 +449,7 @@ class Item {
         openedDate: openedDate ?? this.openedDate,
         purchaseDate: purchaseDate ?? this.purchaseDate,
         warrantyMonths: warrantyMonths ?? this.warrantyMonths,
+        trackingMode: trackingMode ?? this.trackingMode,
         shortCode: shortCode ?? this.shortCode,
         creatorId: creatorId ?? this.creatorId,
         modifierId: modifierId ?? this.modifierId,
@@ -1117,6 +1124,13 @@ class InventorySession {
   final String? closedBy;
   final DateTime? closedAt;
   final String? note;
+  // 列表端点内嵌的进度汇总（单个任务端点不返回，故为可空）
+  final int? progressTotal;
+  final int? progressFound;
+  final int? progressMissing;
+  final int? progressSkipped;
+  final int? progressDone;
+  final int? progressAssignees;
 
   const InventorySession({
     required this.id,
@@ -1130,26 +1144,41 @@ class InventorySession {
     this.closedBy,
     this.closedAt,
     this.note,
+    this.progressTotal,
+    this.progressFound,
+    this.progressMissing,
+    this.progressSkipped,
+    this.progressDone,
+    this.progressAssignees,
   });
 
   bool get isActive => status == 'active';
   bool get isClosed => status == 'closed';
 
-  factory InventorySession.fromJson(Map<String, dynamic> json) =>
-      InventorySession(
-        id: _parseString(json['id']),
-        houseId: _parseString(json['house_id']),
-        spaceId: _parseString(json['space_id']),
-        title: _parseString(json['title']),
-        status: _parseString(json['status'], 'active'),
-        dueDate: parseServerDate(json['due_date']?.toString()),
-        createdBy: _parseString(json['created_by']),
-        createdAt: parseServerTime(json['created_at']?.toString()) ??
-            DateTime.fromMillisecondsSinceEpoch(0),
-        closedBy: _parseStringOrNull(json['closed_by']),
-        closedAt: parseServerTime(json['closed_at']?.toString()),
-        note: _parseStringOrNull(json['note']),
-      );
+  factory InventorySession.fromJson(Map<String, dynamic> json) {
+    final p = json['progress'];
+    final pm = p is Map ? p : null;
+    return InventorySession(
+      id: _parseString(json['id']),
+      houseId: _parseString(json['house_id']),
+      spaceId: _parseString(json['space_id']),
+      title: _parseString(json['title']),
+      status: _parseString(json['status'], 'active'),
+      dueDate: parseServerDate(json['due_date']?.toString()),
+      createdBy: _parseString(json['created_by']),
+      createdAt: parseServerTime(json['created_at']?.toString()) ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+      closedBy: _parseStringOrNull(json['closed_by']),
+      closedAt: parseServerTime(json['closed_at']?.toString()),
+      note: _parseStringOrNull(json['note']),
+      progressTotal: pm == null ? null : _parseIntOrNull(pm['total']),
+      progressFound: pm == null ? null : _parseIntOrNull(pm['found']),
+      progressMissing: pm == null ? null : _parseIntOrNull(pm['missing']),
+      progressSkipped: pm == null ? null : _parseIntOrNull(pm['skipped']),
+      progressDone: pm == null ? null : _parseIntOrNull(pm['done']),
+      progressAssignees: pm == null ? null : _parseIntOrNull(pm['assignees']),
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -1388,5 +1417,173 @@ class LoanEvent {
         note: _parseStringOrNull(json['note']),
         createdAt: parseServerTime(json['created_at']?.toString()) ??
             DateTime.fromMillisecondsSinceEpoch(0),
+      );
+}
+
+// ============ v1.11.0 C2：复合响应建模（diff / 分派详情 / 借出详情） ============
+
+/// 盘点分派详情——快照清单单项（服务端 InventorySnapshotItemOut）。
+class InventorySnapshotItem {
+  final String itemId;
+  final String name;
+  final int quantity;
+  final String unit;
+  final String? result; // present / missing / skipped；未检查 null
+  final bool onLoan;
+  final String? borrowerName;
+  final bool deleted; // 物理删除 → 只可选「跳过」（v7 C7）
+  final String? checkedNote;
+
+  const InventorySnapshotItem({
+    required this.itemId,
+    required this.name,
+    required this.quantity,
+    required this.unit,
+    this.result,
+    required this.onLoan,
+    this.borrowerName,
+    required this.deleted,
+    this.checkedNote,
+  });
+
+  bool get isPresent => result == 'present';
+  bool get isMissing => result == 'missing';
+  bool get isSkipped => result == 'skipped';
+
+  factory InventorySnapshotItem.fromJson(Map<String, dynamic> json) =>
+      InventorySnapshotItem(
+        itemId: _parseString(json['item_id']),
+        name: _parseString(json['name']),
+        quantity: _parseIntOrNull(json['quantity']) ?? 0,
+        unit: _parseString(json['unit'], ''),
+        result: _parseStringOrNull(json['result']),
+        onLoan: _parseBool(json['on_loan']),
+        borrowerName: _parseStringOrNull(json['borrower_name']),
+        deleted: _parseBool(json['deleted']),
+        checkedNote: _parseStringOrNull(json['checked_note']),
+      );
+}
+
+/// 盘点分派详情（服务端 InventoryAssignmentDetailOut）。
+class InventoryAssignmentDetail {
+  final InventoryAssignment assignment;
+  final List<InventorySnapshotItem> items;
+
+  const InventoryAssignmentDetail({required this.assignment, required this.items});
+
+  factory InventoryAssignmentDetail.fromJson(Map<String, dynamic> json) =>
+      InventoryAssignmentDetail(
+        assignment: InventoryAssignment.fromJson(
+            Map<String, dynamic>.from(json['assignment'] as Map? ?? {})),
+        items: (json['items'] as List? ?? [])
+            .map((e) => InventorySnapshotItem.fromJson(
+                Map<String, dynamic>.from(e as Map)))
+            .toList(),
+      );
+}
+
+/// 盘点差异行（服务端 session_diff rows）。
+class InventoryDiffRow {
+  final String itemId;
+  final String name;
+  final bool deleted;
+  final String? result; // present / missing / skipped；未检查 null
+  final bool onLoan;
+  final String? borrowerName;
+  final String? lastSeenResult; // 上次盘点该件结果
+  final DateTime? lastSeenAt; // 上次盘点 closed_at
+
+  const InventoryDiffRow({
+    required this.itemId,
+    required this.name,
+    required this.deleted,
+    this.result,
+    required this.onLoan,
+    this.borrowerName,
+    this.lastSeenResult,
+    this.lastSeenAt,
+  });
+
+  factory InventoryDiffRow.fromJson(Map<String, dynamic> json) {
+    final last = json['last_seen'];
+    return InventoryDiffRow(
+      itemId: _parseString(json['item_id']),
+      name: _parseString(json['name']),
+      deleted: _parseBool(json['deleted']),
+      result: _parseStringOrNull(json['result']),
+      onLoan: _parseBool(json['on_loan']),
+      borrowerName: _parseStringOrNull(json['borrower_name']),
+      lastSeenResult: (last is Map) ? _parseStringOrNull(last['result']) : null,
+      lastSeenAt: (last is Map)
+          ? parseServerTime(last['closed_at']?.toString())
+          : null,
+    );
+  }
+}
+
+/// 盘点差异报告（服务端 InventorySessionDiffOut）。
+class InventorySessionDiff {
+  final InventorySession session;
+  final bool firstInventory;
+  final String? previousSessionTitle;
+  final DateTime? previousClosedAt;
+  final List<InventoryDiffRow> rows;
+  final int total;
+  final int found;
+  final int missing;
+  final int skipped;
+
+  const InventorySessionDiff({
+    required this.session,
+    required this.firstInventory,
+    this.previousSessionTitle,
+    this.previousClosedAt,
+    required this.rows,
+    required this.total,
+    required this.found,
+    required this.missing,
+    required this.skipped,
+  });
+
+  factory InventorySessionDiff.fromJson(Map<String, dynamic> json) {
+    final prev = json['previous_session'];
+    final summary = json['summary'] as Map? ?? {};
+    return InventorySessionDiff(
+      session: InventorySession.fromJson(
+          Map<String, dynamic>.from(json['session'] as Map? ?? {})),
+      firstInventory: _parseBool(json['first_inventory']),
+      previousSessionTitle:
+          (prev is Map) ? _parseStringOrNull(prev['title']) : null,
+      previousClosedAt: (prev is Map)
+          ? parseServerTime(prev['closed_at']?.toString())
+          : null,
+      rows: (json['rows'] as List? ?? [])
+          .map((e) => InventoryDiffRow.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      total: _parseIntOrNull(summary['total']) ?? 0,
+      found: _parseIntOrNull(summary['found']) ?? 0,
+      missing: _parseIntOrNull(summary['missing']) ?? 0,
+      skipped: _parseIntOrNull(summary['skipped']) ?? 0,
+    );
+  }
+}
+
+/// 借出详情（服务端 LoanDetailOut）：主单 + 逐行 + 事件流水。
+class LoanDetail {
+  final ItemLoan loan;
+  final List<LoanLine> lines;
+  final List<LoanEvent> events;
+
+  const LoanDetail({required this.loan, required this.lines, required this.events});
+
+  factory LoanDetail.fromJson(Map<String, dynamic> json) => LoanDetail(
+        loan: ItemLoan.fromJson(
+            Map<String, dynamic>.from(json['loan'] as Map? ?? {})),
+        lines: (json['lines'] as List? ?? [])
+            .map((e) => LoanLine.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        events: (json['events'] as List? ?? [])
+            .map((e) => LoanEvent.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
       );
 }

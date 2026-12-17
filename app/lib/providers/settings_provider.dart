@@ -20,6 +20,8 @@ class SettingsProvider extends ChangeNotifier {
   static const String _keySummaryIncludeStock = 'summary_include_stock';
   // A 组：巡检内容开关——家庭动态段（默认关，与其余内容开关矩阵对齐）
   static const String _keySummaryIncludeActivity = 'summary_include_activity';
+  // v1.11.0 §3.5：巡检内容开关——借出待还（默认关；双重门控，另受模块总开关制约）
+  static const String _keySummaryIncludeLoans = 'summary_include_loans';
   static const String _keyBarcodeApiProvider = 'barcode_api_provider';
   static const String _keyBarcodeApiKeyApizero = 'barcode_api_key_apizero';
   static const String _keyBarcodeApiKeyApizeroPro = 'barcode_api_key_apizero_pro';
@@ -47,6 +49,7 @@ class SettingsProvider extends ChangeNotifier {
   bool _summaryIncludeWarranty = true;
   bool _summaryIncludeStock = true;
   bool _summaryIncludeActivity = false;
+  bool _summaryIncludeLoans = false;
   TimeOfDay _dailySummaryTime = const TimeOfDay(hour: 8, minute: 0);
   String _barcodeApiProvider = 'apizero';
   String _barcodeApiKeyApizero = '';
@@ -75,6 +78,8 @@ class SettingsProvider extends ChangeNotifier {
   bool get summaryIncludeStock => _summaryIncludeStock;
   // A 组：家庭动态段开关（默认关）
   bool get summaryIncludeActivity => _summaryIncludeActivity;
+  // v1.11.0 §3.5：借出待还段开关（默认关）
+  bool get summaryIncludeLoans => _summaryIncludeLoans;
   TimeOfDay get dailySummaryTime => _dailySummaryTime;
   String get barcodeApiProvider => _barcodeApiProvider;
   String get barcodeApiKeyApizero => _barcodeApiKeyApizero;
@@ -178,6 +183,7 @@ class SettingsProvider extends ChangeNotifier {
     _summaryIncludeWarranty = prefs.getBool(_keySummaryIncludeWarranty) ?? true;
     _summaryIncludeStock = prefs.getBool(_keySummaryIncludeStock) ?? true;
     _summaryIncludeActivity = prefs.getBool(_keySummaryIncludeActivity) ?? false;
+    _summaryIncludeLoans = prefs.getBool(_keySummaryIncludeLoans) ?? false;
     final dsHour = prefs.getInt(_keyDailySummaryHour) ?? 8;
     final dsMinute = prefs.getInt(_keyDailySummaryMinute) ?? 0;
     _dailySummaryTime = TimeOfDay(hour: dsHour, minute: dsMinute);
@@ -275,6 +281,14 @@ class SettingsProvider extends ChangeNotifier {
     _summaryIncludeActivity = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keySummaryIncludeActivity, value);
+    notifyListeners();
+  }
+
+  /// v1.11.0 §3.5：巡检内容开关——借出待还段（默认关）。
+  Future<void> setSummaryIncludeLoans(bool value) async {
+    _summaryIncludeLoans = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keySummaryIncludeLoans, value);
     notifyListeners();
   }
 

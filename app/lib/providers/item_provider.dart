@@ -293,6 +293,7 @@ class ItemProvider extends ChangeNotifier {
     String? note,
     Map<String, String>? customAttributes,
     String? expireDateSource,
+    String? trackingMode,
   }) async {
     final now = DateTime.now();
     final id = const Uuid().v4();
@@ -322,6 +323,7 @@ class ItemProvider extends ChangeNotifier {
       tags: tags?.join(','),
       imagePath: imagePath,
       note: note,
+      trackingMode: trackingMode ?? 'qty',
       customAttributes: expireDateSource,
       creatorId: 'user',
       modifierId: 'user',
@@ -348,7 +350,7 @@ class ItemProvider extends ChangeNotifier {
     return id;
   }
 
-  Future<void> updateItem(Item item, {Map<String, String>? customAttributes, DateTime? expireDate, String? subcategoryId, String? expireDateSource}) async {
+  Future<void> updateItem(Item item, {Map<String, String>? customAttributes, DateTime? expireDate, String? subcategoryId, String? expireDateSource, String? trackingMode}) async {
     DateTime? finalExpireDate = expireDate ?? item.expireDate;
 
     debugPrint('[updateItem] subcategoryId param: $subcategoryId, item.subcategoryId: ${item.subcategoryId}');
@@ -358,6 +360,7 @@ class ItemProvider extends ChangeNotifier {
       subcategoryId: subcategoryId ?? item.subcategoryId,
       expireDate: finalExpireDate,
       customAttributes: expireDateSource ?? item.customAttributes,
+      trackingMode: trackingMode ?? item.trackingMode,
       modifierId: 'user',
       updatedAt: DateTime.now(),
     );

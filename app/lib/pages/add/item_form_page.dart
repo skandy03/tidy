@@ -83,6 +83,9 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
   List<String> _selectedTags = [];
   Map<String, String> _customAttributes = {};
 
+  // v1.11.0 C2：计数方式（'qty' 按数量 / 'serial' 逐件，§2.2 A6）。
+  String _trackingMode = 'qty';
+
   // ==== G3 共享区块（widgets/item_edit_shared.dart）宿主实现 ====
   @override
   TextEditingController get noteController => _noteController;

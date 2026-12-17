@@ -6,6 +6,7 @@ import '../domain/expiry_semantics.dart';
 import '../models/models.dart';
 import '../providers/attribute_provider.dart';
 import '../providers/item_provider.dart';
+import '../providers/loan_provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_text.dart';
 import '../theme/app_spacing.dart';
@@ -112,6 +113,44 @@ Widget? itemPropertyValue(BuildContext context, Item item) {
   );
 }
 
+/// 借出中角标（v1.11.0 C2）：该物品在当前家庭有 active 借出时返回胶囊，
+/// 否则返回 null（调用处按 null 不渲染，不留空位）。
+///
+/// 数据来自 [LoanProvider]（切家由 HouseProvider 触发重载）；用可空 Provider
+/// 查找，测试或脱离 MultiProvider 的场景返回 null 而不是抛 ProviderNotFound。
+Widget? loanStatusChip(BuildContext context, Item item) {
+  final sp = context.watch<SettingsProvider>();
+  if (!sp.enableLoans) return null;
+  final loanProvider = Provider.of<LoanProvider?>(context);
+  if (loanProvider == null) return null;
+  final onLoan =
+      loanProvider.loans.any((l) => l.itemId == item.id && l.isActive);
+  if (!onLoan) return null;
+  final theme = Theme.of(context);
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+    decoration: BoxDecoration(
+      color: theme.colorScheme.tertiaryContainer,
+      borderRadius: BorderRadius.circular(6),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.arrow_outward_outlined,
+            size: 11, color: theme.colorScheme.onTertiaryContainer),
+        const SizedBox(width: 2),
+        Text(
+          '借出中',
+          style: TextStyle(
+            fontSize: 11,
+            color: theme.colorScheme.onTertiaryContainer,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 /// 列表卡缩略图（原双份实现逐行一致）。
 Widget itemCardImage(BuildContext context, Item item) {
   final hasImage = item.imagePath != null && item.imagePath!.isNotEmpty;
@@ -147,6 +186,8 @@ Widget itemListCard({
   required VoidCallback onLongPress,
   required Future<void> Function() onDetailClosed,
 }) {
+  // 借出中角标（v1.11.0 C2）：一处求值，列表/网格三态共用。
+  final loanChip = loanStatusChip(context, item);
   if (itemCardDisplayMode(item, displayMode) == 'price' &&
       !isSelectionMode) {
     return _priceListCard(
@@ -183,6 +224,10 @@ Widget itemListCard({
                 style: AppText.bodySmall(context),
               ),
             ),
+            if (loanChip != null) ...[
+              const SizedBox(width: AppSpacing.sm),
+              loanChip,
+            ],
             const SizedBox(width: AppSpacing.sm),
             Text(
               '×${item.quantity}',
@@ -227,6 +272,10 @@ Widget itemListCard({
                   style: AppText.bodySmall(context),
                 ),
               ),
+              if (loanChip != null) ...[
+                const SizedBox(width: AppSpacing.sm),
+                loanChip,
+              ],
               const SizedBox(width: AppSpacing.sm),
               Text(
                 '×${item.quantity}',
@@ -267,6 +316,7 @@ Widget _priceListCard({
   final totalPrice = (item.price ?? 0) * item.quantity;
   final attributeProvider = context.read<AttributeProvider>();
   final itemProvider = context.read<ItemProvider>();
+  final loanChip = loanStatusChip(context, item);
 
   return FutureBuilder<Map<String, dynamic>>(
     future: getPriceItemCardData(item, attributeProvider, itemProvider),
@@ -339,6 +389,10 @@ Widget _priceListCard({
                                     Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             )),
+                        if (loanChip != null) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          loanChip,
+                        ],
                       ],
                     ),
                   ),
@@ -468,6 +522,7 @@ Widget _gridItemCardBody({
   final hasImage = item.imagePath != null && item.imagePath!.isNotEmpty;
   final theme = Theme.of(context);
   final expiryWidget = itemPropertyValue(context, item);
+  final loanChip = loanStatusChip(context, item);
   final card = Card(
     margin: EdgeInsets.zero,
     color: isSelected ? theme.colorScheme.primaryContainer : null,
@@ -611,6 +666,12 @@ Widget _gridItemCardBody({
                 ),
               ),
             ),
+          ),
+        if (loanChip != null)
+          Positioned(
+            left: 8,
+            top: 8,
+            child: IgnorePointer(child: loanChip),
           ),
       ],
     ),

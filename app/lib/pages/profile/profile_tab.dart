@@ -12,6 +12,8 @@ import '../../api/family_api.dart';
 import '../../api/images_api.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/category_provider.dart';
+import '../../providers/inventory_provider.dart';
+import '../../providers/loan_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/ai_provider.dart';
 import '../../providers/server_settings_provider.dart';
@@ -180,6 +182,10 @@ class _ProfileTabState extends State<ProfileTab> {
           _buildUserCard(context),
           const SizedBox(height: AppSpacing.lg),
           _buildHouseManagement(context),
+          const SizedBox(height: AppSpacing.lg),
+          // v1.11.0 §4.1：家庭协作卡——位于家庭管理与物品管理之间；
+          // 受模块总开关控制，两行都关则整卡不渲染。
+          _buildFamilyCollaboration(context),
           const SizedBox(height: AppSpacing.lg),
           _buildItemManagement(context),
           const SizedBox(height: AppSpacing.lg),
@@ -530,6 +536,65 @@ class _ProfileTabState extends State<ProfileTab> {
           ),
         ],
       ),
+    );
+  }
+
+  /// v1.11.0 §4.1：家庭协作卡（借出归还 / 分工盘点两行）。
+  /// - viewer 可见（进入页内只读查看合理，不套物品管理卡的整卡隐藏逻辑）；
+  /// - 受模块总开关 enable_loans / enable_inventory 控制，两行都关则整卡不渲染；
+  /// - 副标题角标 best-effort（读 LoanProvider / InventoryProvider 已加载数据，失败静默）。
+  Widget _buildFamilyCollaboration(BuildContext context) {
+    return Consumer2<SettingsProvider, HouseProvider>(
+      builder: (context, sp, houseProvider, _) {
+        final showLoans = sp.enableLoans;
+        final showInventory = sp.enableInventory;
+        if (!showLoans && !showInventory) {
+          return const SizedBox.shrink();
+        }
+        return Card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Text(
+                  '家庭协作',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              if (showLoans)
+                Consumer<LoanProvider>(
+                  builder: (context, loanProvider, _) => ListTile(
+                    leading: _tintedIcon(Icons.swap_horiz_outlined,
+                        const Color(0xFF4CAF50)),
+                    title: const Text('借出归还'),
+                    subtitle: Text('进行中 ${loanProvider.activeCount} 笔'),
+                    trailing: const Icon(Icons.chevron_right_outlined),
+                    onTap: () =>
+                        Navigator.of(context).pushNamed('/loans'),
+                  ),
+                ),
+              if (showInventory)
+                Consumer<InventoryProvider>(
+                  builder: (context, invProvider, _) {
+                    final todo = invProvider.myAssignments
+                        .where((a) => a.status != 'done')
+                        .length;
+                    return ListTile(
+                      leading: _tintedIcon(Icons.fact_check_outlined,
+                          const Color(0xFF4CAF50)),
+                      title: const Text('分工盘点'),
+                      subtitle: Text('$todo 项待办'),
+                      trailing: const Icon(Icons.chevron_right_outlined),
+                      onTap: () =>
+                          Navigator.of(context).pushNamed('/inventory'),
+                    );
+                  },
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 

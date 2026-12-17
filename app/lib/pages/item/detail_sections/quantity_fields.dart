@@ -12,6 +12,8 @@ mixin DetailQuantityFields on State<ItemDetailPage> {
   TextEditingController get _quantityController;
   TextEditingController get _totalPriceController;
   TextEditingController get _unitController;
+  String get _trackingMode;
+  set _trackingMode(String v);
   // ==== 跨分节 / 宿主方法（with 装配时由实现满足）====
   models.Attribute? _findAttributeByName(String name);
   String formatDate(DateTime date); // ItemEditShared 提供
@@ -73,6 +75,51 @@ mixin DetailQuantityFields on State<ItemDetailPage> {
         Expanded(
           flex: 2,
           child: _buildUnitSelector(),
+        ),
+      ],
+    );
+  }
+
+  // ignore: unused_element — 被其它分节 mixin 调用
+  Widget _buildTrackingModeSection() {
+    // 复制/拆分沿用原物品计数方式；逐件物品不允许改成按数量（数量语义不符）。
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '计数方式',
+          style: AppText.bodySmall(context).copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(
+              value: 'qty',
+              label: Text('按数量'),
+              icon: Icon(Icons.numbers_outlined),
+            ),
+            ButtonSegment(
+              value: 'serial',
+              label: Text('逐件'),
+              icon: Icon(Icons.tag_outlined),
+            ),
+          ],
+          selected: {_trackingMode},
+          onSelectionChanged: (s) => setState(() {
+            _trackingMode = s.first;
+            if (_trackingMode == 'serial') _quantityController.text = '1';
+          }),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          _trackingMode == 'serial'
+              ? '逐件：每件单独编号，借出与盘点按件跟踪，数量固定为 1'
+              : '按数量：以数量为单位管理（默认）',
+          style: AppText.bodySmall(context).copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );

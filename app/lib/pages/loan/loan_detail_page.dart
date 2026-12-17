@@ -1,0 +1,374 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../api/api_client.dart';
+import '../../api/loans_api.dart';
+import '../../models/models.dart';
+import '../../providers/house_provider.dart';
+import '../../providers/loan_provider.dart';
+import '../../providers/settings_provider.dart';
+import '../../services/notification_service.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_text.dart';
+import '../../widgets/danger_confirm_dialog.dart';
+import '../../widgets/error_state_view.dart';
+
+/// v1.11.0 C2：借出详情页——主单信息 + 逐行归还（§2.2 A1）+ 事件流水 + 延期/取消。
+class LoanDetailPage extends StatefulWidget {
+  final String loanId;
+  const LoanDetailPage({super.key, required this.loanId});
+
+  @override
+  State<LoanDetailPage> createState() => _LoanDetailPageState();
+}
+
+class _LoanDetailPageState extends State<LoanDetailPage> {
+  LoanDetail? _detail;
+  bool _loading = true;
+  String? _error;
+  bool _busy = false;
+
+  String get _houseId =>
+      context.read<HouseProvider>().currentHouse?.id ?? '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data =
+          await LoansApi(ApiClient.instance).detail(_houseId, widget.loanId);
+      if (mounted) setState(() => _detail = LoanDetail.fromJson(data));
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _dateStr(DateTime? d) {
+    if (d == null) return '未设';
+    return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  }
+
+  String _timeStr(DateTime? d) {
+    if (d == null) return '';
+    final l = d.toLocal();
+    return '${l.month}月${l.day}日 ${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+  }
+
+  String _lineStatusLabel(String status) {
+    switch (status) {
+      case 'returned':
+        return '已归还';
+      case 'damaged':
+        return '损坏';
+      case 'lost':
+        return '丢失';
+      default:
+        return '待归还';
+    }
+  }
+
+  Color _lineStatusColor(BuildContext context, String status) {
+    final scheme = Theme.of(context).colorScheme;
+    switch (status) {
+      case 'returned':
+        return scheme.primary;
+      case 'damaged':
+        return AppColors.of(context).warning;
+      case 'lost':
+        return scheme.error;
+      default:
+        return scheme.onSurfaceVariant;
+    }
+  }
+
+  Future<void> _returnLine(LoanLine line) async {
+    final remaining = line.remaining;
+    final qtyCtrl = TextEditingController(text: '$remaining');
+    String result = 'returned';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('归还'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('本行待还：$remaining 件'),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: qtyCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: '归还数量',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'returned', label: Text('完好')),
+                  ButtonSegment(value: 'damaged', label: Text('损坏')),
+                  ButtonSegment(value: 'lost', label: Text('丢失')),
+                ],
+                selected: {result},
+                onSelectionChanged: (s) => setDlg(() => result = s.first),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('确认'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+
+    final qty = int.tryParse(qtyCtrl.text) ?? remaining;
+    if (qty < 1 || qty > remaining) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('归还数量需在 1 ~ 待还数量之间')),
+      );
+      return;
+    }
+
+    setState(() => _busy = true);
+    try {
+      await context.read<LoanProvider>().returnLine(
+            _houseId,
+            widget.loanId,
+            lineId: line.id,
+            quantity: qty,
+            result: result,
+          );
+      final detail = _detail!;
+      final loan = detail.loan;
+      // 归还后取消/重排提醒（借出中的其余行照旧提醒）
+      await NotificationService().rescheduleLoanReminder(loan, context.read<SettingsProvider>());
+      if (mounted) await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _extend() async {
+    final now = DateTime.now();
+    final due = _detail!.loan.dueDate ?? now.add(const Duration(days: 7));
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: due.isBefore(now) ? now.add(const Duration(days: 7)) : due,
+      firstDate: now.subtract(const Duration(days: 1)),
+      lastDate: now.add(const Duration(days: 3650)),
+    );
+    if (picked == null) return;
+    setState(() => _busy = true);
+    try {
+      final loan = await context.read<LoanProvider>().extend(
+            _houseId,
+            widget.loanId,
+            dueDate: '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}',
+          );
+      await NotificationService().rescheduleLoanReminder(loan, context.read<SettingsProvider>());
+      if (mounted) await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _cancel() async {
+    final confirmed = await showActionConfirmDialog(
+      context: context,
+      title: '取消借出',
+      message: '未归还前取消这笔借出，已还部分保留。',
+      confirmLabel: '取消借出',
+      danger: true,
+    );
+    if (confirmed != true) return;
+    setState(() => _busy = true);
+    try {
+      await context.read<LoanProvider>().cancel(_houseId, widget.loanId);
+      await NotificationService().cancelLoanReminder(widget.loanId);
+      if (mounted) await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('借出详情'),
+        actions: [
+          if (_detail?.loan.isActive == true) ...[
+            IconButton(
+              tooltip: '延期',
+              onPressed: _busy ? null : _extend,
+              icon: const Icon(Icons.event_outlined),
+            ),
+            IconButton(
+              tooltip: '取消',
+              onPressed: _busy ? null : _cancel,
+              icon: const Icon(Icons.close_outlined),
+            ),
+          ],
+        ],
+      ),
+      body: _buildBody(context),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null) {
+      return ErrorStateView(message: '借出详情加载失败', detail: _error, onRetry: _load);
+    }
+    final detail = _detail!;
+    final loan = detail.loan;
+    final scheme = Theme.of(context).colorScheme;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        children: [
+          // 主单信息卡
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(loan.itemName ?? '物品',
+                      style: AppText.titleLarge(context)),
+                  const SizedBox(height: AppSpacing.sm),
+                  _infoRow(context, '借用人', loan.borrowerNameSnapshot),
+                  _infoRow(context, '借出数量', '${loan.quantity} 件'),
+                  _infoRow(context, '已归还', '${loan.returnedQuantity} 件'),
+                  _infoRow(context, '到期日', _dateStr(loan.dueDate)),
+                  _infoRow(context, '借出时间', _timeStr(loan.loanedAt)),
+                  if (loan.note != null && loan.note!.isNotEmpty)
+                    _infoRow(context, '备注', loan.note!),
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                    ),
+                    child: Text(
+                      loan.isActive
+                          ? '借出中'
+                          : loan.isReturned
+                              ? '已归还'
+                              : '已取消',
+                      style: AppText.bodySmall(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text('归还明细', style: AppText.titleMedium(context)),
+          const SizedBox(height: AppSpacing.sm),
+          ...detail.lines.map((line) => Card(
+                child: ListTile(
+                  leading: Icon(Icons.inventory_2_outlined,
+                      color: _lineStatusColor(context, line.status)),
+                  title: Text('${_lineStatusLabel(line.status)} · ${line.quantity} 件'),
+                  subtitle: Text(
+                    line.returnedQuantity > 0
+                        ? '已还 ${line.returnedQuantity} 件'
+                        : '待归还 ${line.remaining} 件',
+                  ),
+                  trailing: line.isActive
+                      ? TextButton(
+                          onPressed: _busy ? null : () => _returnLine(line),
+                          child: const Text('归还'),
+                        )
+                      : null,
+                ),
+              )),
+          const SizedBox(height: AppSpacing.lg),
+          Text('事件流水', style: AppText.titleMedium(context)),
+          const SizedBox(height: AppSpacing.sm),
+          ...detail.events.map((e) => ListTile(
+                dense: true,
+                leading: const Icon(Icons.history_outlined, size: 20),
+                title: Text(_eventLabel(e.eventType)),
+                subtitle: Text(
+                    '${e.quantity} 件 · ${_timeStr(e.createdAt)}'),
+              )),
+        ],
+      ),
+    );
+  }
+
+  String _eventLabel(String type) {
+    switch (type) {
+      case 'created':
+        return '创建借出';
+      case 'returned':
+        return '归还';
+      case 'extended':
+        return '延期';
+      case 'cancelled':
+        return '取消';
+      case 'lost':
+        return '丢失';
+      default:
+        return type;
+    }
+  }
+
+  Widget _infoRow(BuildContext context, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 80,
+            child: Text(label,
+                style: AppText.bodySmall(context)
+                    .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ),
+          Expanded(
+            child: Text(value, style: AppText.bodyMedium(context)),
+          ),
+        ],
+      ),
+    );
+  }
+}
