@@ -50,6 +50,12 @@ class SettingsBackupService {
       'defaultVisionModelId': prefs.getString('default_vision_model_id') ?? '',
     };
 
+    // v1.11.2 2.4：显式候选链（JSON 字符串；家庭链配置存本机，备份不携带家庭 Key）
+    data['aiCandidates'] = {
+      'chatCandidates': prefs.getString('ai_chat_candidates') ?? '',
+      'visionCandidates': prefs.getString('ai_vision_candidates') ?? '',
+    };
+
     return const JsonEncoder.withIndent('  ').convert(data);
   }
 
@@ -216,6 +222,42 @@ class SettingsBackupService {
         }
         if (visionMapped.isNotEmpty && modelIds.contains(visionMapped)) {
           await prefs.setString('default_vision_model_id', visionMapped);
+        }
+      }
+
+      // v1.11.2 2.4：候选链导入。新版备份直接带链；旧版备份只有默认模型 →
+      // 恢复为链第 1 项（`local:<modelId>`，经模型 UUID→modelId 映射；映射不到留空链）。
+      if (data.containsKey('aiCandidates')) {
+        final aiCand = data['aiCandidates'] as Map<String, dynamic>;
+        final prefs = await SharedPreferences.getInstance();
+        if (aiCand.containsKey('chatCandidates')) {
+          await prefs.setString(
+              'ai_chat_candidates', aiCand['chatCandidates']?.toString() ?? '');
+        }
+        if (aiCand.containsKey('visionCandidates')) {
+          await prefs.setString(
+              'ai_vision_candidates', aiCand['visionCandidates']?.toString() ?? '');
+        }
+      } else if (data.containsKey('aiDefaults')) {
+        final aiDefaults = data['aiDefaults'] as Map<String, dynamic>;
+        final prefs = await SharedPreferences.getInstance();
+        final models = await _prefs.loadAiModels();
+        String? chainFirst(String? rawId) {
+          if (rawId == null || rawId.isEmpty) return null;
+          final id = _modelIdMap[rawId] ?? rawId;
+          for (final m in models) {
+            if (m.id == id) return 'local:${m.modelId}';
+          }
+          return null;
+        }
+
+        final chat = chainFirst(aiDefaults['defaultChatModelId'] as String?);
+        final vision = chainFirst(aiDefaults['defaultVisionModelId'] as String?);
+        if (chat != null) {
+          await prefs.setString('ai_chat_candidates', jsonEncode([chat]));
+        }
+        if (vision != null) {
+          await prefs.setString('ai_vision_candidates', jsonEncode([vision]));
         }
       }
 

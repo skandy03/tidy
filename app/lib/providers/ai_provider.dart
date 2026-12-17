@@ -13,6 +13,34 @@ const Duration aiInferenceTimeout = Duration(seconds: 60);
 /// AI 供应商轻量探测超时（模型列表 / 连接测试）。
 const Duration aiProbeTimeout = Duration(seconds: 30);
 
+/// v1.11.2 改动二：显式候选链的一项——线路（`useFamily`）+ 真实 modelId。
+///
+/// 落盘串为 `local:<modelId>` / `family:<modelId>`（[encode] / [decode]）。
+/// [decode] 对脏数据返回 null，调用方跳过该项（计划文档 2.2「解析容错」）。
+class AiChainItem {
+  /// true = 家庭公用线路（走 `/api/ai/proxy`），false = 本机直连。
+  final bool useFamily;
+
+  /// 真实 modelId（本机项 = `AiModel.modelId`；家庭项 = 服务端下发的 model_id）。
+  final String modelId;
+
+  const AiChainItem({required this.useFamily, required this.modelId});
+
+  String encode() => useFamily ? 'family:$modelId' : 'local:$modelId';
+
+  /// 解析落盘串；无合法前缀 / 缺 modelId → null（脏项跳过）。
+  static AiChainItem? decode(String raw) {
+    final sep = raw.indexOf(':');
+    if (sep <= 0) return null;
+    final line = raw.substring(0, sep).trim();
+    final id = raw.substring(sep + 1).trim();
+    if (id.isEmpty) return null;
+    if (line == 'family') return AiChainItem(useFamily: true, modelId: id);
+    if (line == 'local') return AiChainItem(useFamily: false, modelId: id);
+    return null;
+  }
+}
+
 class AiProviderProvider extends ChangeNotifier {
   final PrefsStore _prefs;
 
@@ -36,6 +64,9 @@ class AiProviderProvider extends ChangeNotifier {
   static const String _keyVisionUseLocal = 'ai_vision_use_local';
   static const String _keyVisionUseFamily = 'ai_vision_use_family';
   static const String _keyFallbackEnabled = 'ai_fallback_enabled';
+  // v1.11.2 改动二：显式候选链（JSON 字符串，列表项为 `local:`/`family:` 串）。
+  static const String _keyChatCandidates = 'ai_chat_candidates';
+  static const String _keyVisionCandidates = 'ai_vision_candidates';
 
   List<AiProvider> _providers = [];
   List<AiModel> _models = [];
@@ -46,6 +77,9 @@ class AiProviderProvider extends ChangeNotifier {
   bool _visionUseLocal = true;
   bool _visionUseFamily = true;
   bool _fallbackEnabled = true;
+  // v1.11.2 改动二：聊天 / 识图各一张显式候选链（最多 3 项，默认空 = 沿用旧逻辑）。
+  List<AiChainItem> _chatCandidates = [];
+  List<AiChainItem> _visionCandidates = [];
 
   List<AiProvider> get providers => _providers;
   List<AiModel> get models => _models;
@@ -63,6 +97,70 @@ class AiProviderProvider extends ChangeNotifier {
   bool get visionUseFamily => _visionUseFamily;
   /// 全局：失败后是否允许尝试下一候选（决策 4 / §3.0）。
   bool get fallbackEnabled => _fallbackEnabled;
+
+  /// v1.11.2 改动二：聊天 / 识图显式候选链（只读；编辑走 [setChatCandidates] 等）。
+  List<AiChainItem> get chatCandidates => List.unmodifiable(_chatCandidates);
+  List<AiChainItem> get visionCandidates => List.unmodifiable(_visionCandidates);
+
+  /// v1.11.2 改动二：设置聊天候选链（持久化）。
+  Future<void> setChatCandidates(List<AiChainItem> items) async {
+    _chatCandidates = List.of(items);
+    await _saveChainSettings();
+    notifyListeners();
+  }
+
+  /// v1.11.2 改动二：设置识图候选链（持久化）。
+  Future<void> setVisionCandidates(List<AiChainItem> items) async {
+    _visionCandidates = List.of(items);
+    await _saveChainSettings();
+    notifyListeners();
+  }
+
+  Future<void> _saveChainSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyChatCandidates,
+        jsonEncode(_chatCandidates.map((e) => e.encode()).toList()));
+    await prefs.setString(_keyVisionCandidates,
+        jsonEncode(_visionCandidates.map((e) => e.encode()).toList()));
+  }
+
+  /// v1.11.2 改动二：从 prefs 读链（解析容错——脏项跳过、不整链失效）。
+  List<AiChainItem> _decodeChain(String? raw) {
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      final result = <AiChainItem>[];
+      for (final e in list) {
+        if (e is! String) continue;
+        final item = AiChainItem.decode(e);
+        if (item == null) {
+          debugPrint('v1.11.2: 候选链脏数据项已跳过: $e');
+          continue;
+        }
+        result.add(item);
+      }
+      return result;
+    } catch (e) {
+      debugPrint('v1.11.2: 候选链 JSON 解析失败，回退空链: $e');
+      return const [];
+    }
+  }
+
+  /// v1.11.2 改动三：入口徽章按候选链线路构成（空链沿用旧标签口径）。
+  String get chatSourceBadge => _chainSourceBadge(
+      _chatCandidates, _chatUseLocal, _chatUseFamily, chatSourceLabel);
+  String get visionSourceBadge => _chainSourceBadge(
+      _visionCandidates, _visionUseLocal, _visionUseFamily, visionSourceLabel);
+
+  static String _chainSourceBadge(List<AiChainItem> chain, bool useLocal,
+      bool useFamily, String legacy) {
+    if (chain.isEmpty) return legacy;
+    final hasLocal = useLocal && chain.any((i) => !i.useFamily);
+    final hasFamily = useFamily && chain.any((i) => i.useFamily);
+    if (!hasLocal && !hasFamily) return '未配置';
+    if (hasLocal && hasFamily) return '混合';
+    return hasLocal ? '本机' : '家庭';
+  }
 
   /// 聊天允许的线路集合（'local' / 'family'）——候选链组装用。
   Set<String> get chatAllowedSources => {
@@ -370,6 +468,9 @@ class AiProviderProvider extends ChangeNotifier {
     _visionUseLocal = prefs.getBool(_keyVisionUseLocal) ?? true;
     _visionUseFamily = prefs.getBool(_keyVisionUseFamily) ?? true;
     _fallbackEnabled = prefs.getBool(_keyFallbackEnabled) ?? true;
+    // v1.11.2 改动二：显式候选链（解析容错）。
+    _chatCandidates = _decodeChain(prefs.getString(_keyChatCandidates));
+    _visionCandidates = _decodeChain(prefs.getString(_keyVisionCandidates));
   }
 
   AiProvider? getProvider(String id) {

@@ -43,6 +43,12 @@ class AiCandidateChain {
     if (sources.isEmpty) {
       return '未启用$lineName线路（请在 AI 设置中勾选至少一条线路）';
     }
+    // v1.11.2 改动二 (b)：显式链非空但逐项被线路关闭 / 模型失效 → 不回落旧逻辑，
+    // 指明用户已显式配置过（区别于旧逻辑的「池为空」判断）。
+    final chain = isChat ? ai.chatCandidates : ai.visionCandidates;
+    if (chain.isNotEmpty) {
+      return '$lineName候选链已配置，但候选项均被线路关闭或模型失效，请在 AI 设置重新配置';
+    }
     // 本机是否有可用模型（enabledModels / visionModels 已含「provider 有 Key」过滤）。
     final localPool = isChat ? ai.enabledModels : ai.visionModels;
     final localHas = localPool.isNotEmpty;
@@ -70,6 +76,10 @@ class AiCandidateChain {
   /// 组装候选链。
   ///
   /// 都不勾（对应线路集合为空）→ 返回空列表，调用方提示「未启用 AI 线路」。
+  ///
+  /// v1.11.2 改动二：显式链（[AiProviderProvider.chatCandidates] /
+  /// [AiProviderProvider.visionCandidates]）**非空时逐项构造**（按用户填的顺序）；
+  /// **空链回退旧逻辑**（默认模型打头 + 其余自动顺延），升级后 AI 不失效。
   static List<AiCandidate> build({
     required AiCandidateTask task,
     required AiProviderProvider aiProvider,
@@ -80,6 +90,19 @@ class AiCandidateChain {
     final sources =
         isChat ? aiProvider.chatAllowedSources : aiProvider.visionAllowedSources;
     if (sources.isEmpty) return const [];
+
+    // v1.11.2 改动二：显式候选链（非空 = 用户已自填，顺序即优先级）。
+    final explicit = isChat ? aiProvider.chatCandidates : aiProvider.visionCandidates;
+    if (explicit.isNotEmpty) {
+      return _buildExplicit(
+        aiProvider: aiProvider,
+        family: family,
+        isChat: isChat,
+        wantLocal: sources.contains('local'),
+        wantFamily: sources.contains('family'),
+        explicit: explicit,
+      );
+    }
 
     final wantLocal = sources.contains('local');
     final wantFamily = sources.contains('family');
@@ -103,6 +126,61 @@ class AiCandidateChain {
     final candidates = <AiCandidate>[...localPart, ...familyCandidates];
 
     return candidates.take(_maxChain).toList();
+  }
+
+  /// v1.11.2 改动二：显式链逐项构造（按用户填的顺序；线路未勾 / 模型失效跳过；
+  /// 同「线路 + modelId」去重；封顶 3 项）。
+  static List<AiCandidate> _buildExplicit({
+    required AiProviderProvider aiProvider,
+    required FamilyAiProvider family,
+    required bool isChat,
+    required bool wantLocal,
+    required bool wantFamily,
+    required List<AiChainItem> explicit,
+  }) {
+    final candidates = <AiCandidate>[];
+    final seen = <String>{};
+    for (final item in explicit) {
+      if (candidates.length >= _maxChain) break;
+      if (item.useFamily) {
+        if (!wantFamily) continue;
+        if (!seen.add('family:${item.modelId}')) continue;
+        final resolved = _resolveFamily(family, item.modelId, isChat);
+        if (resolved != null) candidates.add(resolved);
+      } else {
+        if (!wantLocal) continue;
+        if (!seen.add('local:${item.modelId}')) continue;
+        final resolved = _resolveLocal(aiProvider, item.modelId, isChat);
+        if (resolved != null) candidates.add(resolved);
+      }
+    }
+    return candidates;
+  }
+
+  /// 显式链本机项解析：按 `modelId` 匹配本机模型，须模型启用 + provider 启用 +
+  /// 有 Key；识图链还要求 `type == 'vision'`。解析失败（删除/禁用/不在池）→ null。
+  static AiCandidate? _resolveLocal(AiProviderProvider ai, String modelId, bool isChat) {
+    for (final m in ai.models) {
+      if (m.modelId != modelId || !m.isEnabled) continue;
+      if (!isChat && m.type != 'vision') continue;
+      final provider = ai.getProvider(m.providerId);
+      if (provider == null || !provider.isEnabled) continue;
+      if (ai.getEffectiveApiKey(provider).isEmpty) continue;
+      return AiCandidate(provider: provider, modelId: m.modelId, type: m.type);
+    }
+    return null;
+  }
+
+  /// 显式链家庭项解析：按 `modelId` 匹配家庭已下发条目，须条目启用 + provider 可用；
+  /// 识图链还要求 `type == 'vision'`。解析失败 → null。
+  static AiCandidate? _resolveFamily(FamilyAiProvider family, String modelId, bool isChat) {
+    for (final e in family.allModelIds) {
+      if (e.modelId != modelId || !e.isEnabled) continue;
+      if (!isChat && e.type != 'vision') continue;
+      if (!family.isProviderUsable(e.providerId)) continue;
+      return AiCandidate(provider: _familyProxyProvider(), modelId: e.modelId, type: e.type);
+    }
+    return null;
   }
 
   /// 本机段候选：`enabledModels`（chat 链）/ `visionModels`（vision 链），

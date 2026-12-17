@@ -686,12 +686,16 @@ class _ProfileTabState extends State<ProfileTab> {
                     icon: Icons.smart_toy_outlined,
                     title: 'AI 设置',
                     subtitle: '大模型 API 配置',
-                    // v1.9.5 K2/K5.1：任一有效即「已配置」（chat 或 vision），来源用短标
+                    // v1.11.2 改动三：显式候选链非空也算已配置；来源徽章接候选链
+                    // 线路构成（混合 / 本机 / 家庭，空链沿用旧标签口径）。
                     configured:
-                        aiProvider.effectiveChatConfigured || aiProvider.effectiveVisionConfigured,
+                        aiProvider.effectiveChatConfigured ||
+                        aiProvider.effectiveVisionConfigured ||
+                        aiProvider.chatCandidates.isNotEmpty ||
+                        aiProvider.visionCandidates.isNotEmpty,
                     statusText: aiProvider.effectiveChatConfigured
-                        ? aiProvider.chatSourceLabel
-                        : aiProvider.visionSourceLabel,
+                        ? aiProvider.chatSourceBadge
+                        : aiProvider.visionSourceBadge,
                     onTap: () => _showAiSettings(context),
                   );
                 },

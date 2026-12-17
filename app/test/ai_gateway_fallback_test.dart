@@ -459,5 +459,144 @@ void main() {
       final chain = AiCandidateChain.build(task: AiCandidateTask.chat, aiProvider: ai, family: family);
       expect(chain.length, lessThanOrEqualTo(3));
     });
+
+    // ===== v1.11.2 改动二：显式候选链 =====
+
+    testWidgets('显式链：按列表顺序构造（本机 + 家庭混合，去重）', (t) async {
+      final ai = await initAiWithKey();
+      final family = familyWith(models: famModels, usable: {'pv'}, defaultChat: 'fam-chat');
+      final def = ai.defaultChatModel!;
+      await ai.setChatCandidates([
+        AiChainItem(useFamily: false, modelId: def.modelId),
+        AiChainItem(useFamily: true, modelId: 'fam-chat'),
+        AiChainItem(useFamily: false, modelId: def.modelId), // 重复 → 去重
+      ]);
+      final chain =
+          AiCandidateChain.build(task: AiCandidateTask.chat, aiProvider: ai, family: family);
+      expect(chain.length, 2);
+      expect(chain[0].modelId, def.modelId);
+      expect(chain[0].provider.apiKey, 'test-key');
+      expect(chain[1].modelId, 'fam-chat');
+      expect(chain[1].provider.apiKey, isEmpty);
+    });
+
+    testWidgets('显式链：家庭线路未勾选 → 家庭项跳过、后面项补位', (t) async {
+      final ai = await initAiWithKey();
+      await ai.setChatUseFamily(false);
+      final family = familyWith(models: famModels, usable: {'pv'}, defaultChat: 'fam-chat');
+      final def = ai.defaultChatModel!;
+      await ai.setChatCandidates([
+        AiChainItem(useFamily: true, modelId: 'fam-chat'),
+        AiChainItem(useFamily: false, modelId: def.modelId),
+      ]);
+      final chain =
+          AiCandidateChain.build(task: AiCandidateTask.chat, aiProvider: ai, family: family);
+      expect(chain.length, 1);
+      expect(chain[0].modelId, def.modelId);
+      expect(chain[0].provider.apiKey, 'test-key');
+    });
+
+    testWidgets('显式链：失效模型跳过不报错', (t) async {
+      final ai = await initAiWithKey();
+      final family = familyWith(models: famModels, usable: {'pv'});
+      await ai.setChatCandidates([
+        AiChainItem(useFamily: false, modelId: 'does-not-exist'),
+        AiChainItem(useFamily: true, modelId: 'fam-chat'),
+      ]);
+      final chain =
+          AiCandidateChain.build(task: AiCandidateTask.chat, aiProvider: ai, family: family);
+      expect(chain.length, 1);
+      expect(chain[0].modelId, 'fam-chat');
+    });
+
+    testWidgets('显式链全失效：返回空、不回落旧逻辑、emptyReason 指明', (t) async {
+      final ai = await initAiWithKey();
+      final family = familyWith(models: famModels, usable: {'pv'});
+      await ai.setChatCandidates([
+        AiChainItem(useFamily: false, modelId: 'does-not-exist'),
+      ]);
+      final chain =
+          AiCandidateChain.build(task: AiCandidateTask.chat, aiProvider: ai, family: family);
+      expect(chain, isEmpty);
+      final reason =
+          AiCandidateChain.emptyReason(task: AiCandidateTask.chat, ai: ai, family: family);
+      expect(reason, contains('候选链已配置'));
+    });
+
+    testWidgets('显式链空（升级后默认）：回退旧逻辑、AI 不失效', (t) async {
+      final ai = await initAiWithKey();
+      final family = familyWith(models: famModels, usable: {'pv'}, defaultChat: 'fam-chat');
+      final chain =
+          AiCandidateChain.build(task: AiCandidateTask.chat, aiProvider: ai, family: family);
+      expect(chain, isNotEmpty);
+    });
+
+    testWidgets('解析容错：脏数据项跳过不崩、整链不失效', (t) async {
+      expect(AiChainItem.decode('garbage'), isNull);
+      expect(AiChainItem.decode('local:'), isNull);
+      expect(AiChainItem.decode(':abc'), isNull);
+      final ok = AiChainItem.decode('family:abc');
+      expect(ok, isNotNull);
+      expect(ok!.useFamily, isTrue);
+      expect(ok.modelId, 'abc');
+      // 脏项混入 JSON 串：provider 解码只保留合法项
+      SharedPreferences.setMockInitialValues({
+        'ai_chat_candidates': '["local:good","junk","family:","local:ok2"]',
+      });
+      final ai2 = AiProviderProvider(PrefsStore());
+      await ai2.init();
+      expect(ai2.chatCandidates.length, 2);
+      expect(ai2.chatCandidates[0].modelId, 'good');
+      expect(ai2.chatCandidates[1].modelId, 'ok2');
+    });
+
+    testWidgets('显式链：识图链仅 vision（聊天链含 chat+vision）', (t) async {
+      final ai = await initAiWithKey();
+      final family = familyWith(models: famModels, usable: {'pv'});
+      final defVision = ai.defaultVisionModel!;
+      await ai.setVisionCandidates([
+        AiChainItem(useFamily: true, modelId: 'fam-chat'), // chat 型 → 识图链跳过
+        AiChainItem(useFamily: false, modelId: defVision.modelId),
+      ]);
+      final chain =
+          AiCandidateChain.build(task: AiCandidateTask.vision, aiProvider: ai, family: family);
+      expect(chain.length, 1);
+      expect(chain[0].type, 'vision');
+    });
+
+    // ===== v1.11.2 改动三：入口徽章 =====
+
+    testWidgets('徽章：混合 / 本机 / 家庭 / 空链沿用旧标签', (t) async {
+      final ai = await initAiWithKey();
+      // 空链 → 沿用旧标签口径
+      expect(ai.chatSourceBadge, ai.chatSourceLabel);
+      final def = ai.defaultChatModel!;
+      await ai.setChatCandidates([
+        AiChainItem(useFamily: false, modelId: def.modelId),
+        AiChainItem(useFamily: true, modelId: 'fam-x'),
+      ]);
+      expect(ai.chatSourceBadge, '混合');
+      await ai.setChatCandidates([AiChainItem(useFamily: false, modelId: def.modelId)]);
+      expect(ai.chatSourceBadge, '本机');
+      await ai.setChatCandidates([AiChainItem(useFamily: true, modelId: 'fam-x')]);
+      expect(ai.chatSourceBadge, '家庭');
+      // 家庭线路关闭且链里只有家庭项 → 未配置
+      await ai.setChatUseFamily(false);
+      expect(ai.chatSourceBadge, '未配置');
+    });
+
+    // ===== v1.11.2 改动二：家庭模型 name 补读 =====
+
+    testWidgets('家庭模型 name 补读（下拉显示 friendly name）', (t) async {
+      const e = FamilyAiModelEntry(
+        modelId: 'm1',
+        providerId: 'pv',
+        type: 'vision',
+        sortOrder: 0,
+        isEnabled: true,
+        name: '我的识图模型',
+      );
+      expect(e.name, '我的识图模型');
+    });
   });
 }

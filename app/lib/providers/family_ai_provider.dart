@@ -16,12 +16,17 @@ class FamilyAiModelEntry {
   final int sortOrder;
   final bool isEnabled;
 
+  /// v1.11.2 改动二：服务端本就下发的显示名（原客户端解析时丢弃）。
+  /// 候选链下拉显示 friendly name 用；缺省为空串（回退显示 [modelId]）。
+  final String name;
+
   const FamilyAiModelEntry({
     required this.modelId,
     required this.providerId,
     required this.type,
     required this.sortOrder,
     required this.isEnabled,
+    this.name = '',
   });
 }
 
@@ -108,6 +113,8 @@ class FamilyAiProvider extends ChangeNotifier {
                 type: m['type']?.toString() ?? 'chat',
                 sortOrder: (m['sort_order'] as num?)?.toInt() ?? 0,
                 isEnabled: m['is_enabled'] != false,
+                // v1.11.2 改动二：补读服务端下发但原客户端丢弃的显示名。
+                name: m['name']?.toString() ?? '',
               ))
           .where((m) => m.modelId.isNotEmpty)
           .toList();

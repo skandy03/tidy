@@ -18,10 +18,12 @@ class FamilyAiCard extends StatefulWidget {
   const FamilyAiCard({super.key});
 
   @override
-  State<FamilyAiCard> createState() => _FamilyAiCardState();
+  State<FamilyAiCard> createState() => FamilyAiCardState();
 }
 
-class _FamilyAiCardState extends State<FamilyAiCard> {
+/// v1.11.2 改动二：State 公开——AI 设置页经 [GlobalKey] 调 [syncFromLocal]，
+/// 把「从本机同步到家庭」按钮上提到两段之间（逻辑零变更）。
+class FamilyAiCardState extends State<FamilyAiCard> {
   final ApiClient _api = ApiClient.instance;
   bool _loading = true;
   String? _error;
@@ -252,7 +254,7 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
   /// v1.9.2 C 组：从本地 AI 整包同步。
   /// 本地已配置 Key 的提供商多选（默认全选）→ 整包替换家庭配置
   /// （提供商 + 各自模型 + 默认聊天/识图模型），Key 一并写入服务端（只存服务端）。
-  Future<void> _syncFromLocal() async {
+  Future<void> syncFromLocal() async {
     final houseId = _houseId;
     if (houseId == null) return;
     final ai = context.read<AiProviderProvider>();
@@ -606,16 +608,8 @@ class _FamilyAiCardState extends State<FamilyAiCard> {
   Widget _buildEditor() {
     return Column(
       children: [
-        // v1.9.2 C 组：从本地 AI 整包同步入口（多提供商多选带入）
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: _saving ? null : _syncFromLocal,
-            icon: const Icon(Icons.sync_alt_outlined),
-            label: const Text('从本地 AI 同步'),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
+        // v1.11.2 改动二：「从本机同步到家庭」按钮上提到 AI 设置页两段之间
+        // （FamilyAiCardState.syncFromLocal 经 GlobalKey 调用），此处不再内联。
         // v1.9.3 G4：Base URL + 接口路径合并一行，label 精简不再拥挤
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
