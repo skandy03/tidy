@@ -735,39 +735,7 @@ class _ProfileTabState extends State<ProfileTab> {
                 trailing: const Icon(Icons.chevron_right_outlined),
                 onTap: () => _showBackupTransfer(context),
               ),
-              // v1.11.0 A5：协作模块总开关（默认开）——借出/盘点两个功能入口的
-              // 总开关，放「通用设置」卡底部。两者都关时 §4.1 家庭协作卡整体不渲染。
-              const Divider(height: 1),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, 0),
-                child: Text(
-                  '协作模块',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-              ),
-              Consumer<SettingsProvider>(
-                builder: (context, sp, _) => Column(
-                  children: [
-                    SwitchListTile(
-                      secondary: _tintedIcon(
-                          Icons.handshake_outlined, const Color(0xFF4CAF50)),
-                      title: const Text('借出归还'),
-                      subtitle: const Text('家人借出/归还登记'),
-                      value: sp.enableLoans,
-                      onChanged: (v) => sp.setEnableLoans(v),
-                    ),
-                    SwitchListTile(
-                      secondary: _tintedIcon(
-                          Icons.fact_check_outlined, const Color(0xFF4CAF50)),
-                      title: const Text('分工盘点'),
-                      subtitle: const Text('家庭清点任务'),
-                      value: sp.enableInventory,
-                      onChanged: (v) => sp.setEnableInventory(v),
-                    ),
-                  ],
-                ),
-              ),
+              // v1.11.2 改动一：协作模块总开关移至「系统设置」页（独立协作模块卡）。
               // v1.7.19 P3：省流量模式与图片清理迁入「系统设置」页（服务器连接），
               // 此处不再重复入口。
             ],

@@ -8,7 +8,6 @@ import '../../providers/settings_provider.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import 'image_gc_page.dart';
 import 'server_settings_page.dart';
-import '../../widgets/app_section_title.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 
@@ -237,16 +236,21 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
           return ListView(
             padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
-              const AppSectionTitle('服务器', first: true),
+              // v1.11.2 改动五：三卡分区 + 卡内统一页头（图标 chip + 标题 + 副标题 + 状态徽章）。
+              // 卡一：服务器（连接状态与账户）。
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // v1.9.2 F7：卡顶连接状态行——绿点已连接 / 灰点未连接
-                      _connectionStatus(server.isConfigured),
-                      const SizedBox(height: 10),
+                      _cardHeader(
+                        icon: Icons.dns_outlined,
+                        title: '服务器',
+                        subtitle: '连接状态与账户',
+                        badge: _connectionBadge(server.isConfigured),
+                      ),
+                      const Divider(height: AppSpacing.xl),
                       _infoRow(Icons.dns_outlined, '服务器地址', server.serverUrl,
                           copyable: true),
                       // v1.9.4 I10：当前档案别名（内网/公网一眼可辨）
@@ -316,11 +320,21 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                   ),
                 ),
               ),
-              // v1.7.19 P3：「通用」区块——省流量/图片清理自「我的」页收编于此。
-              const AppSectionTitle('通用'),
+              const SizedBox(height: AppSpacing.lg),
+              // 卡二：通用（省流量 / 保留 EXIF / 图片清理）。
               Card(
                 child: Column(
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(AppSpacing.lg,
+                          AppSpacing.lg, AppSpacing.lg, AppSpacing.md),
+                      child: _cardHeader(
+                        icon: Icons.tune_outlined,
+                        title: '通用',
+                        subtitle: '流量与图片偏好',
+                      ),
+                    ),
+                    const Divider(height: 1),
                     Consumer<SettingsProvider>(
                       builder: (context, settingsProvider, _) {
                         return SwitchListTile(
@@ -384,6 +398,52 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                   ],
                 ),
               ),
+              const SizedBox(height: AppSpacing.lg),
+              // v1.11.2 改动一：卡三——协作模块总开关（自「我的」页迁入，独立卡不并入通用卡）。
+              Card(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(AppSpacing.lg,
+                          AppSpacing.lg, AppSpacing.lg, AppSpacing.md),
+                      child: _cardHeader(
+                        icon: Icons.groups_outlined,
+                        title: '协作模块',
+                        subtitle: '借出归还与分工盘点入口',
+                        badge: _scopeBadge('家庭共用'),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    Consumer<SettingsProvider>(
+                      builder: (context, sp, _) {
+                        return SwitchListTile(
+                          secondary: _tintedIcon(
+                              Icons.handshake_outlined,
+                              Theme.of(context).colorScheme.primary),
+                          title: const Text('借出归还'),
+                          subtitle: const Text('物品借出、归还与借用人管理'),
+                          value: sp.enableLoans,
+                          onChanged: (value) => sp.setEnableLoans(value),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1),
+                    Consumer<SettingsProvider>(
+                      builder: (context, sp, _) {
+                        return SwitchListTile(
+                          secondary: _tintedIcon(
+                              Icons.checklist_outlined,
+                              Theme.of(context).colorScheme.primary),
+                          title: const Text('分工盘点'),
+                          subtitle: const Text('家庭成员分工盘点与进度汇总'),
+                          value: sp.enableInventory,
+                          onChanged: (value) => sp.setEnableInventory(value),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
             ],
           );
         },
@@ -391,25 +451,97 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
     );
   }
 
-  /// v1.9.2 F7：卡顶连接状态行（绿点已连接 / 灰点未连接）。
-  Widget _connectionStatus(bool connected) {
-    final color = connected ? const Color(0xFF4CAF50) : Colors.grey;
+  /// v1.11.2 改动五：卡内统一页头——图标 chip + 标题 + 副标题（+ 可选状态徽章）。
+  Widget _cardHeader({
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    Widget? badge,
+  }) {
+    final cs = Theme.of(context).colorScheme;
     return Row(
       children: [
         Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: cs.primary.withValues(alpha: 0.10),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: 20, color: cs.primary),
         ),
-        const SizedBox(width: 6),
-        Text(
-          connected ? '已连接' : '未连接',
-          style: Theme.of(context)
-              .textTheme
-              .bodySmall
-              ?.copyWith(fontWeight: FontWeight.w600, color: color),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              if (subtitle != null && subtitle.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(color: cs.outline),
+                ),
+              ],
+            ],
+          ),
         ),
+        if (badge != null) badge,
       ],
+    );
+  }
+
+  /// v1.11.2 改动五：连接状态徽章（替代旧绿点行）。
+  Widget _connectionBadge(bool connected) {
+    final cs = Theme.of(context).colorScheme;
+    final color = connected ? cs.primary : cs.outline;
+    final label = connected ? '已连接' : '未连接';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(fontWeight: FontWeight.w600, color: color),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// v1.11.2 改动一：作用域徽章（如「家庭共用」）。
+  Widget _scopeBadge(String label) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context)
+            .textTheme
+            .bodySmall
+            ?.copyWith(color: cs.onSurfaceVariant),
+      ),
     );
   }
 
