@@ -1,5 +1,22 @@
 # 更新说明
 
+## v1.11.3
+
+商品扫码备用源批：**扫码查询改走「本机三级链」——主源 → 国内备源 → OFF 四库轮询 → 可选 UPCitemdb 兜底，纯客户端实现**。**纯客户端、APK 单发**——无服务端升级、无数据库迁移（schema 仍 v8，NAS 不升级）。
+
+此版本更新内容包括：
+
+1. **本机三级链**：`BarcodeService.queryBarcodeWithFallback()` 按「主源 → 国内备源 → 国际源 → UPCitemdb」顺序逐个尝试、命中即停、**不合并**；任一级异常（超时 / 429 / 非 200）吞掉后继续下一级；全失败返回 `found=false` 不抛错。国内备源默认 `apizero-pro`（复用该源已配 Key），设为 `none` 或等于主源时跳过
+2. **OFF 四库轮询（国际源）**：主源与备源均未命中且「国际源」开关开时，轮询 Open Food Facts 四库——food / beauty / product / petfood（`world.openfoodfacts.org` 等四域名，**必须带自定义 UA**）；跨库 404 由 `status_verbose` 里的 `different product type: <type>` 路由（`food`→FOOD、`beauty`→BEAUTY、`product`→PRODUCTS、`petfood`→PETFOOD，实测 token），队列 + `visited` 防循环；四库全 miss 静默返回。免 Key、仅英文原名、中文自填
+3. **UPCitemdb 可选兜底（默认关）**：UPC 开关与「国际源开关」**互不依赖**（v9 独立语义）——国际源关但 UPC 开，四库段整体跳过、仍直接补查 UPC；UPCitemdb 命中按 `items[0]` 映射（`title`→商品名、`brand`→品牌、`images`→图等）。需 VPN；trial endpoint 约 100 次/天
+4. **来源溯源 + 商品表单角标**：`BarcodeResult.source` 与 `BarcodeScanResult.source` 全链路透传；商品名旁显示来源角标（`本机·apizero` / `本机·OFF` / `本机·美妆` / `本机·日用品` / `本机·宠物` / `本机·UPCitemdb`，按 §4.5 命名），提示「国际源英文原名可修改」；书籍 / 手工录入（`source==null`）不显示角标
+5. **扫码缓存**：SharedPreferences 单键 `barcode_cache_v1`，按「源组合」隔离（换主源 / 备源 / 国际源开关 / UPC 开关不读旧缓存）；命中 30 天、未命中 7 天 TTL、500 条 LRU、`queriedAt` UTC
+6. **扫码设置页拆分**：「我的 → 通用设置」的「扫码设置」拆为「商品扫码」「图书扫码」两个独立入口（不做页内 TabBar）；商品扫码页保留主源 + 备用源下拉 + 国际源开关 + UPC 兜底开关（默认关）+ 清除缓存按钮 + 本机测试卡；图书扫码设置独立成页（数据源开关 / Key / 日上限 / ISBN 测试），两侧状态互不串扰
+7. **设置备份兼容**：`barcode` 段新增 `backupProvider` / `intlFallbackEnabled` / `upcitemdbEnabled`（UPC 缺失按 false 恢复）；旧备份导入不报错，缺字段用默认值；保留 `bookSvcUrl` / `bookSourceConfig` 往返
+8. **署名**：商品扫码设置页底部与 `USER_GUIDE.md` 注明「商品数据来源：Open Food Facts 等（ODbL 授权）」
+
+> 兼容口径：纯客户端改动，**无需升级服务端**；schema 仍 v8、NAS 无需 pull。升级后旧配置不丢（新增字段有默认值）；书籍扫码链路（服务端 booksvc）不动。
+
 ## v1.11.2
 
 UI 修整批：**协作模块入口移位 + AI 候选链显式化 + AI 设置页四段重排与美化**。**纯客户端、APK 单发**——无服务端升级、无数据库迁移（schema 仍 v8，NAS 不升级）。
