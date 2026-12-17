@@ -81,29 +81,42 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
     );
   }
 
-  /// v1.11.3：商品扫码来源角标。`BarcodeScanResult.source` 形如 `local:off`，
-  /// `badgeLabel` 去前缀得英文原名（off / upcitemdb / apizero / ...）。
-  /// 书籍、未命中、异常一律 source=null → 不渲染。
+  /// v1.11.3：商品扫码来源角标（§4.5）。`BarcodeScanResult.source` 形如 `local:off`，
+  /// `badgeText` 得「本机·OFF / 本机·美妆 / 本机·日用品 / 本机·宠物 / 本机·UPCitemdb / 本机·apizero…」。
+  /// 书籍、未命中、异常一律 source=null → 不渲染。国际源只回英文原名，提示可编辑中文。
   Widget _buildBarcodeSourceBadge() {
     final source = widget.barcodeResult?.source;
     if (source == null) return const SizedBox.shrink();
-    final label = BarcodeSources.badgeLabel(source);
+    final label = BarcodeSources.badgeText(source);
     if (label == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.sm),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: 3,
-        ),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(AppSpacing.sm),
-        ),
-        child: Text(
-          '来源 $label',
-          style: Theme.of(context).textTheme.labelSmall,
-        ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: 3,
+            ),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(AppSpacing.sm),
+            ),
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              '国际源英文原名可修改',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ),
+        ],
       ),
     );
   }

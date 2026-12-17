@@ -415,6 +415,17 @@ void main() {
       expect(BarcodeSources.badgeLabel(BarcodeSources.none), isNull);
       expect(BarcodeSources.badgeLabel(''), isNull);
     });
+
+    test('badgeText（§4.5）：本机·源名，国际源中文俗称，未知/null 返回 null', () {
+      expect(BarcodeSources.badgeText(BarcodeSources.localApizero), '本机·apizero');
+      expect(BarcodeSources.badgeText(BarcodeSources.localOff), '本机·OFF');
+      expect(BarcodeSources.badgeText(BarcodeSources.localBeauty), '本机·美妆');
+      expect(BarcodeSources.badgeText(BarcodeSources.localProducts), '本机·日用品');
+      expect(BarcodeSources.badgeText(BarcodeSources.localPetfood), '本机·宠物');
+      expect(BarcodeSources.badgeText(BarcodeSources.localUpcitemdb), '本机·UPCitemdb');
+      expect(BarcodeSources.badgeText(BarcodeSources.none), isNull);
+      expect(BarcodeSources.badgeText(''), isNull);
+    });
   });
 
   group('缓存', () {

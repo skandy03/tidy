@@ -24,6 +24,24 @@ abstract final class BarcodeSources {
     if (source.startsWith('local:')) return source.substring('local:'.length);
     return null;
   }
+
+  /// 商品表单角标文案（§4.5）：`本机·<源名>`。国际源用中文俗称
+  /// （OFF / 美妆 / 日用品 / 宠物 / UPCitemdb）；国内源保留英文名。
+  /// 非本批来源返回 null，调用侧不显示角标。
+  static String? badgeText(String source) {
+    const m = <String, String>{
+      localApizero: '本机·apizero',
+      localApizeroPro: '本机·apizero-pro',
+      localApibyte: '本机·apibyte',
+      localRollapi: '本机·rollapi',
+      localOff: '本机·OFF',
+      localBeauty: '本机·美妆',
+      localProducts: '本机·日用品',
+      localPetfood: '本机·宠物',
+      localUpcitemdb: '本机·UPCitemdb',
+    };
+    return m[source];
+  }
 }
 
 class BarcodeResult {

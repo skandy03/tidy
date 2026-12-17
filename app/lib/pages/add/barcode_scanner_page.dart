@@ -800,7 +800,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
                 const CircularProgressIndicator(),
                 const SizedBox(height: AppSpacing.lg),
                 Text(
-                  '正在查询商品信息...',
+                  '查询中（依次尝试主源 / 备用源 / 国际源）',
                   style: AppText.bodyLarge(context),
                 ),
               ],
