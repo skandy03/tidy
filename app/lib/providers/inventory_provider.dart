@@ -96,6 +96,19 @@ class InventoryProvider extends ChangeNotifier {
     return session;
   }
 
+  /// 差异报告（含与同空间上次 closed 对比；首次显示「首次盘点」）。
+  Future<InventorySessionDiff> sessionDiff(String houseId, String sessionId) async {
+    final data = await _inventoryApi.sessionDiff(houseId, sessionId);
+    return InventorySessionDiff.fromJson(data);
+  }
+
+  /// 我的分派详情（快照物品清单 + 已检查结果）。
+  Future<InventoryAssignmentDetail> assignmentDetail(
+      String houseId, String assignmentId) async {
+    final data = await _inventoryApi.assignmentDetail(houseId, assignmentId);
+    return InventoryAssignmentDetail.fromJson(data);
+  }
+
   /// 勾选三态（成功后刷新我的分派计数）。
   Future<InventoryCheck> check(
     String houseId,
