@@ -279,14 +279,17 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
             const SizedBox(height: AppSpacing.lg),
             _buildQuantityPriceCard(),
             const SizedBox(height: AppSpacing.lg),
-            if (!widget.isCopy && !widget.isSplit) ...[
-              _buildLoanSection(),
-              const SizedBox(height: AppSpacing.lg),
-            ],
             _buildNoteTagCard(),
             const SizedBox(height: AppSpacing.lg),
             _buildExtendedInfoSection(),
             const SizedBox(height: AppSpacing.lg),
+            // v1.11.5 B3 批：借出/归还卡移到扩展信息卡之后——展示类信息（价格/补充/扩展）
+            // 连续在前，借还操作沉到其后；守卫（!isCopy && !isSplit）与自带 SizedBox 一起平移，
+            // 复制/拆分场景仍不显示该卡。纯顺序调整，零逻辑变更。
+            if (!widget.isCopy && !widget.isSplit) ...[
+              _buildLoanSection(),
+              const SizedBox(height: AppSpacing.lg),
+            ],
             if (!widget.isCopy && !widget.isSplit) ...[
               ...[
                 if (_buildWarrantyCard() != null) ...[
