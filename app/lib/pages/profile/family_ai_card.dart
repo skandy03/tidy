@@ -510,8 +510,10 @@ class FamilyAiCardState extends State<FamilyAiCard> {
               ],
             ),
             const SizedBox(height: 6),
+            // v1.11.5 B 批：A 身份概览——共用说明与「当前家庭配置」统计合并为一句副标题，
+            // 统计仅 _providerInfos 已加载（!_loading && _error == null）时追加。
             Text(
-              '家人共用一套配置，Key 只存服务端、永不下发到设备',
+              _identitySubtitle(),
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -525,7 +527,7 @@ class FamilyAiCardState extends State<FamilyAiCard> {
                     : _selectedProviderId,
                 isExpanded: true,
                 decoration: _fieldDec(context, '提供商',
-                    helper: '切换要编辑的家庭线路；Key 与模型各自独立保存'),
+                    helper: '切换要编辑的家庭线路'),
                 items: [
                   for (final p in _providerInfos)
                     DropdownMenuItem(
@@ -549,25 +551,6 @@ class FamilyAiCardState extends State<FamilyAiCard> {
               ),
               const SizedBox(height: AppSpacing.md),
             ],
-            // v1.11.4 B 批：候选链语义取代旧的「本地 > 家庭 > 内置」优先级链——
-            // 顺序由 AI 设置页候选链决定，默认模型只在候选链为空时兜底。
-            Text(
-              '按 AI 候选链顺序执行；默认模型仅候选链为空时兜底',
-              style: AppText.bodySmall(context)
-                  .copyWith(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            // v1.9.2 C 组：概览化——家庭配置当前有几个提供商、几个模型
-            if (!_loading && _error == null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: Text(
-                  '当前家庭配置：${_providerInfos.length} 个提供商 · ${_models.length} 个模型',
-                  style: AppText.bodySmall(context).copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
             if (_loading)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
@@ -598,7 +581,16 @@ class FamilyAiCardState extends State<FamilyAiCard> {
     );
   }
 
-  /// v1.9.3 G4：统一 filled 圆角输入框风格（surfaceContainerLow 底、圆角 12、
+  /// v1.11.5 B 批：A 身份概览副标题——共用说明 + 「当前家庭配置」统计合并为一句，
+  /// 用 `·` 分隔。统计仅在加载成功（!_loading && _error == null）时追加，
+  /// 避免 loading / error 态显示「0 个提供商 · 0 个模型」误导（保留原统计行守卫）。
+  String _identitySubtitle() {
+    final base = '家人共用一套配置，Key 只存服务端、永不下发到设备';
+    if (_loading || _error != null) return base;
+    return '$base · 当前家庭配置：${_providerInfos.length} 个提供商 · ${_models.length} 个模型';
+  }
+
+  /// v1.9.3 G4：统一 filled 圆角输入框风格（surfaceContainerHighest 底、圆角 md、
   /// 无边框、聚焦时主色描边），长说明移到 helperText 不再截断。
   InputDecoration _fieldDec(BuildContext context, String label,
       {String? hint, String? helper}) {
@@ -613,7 +605,9 @@ class FamilyAiCardState extends State<FamilyAiCard> {
       helperText: helper,
       helperMaxLines: 2,
       filled: true,
-      fillColor: scheme.surfaceContainerLow,
+      // v1.11.5 B 批：底色回全局基准（surfaceContainerHighest，app_theme.dart:131），
+      // 消除「输入框底色比别处浅」的不一致；enabledBorder/focusedBorder 不动。
+      fillColor: scheme.surfaceContainerHighest,
       enabledBorder: round,
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -646,9 +640,13 @@ class FamilyAiCardState extends State<FamilyAiCard> {
 
   Widget _buildEditor() {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // v1.11.2 改动二：「从本机同步到家庭」按钮上提到 AI 设置页两段之间
-        // （FamilyAiCardState.syncFromLocal 经 GlobalKey 调用），此处不再内联。
+        // v1.11.5 B 批：C 编辑表单按两组重排——组 1「接口与 Key」/ 组 2「模型与默认」，
+        // 组间轻量 Text(titleSmall) 小标题（不引入 AppSectionTitle，避免与卡头 titleMedium 同级）。
+        // v1.11.2 改动二：同步按钮已上提到 AI 设置页两段之间，此处不再内联。
+        Text('接口与 Key', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: AppSpacing.sm),
         // v1.9.3 G4：Base URL + 接口路径合并一行，label 精简不再拥挤
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -680,7 +678,9 @@ class FamilyAiCardState extends State<FamilyAiCard> {
             _hasKey ? 'API Key（已配置，留空则不修改）' : 'API Key',
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.lg),
+        Text('模型与默认', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: AppSpacing.sm),
         TextField(
           controller: _modelsCtrl,
           maxLines: 3,
@@ -690,15 +690,17 @@ class FamilyAiCardState extends State<FamilyAiCard> {
               helper: '每行一个：modelId|显示名|chat或vision'),
         ),
         const SizedBox(height: AppSpacing.md),
+        // v1.11.5 B 批：默认模型 helper 对齐批次 A 口径（候选链为空时生效），
+        // 候选链语义不再在 build() 单独成行，避免两处重复。
         TextField(
           controller: _chatCtrl,
-          decoration: _fieldDec(context, '默认聊天模型', helper: '候选链为空时兜底；填 modelId'),
+          decoration: _fieldDec(context, '默认聊天模型', helper: '候选链为空时生效；填 modelId'),
         ),
         const SizedBox(height: AppSpacing.md),
         TextField(
           controller: _visionCtrl,
           decoration:
-              _fieldDec(context, '默认识图模型', helper: '候选链为空时兜底；可空'),
+              _fieldDec(context, '默认识图模型', helper: '候选链为空时生效；可空'),
         ),
         const SizedBox(height: 14),
         Row(

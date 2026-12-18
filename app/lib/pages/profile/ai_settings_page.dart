@@ -531,8 +531,9 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
               number: '③',
               icon: Icons.route,
               title: 'AI 候选链',
-              // v1.11.5 A 批：「命中即停」提到句首，保留「列表即完整候选链」语义。
-              subtitle: '命中即停：列表即完整候选链，按顺序尝试，最多 3 项；只显示已启用线路',
+              // v1.11.5 A 批：「命中即停」前置，保留「列表即完整候选链」语义（复核稿精确措辞）。
+              subtitle: '非空时按顺序逐个尝试、命中即停；列表即完整候选链，最多 3 项；'
+                  '只显示已启用线路',
             ),
             const Divider(height: AppSpacing.xl),
             _buildChainCard(context, aiProvider, isChat: true, title: 'AI 候选链 · 聊天'),
