@@ -8,6 +8,7 @@ import '../../providers/family_ai_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../widgets/two_line_dropdown_item.dart';
 
 /// 家庭公用 AI 卡（v1.9.0 D 组）：Key 只存服务端、永不下发。
 /// 屋主可编辑（Base URL / Key / 模型列表 / 默认模型 / 测试连接），成员只读。
@@ -35,7 +36,10 @@ class FamilyAiCardState extends State<FamilyAiCard> {
   String _defaultVision = '';
   List<dynamic> _models = const [];
   String _providerId = '';
-  // v1.9.2 C 组：服务端全部提供商概览（name + has_key），供概览化展示
+  // v1.11.4 E 批：卡头下拉选中的 providerId（页面态，不落盘；缺省/失效回落第一条）
+  String _selectedProviderId = '';
+  // v1.9.2 C 组：服务端全部提供商概览（name + has_key）；
+  // v1.11.4 E 批扩展为 id / name / has_key / modelCount，供下拉两行显示
   List<Map<String, dynamic>> _providerInfos = const [];
 
   final TextEditingController _keyCtrl = TextEditingController();
@@ -83,25 +87,42 @@ class FamilyAiCardState extends State<FamilyAiCard> {
     }
     try {
       final data = await _api.get('/api/houses/$houseId/ai-config') as Map<String, dynamic>;
-      final providers = (data['providers'] as List<dynamic>? ?? []);
-      // v1.9.2 C 组：全部提供商概览（家庭卡概览化）
-      _providerInfos = providers
+      final providers = (data['providers'] as List<dynamic>? ?? [])
           .whereType<Map<String, dynamic>>()
+          .toList();
+      final rawModels = data['models'] as List<dynamic>? ?? const [];
+      final allModels = rawModels.whereType<Map<String, dynamic>>().toList();
+      // v1.9.2 C 组 + v1.11.4 E 批：全部提供商概览（id / name / has_key / 模型数）
+      final countByProvider = <String, int>{};
+      for (final m in allModels) {
+        final pid = m['provider_id']?.toString() ?? '';
+        countByProvider[pid] = (countByProvider[pid] ?? 0) + 1;
+      }
+      _providerInfos = providers
           .map((p) => <String, dynamic>{
+                'id': p['id']?.toString() ?? '',
                 'name': p['name']?.toString() ?? '',
                 'has_key': p['has_key'] == true,
+                'modelCount': countByProvider[p['id']?.toString() ?? ''] ?? 0,
               })
           .toList();
-      final first = providers.isNotEmpty && providers.first is Map<String, dynamic>
-          ? providers.first as Map<String, dynamic>
+      // v1.11.4 E 批：按卡头下拉选中的 provider 定位编辑对象；
+      // 选中项失效（被整包同步替换 / 删除）时回落第一条
+      final target = providers.isNotEmpty
+          ? (providers.any((p) => (p['id']?.toString() ?? '') == _selectedProviderId)
+              ? providers.firstWhere(
+                  (p) => (p['id']?.toString() ?? '') == _selectedProviderId)
+              : providers.first)
           : <String, dynamic>{};
+      final targetId = target['id']?.toString() ?? '';
       setState(() {
+        _selectedProviderId = targetId;
         _isOwner = data['is_owner'] == true;
-        _hasKey = first['has_key'] == true;
-        _providerId = first['id']?.toString() ?? '';
-        _baseUrl = first['api_base_url']?.toString() ?? '';
-        _apiPath = first['api_path']?.toString() ?? '/chat/completions';
-        _models = data['models'] as List<dynamic>? ?? const [];
+        _hasKey = target['has_key'] == true;
+        _providerId = targetId;
+        _baseUrl = target['api_base_url']?.toString() ?? '';
+        _apiPath = target['api_path']?.toString() ?? '/chat/completions';
+        _models = rawModels;
         _defaultChat = data['default_chat_model_id']?.toString() ?? '';
         _defaultVision = data['default_vision_model_id']?.toString() ?? '';
         _baseCtrl.text = _baseUrl;
@@ -182,9 +203,16 @@ class FamilyAiCardState extends State<FamilyAiCard> {
       final existingProviders = (current['providers'] as List<dynamic>? ?? [])
           .whereType<Map<String, dynamic>>()
           .toList();
+      // v1.11.4 E 批：编辑既有提供商时保留其 name 与 sort_order（其余字段以表单为准）
+      final existingMain = existingProviders
+          .where((p) => (p['id']?.toString() ?? '') == providerId)
+          .firstOrNull;
+      final existingSortOrder = existingMain?['sort_order'];
       final mainProvider = <String, dynamic>{
         'id': providerId,
-        'name': '家庭公用',
+        'name': existingMain?['name']?.toString().isNotEmpty == true
+            ? existingMain!['name']!.toString()
+            : '家庭公用',
         'api_base_url': base,
         'api_path': _pathCtrl.text.trim().isEmpty ? '/chat/completions' : _pathCtrl.text.trim(),
         'api_key': _keyCtrl.text.isEmpty ? '******' : _keyCtrl.text.trim(),
@@ -192,7 +220,7 @@ class FamilyAiCardState extends State<FamilyAiCard> {
         'custom_headers': '{}',
         'is_built_in': false,
         'is_enabled': true,
-        'sort_order': 0,
+        'sort_order': existingSortOrder ?? 0,
         'created_at': DateTime.now().toIso8601String(),
         'updated_at': DateTime.now().toIso8601String(),
       };
@@ -432,12 +460,9 @@ class FamilyAiCardState extends State<FamilyAiCard> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    // v1.9.4 I8：teal 淡描边作为「家庭共用」色彩锚点（与我的页家庭卡呼应）
+    // v1.11.4 B 批：删除 teal 描边——家庭卡回落全局 CardTheme（elevation 0、
+    // 圆角 lg 16、无描边），与本机 AI 卡及全应用卡片一致。
     return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        side: BorderSide(color: scheme.primary.withValues(alpha: 0.35)),
-      ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
@@ -490,14 +515,46 @@ class FamilyAiCardState extends State<FamilyAiCard> {
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: [
-                _priorityChip('本地自填'),
-                const Text(' > '),
-                _priorityChip('家庭公用', highlight: true),
-                const Text(' > '),
-                _priorityChip('内置'),
-              ],
+            // v1.11.4 E 批：卡头下 provider 选择下拉（两行菜单项），仅屋主可见。
+            // 切换后按 _selectedProviderId 重定位编辑对象；页面态不落盘。
+            if (_isOwner && !_loading && _error == null && _providerInfos.isNotEmpty) ...[
+              DropdownButtonFormField<String>(
+                key: ValueKey('family-provider-$_selectedProviderId'),
+                initialValue: _selectedProviderId.isEmpty
+                    ? (_providerInfos.first['id']?.toString() ?? '')
+                    : _selectedProviderId,
+                isExpanded: true,
+                decoration: _fieldDec(context, '提供商',
+                    helper: '切换要编辑的家庭线路；Key 与模型各自独立保存'),
+                items: [
+                  for (final p in _providerInfos)
+                    DropdownMenuItem(
+                      value: (p['id']?.toString() ?? ''),
+                      child: TwoLineDropdownItem(
+                        title: (p['name']?.toString() ?? '').isNotEmpty
+                            ? p['name'].toString()
+                            : (p['id']?.toString() ?? '未命名'),
+                        subtitle: '${p['modelCount']} 个模型 · '
+                            '${p['has_key'] == true ? 'Key 已配' : 'Key 未配'}',
+                        minWidth: 240,
+                      ),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value == null || value.isEmpty) return;
+                  if (value == _selectedProviderId) return;
+                  setState(() => _selectedProviderId = value);
+                  _load();
+                },
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            // v1.11.4 B 批：候选链语义取代旧的「本地 > 家庭 > 内置」优先级链——
+            // 顺序由 AI 设置页候选链决定，默认模型只在候选链为空时兜底。
+            Text(
+              '按 AI 候选链顺序执行；默认模型仅候选链为空时兜底',
+              style: AppText.bodySmall(context)
+                  .copyWith(color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: AppSpacing.md),
             // v1.9.2 C 组：概览化——家庭配置当前有几个提供商、几个模型
@@ -565,24 +622,6 @@ class FamilyAiCardState extends State<FamilyAiCard> {
     );
   }
 
-  Widget _priorityChip(String label, {bool highlight = false}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 3),
-      decoration: BoxDecoration(
-        color: highlight
-            ? Theme.of(context).colorScheme.primaryContainer
-            : Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        label,
-        style: AppText.bodySmall(context).copyWith(
-          color: highlight ? Theme.of(context).colorScheme.onPrimaryContainer : null,
-        ),
-      ),
-    );
-  }
-
   Widget _buildReadOnly() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -598,7 +637,7 @@ class FamilyAiCardState extends State<FamilyAiCard> {
         ),
         const SizedBox(height: 6),
         Text(
-          '由屋主维护，你可直接使用；本地自填的 Key 优先',
+          '本机线路用你本机自填的 Key；家庭线路经 NAS 中转，使用屋主配置的模型与 Key',
           style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ],
@@ -618,7 +657,8 @@ class FamilyAiCardState extends State<FamilyAiCard> {
               child: TextField(
                 controller: _baseCtrl,
                 decoration: _fieldDec(context, '接口地址',
-                    hint: 'https://api.example.com/v1'),
+                    hint: 'https://api.example.com/v1',
+                    helper: '家庭线路经 NAS 转发，此处为屋主维护的上游接口，Key 只存服务端'),
               ),
             ),
             const SizedBox(width: 10),
@@ -652,13 +692,13 @@ class FamilyAiCardState extends State<FamilyAiCard> {
         const SizedBox(height: AppSpacing.md),
         TextField(
           controller: _chatCtrl,
-          decoration: _fieldDec(context, '默认聊天模型', helper: '填 modelId'),
+          decoration: _fieldDec(context, '默认聊天模型', helper: '候选链为空时兜底；填 modelId'),
         ),
         const SizedBox(height: AppSpacing.md),
         TextField(
           controller: _visionCtrl,
           decoration:
-              _fieldDec(context, '默认识图模型', helper: '填 modelId，可空'),
+              _fieldDec(context, '默认识图模型', helper: '候选链为空时兜底；可空'),
         ),
         const SizedBox(height: 14),
         Row(

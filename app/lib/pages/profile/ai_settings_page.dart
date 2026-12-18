@@ -11,10 +11,14 @@ import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/two_line_dropdown_item.dart';
 
-/// AI 设置页（v1.11.2 改动二 / 改动五：四段重排 + 候选链显式化 + 整体美化）。
+/// AI 设置页（v1.11.2 改动二 / 改动五：三段重排 + 候选链显式化 + 整体美化）。
 ///
-/// 顺序：**① 本机 AI（源）→ ↓ 从本机同步到家庭 → ② 家庭公用 AI（目标）
-/// → ③ 启用线路 → ④ 候选链**——资源 → 约束 → 编排。
+/// 顺序：**① 本机 AI（源）→ ↓ 从本机同步到家庭 → 家庭公用 AI（独立卡，无段头）
+/// → ② 启用线路 → ③ 候选链**——资源 → 约束 → 编排。
+///
+/// v1.11.4 B 批：移除家庭段头（② 家庭公用 AI）——家庭卡与本机卡/线路卡/候选链卡
+/// 同级平铺，卡头自带「家庭」徽章与配置状态，不再需要外层页头；四段变三段，
+/// 原 ③ 启用线路 → ②、原 ④ 候选链 → ③。
 ///
 /// v1.11.2 批次Bfix：移除 `_buildLocalSection` 中未使用的 `scheme` 局部变量
 /// （CI `flutter analyze --no-fatal-infos` 把 warning 视为致命，故必须清零）。
@@ -61,11 +65,11 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
               _buildLocalSection(context, aiProvider),
               // ↓ 从本机同步到家庭（独立居中 pill 按钮；仅屋主可见，与原编辑卡一致）
               if (house.isOwner) _buildSyncButton(),
-              // ② 家庭公用 AI（目标）
-              _buildFamilySection(context),
-              // ③ 启用线路
+              // 家庭公用 AI（v1.11.4 B 批：段头已移除，卡片直接平铺，卡头自带徽章）
+              FamilyAiCard(key: _familyCardKey),
+              // ② 启用线路
               _buildLineSection(context, aiProvider),
-              // ④ 候选链（含失败自动换源）
+              // ③ 候选链（含失败自动换源）
               _buildChainSection(context, aiProvider),
             ],
           );
@@ -400,40 +404,10 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     );
   }
 
-  // ===== ② 家庭公用 AI（目标） =====
-
-  Widget _buildFamilySection(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _sectionHeader(
-          number: '②',
-          icon: Icons.family_restroom_outlined,
-          title: '家庭公用 AI',
-          subtitle: '配置存于服务器 · 全家共享 · 屋主维护',
-          badge: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xs),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-              color: scheme.primaryContainer,
-            ),
-            child: Text(
-              '家庭共用',
-              style: AppText.labelSmall(context).copyWith(color: scheme.onPrimaryContainer),
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        FamilyAiCard(key: _familyCardKey),
-      ],
-    );
-  }
-
-  // ===== ③ 启用线路（v1.11.1 线路总开关） =====
+  // ===== ② 启用线路（v1.11.1 线路总开关） =====
 
   /// v1.11.1 多源回落设置（决策 4）：两组线路勾选（聊天 / 识图，各 本机+家庭）
-  /// + 家庭识图耗额度提示。「失败自动换源」开关已归入第 ④ 段候选链卡（v1.11.2）。
+  /// + 家庭识图耗额度提示。「失败自动换源」开关已归入第 ③ 段候选链卡（v1.11.2）。
   Widget _buildLineSection(BuildContext context, AiProviderProvider aiProvider) {
     final scheme = Theme.of(context).colorScheme;
     final bodySmall = AppText.bodySmall(context).copyWith(color: scheme.onSurfaceVariant);
@@ -499,7 +473,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _sectionHeader(
-              number: '③',
+              number: '②',
               icon: Icons.alt_route,
               title: '启用线路',
               subtitle: '勾选候选链可使用的来源；未勾选的线路不出现在候选链里',
@@ -535,7 +509,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     );
   }
 
-  // ===== ④ 候选链（v1.11.2 改动二 / 改动四 / 改动五） =====
+  // ===== ③ 候选链（v1.11.2 改动二 / 改动四 / 改动五） =====
 
   Widget _buildChainSection(BuildContext context, AiProviderProvider aiProvider) {
     final scheme = Theme.of(context).colorScheme;
@@ -547,7 +521,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _sectionHeader(
-              number: '④',
+              number: '③',
               icon: Icons.route,
               title: 'AI 候选链',
               subtitle: '列表即完整候选链，按顺序尝试，最多 3 项；只显示已启用线路，命中即停',
@@ -577,7 +551,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
 
   /// 单条候选链编辑卡（聊天 / 识图各一张）。
   ///
-  /// v1.11.2 第四轮：按第 ③ 段已启用线路过滤——未勾选线路不出现在线路下拉里、
+  /// v1.11.2 第四轮：按第 ② 段已启用线路过滤——未勾选线路不出现在线路下拉里、
   /// 其模型一并隐藏；已填的禁用线路项整行隐藏（不占 3 项槽，数据保留）。
   Widget _buildChainCard(
     BuildContext context,
