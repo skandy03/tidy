@@ -722,7 +722,7 @@ class _ProfileTabState extends State<ProfileTab> {
                       ),
                       ListTile(
                         leading: _tintedIcon(Icons.menu_book_outlined,
-                            const Color(0xFFFFA726)),
+                            Theme.of(context).colorScheme.onSurfaceVariant),
                         title: const Text('图书扫码设置'),
                         subtitle: const Text('ISBN 查书数据源'),
                         trailing: const Icon(Icons.chevron_right_outlined),
@@ -730,7 +730,7 @@ class _ProfileTabState extends State<ProfileTab> {
                       ),
                       ListTile(
                         leading: _tintedIcon(Icons.notifications_outlined,
-                            const Color(0xFFFFA726)),
+                            Theme.of(context).colorScheme.onSurfaceVariant),
                         title: const Text('提醒设置'),
                         // v1.8.4 G 组：副标题与页内实际内容对齐（过期提前提醒 +
                         // 每日巡检汇总 + 备份提醒），阈值天数保留在页内说明里
@@ -743,8 +743,8 @@ class _ProfileTabState extends State<ProfileTab> {
                 },
               ),
               ListTile(
-                leading: _tintedIcon(
-                    Icons.import_export_outlined, const Color(0xFFFFA726)),
+                leading: _tintedIcon(Icons.import_export_outlined,
+                    Theme.of(context).colorScheme.onSurfaceVariant),
                 title: const Text('备份与恢复'),
                 subtitle: const Text('数据备份 · AI 与扫码配置备份'),
                 trailing: const Icon(Icons.chevron_right_outlined),
