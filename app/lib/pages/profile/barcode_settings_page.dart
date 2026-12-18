@@ -27,6 +27,8 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   final _testBarcodeController = TextEditingController(text: '6921168509256');
   bool _isTesting = false;
   String? _testResult;
+  // v1.11.4 G：全链路诊断结果（逐行）。null = 尚未诊断。
+  List<BarcodeDiagnosticEntry>? _diagnostic;
   // v1.11.4 C 批：Key 卡的配置对象——'primary' 主源 / 'backup' 备用源。
   // 页面态不落盘：每次进入页面从主源开始编辑，避免「改了备用源的 Key 却写进主源」。
   String _keyTarget = 'primary';
@@ -52,6 +54,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     setState(() {
       _keyTarget = target;
       _testResult = null;
+      _diagnostic = null;
     });
     _loadProviderKey(sp, _targetProvider(sp));
   }
@@ -113,10 +116,16 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     }
   }
 
+  /// v1.11.4 G：全链路诊断——依次独立执行四级（主源 / 备用源 / OFF 四库 / UPCitemdb），
+  /// **不受真实扫码链「命中即停」限制**；任一级异常只记本行失败，不中断其余级。
+  /// 仅自检：不写扫码缓存、不改真实扫码 source 角标。
   Future<void> _testApi(SettingsProvider settingsProvider) async {
     final barcode = _testBarcodeController.text.trim();
     if (barcode.isEmpty) {
-      setState(() => _testResult = '请输入测试条码');
+      setState(() {
+        _testResult = '请输入测试条码';
+        _diagnostic = null;
+      });
       return;
     }
 
@@ -124,16 +133,24 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     final currentKey = currentProvider == 'rollapi'
         ? _getRollapiCombinedKey()
         : _apiKeyController.text.trim();
+    final backupProvider = settingsProvider.barcodeBackupProvider;
+    final backupKey = settingsProvider.getBarcodeApiKey(backupProvider);
 
     if (currentProvider == 'apibyte' && currentKey.isEmpty) {
-      setState(() => _testResult = 'apibyte 需要 API Key');
+      setState(() {
+        _testResult = 'apibyte 需要 API Key';
+        _diagnostic = null;
+      });
       return;
     }
 
     if (currentProvider == 'rollapi') {
       if (_rollapiAppIdController.text.trim().isEmpty ||
           _rollapiAppSecretController.text.trim().isEmpty) {
-        setState(() => _testResult = 'rollapi 需要 App ID 和 App Secret');
+        setState(() {
+          _testResult = 'rollapi 需要 App ID 和 App Secret';
+          _diagnostic = null;
+        });
         return;
       }
     }
@@ -141,32 +158,34 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     setState(() {
       _isTesting = true;
       _testResult = null;
+      _diagnostic = null;
     });
 
     try {
-      final result = await BarcodeService.queryBarcode(
-        provider: currentProvider,
-        apiKey: currentKey,
+      final entries = await BarcodeService.diagnoseBarcode(
         barcode: barcode,
+        provider: currentProvider,
+        backupProvider: backupProvider,
+        apiKey: currentKey,
+        backupApiKey: backupKey,
+        intlMasterEnabled: settingsProvider.barcodeIntlMasterEnabled,
+        intlEnabled: settingsProvider.barcodeIntlFallbackEnabled,
+        upcEnabled: settingsProvider.barcodeUpcitemdbEnabled,
       );
-
       if (mounted) {
         setState(() {
           _isTesting = false;
-          if (result.found) {
-            _testResult = '查询成功：${result.name ?? '未知商品'}';
-          } else {
-            _testResult = '查询完成，未找到该商品';
-          }
+          _diagnostic = entries;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _isTesting = false;
-          _testResult = '查询失败：请检查网络与 API 配置';
-          debugPrint('条码查询失败: ' + e.toString());
+          _diagnostic = null;
+          _testResult = '诊断失败：请检查网络与 API 配置';
         });
+        debugPrint('条码诊断失败: ' + e.toString());
       }
     }
   }
@@ -194,7 +213,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               const AppSectionTitle('回落与补充查询'),
               _buildFallbackCard(settingsProvider),
               const SizedBox(height: AppSpacing.xl),
-              const AppSectionTitle('连通性测试'),
+              const AppSectionTitle('全链路诊断'),
               _buildTestCard(settingsProvider),
             ],
           );
@@ -245,7 +264,10 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 _saveCurrentKey(settingsProvider);
                 _setTargetProvider(settingsProvider, value);
                 _loadProviderKey(settingsProvider, value);
-                setState(() => _testResult = null);
+                setState(() {
+                  _testResult = null;
+                  _diagnostic = null;
+                });
               },
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -708,6 +730,9 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     );
   }
 
+  /// v1.11.4 G：全链路诊断卡。一个按钮跑满四级（主源 / 备用源 / OFF 四库 / UPCitemdb），
+  /// 逐行显示结果；三个示例条码 chip 按需填充，填充后仍可手改。
+  /// 与真实扫码链分离：诊断不写缓存、不改扫码角标。
   Widget _buildTestCard(SettingsProvider settingsProvider) {
     return Card(
       child: Padding(
@@ -724,10 +749,16 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Text(
-                  '连通性测试',
+                  '全链路诊断',
                   style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
                 ),
               ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              '依次独立跑满四级，不受「命中即停」限制；只自检，不写扫码缓存。',
+              style: AppText.bodySmall(context).copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: AppSpacing.md),
             TextField(
@@ -737,6 +768,16 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 border: OutlineInputBorder(),
               ),
               keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                _buildSampleChip('国内示例', '6921168509256'),
+                _buildSampleChip('OFF 示例', '8425181724361'),
+                _buildSampleChip('UPC 示例', '885909918188'),
+              ],
             ),
             const SizedBox(height: AppSpacing.md),
             SizedBox(
@@ -753,21 +794,164 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                         ),
                       )
                     : const Icon(Icons.play_arrow_outlined),
-                label: Text(_isTesting ? '测试中...' : '测试查询'),
+                label: Text(_isTesting ? '诊断中...' : '全链路诊断'),
               ),
             ),
             if (_testResult != null) ...[
               const SizedBox(height: AppSpacing.md),
               _buildTestResultBanner(
                 _testResult!,
-                isSuccess: _testResult!.startsWith('查询成功'),
-                isWarning: _testResult!.startsWith('查询完成'),
+                isSuccess: false,
+                isWarning: false,
               ),
+            ],
+            if (_diagnostic != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              _buildDiagnosticList(_diagnostic!),
             ],
           ],
         ),
       ),
     );
+  }
+
+  /// v1.11.4 G：示例条码快捷填充 chip（填充后用户仍可手改）。
+  Widget _buildSampleChip(String label, String barcode) {
+    return ActionChip(
+      avatar: Icon(
+        Icons.qr_code_scanner,
+        size: 16,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      label: Text(label),
+      onPressed: () {
+        _testBarcodeController.text = barcode;
+        setState(() {
+          _testResult = null;
+          _diagnostic = null;
+        });
+      },
+    );
+  }
+
+  /// v1.11.4 G：诊断结果汇总 + 逐行列表。
+  /// 汇总口径：四级（主源 / 备用源 / OFF 四库 / UPCitemdb）中「发出请求且正常返回」的级数。
+  Widget _buildDiagnosticList(List<BarcodeDiagnosticEntry> entries) {
+    final available = _availableLevelCount(entries);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildTestResultBanner(
+          '4 级中 $available 级可用',
+          isSuccess: available > 0,
+          isWarning: available == 0,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        for (final entry in entries)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            child: _buildDiagnosticRow(entry),
+          ),
+      ],
+    );
+  }
+
+  /// v1.11.4 G：单行诊断结果——来源名 + 状态徽标 + 命中商品名 / 失败摘要 / 跳过原因。
+  /// 分级着色沿用现有 token：命中=primary / 未命中=warning / 失败=error / 跳过=中性灰。
+  Widget _buildDiagnosticRow(BarcodeDiagnosticEntry entry) {
+    final scheme = Theme.of(context).colorScheme;
+    final Color color;
+    final IconData icon;
+    final String statusLabel;
+    switch (entry.status) {
+      case 'hit':
+        color = scheme.primary;
+        icon = Icons.check_circle;
+        statusLabel = '命中';
+      case 'miss':
+        color = AppColors.of(context).warning;
+        icon = Icons.info_outlined;
+        statusLabel = '未命中';
+      case 'fail':
+        color = scheme.error;
+        icon = Icons.error;
+        statusLabel = '失败';
+      default:
+        color = scheme.onSurfaceVariant;
+        icon = Icons.skip_next_outlined;
+        statusLabel = '跳过';
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08), // alpha: 动态色淡填充
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  entry.source,
+                  style: AppText.bodyMedium(context),
+                ),
+                if (entry.detail.isNotEmpty)
+                  Text(
+                    entry.detail,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.bodySmall(context).copyWith(
+                        color: scheme.onSurfaceVariant),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Container(
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm, vertical: 2),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12), // alpha: 状态徽标底
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
+            child: Text(
+              statusLabel,
+              style: AppText.bodySmall(context).copyWith(color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// v1.11.4 G：统计四级中「发出请求且正常返回」的级数（hit / miss 记可用，
+  /// skip / fail 不计）。OFF 四库按库展开的多行归并为同一级。
+  int _availableLevelCount(List<BarcodeDiagnosticEntry> entries) {
+    final levels = <String, bool>{
+      '主源': false,
+      '备用源': false,
+      'OFF 四库': false,
+      'UPCitemdb': false,
+    };
+    for (final e in entries) {
+      final ok = e.status == 'hit' || e.status == 'miss';
+      if (e.source.startsWith('主源')) {
+        levels['主源'] = levels['主源']! || ok;
+      } else if (e.source.startsWith('备用源')) {
+        levels['备用源'] = levels['备用源']! || ok;
+      } else if (e.source.startsWith('OFF 四库')) {
+        levels['OFF 四库'] = levels['OFF 四库']! || ok;
+      } else if (e.source.startsWith('UPCitemdb')) {
+        levels['UPCitemdb'] = levels['UPCitemdb']! || ok;
+      }
+    }
+    return levels.values.where((v) => v).length;
   }
 
   /// v1.11.3 F2 / v1.11.4 F1：回落与补充查询卡。本机三级链（主源 → 备源 → 国际源）

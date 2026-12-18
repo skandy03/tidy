@@ -72,6 +72,20 @@ class BarcodeResult {
   });
 }
 
+/// v1.11.4 G：全链路诊断单级结果。只用于设置页自检，不参与真实扫码链。
+/// [status] ∈ hit / miss / skip / fail；[detail] 为命中商品名、失败摘要或跳过原因。
+class BarcodeDiagnosticEntry {
+  final String source;
+  final String status;
+  final String detail;
+
+  const BarcodeDiagnosticEntry({
+    required this.source,
+    required this.status,
+    this.detail = '',
+  });
+}
+
 class BarcodeService {
   static const String _factsUserAgent =
       'TidyApp/1.11.3 (self-hosted; contact: local)';
@@ -160,6 +174,163 @@ class BarcodeService {
     }
     // 4. 全失败
     return BarcodeResult(barcode: barcode, found: false, source: BarcodeSources.none);
+  }
+
+  // ---------- v1.11.4 G：全链路诊断（只自检，不改真实扫码链） ----------
+
+  /// 依次独立执行四级并收集结果，**不受「命中即停」限制**：主源、备用源、
+  /// OFF 四库（逐库探测，跨库 redirectType 照常处理）、UPCitemdb。
+  /// 任一级异常吞掉记「失败」，不中断其余级；全程不写缓存、不改真实扫码角标。
+  /// 国际源严格遵循父子层级：master=false 时 OFF/UPC 两行标「跳过（国际源已关）」。
+  static Future<List<BarcodeDiagnosticEntry>> diagnoseBarcode({
+    required String barcode,
+    required String provider,
+    required String backupProvider,
+    required String apiKey,
+    required String backupApiKey,
+    required bool intlMasterEnabled,
+    required bool intlEnabled,
+    required bool upcEnabled,
+  }) async {
+    final entries = <BarcodeDiagnosticEntry>[];
+    // ① 主源
+    try {
+      final r = await queryBarcode(provider: provider, apiKey: apiKey, barcode: barcode);
+      entries.add(BarcodeDiagnosticEntry(
+        source: '主源 · ${_sourceDisplay(provider)}',
+        status: r.found ? 'hit' : 'miss',
+        detail: r.found ? (r.name ?? '') : '',
+      ));
+    } catch (e) {
+      entries.add(BarcodeDiagnosticEntry(
+          source: '主源 · ${_sourceDisplay(provider)}', status: 'fail', detail: _errSummary(e)));
+    }
+    // ② 备用源（用该源自己的 key 槽）
+    if (backupProvider.isEmpty || backupProvider == 'none' || backupProvider == provider) {
+      entries.add(BarcodeDiagnosticEntry(
+        source: '备用源 · ${_sourceDisplay(backupProvider)}',
+        status: 'skip',
+        detail: backupProvider == 'none' || backupProvider.isEmpty ? '未配置备用源' : '与主源相同',
+      ));
+    } else {
+      try {
+        final r = await queryBarcode(provider: backupProvider, apiKey: backupApiKey, barcode: barcode);
+        entries.add(BarcodeDiagnosticEntry(
+          source: '备用源 · ${_sourceDisplay(backupProvider)}',
+          status: r.found ? 'hit' : 'miss',
+          detail: r.found ? (r.name ?? '') : '',
+        ));
+      } catch (e) {
+        entries.add(BarcodeDiagnosticEntry(
+            source: '备用源 · ${_sourceDisplay(backupProvider)}',
+            status: 'fail',
+            detail: _errSummary(e)));
+      }
+    }
+    // ③ OFF 四库（逐库探测；跨库 redirectType 照常处理，每库一行）
+    if (!intlMasterEnabled) {
+      entries.add(const BarcodeDiagnosticEntry(
+          source: 'OFF 四库', status: 'skip', detail: '国际源已关'));
+    } else if (!intlEnabled) {
+      entries.add(const BarcodeDiagnosticEntry(
+          source: 'OFF 四库', status: 'skip', detail: 'OFF 四库已关'));
+    } else {
+      final queue = _factsOrder.toList();
+      final visited = <String>{};
+      while (queue.isNotEmpty) {
+        final type = queue.removeAt(0);
+        if (visited.contains(type)) continue;
+        visited.add(type);
+        try {
+          final probe = await _queryOpenFacts(type, barcode);
+          if (probe.hit != null) {
+            entries.add(BarcodeDiagnosticEntry(
+              source: 'OFF 四库 · ${_factsDisplay(type)}',
+              status: 'hit',
+              detail: probe.hit!.name ?? '',
+            ));
+          } else {
+            final redirect = probe.redirectType;
+            if (redirect != null && !visited.contains(redirect)) {
+              queue.insert(0, redirect);
+            }
+            entries.add(BarcodeDiagnosticEntry(
+              source: 'OFF 四库 · ${_factsDisplay(type)}',
+              status: 'miss',
+              detail: redirect != null ? '跳库 → ${_factsDisplay(redirect)}' : '',
+            ));
+          }
+        } catch (e) {
+          entries.add(BarcodeDiagnosticEntry(
+              source: 'OFF 四库 · ${_factsDisplay(type)}',
+              status: 'fail',
+              detail: _errSummary(e)));
+        }
+      }
+    }
+    // ④ UPCitemdb
+    if (!intlMasterEnabled) {
+      entries.add(const BarcodeDiagnosticEntry(
+          source: 'UPCitemdb', status: 'skip', detail: '国际源已关'));
+    } else if (!upcEnabled) {
+      entries.add(const BarcodeDiagnosticEntry(
+          source: 'UPCitemdb', status: 'skip', detail: 'UPC 已关'));
+    } else {
+      try {
+        final r = await _queryUpcItemdb(barcode);
+        if (r != null && r.found) {
+          entries.add(BarcodeDiagnosticEntry(
+            source: 'UPCitemdb',
+            status: 'hit',
+            detail: r.name ?? '',
+          ));
+        } else {
+          entries.add(const BarcodeDiagnosticEntry(source: 'UPCitemdb', status: 'miss'));
+        }
+      } catch (e) {
+        entries.add(BarcodeDiagnosticEntry(
+            source: 'UPCitemdb', status: 'fail', detail: _errSummary(e)));
+      }
+    }
+    return entries;
+  }
+
+  /// 诊断显示名：国内源保留英文名；none / 空 显示「不启用」。
+  static String _sourceDisplay(String provider) {
+    switch (provider) {
+      case 'apizero':
+        return 'apizero';
+      case 'apizero-pro':
+        return 'apizero-pro';
+      case 'apibyte':
+        return 'apibyte';
+      case 'rollapi':
+        return 'rollapi';
+      default:
+        return '不启用';
+    }
+  }
+
+  /// OFF 四库 type token → 诊断显示名（与 badgeText 中文俗称一致）。
+  static String _factsDisplay(String type) {
+    switch (type) {
+      case 'food':
+        return 'OFF';
+      case 'beauty':
+        return '美妆';
+      case 'product':
+        return '日用品';
+      case 'petfood':
+        return '宠物';
+      default:
+        return type;
+    }
+  }
+
+  /// 异常 → 短摘要（≤40 字符），避免诊断行溢出。
+  static String _errSummary(Object e) {
+    final s = e.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+    return s.length <= 40 ? s : '${s.substring(0, 40)}…';
   }
 
   // ---------- OFF 四库轮询 ----------

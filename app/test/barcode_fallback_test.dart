@@ -446,6 +446,121 @@ void main() {
     });
   });
 
+  /// v1.11.4 G：全链路诊断 helper（与 [fallback] 同款，只换入口）。
+  Future<List<BarcodeDiagnosticEntry>> diagnose(
+    http.Client c, {
+    String provider = 'apizero',
+    String backupProvider = 'none',
+    bool intlMaster = true,
+    bool intl = false,
+    bool upc = false,
+    String barcode = '123',
+  }) {
+    BarcodeService.client = c;
+    return BarcodeService.diagnoseBarcode(
+      barcode: barcode,
+      provider: provider,
+      backupProvider: backupProvider,
+      apiKey: '',
+      backupApiKey: '',
+      intlMasterEnabled: intlMaster,
+      intlEnabled: intl,
+      upcEnabled: upc,
+    );
+  }
+
+  group('v1.11.4 G 全链路诊断（四级全跑，不受命中即停限制）', () {
+    test('主源命中也照跑备源 / 四库 / UPC，逐行收集结果', () async {
+      var backup = 0;
+      var facts = 0;
+      var upc = 0;
+      final client = MockClient((req) async {
+        if (req.url.host == 'v1.apizero.cn') {
+          if (req.url.path == '/api/barcode-gs1') {
+            backup++;
+            return json(200, jsonDecode(domesticMiss()) as Map<String, dynamic>);
+          }
+          return json(200, jsonDecode(domesticOk('P1')) as Map<String, dynamic>);
+        }
+        if (req.url.host.endsWith('facts.org')) {
+          facts++;
+          return json(404, jsonDecode(offMiss()) as Map<String, dynamic>);
+        }
+        if (req.url.host == 'api.upcitemdb.com') {
+          upc++;
+          return json(200, jsonDecode(upcOk('U')) as Map<String, dynamic>);
+        }
+        return json(200, jsonDecode(domesticMiss()) as Map<String, dynamic>);
+      });
+      final entries = await diagnose(client,
+          backupProvider: 'apizero-pro', intl: true, upc: true);
+      // 主源命中也不早停：备源 / 四库 / UPC 全跑
+      expect(backup, 1);
+      expect(facts, 4);
+      expect(upc, 1);
+      // 1 主源 + 1 备源 + 4 四库 + 1 UPC
+      expect(entries.length, 7);
+      expect(entries.first.source, '主源 · apizero');
+      expect(entries.first.status, 'hit');
+      expect(entries.first.detail, 'P1');
+      expect(entries[1].status, 'miss');
+      expect(entries.last.source, 'UPCitemdb');
+      expect(entries.last.status, 'hit');
+      expect(entries.last.detail, 'U');
+    });
+
+    test('关国际源总开关 → OFF / UPC 两行跳过，零国际请求', () async {
+      var facts = 0;
+      var upc = 0;
+      final client = MockClient((req) async {
+        if (req.url.host.endsWith('facts.org')) facts++;
+        if (req.url.host == 'api.upcitemdb.com') upc++;
+        return json(200, jsonDecode(domesticOk('P1')) as Map<String, dynamic>);
+      });
+      final entries =
+          await diagnose(client, intlMaster: false, intl: true, upc: true);
+      expect(facts, 0);
+      expect(upc, 0);
+      // 主源 / 备用源(未配置) / OFF 四库(skip) / UPCitemdb(skip)
+      expect(entries.length, 4);
+      final off = entries.firstWhere((e) => e.source.startsWith('OFF 四库'));
+      final upcRow = entries.firstWhere((e) => e.source == 'UPCitemdb');
+      expect(off.status, 'skip');
+      expect(off.detail, '国际源已关');
+      expect(upcRow.status, 'skip');
+      expect(upcRow.detail, '国际源已关');
+    });
+
+    test('某级异常只记本行失败，其余级照常执行', () async {
+      final client = MockClient((req) async {
+        if (req.url.host == 'v1.apizero.cn') throw Exception('boom');
+        if (req.url.host.endsWith('facts.org')) {
+          return json(404, jsonDecode(offMiss()) as Map<String, dynamic>);
+        }
+        if (req.url.host == 'api.upcitemdb.com') {
+          return json(200, jsonDecode(upcOk('U')) as Map<String, dynamic>);
+        }
+        return json(200, jsonDecode(domesticMiss()) as Map<String, dynamic>);
+      });
+      final entries = await diagnose(client, intl: true, upc: true);
+      // 主源 fail + 备用源 skip(none) + 四库 4 行 + UPC 1 行
+      expect(entries.length, 7);
+      expect(entries.first.status, 'fail');
+      expect(entries.first.detail, contains('boom'));
+      expect(entries.last.status, 'hit');
+    });
+
+    test('诊断不写扫码缓存', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final client = MockClient((req) async =>
+          json(200, jsonDecode(domesticOk('P1')) as Map<String, dynamic>));
+      await diagnose(client, intl: true, upc: true);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('barcode_cache_v1'), isNull);
+      await BarcodeCache.clear();
+    });
+  });
+
   group('Badge 角标', () {
     test('badgeLabel：local: 前缀去前缀，none 与空返回 null', () {
       expect(BarcodeSources.badgeLabel(BarcodeSources.localProducts),
