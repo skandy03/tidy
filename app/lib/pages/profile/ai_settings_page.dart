@@ -9,6 +9,7 @@ import 'ai_provider_edit_page.dart';
 import 'family_ai_card.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../widgets/two_line_dropdown_item.dart';
 
 /// AI 设置页（v1.11.2 改动二 / 改动五：四段重排 + 候选链显式化 + 整体美化）。
 ///
@@ -777,21 +778,15 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                 for (final o in modelOptions)
                   DropdownMenuItem(
                     value: o.modelId,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            o.providerName.isNotEmpty
-                                ? '${o.label} · ${o.providerName}'
-                                : o.label,
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                            softWrap: false,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        _typeChip(o.type),
-                      ],
+                    // v1.11.4 A 批：两行显示（名称 / 提供商 · modelId + 类型角标），
+                    // 公共组件见 widgets/two_line_dropdown_item.dart。
+                    child: TwoLineDropdownItem(
+                      title: o.label,
+                      subtitle: o.providerName.isNotEmpty
+                          ? '${o.providerName} · ${o.modelId}'
+                          : o.modelId,
+                      trailing: _typeChip(o.type),
+                      minWidth: 260,
                     ),
                   ),
               ],
