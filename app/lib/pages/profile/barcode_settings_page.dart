@@ -202,6 +202,12 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
           return ListView(
             padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
+              // v1.11.5 B2 批：配置对象切换器（主源 / 备用源）提到页面最上方，
+              // 作为页面级作用域选择器——进页先看到「主源 / 备用源」，再看到配置区块。
+              // 不放水平 padding（ListView 自带 EdgeInsets.all(lg)，避免 32dp 双倍缩进）；
+              // 仅下方加 sm 作与段头的垂直间距。
+              _buildKeyTargetSwitcher(settingsProvider),
+              const SizedBox(height: AppSpacing.sm),
               // v1.11.4 C 批：区块标题随配置对象切换（主源 / 备用源）
               AppSectionTitle(_targetIsBackup ? '备用源配置' : '主源配置', first: true),
               _buildProviderCard(settingsProvider),
@@ -234,10 +240,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'API 提供商',
-              style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
-            ),
+            _buildCardHeader(context, Icons.api_outlined, 'API 提供商'),
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<String>(
               value: provider,
@@ -271,20 +274,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               },
             ),
             const SizedBox(height: AppSpacing.lg),
-            Row(
-              children: [
-                Icon(
-                  Icons.info_outline,
-                  size: 20,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Text(
-                  '${providerInfo['name']} 详情',
-                  style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
+            _buildCardHeader(context, Icons.info_outline, '${providerInfo['name']} 详情'),
             const SizedBox(height: AppSpacing.md),
             _buildInfoRow('接口地址', providerInfo['url']!),
             const SizedBox(height: AppSpacing.sm),
@@ -302,6 +292,56 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
           ],
         ),
       ),
+    );
+  }
+
+  /// v1.11.5 B2 批：统一卡头范式——34px 淡色圆底图标 chip + titleMedium 标题 +
+  /// 可选 bodySmall 副标题 + 可选尾部徽章（trailing）。与「我的页」_buildSectionHeader /
+  /// 家庭卡 _tintedIcon 同款规格。纯展示，零逻辑变更。
+  Widget _buildCardHeader(
+    BuildContext context,
+    IconData icon,
+    String title, {
+    Color? iconColor,
+    String? subtitle,
+    List<Widget>? trailing,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          child: Icon(icon, size: 20, color: iconColor ?? scheme.primary),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: AppText.bodySmall(context)
+                      .copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (trailing != null) ...[
+          const SizedBox(width: AppSpacing.sm),
+          ...trailing,
+        ],
+      ],
     );
   }
 
@@ -485,7 +525,9 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildKeyTargetSwitcher(settingsProvider),
+              // v1.11.5 B2 批：切换器已上提到页面顶部，此处仅留说明；
+              // 卡头与其他 Key 卡同款（不启用态无必填徽章）。
+              _buildCardHeader(context, Icons.key_outlined, 'API Key'),
               const SizedBox(height: AppSpacing.md),
               Text(
                 '备用源已设为「不启用」，无需填写 Key；在上方将其切换为具体提供商后可编辑其 Key。',
@@ -508,37 +550,28 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.key_outlined,
-                  size: 20,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Text(
-                  'API Key',
-                  style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
-                ),
-                if (isKeyRequired) ...[
-                  const SizedBox(width: AppSpacing.sm),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.errorContainer,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      '必填',
-                      style: AppText.labelSmall(context).copyWith(color: Theme.of(context).colorScheme.onErrorContainer),
-                    ),
-                  ),
-                ],
-              ],
+            // v1.11.5 B2 批：统一卡头范式；必填徽章经 trailing 承接（文案/配色不变）。
+            // 切换器已上提到页面顶部，此处不再内联。
+            _buildCardHeader(
+              context,
+              Icons.key_outlined,
+              'API Key',
+              trailing: isKeyRequired
+                  ? [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.errorContainer,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          '必填',
+                          style: AppText.labelSmall(context).copyWith(color: Theme.of(context).colorScheme.onErrorContainer),
+                        ),
+                      ),
+                    ]
+                  : null,
             ),
-            const SizedBox(height: AppSpacing.md),
-            // v1.11.4 C 批：配置对象切换（主源 / 备用源），Key 各自独立保存
-            _buildKeyTargetSwitcher(settingsProvider),
             const SizedBox(height: AppSpacing.md),
             TextField(
               controller: _apiKeyController,
@@ -592,19 +625,13 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.key_outlined,
-                  size: 20,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Text(
-                  'API 凭证',
-                  style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(width: AppSpacing.sm),
+            // v1.11.5 B2 批：统一卡头范式；必填徽章经 trailing 承接（rollapi 恒必填）。
+            // 切换器已上提到页面顶部，此处不再内联。
+            _buildCardHeader(
+              context,
+              Icons.key_outlined,
+              'API 凭证',
+              trailing: [
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
@@ -618,9 +645,6 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.md),
-            // v1.11.4 C 批：配置对象切换（主源 / 备用源），rollapi 凭证各存各的槽
-            _buildKeyTargetSwitcher(settingsProvider),
             const SizedBox(height: AppSpacing.md),
             TextField(
               controller: _rollapiAppIdController,
@@ -740,25 +764,12 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.science_outlined,
-                  size: 20,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Text(
-                  '全链路诊断',
-                  style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              '依次独立跑满四级，不受「命中即停」限制；只自检，不写扫码缓存。',
-              style: AppText.bodySmall(context).copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant),
+            // v1.11.5 B2 批：说明句上移进卡头 subtitle，删原独立 Text 段（减少碎片化小字行）。
+            _buildCardHeader(
+              context,
+              Icons.science_outlined,
+              '全链路诊断',
+              subtitle: '依次独立跑满四级，不受「命中即停」限制；只自检，不写扫码缓存。',
             ),
             const SizedBox(height: AppSpacing.md),
             TextField(
@@ -964,14 +975,11 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            _buildCardHeader(
+              context,
+              Icons.swap_horiz_outlined,
               '国内备用源',
-              style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              '主源未命中时再试备用源；与主源相同或「不启用」时跳过。',
-              style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              subtitle: '主源未命中时再试备用源；与主源相同或「不启用」时跳过。',
             ),
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<String>(
