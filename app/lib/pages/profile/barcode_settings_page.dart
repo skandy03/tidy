@@ -27,6 +27,51 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   final _testBarcodeController = TextEditingController(text: '6921168509256');
   bool _isTesting = false;
   String? _testResult;
+  // v1.11.4 C 批：Key 卡的配置对象——'primary' 主源 / 'backup' 备用源。
+  // 页面态不落盘：每次进入页面从主源开始编辑，避免「改了备用源的 Key 却写进主源」。
+  String _keyTarget = 'primary';
+
+  bool get _targetIsBackup => _keyTarget == 'backup';
+
+  /// v1.11.4 C 批：当前配置对象对应的 provider 取值（主源或备用源）。
+  String _targetProvider(SettingsProvider sp) =>
+      _targetIsBackup ? sp.barcodeBackupProvider : sp.barcodeApiProvider;
+
+  void _setTargetProvider(SettingsProvider sp, String provider) {
+    if (_targetIsBackup) {
+      sp.setBarcodeBackupProvider(provider);
+    } else {
+      sp.setBarcodeApiProvider(provider);
+    }
+  }
+
+  /// v1.11.4 C 批：切换配置对象——先把当前编辑槽的 Key 落盘，再载入新槽内容。
+  /// 落盘经 [SettingsProvider.setBarcodeApiKey] 触发 notifyListeners，无需再显式通知。
+  void _switchKeyTarget(SettingsProvider sp, String target) {
+    _saveCurrentKey(sp);
+    setState(() {
+      _keyTarget = target;
+      _testResult = null;
+    });
+    _loadProviderKey(sp, _targetProvider(sp));
+  }
+
+  /// v1.11.4 C 批：Key 卡配置对象切换控件（主源 / 备用源）。
+  Widget _buildKeyTargetSwitcher(SettingsProvider settingsProvider) {
+    return SegmentedButton<String>(
+      segments: const [
+        ButtonSegment(value: 'primary', label: Text('主源')),
+        ButtonSegment(value: 'backup', label: Text('备用源')),
+      ],
+      selected: {_keyTarget},
+      onSelectionChanged: (value) {
+        if (value.isEmpty) return;
+        final target = value.first;
+        if (target == _keyTarget) return;
+        _switchKeyTarget(settingsProvider, target);
+      },
+    );
+  }
 
   @override
   void initState() {
@@ -138,7 +183,8 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
           return ListView(
             padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
-              const AppSectionTitle('主源', first: true),
+              // v1.11.4 C 批：区块标题随配置对象切换（主源 / 备用源）
+              AppSectionTitle(_targetIsBackup ? '备用源配置' : '主源配置', first: true),
               _buildProviderCard(settingsProvider),
               const SizedBox(height: AppSpacing.lg),
               _buildApiKeyCard(settingsProvider),
@@ -161,7 +207,8 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   /// v1.7.20 P8a：「选择服务商」与「服务商信息」合并一卡（两块强绑定——
   /// 选完服务商紧接着看申请地址与额度；换服务商下方密钥/信息联动不变）。
   Widget _buildProviderCard(SettingsProvider settingsProvider) {
-    final providerInfo = _getProviderInfo(settingsProvider.barcodeApiProvider);
+    final provider = _targetProvider(settingsProvider);
+    final providerInfo = _getProviderInfo(provider);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -174,33 +221,29 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             ),
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<String>(
-              value: settingsProvider.barcodeApiProvider,
+              value: provider,
               decoration: const InputDecoration(
                 border: OutlineInputBorder(),
                 contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
               ),
-              items: const [
-                DropdownMenuItem(
-                  value: 'apizero',
-                  child: Text('apizero'),
-                ),
-                DropdownMenuItem(
-                  value: 'apizero-pro',
-                  child: Text('apizero-pro'),
-                ),
-                DropdownMenuItem(
-                  value: 'apibyte',
-                  child: Text('apibyte'),
-                ),
-                DropdownMenuItem(
-                  value: 'rollapi',
-                  child: Text('rollapi'),
-                ),
-              ],
+              items: _targetIsBackup
+                  ? const [
+                      DropdownMenuItem(value: 'none', child: Text('不启用备用源')),
+                      DropdownMenuItem(value: 'apizero', child: Text('apizero')),
+                      DropdownMenuItem(value: 'apizero-pro', child: Text('apizero-pro')),
+                      DropdownMenuItem(value: 'apibyte', child: Text('apibyte')),
+                      DropdownMenuItem(value: 'rollapi', child: Text('rollapi')),
+                    ]
+                  : const [
+                      DropdownMenuItem(value: 'apizero', child: Text('apizero')),
+                      DropdownMenuItem(value: 'apizero-pro', child: Text('apizero-pro')),
+                      DropdownMenuItem(value: 'apibyte', child: Text('apibyte')),
+                      DropdownMenuItem(value: 'rollapi', child: Text('rollapi')),
+                    ],
               onChanged: (value) {
                 if (value == null) return;
                 _saveCurrentKey(settingsProvider);
-                settingsProvider.setBarcodeApiProvider(value);
+                _setTargetProvider(settingsProvider, value);
                 _loadProviderKey(settingsProvider, value);
                 setState(() => _testResult = null);
               },
@@ -233,7 +276,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             const SizedBox(height: AppSpacing.sm),
             _buildInfoRow('支持条码', providerInfo['barcode']!),
             const SizedBox(height: AppSpacing.md),
-            _buildApplyUrlRow(settingsProvider.barcodeApiProvider),
+            _buildApplyUrlRow(_targetProvider(settingsProvider)),
           ],
         ),
       ),
@@ -241,7 +284,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   }
 
   void _saveCurrentKey(SettingsProvider settingsProvider) {
-    final currentProvider = settingsProvider.barcodeApiProvider;
+    final currentProvider = _targetProvider(settingsProvider);
     if (currentProvider == 'rollapi') {
       settingsProvider.setBarcodeApiKey(currentProvider, _getRollapiCombinedKey());
     } else {
@@ -320,6 +363,17 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
 
   Map<String, String> _getProviderInfo(String provider) {
     switch (provider) {
+      // v1.11.4 C 批：备用源为「不启用」时单独说明（配置对象切到备用源才会出现）
+      case 'none':
+        return {
+          'name': '不启用备用源',
+          'url': '—',
+          'quota': '不发起备用源查询',
+          'keyRequired': '不适用',
+          'source': '仅主源查询',
+          'returns': '—',
+          'barcode': '—',
+        };
       case 'apizero':
         return {
           'name': 'apizero',
@@ -395,8 +449,32 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   }
 
   Widget _buildApiKeyCard(SettingsProvider settingsProvider) {
-    final provider = settingsProvider.barcodeApiProvider;
-    final isKeyRequired = provider == 'apibyte' || provider == 'rollapi';
+    final provider = _targetProvider(settingsProvider);
+    // v1.11.4 C 批：用 isBarcodeKeyReady 统一推导「是否必填 Key」——
+    // 空 Key 下源就绪（apizero/apizero-pro）→ 可选；否则必填。
+    final isKeyRequired = provider != 'none' &&
+        !SettingsProvider.isBarcodeKeyReady(provider, '');
+
+    // v1.11.4 C 批：备用源为「不启用」时无配置对象可编辑
+    if (provider == 'none') {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildKeyTargetSwitcher(settingsProvider),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                '备用源已设为「不启用」，无需填写 Key；在上方将其切换为具体提供商后可编辑其 Key。',
+                style: AppText.bodySmall(context)
+                    .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     if (provider == 'rollapi') {
       return _buildRollapiKeyCard(settingsProvider);
@@ -437,6 +515,9 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               ],
             ),
             const SizedBox(height: AppSpacing.md),
+            // v1.11.4 C 批：配置对象切换（主源 / 备用源），Key 各自独立保存
+            _buildKeyTargetSwitcher(settingsProvider),
+            const SizedBox(height: AppSpacing.md),
             TextField(
               controller: _apiKeyController,
               obscureText: _obscureApiKey,
@@ -455,7 +536,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                         icon: const Icon(Icons.clear_outlined, size: 20),
                         onPressed: () {
                           _apiKeyController.clear();
-                          settingsProvider.setBarcodeApiKey(settingsProvider.barcodeApiProvider, '');
+                          settingsProvider.setBarcodeApiKey(_targetProvider(settingsProvider), '');
                           setState(() {});
                         },
                       ),
@@ -463,7 +544,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 ),
               ),
               onChanged: (value) {
-                settingsProvider.setBarcodeApiKey(settingsProvider.barcodeApiProvider, value);
+                settingsProvider.setBarcodeApiKey(_targetProvider(settingsProvider), value);
                 setState(() {});
               },
             ),
@@ -516,6 +597,9 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               ],
             ),
             const SizedBox(height: AppSpacing.md),
+            // v1.11.4 C 批：配置对象切换（主源 / 备用源），rollapi 凭证各存各的槽
+            _buildKeyTargetSwitcher(settingsProvider),
+            const SizedBox(height: AppSpacing.md),
             TextField(
               controller: _rollapiAppIdController,
               decoration: InputDecoration(
@@ -527,14 +611,14 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                         icon: const Icon(Icons.clear_outlined, size: 20),
                         onPressed: () {
                           _rollapiAppIdController.clear();
-                          settingsProvider.setBarcodeApiKey('rollapi', _getRollapiCombinedKey());
+                          settingsProvider.setBarcodeApiKey(_targetProvider(settingsProvider), _getRollapiCombinedKey());
                           setState(() {});
                         },
                       )
                     : null,
               ),
               onChanged: (value) {
-                settingsProvider.setBarcodeApiKey('rollapi', _getRollapiCombinedKey());
+                settingsProvider.setBarcodeApiKey(_targetProvider(settingsProvider), _getRollapiCombinedKey());
                 setState(() {});
               },
             ),
@@ -558,7 +642,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                         icon: const Icon(Icons.clear_outlined, size: 20),
                         onPressed: () {
                           _rollapiAppSecretController.clear();
-                          settingsProvider.setBarcodeApiKey('rollapi', _getRollapiCombinedKey());
+                          settingsProvider.setBarcodeApiKey(_targetProvider(settingsProvider), _getRollapiCombinedKey());
                           setState(() {});
                         },
                       ),
@@ -566,7 +650,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 ),
               ),
               onChanged: (value) {
-                settingsProvider.setBarcodeApiKey('rollapi', _getRollapiCombinedKey());
+                settingsProvider.setBarcodeApiKey(_targetProvider(settingsProvider), _getRollapiCombinedKey());
                 setState(() {});
               },
             ),

@@ -157,12 +157,27 @@ class SettingsProvider extends ChangeNotifier {
     }
   }
 
+  /// v1.11.4 C 批：判定某扫描源的 Key 是否已就绪（纯函数）。
+  ///
+  /// apizero / apizero-pro 为内置免费 Key，无需用户填写即就绪；
+  /// apibyte 需单段 Key；rollapi 需 App ID + Secret 双段（逗号分隔）；
+  /// 未知源一律视为未就绪。主源与备用源共用同一判定，避免两处逻辑漂移。
+  static bool isBarcodeKeyReady(String provider, String key) {
+    switch (provider) {
+      case 'apizero':
+      case 'apizero-pro':
+        return true;
+      case 'apibyte':
+        return key.isNotEmpty;
+      case 'rollapi':
+        return _isRollapiKeyValid(key);
+      default:
+        return false;
+    }
+  }
+
   bool get isBarcodeConfigured {
-    final key = getBarcodeApiKey(_barcodeApiProvider);
-    return _barcodeApiProvider == 'apizero' ||
-        _barcodeApiProvider == 'apizero-pro' ||
-        (_barcodeApiProvider == 'apibyte' && key.isNotEmpty) ||
-        (_barcodeApiProvider == 'rollapi' && _isRollapiKeyValid(key));
+    return isBarcodeKeyReady(_barcodeApiProvider, getBarcodeApiKey(_barcodeApiProvider));
   }
 
   static bool _isRollapiKeyValid(String key) {
