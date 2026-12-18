@@ -188,6 +188,13 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           '默认模型（未填写候选链时作为首选）',
           style: Theme.of(context).textTheme.titleSmall,
         ),
+        const SizedBox(height: AppSpacing.xs),
+        // v1.11.5 A 批：补默认模型与候选链的关系说明（二者是不同层，避免误解）。
+        Text(
+          '仅当下方 AI 候选链留空时生效；填了候选链则完全按候选链顺序执行',
+          style: AppText.bodySmall(context)
+              .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
         const SizedBox(height: AppSpacing.md),
         _buildModelSelector(
           context,
@@ -524,7 +531,8 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
               number: '③',
               icon: Icons.route,
               title: 'AI 候选链',
-              subtitle: '列表即完整候选链，按顺序尝试，最多 3 项；只显示已启用线路，命中即停',
+              // v1.11.5 A 批：「命中即停」提到句首，保留「列表即完整候选链」语义。
+              subtitle: '命中即停：列表即完整候选链，按顺序尝试，最多 3 项；只显示已启用线路',
             ),
             const Divider(height: AppSpacing.xl),
             _buildChainCard(context, aiProvider, isChat: true, title: 'AI 候选链 · 聊天'),
@@ -683,108 +691,115 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: scheme.outlineVariant),
       ),
-      child: Row(
+      // v1.11.5 A 批：候选链单行改两行——第一行 = 序号 + 线路下拉 + 删除（右侧），
+      // 第二行 = 模型下拉独占一行（全宽 isExpanded），菜单宽度随按钮撑开，
+      // 修复此前被线路下拉 + 删除按钮挤窄的问题。外层描边小卡保留。
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 22,
-            height: 22,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-            ),
-            child: Text(
-              '$order',
-              style: AppText.labelSmall(context).copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          SizedBox(
-            width: 92,
-            child: DropdownButtonFormField<String>(
-              isExpanded: true,
-              initialValue: lineOptions.contains('family') && item.useFamily
-                  ? 'family'
-                  : 'local',
-              decoration: InputDecoration(
-                border: OutlineInputBorder(
+          Row(
+            children: [
+              Container(
+                width: 22,
+                height: 22,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
-                contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-              ),
-              items: [
-                for (final line in lineOptions)
-                  DropdownMenuItem(
-                    value: line,
-                    child: Text(line == 'family' ? '家庭' : '本机'),
-                  ),
-              ],
-              onChanged: (value) {
-                if (value == null) return;
-                final next = List<AiChainItem>.of(
-                    isChat ? aiProvider.chatCandidates : aiProvider.visionCandidates);
-                if (index >= next.length) return;
-                final useFamily = value == 'family';
-                final fallback = useFamily
-                    ? (modelOptions.firstOrNull?.modelId ?? '')
-                    : (isChat
-                        ? (aiProvider.enabledModels.firstOrNull?.modelId ?? '')
-                        : (aiProvider.visionModels.firstOrNull?.modelId ?? ''));
-                next[index] = AiChainItem(useFamily: useFamily, modelId: fallback);
-                save(next);
-              },
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: DropdownButtonFormField<String>(
-              isExpanded: true,
-              initialValue: currentModelValid ? item.modelId : null,
-              decoration: InputDecoration(
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: Text(
+                  '$order',
+                  style: AppText.labelSmall(context).copyWith(color: scheme.onSurfaceVariant),
                 ),
-                contentPadding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm, vertical: AppSpacing.sm),
-                hintText: '选择模型',
               ),
-              items: [
-                for (final o in modelOptions)
-                  DropdownMenuItem(
-                    value: o.modelId,
-                    // v1.11.4 A 批：两行显示（名称 / 提供商 · modelId + 类型角标），
-                    // 公共组件见 widgets/two_line_dropdown_item.dart。
-                    child: TwoLineDropdownItem(
-                      title: o.label,
-                      subtitle: o.providerName.isNotEmpty
-                          ? '${o.providerName} · ${o.modelId}'
-                          : o.modelId,
-                      trailing: _typeChip(o.type),
-                      minWidth: 260,
+              const SizedBox(width: AppSpacing.sm),
+              SizedBox(
+                width: 92,
+                child: DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  initialValue: lineOptions.contains('family') && item.useFamily
+                      ? 'family'
+                      : 'local',
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
+                    contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                   ),
-              ],
-              onChanged: (value) {
-                if (value == null) return;
-                final next = List<AiChainItem>.of(
-                    isChat ? aiProvider.chatCandidates : aiProvider.visionCandidates);
-                if (index >= next.length) return;
-                next[index] =
-                    AiChainItem(useFamily: item.useFamily, modelId: value);
-                save(next);
-              },
-            ),
+                  items: [
+                    for (final line in lineOptions)
+                      DropdownMenuItem(
+                        value: line,
+                        child: Text(line == 'family' ? '家庭' : '本机'),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value == null) return;
+                    final next = List<AiChainItem>.of(
+                        isChat ? aiProvider.chatCandidates : aiProvider.visionCandidates);
+                    if (index >= next.length) return;
+                    final useFamily = value == 'family';
+                    final fallback = useFamily
+                        ? (modelOptions.firstOrNull?.modelId ?? '')
+                        : (isChat
+                            ? (aiProvider.enabledModels.firstOrNull?.modelId ?? '')
+                            : (aiProvider.visionModels.firstOrNull?.modelId ?? ''));
+                    next[index] = AiChainItem(useFamily: useFamily, modelId: fallback);
+                    save(next);
+                  },
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                onPressed: () {
+                  final next = List<AiChainItem>.of(
+                      isChat ? aiProvider.chatCandidates : aiProvider.visionCandidates);
+                  if (index < next.length) next.removeAt(index);
+                  save(next);
+                },
+                icon: const Icon(Icons.close, size: 18),
+                tooltip: '删除此项',
+              ),
+            ],
           ),
-          const SizedBox(width: AppSpacing.sm),
-          IconButton(
-            onPressed: () {
+          const SizedBox(height: AppSpacing.sm),
+          // 模型下拉独占一行（全宽），菜单宽度随按钮宽度撑开。
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            initialValue: currentModelValid ? item.modelId : null,
+            decoration: InputDecoration(
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm, vertical: AppSpacing.sm),
+              hintText: '选择模型',
+            ),
+            items: [
+              for (final o in modelOptions)
+                DropdownMenuItem(
+                  value: o.modelId,
+                  // v1.11.4 A 批：两行显示（名称 / 提供商 · modelId + 类型角标），
+                  // 公共组件见 widgets/two_line_dropdown_item.dart。
+                  child: TwoLineDropdownItem(
+                    title: o.label,
+                    subtitle: o.providerName.isNotEmpty
+                        ? '${o.providerName} · ${o.modelId}'
+                        : o.modelId,
+                    trailing: _typeChip(o.type),
+                    minWidth: 260,
+                  ),
+                ),
+            ],
+            onChanged: (value) {
+              if (value == null) return;
               final next = List<AiChainItem>.of(
                   isChat ? aiProvider.chatCandidates : aiProvider.visionCandidates);
-              if (index < next.length) next.removeAt(index);
+              if (index >= next.length) return;
+              next[index] =
+                  AiChainItem(useFamily: item.useFamily, modelId: value);
               save(next);
             },
-            icon: const Icon(Icons.close, size: 18),
-            tooltip: '删除此项',
           ),
         ],
       ),
