@@ -292,8 +292,9 @@ class _ProfileTabState extends State<ProfileTab> {
         child: CachedNetworkImage(
           imageUrl: '$base/api/images/thumb/$serverFile',
           httpHeaders: {'Authorization': 'Bearer ${api.token}'},
-          width: 64,
-          height: 64,
+          // v1.11.4 I：头像提权重 64→72
+          width: 72,
+          height: 72,
           fit: BoxFit.cover,
           placeholder: (_, __) => _defaultAvatar(context),
           errorWidget: (_, __, ___) =>
@@ -307,7 +308,8 @@ class _ProfileTabState extends State<ProfileTab> {
 
   Widget _localAvatar(String? path) {
     return CircleAvatar(
-      radius: 32,
+      // v1.11.4 I：头像提权重 radius 32→36
+      radius: 36,
       backgroundImage: path != null ? FileImage(File(path)) : null,
       child: null,
     );
@@ -322,19 +324,21 @@ class _ProfileTabState extends State<ProfileTab> {
       final ch =
           name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase();
       return CircleAvatar(
-        radius: 32,
+        // v1.11.4 I：头像提权重 radius 32→36，字号同比 27→30
+        radius: 36,
         backgroundColor: memberAvatarColor(ch),
         child: Text(ch,
-            // AppText 保留：头像首字母固定 27sp 配 radius32，与 member_avatar 同类
-            style: const TextStyle(color: Colors.white, fontSize: 27)),
+            // AppText 保留：头像首字母固定 30sp 配 radius36，与 member_avatar 同类
+            style: const TextStyle(color: Colors.white, fontSize: 30)),
       );
     }
     return CircleAvatar(
-      radius: 32,
+      // v1.11.4 I：头像提权重 radius 32→36
+      radius: 36,
       backgroundColor: Theme.of(context).colorScheme.primaryContainer,
       child: Icon(
         Icons.person_outlined,
-        size: 32,
+        size: 36,
         color: Theme.of(context).colorScheme.onPrimaryContainer,
       ),
     );
@@ -454,13 +458,10 @@ class _ProfileTabState extends State<ProfileTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Text(
-              '家庭管理',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
+          // v1.11.4 I：卡头统一（34px 图标 chip + 标题 + 副标题）
+          _buildSectionHeader(Icons.groups_outlined, '家庭管理',
+              '当前家庭 · 成员 · 动态',
+              iconColor: Theme.of(context).colorScheme.primary),
           Consumer<HouseProvider>(
             builder: (context, houseProvider, _) {
               final house = houseProvider.currentHouse;
@@ -556,13 +557,10 @@ class _ProfileTabState extends State<ProfileTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Text(
-                  '家庭协作',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
+              // v1.11.4 I：卡头统一（同卡图标同色——协作绿）
+              _buildSectionHeader(Icons.handshake_outlined, '家庭协作',
+                  '借出归还 · 分工盘点',
+                  iconColor: const Color(0xFF4CAF50)),
               if (showLoans)
                 Consumer<LoanProvider>(
                   builder: (context, loanProvider, _) => ListTile(
@@ -604,13 +602,10 @@ class _ProfileTabState extends State<ProfileTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Text(
-              '物品管理',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
+          // v1.11.4 I：卡头统一（同卡图标同色——物品绿）
+          _buildSectionHeader(Icons.inventory_2_outlined, '物品管理',
+              '分类 · 属性 · 标签',
+              iconColor: const Color(0xFF4CAF50)),
           // G1 收窄：tagProvider 未在本区使用，移出监听（标签增删不再重建本卡）
           // H4：提醒设置 tile 迁入「通用设置」卡（扫码设置之后），
           // SettingsProvider 在本卡不再被使用 → 降级为单 Consumer
@@ -660,14 +655,9 @@ class _ProfileTabState extends State<ProfileTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Text(
-              // v1.7.19 P4：用户拍板「通用设置」——与系统设置 tile 错开不撞名。
-              '通用设置',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
+          // v1.11.4 I：卡头统一（同卡图标同色——设置灰）
+          _buildSectionHeader(Icons.settings_outlined, '通用设置',
+              '系统 · AI · 扫码 · 提醒 · 备份'),
           Column(
             children: [
               // v1.7.19 P3：改普通 tile——不再带「已配置」徽章（连接状态进页内看），
@@ -774,6 +764,37 @@ class _ProfileTabState extends State<ProfileTab> {
     );
   }
 
+  /// v1.11.4 I：我的页卡头统一——「34px 圆底图标 chip + titleMedium 标题 +
+  /// bodySmall 副标题」，复用 v1.11.2 AI 设置页段头范式。iconColor 决定同卡图标色。
+  Widget _buildSectionHeader(IconData icon, String title, String subtitle,
+      {Color? iconColor}) {
+    final color = iconColor ?? Theme.of(context).colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.sm),
+      child: Row(
+        children: [
+          _tintedIcon(icon, color),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.titleMedium),
+                if (subtitle.isNotEmpty)
+                  Text(
+                    subtitle,
+                    style: AppText.bodySmall(context).copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSettingTile(
     BuildContext context, {
     required IconData icon,
@@ -842,13 +863,8 @@ class _ProfileTabState extends State<ProfileTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Text(
-              '关于',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
+          // v1.11.4 I：卡头统一（同卡图标同色——关于灰）
+          _buildSectionHeader(Icons.info_outline, '关于', '版本信息 · 开源许可'),
           ListTile(
             leading: _tintedIcon(Icons.info_outline,
                 Theme.of(context).colorScheme.onSurfaceVariant),
