@@ -5,7 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'barcode_service.dart';
 
 /// v1.11.3 扫码结果本地缓存：SharedPreferences 单键存 `Map<cacheKey, entry>`。
-/// cacheKey 按「源组合」隔离——主源 / 备源 / 国际源开关 / UPC 开关任一变化即不读旧缓存。
+/// cacheKey 按「源组合」隔离——主源 / 备源 / 国际源总开关 / 国际源开关 / UPC 开关
+/// 任一变化即不读旧缓存（v1.11.4 F1 起总开关也进 key）。
 /// 已知限制：cacheKey 不含 apiKey，重配同一主源的 Key 后仍读旧缓存（Key 变化不改变源组合）。
 class BarcodeCache {
   static const String _key = 'barcode_cache_v1';
@@ -13,22 +14,24 @@ class BarcodeCache {
   static const Duration _hitTtl = Duration(days: 30);
   static const Duration _missTtl = Duration(days: 7);
 
-  /// cacheKey：`provider|backupProvider|intl|upc|barcode`。
+  /// cacheKey：`provider|backupProvider|intlMaster|intl|upc|barcode`。
   static String buildKey({
     required String provider,
     required String backupProvider,
+    required bool intlMasterEnabled,
     required bool intlEnabled,
     required bool upcEnabled,
     required String barcode,
   }) {
-    return '$provider|$backupProvider|${intlEnabled ? 'on' : 'off'}'
-        '|${upcEnabled ? 'upc' : 'off'}|$barcode';
+    return '$provider|$backupProvider|${intlMasterEnabled ? 'm' : 'nm'}'
+        '|${intlEnabled ? 'on' : 'off'}|${upcEnabled ? 'upc' : 'off'}|$barcode';
   }
 
   /// 未过期直接返回；过期删除该条并返回 null（由调用侧走网络）。
   static Future<BarcodeResult?> read({
     required String provider,
     required String backupProvider,
+    required bool intlMasterEnabled,
     required bool intlEnabled,
     required bool upcEnabled,
     required String barcode,
@@ -36,6 +39,7 @@ class BarcodeCache {
     final key = buildKey(
       provider: provider,
       backupProvider: backupProvider,
+      intlMasterEnabled: intlMasterEnabled,
       intlEnabled: intlEnabled,
       upcEnabled: upcEnabled,
       barcode: barcode,
@@ -76,6 +80,7 @@ class BarcodeCache {
     required BarcodeResult result,
     required String provider,
     required String backupProvider,
+    required bool intlMasterEnabled,
     required bool intlEnabled,
     required bool upcEnabled,
     required String barcode,
@@ -84,6 +89,7 @@ class BarcodeCache {
     map[buildKey(
       provider: provider,
       backupProvider: backupProvider,
+      intlMasterEnabled: intlMasterEnabled,
       intlEnabled: intlEnabled,
       upcEnabled: upcEnabled,
       barcode: barcode,

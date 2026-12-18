@@ -770,8 +770,9 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     );
   }
 
-  /// v1.11.3 F2：回落与补充查询卡。本机三级链（主源 → 备源 → 国际四库 → UPCitemdb）
-  /// 的开关集中于此；UPC 开关与四库总开关互不依赖（v9 拍板）。
+  /// v1.11.3 F2 / v1.11.4 F1：回落与补充查询卡。本机三级链（主源 → 备源 → 国际源）
+  /// 的开关集中于此。v1.11.4 F1 起「国际源」为真父开关，OFF 四库与 UPC 兜底是其子级
+  /// （撤销 v1.11.3 v9 的「UPC 独立」语义）；总开关关闭时子项置灰但保留开关状态。
   Widget _buildFallbackCard(SettingsProvider settingsProvider) {
     return Card(
       child: Padding(
@@ -808,21 +809,44 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               },
             ),
             const Divider(height: 24),
+            // v1.11.4 F1：国际源总开关（真父子层级；撤销 v9 UPC 独立语义）
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text('国际源（OFF 四库）',
+              title: Text('国际源',
                   style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600)),
-              subtitle: Text('Open Food / Beauty / Products / Pet Food 轮询，命中即停'),
-              value: settingsProvider.barcodeIntlFallbackEnabled,
-              onChanged: (value) => settingsProvider.setBarcodeIntlFallbackEnabled(value),
+              subtitle: Text('统一控制下方 OFF 四库与 UPC 兜底；关闭后两者都不再查询'),
+              value: settingsProvider.barcodeIntlMasterEnabled,
+              onChanged: (value) => settingsProvider.setBarcodeIntlMasterEnabled(value),
             ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('UPCitemdb 兜底',
-                  style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600)),
-              subtitle: Text('需 VPN；与四库互不依赖（intl 关闭仍可补查）'),
-              value: settingsProvider.barcodeUpcitemdbEnabled,
-              onChanged: (value) => settingsProvider.setBarcodeUpcitemdbEnabled(value),
+            // 两个子开关：缩进排布；master=false 时 onChanged=null → 置灰但保留开关状态
+            const SizedBox(height: AppSpacing.xs),
+            Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.sm + AppSpacing.xs),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('OFF 四库',
+                        style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600)),
+                    subtitle: Text('Open Food / Beauty / Products / Pet Food 轮询，命中即停'),
+                    value: settingsProvider.barcodeIntlFallbackEnabled,
+                    onChanged: settingsProvider.barcodeIntlMasterEnabled
+                        ? (value) => settingsProvider.setBarcodeIntlFallbackEnabled(value)
+                        : null,
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('UPCitemdb 兜底',
+                        style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600)),
+                    subtitle: Text('需科学上网；受国际源总开关控制'),
+                    value: settingsProvider.barcodeUpcitemdbEnabled,
+                    onChanged: settingsProvider.barcodeIntlMasterEnabled
+                        ? (value) => settingsProvider.setBarcodeUpcitemdbEnabled(value)
+                        : null,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
             SizedBox(

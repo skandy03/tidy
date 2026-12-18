@@ -224,14 +224,16 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
     }
 
     try {
-      // v1.11.3：本机三级链——主源 → 国内备源 →（开关开）OFF 四库轮询 →（开关开，独立）UPCitemdb。
-      // 命中即停不合并；任一级抛错都被链层吞掉继续下一级，全失败返回 found=false 不抛。
+      // v1.11.3 / v1.11.4 F1：本机三级链——主源 → 国内备源 → 国际源（父开关）。
+      // 国际源开启时才看 OFF 四库与 UPCitemdb 两个子开关；命中即停不合并；
+      // 任一级抛错都被链层吞掉继续下一级，全失败返回 found=false 不抛。
       final result = await BarcodeService.queryBarcodeWithFallback(
         barcode: rawBarcode,
         provider: settingsProvider.barcodeApiProvider,
         backupProvider: settingsProvider.barcodeBackupProvider,
         apiKey: settingsProvider.getBarcodeApiKey(settingsProvider.barcodeApiProvider),
         backupApiKey: settingsProvider.getBarcodeApiKey(settingsProvider.barcodeBackupProvider),
+        intlMasterEnabled: settingsProvider.barcodeIntlMasterEnabled,
         intlEnabled: settingsProvider.barcodeIntlFallbackEnabled,
         upcEnabled: settingsProvider.barcodeUpcitemdbEnabled,
       );

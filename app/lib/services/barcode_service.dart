@@ -118,14 +118,18 @@ class BarcodeService {
     }
   }
 
-  /// v1.11.3 本机三级链：主源 → 国内备源 → OFF 四库 →（可选，独立语义）UPCitemdb。
+  /// v1.11.3 本机三级链：主源 → 国内备源 → 国际段（OFF 四库 → UPCitemdb）。
   /// 命中即停不合并；任一级 found=false / 异常都继续下一级；全失败返回 source:'none' 不抛。
+  ///
+  /// v1.11.4 F1：国际段改为真父子——[intlMasterEnabled] 关闭时，
+  /// [intlEnabled] 与 [upcEnabled] 即使为真也不发任何国际请求（撤销 v9「UPC 独立」语义）。
   static Future<BarcodeResult> queryBarcodeWithFallback({
     required String barcode,
     required String provider,
     required String backupProvider,
     required String apiKey,
     required String backupApiKey,
+    required bool intlMasterEnabled,
     required bool intlEnabled,
     required bool upcEnabled,
   }) async {
@@ -143,17 +147,18 @@ class BarcodeService {
         if (r.found) return r;
       } catch (_) {}
     }
-    // 3. 国际段（仅 intlEnabled）
-    if (intlEnabled) {
-      final r = await _queryOpenFactsChain(barcode);
-      if (r.found) return r;
+    // 3. 国际段（仅在总开关打开时参与；OFF 四库在前、UPCitemdb 兜底在后）
+    if (intlMasterEnabled) {
+      if (intlEnabled) {
+        final r = await _queryOpenFactsChain(barcode);
+        if (r.found) return r;
+      }
+      if (upcEnabled) {
+        final r = await _queryUpcItemdb(barcode);
+        if (r != null && r.found) return r;
+      }
     }
-    // 4. UPC 兜底（与 intlEnabled 完全独立）
-    if (upcEnabled) {
-      final r = await _queryUpcItemdb(barcode);
-      if (r != null && r.found) return r;
-    }
-    // 5. 全失败
+    // 4. 全失败
     return BarcodeResult(barcode: barcode, found: false, source: BarcodeSources.none);
   }
 

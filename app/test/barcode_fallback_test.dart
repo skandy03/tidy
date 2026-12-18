@@ -65,6 +65,7 @@ void main() {
     http.Client c, {
     String provider = 'apizero',
     String backupProvider = 'none',
+    bool intlMaster = true,
     bool intl = false,
     bool upc = false,
     String barcode = '123',
@@ -76,6 +77,7 @@ void main() {
       backupProvider: backupProvider,
       apiKey: '',
       backupApiKey: '',
+      intlMasterEnabled: intlMaster,
       intlEnabled: intl,
       upcEnabled: upc,
     );
@@ -361,8 +363,8 @@ void main() {
     });
   });
 
-  group('v9 开关独立性', () {
-    test('intl=false + upc=true → 四库零请求，仍补查 UPC 并命中', () async {
+  group('v1.11.4 F1 国际源父子层级（撤销 v9 UPC 独立）', () {
+    test('master 开 + intl 关 + upc 开 → 四库零请求，UPC 照常补查并命中', () async {
       var facts = 0;
       var upc = 0;
       final client = MockClient((req) async {
@@ -380,7 +382,7 @@ void main() {
             200, jsonDecode(domesticMiss()) as Map<String, dynamic>);
       });
       final r = await fallback(client,
-          backupProvider: 'none', intl: false, upc: true);
+          backupProvider: 'none', intlMaster: true, intl: false, upc: true);
       expect(facts, 0);
       expect(upc, 1);
       expect(r.found, isTrue);
@@ -388,7 +390,7 @@ void main() {
       expect(r.name, 'U');
     });
 
-    test('intl=false + upc=false → 四库与 UPC 均零请求', () async {
+    test('master 关 + intl 开 + upc 开 → 四库与 UPC 均零请求（父级关断子级）', () async {
       var facts = 0;
       var upc = 0;
       final client = MockClient((req) async {
@@ -398,9 +400,47 @@ void main() {
             200, jsonDecode(domesticMiss()) as Map<String, dynamic>);
       });
       final r = await fallback(client,
-          backupProvider: 'none', intl: false, upc: false);
+          backupProvider: 'none', intlMaster: false, intl: true, upc: true);
       expect(facts, 0);
       expect(upc, 0);
+      expect(r.found, isFalse);
+      expect(r.source, BarcodeSources.none);
+    });
+
+    test('master 关 + intl 开 + upc 关 → 四库零请求', () async {
+      var facts = 0;
+      final client = MockClient((req) async {
+        if (req.url.host.endsWith('facts.org')) facts++;
+        return json(
+            200, jsonDecode(domesticMiss()) as Map<String, dynamic>);
+      });
+      final r = await fallback(client,
+          backupProvider: 'none', intlMaster: false, intl: true, upc: false);
+      expect(facts, 0);
+      expect(r.found, isFalse);
+      expect(r.source, BarcodeSources.none);
+    });
+
+    test('master 开 + intl 开 + upc 开 → 四库 4 + UPC 1（子级全参与）', () async {
+      var facts = 0;
+      var upc = 0;
+      final client = MockClient((req) async {
+        if (req.url.host.endsWith('facts.org')) {
+          facts++;
+          return json(
+              404, jsonDecode(offMiss()) as Map<String, dynamic>);
+        }
+        if (req.url.host == 'api.upcitemdb.com') {
+          upc++;
+          return json(200, {'code': 'NOT_OK', 'items': const <Map>[]});
+        }
+        return json(
+            200, jsonDecode(domesticMiss()) as Map<String, dynamic>);
+      });
+      final r = await fallback(client,
+          backupProvider: 'none', intlMaster: true, intl: true, upc: true);
+      expect(facts, 4);
+      expect(upc, 1);
       expect(r.found, isFalse);
       expect(r.source, BarcodeSources.none);
     });
@@ -432,12 +472,13 @@ void main() {
     BarcodeResult mkResult(String source, {bool found = true}) =>
         BarcodeResult(barcode: '123', found: found, source: source);
 
-    test('源组合隔离：换主源/备源/国际源/UPC 开关均不读旧缓存', () async {
+    test('源组合隔离：换主源/备源/国际源总开关/国际源/UPC 开关均不读旧缓存', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       await BarcodeCache.write(
         result: mkResult(BarcodeSources.localApizero),
         provider: 'apizero',
         backupProvider: 'apizero-pro',
+        intlMasterEnabled: true,
         intlEnabled: true,
         upcEnabled: false,
         barcode: '123',
@@ -445,6 +486,7 @@ void main() {
       expect(await BarcodeCache.read(
           provider: 'apizero',
           backupProvider: 'apizero-pro',
+          intlMasterEnabled: true,
           intlEnabled: true,
           upcEnabled: false,
           barcode: '123'),
@@ -453,6 +495,7 @@ void main() {
       expect(await BarcodeCache.read(
           provider: 'apibyte',
           backupProvider: 'apizero-pro',
+          intlMasterEnabled: true,
           intlEnabled: true,
           upcEnabled: false,
           barcode: '123'),
@@ -461,6 +504,16 @@ void main() {
       expect(await BarcodeCache.read(
           provider: 'apizero',
           backupProvider: 'rollapi',
+          intlMasterEnabled: true,
+          intlEnabled: true,
+          upcEnabled: false,
+          barcode: '123'),
+          isNull);
+      // 国际源总开关（v1.11.4 F1：父级也进 key）
+      expect(await BarcodeCache.read(
+          provider: 'apizero',
+          backupProvider: 'apizero-pro',
+          intlMasterEnabled: false,
           intlEnabled: true,
           upcEnabled: false,
           barcode: '123'),
@@ -469,6 +522,7 @@ void main() {
       expect(await BarcodeCache.read(
           provider: 'apizero',
           backupProvider: 'apizero-pro',
+          intlMasterEnabled: true,
           intlEnabled: false,
           upcEnabled: false,
           barcode: '123'),
@@ -477,6 +531,7 @@ void main() {
       expect(await BarcodeCache.read(
           provider: 'apizero',
           backupProvider: 'apizero-pro',
+          intlMasterEnabled: true,
           intlEnabled: true,
           upcEnabled: true,
           barcode: '123'),
@@ -489,6 +544,7 @@ void main() {
         result: mkResult(BarcodeSources.none, found: false),
         provider: 'apizero',
         backupProvider: 'apizero-pro',
+        intlMasterEnabled: true,
         intlEnabled: true,
         upcEnabled: false,
         barcode: '777',
@@ -496,6 +552,7 @@ void main() {
       final key = BarcodeCache.buildKey(
         provider: 'apizero',
         backupProvider: 'apizero-pro',
+        intlMasterEnabled: true,
         intlEnabled: true,
         upcEnabled: false,
         barcode: '777',
@@ -515,6 +572,7 @@ void main() {
           await BarcodeCache.read(
             provider: 'apizero',
             backupProvider: 'apizero-pro',
+            intlMasterEnabled: true,
             intlEnabled: true,
             upcEnabled: false,
             barcode: '777',
@@ -531,7 +589,7 @@ void main() {
       final base = DateTime.utc(2026, 1, 1);
       final seed = <String, dynamic>{};
       for (var i = 0; i < 501; i++) {
-        seed['apizero|apizero-pro|on|off|$i'] = <String, dynamic>{
+        seed['apizero|apizero-pro|m|on|off|$i'] = <String, dynamic>{
           'barcode': '$i',
           'found': true,
           'source': BarcodeSources.localApizero,
@@ -547,6 +605,7 @@ void main() {
             barcode: 'new', found: true, source: BarcodeSources.localApizero),
         provider: 'apizero',
         backupProvider: 'apizero-pro',
+        intlMasterEnabled: true,
         intlEnabled: true,
         upcEnabled: false,
         barcode: 'new',
@@ -555,9 +614,9 @@ void main() {
       final map = jsonDecode(
           prefs.getString('barcode_cache_v1')!) as Map<String, dynamic>;
       expect(map.length, 500);
-      expect(map.containsKey('apizero|apizero-pro|on|off|0'), isFalse);
-      expect(map.containsKey('apizero|apizero-pro|on|off|1'), isFalse);
-      expect(map.containsKey('apizero|apizero-pro|on|off|new'), isTrue);
+      expect(map.containsKey('apizero|apizero-pro|m|on|off|0'), isFalse);
+      expect(map.containsKey('apizero|apizero-pro|m|on|off|1'), isFalse);
+      expect(map.containsKey('apizero|apizero-pro|m|on|off|new'), isTrue);
       await BarcodeCache.clear();
     });
 
@@ -568,6 +627,7 @@ void main() {
         result: mkResult(BarcodeSources.localBeauty),
         provider: 'apizero',
         backupProvider: 'apizero-pro',
+        intlMasterEnabled: true,
         intlEnabled: true,
         upcEnabled: false,
         barcode: '456',
@@ -582,25 +642,27 @@ void main() {
       await BarcodeCache.clear();
     });
 
-    test('cacheKey 格式：provider|backup|intl|upc|barcode', () {
+    test('cacheKey 格式：provider|backup|intlMaster|intl|upc|barcode', () {
       expect(
           BarcodeCache.buildKey(
             provider: 'apizero',
             backupProvider: 'apizero-pro',
+            intlMasterEnabled: true,
             intlEnabled: true,
             upcEnabled: true,
             barcode: '123',
           ),
-          'apizero|apizero-pro|on|upc|123');
+          'apizero|apizero-pro|m|on|upc|123');
       expect(
           BarcodeCache.buildKey(
             provider: 'apibyte',
             backupProvider: 'none',
+            intlMasterEnabled: false,
             intlEnabled: false,
             upcEnabled: false,
             barcode: '456',
           ),
-          'apibyte|none|off|off|456');
+          'apibyte|none|nm|off|off|456');
     });
   });
 
@@ -614,19 +676,21 @@ void main() {
         "backupProvider": "rollapi",
         "intlFallbackEnabled": false,
         "upcitemdbEnabled": true,
+        "intlMasterEnabled": false,
         "bookSvcUrl": "http://imported:8001",
         "bookSourceConfig": "local"
       }
     }
     ''';
 
-    test('导出包含 backupProvider / intlFallbackEnabled / upcitemdbEnabled',
+    test('导出包含 backupProvider / intlFallbackEnabled / upcitemdbEnabled / intlMasterEnabled',
         () async {
       SharedPreferences.setMockInitialValues({
         'barcode_api_provider': 'apibyte',
         'barcode_backup_provider': 'rollapi',
         'barcode_intl_fallback_enabled': false,
         'barcode_upcitemdb_enabled': true,
+        'barcode_intl_master_enabled': false,
       });
       final json = await SettingsBackupService().exportSettings();
       final data = jsonDecode(json) as Map<String, dynamic>;
@@ -635,9 +699,10 @@ void main() {
       expect(barcode['backupProvider'], 'rollapi');
       expect(barcode['intlFallbackEnabled'], false);
       expect(barcode['upcitemdbEnabled'], true);
+      expect(barcode['intlMasterEnabled'], false);
     });
 
-    test('导入写入 3 字段，bookSvcUrl / bookSourceConfig 随备份覆盖', () async {
+    test('导入写入 4 字段，bookSvcUrl / bookSourceConfig 随备份覆盖', () async {
       SharedPreferences.setMockInitialValues({
         'book_svc_url': 'http://old:8001',
         'book_source_config': '{"legacy":1}',
@@ -649,17 +714,19 @@ void main() {
       expect(prefs.getString('barcode_backup_provider'), 'rollapi');
       expect(prefs.getBool('barcode_intl_fallback_enabled'), false);
       expect(prefs.getBool('barcode_upcitemdb_enabled'), true);
+      expect(prefs.getBool('barcode_intl_master_enabled'), false);
       // 备份携带的字段覆盖本地（与既有 bookSvcUrl 语义一致）
       expect(prefs.getString('book_svc_url'), 'http://imported:8001');
       expect(prefs.getString('book_source_config'), 'local');
     });
 
-    test('旧备份缺 3 字段时导入不改变现有设置（保持默认，UPC 缺失不强制写）',
+    test('旧备份缺 4 字段时导入不改变现有设置（保持默认，缺 master 不强制写）',
         () async {
       SharedPreferences.setMockInitialValues({
         'barcode_backup_provider': 'apizero-pro',
         'barcode_intl_fallback_enabled': true,
         'barcode_upcitemdb_enabled': true,
+        'barcode_intl_master_enabled': false,
         'book_svc_url': 'http://keep:8001',
       });
       final oldBackup = '''
@@ -675,10 +742,11 @@ void main() {
       ''';
       await SettingsBackupService().importSettings(oldBackup);
       final prefs = await SharedPreferences.getInstance();
-      // 未携带的 3 字段保持原值，不被默认值覆盖
+      // 未携带的 4 字段保持原值，不被默认值覆盖（含 F1 总开关）
       expect(prefs.getString('barcode_backup_provider'), 'apizero-pro');
       expect(prefs.getBool('barcode_intl_fallback_enabled'), true);
       expect(prefs.getBool('barcode_upcitemdb_enabled'), true);
+      expect(prefs.getBool('barcode_intl_master_enabled'), false);
       // 携带的字段正常生效
       expect(prefs.getString('barcode_api_provider'), 'apibyte');
       expect(prefs.getString('book_svc_url'), 'http://new:8002');
