@@ -509,6 +509,12 @@ class FamilyAiCardState extends State<FamilyAiCard> {
                 ),
               ],
             ),
+            // v1.11.6 批次一 · 改动 3：「从本机同步到家庭」按钮从 AI 设置页两卡之间
+            // 移入本卡顶部（屋主可见），直接调 syncFromLocal，不再经 GlobalKey 跨页调用。
+            if (_isOwner) ...[
+              _buildSyncButton(),
+              const SizedBox(height: AppSpacing.sm),
+            ],
             const SizedBox(height: 6),
             // v1.11.5 B 批：A 身份概览——共用说明与「当前家庭配置」统计合并为一句副标题，
             // 统计仅 _providerInfos 已加载（!_loading && _error == null）时追加。
@@ -564,6 +570,26 @@ class FamilyAiCardState extends State<FamilyAiCard> {
               _buildEditor(),
           ],
         ),
+      ),
+    );
+  }
+
+  /// v1.11.6 批次一 · 改动 3：「从本机同步到家庭」按钮（原位于 AI 设置页两卡之间，
+  /// 现移入本卡顶部，由屋主触发，直接调 syncFromLocal，不再经 GlobalKey 跨页调用）。
+  Widget _buildSyncButton() {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          shape: const StadiumBorder(),
+          backgroundColor: scheme.tertiary.withValues(alpha: 0.1),
+          foregroundColor: scheme.tertiary,
+          side: BorderSide(color: scheme.tertiary.withValues(alpha: 0.4)),
+        ),
+        onPressed: () => syncFromLocal(),
+        icon: const Icon(Icons.vertical_align_bottom),
+        label: const Text('从本机同步到家庭'),
       ),
     );
   }

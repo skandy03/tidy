@@ -54,6 +54,9 @@ class FamilyAiProvider extends ChangeNotifier {
   // v1.11.1：模型条目列表（含真实 type）+ 可用 provider id 集合（has_key && is_enabled）。
   List<FamilyAiModelEntry> _allModelIds = [];
   Set<String> _usableProviderIds = {};
+  // v1.11.6 批次一 · 改动 1：provider id → 显示名（服务端 ai-config 已下发 name，
+  // 脱敏只删 api_key 不删 name）。供 AI 候选链下拉显示真实提供商名用。
+  Map<String, String> _providerNames = {};
 
   String get defaultChatModelId => _defaultChatModelId;
   String get defaultVisionModelId => _defaultVisionModelId;
@@ -72,6 +75,9 @@ class FamilyAiProvider extends ChangeNotifier {
 
   /// 该家庭 provider 是否可用（有 Key 且启用）——候选过滤用。
   bool isProviderUsable(String providerId) => _usableProviderIds.contains(providerId);
+
+  /// 家庭 provider 的真实显示名（v1.11.6 批次一 · 改动 1）；缺省回空串，由调用方回退。
+  String providerNameOf(String providerId) => _providerNames[providerId] ?? '';
 
   /// 家庭聊天 AI 是否可用：服务端有 Key + 设了默认聊天模型。
   bool get chatConfigured => _hasKey && _defaultChatModelId.isNotEmpty;
@@ -105,6 +111,15 @@ class FamilyAiProvider extends ChangeNotifier {
           .map((p) => p['id']?.toString() ?? '')
           .where((id) => id.isNotEmpty)
           .toSet();
+      // v1.11.6 批次一 · 改动 1：同批存 provider 显示名（拆分口径与本机一致：
+      // `a / b` 取第一段并 trim），候选链下拉据此显示真实提供商名。
+      _providerNames = {};
+      for (final p in providers) {
+        final pid = p['id']?.toString() ?? '';
+        if (pid.isEmpty) continue;
+        _providerNames[pid] =
+            ((p['name']?.toString() ?? '').split(' / ').first).trim();
+      }
       _allModelIds = models
           .whereType<Map<String, dynamic>>()
           .map((m) => FamilyAiModelEntry(
@@ -138,6 +153,7 @@ class FamilyAiProvider extends ChangeNotifier {
     _error = error;
     _allModelIds = [];
     _usableProviderIds = {};
+    _providerNames = {};
   }
 
   /// 仅测试注入：绕过网络 load() 直接填充脱敏数据（家庭候选链组装单测用）。
@@ -145,11 +161,13 @@ class FamilyAiProvider extends ChangeNotifier {
   void debugSetFamilyData({
     List<FamilyAiModelEntry>? models,
     Set<String>? usableProviderIds,
+    Map<String, String>? providerNames,
     String? defaultChatModelId,
     String? defaultVisionModelId,
   }) {
     _allModelIds = models ?? _allModelIds;
     _usableProviderIds = usableProviderIds ?? _usableProviderIds;
+    _providerNames = providerNames ?? _providerNames;
     if (defaultChatModelId != null) _defaultChatModelId = defaultChatModelId;
     if (defaultVisionModelId != null) _defaultVisionModelId = defaultVisionModelId;
     _hasKey = true;

@@ -211,7 +211,8 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               // v1.11.4 C 批：区块标题随配置对象切换（主源 / 备用源）
               AppSectionTitle(_targetIsBackup ? '备用源配置' : '主源配置', first: true),
               _buildProviderCard(settingsProvider),
-              const SizedBox(height: AppSpacing.lg),
+              // v1.11.6 批次一 · 改动 2：两卡间距 lg → sm，视觉收拢（不做成一张大卡）。
+              const SizedBox(height: AppSpacing.sm),
               _buildApiKeyCard(settingsProvider),
               const SizedBox(height: AppSpacing.xl),
               // v1.11.3：三级链的后备开关集中一卡——备用源 / 国际源四库 / UPCitemdb /
@@ -550,27 +551,26 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // v1.11.5 B2 批：统一卡头范式；必填徽章经 trailing 承接（文案/配色不变）。
-            // 切换器已上提到页面顶部，此处不再内联。
-            _buildCardHeader(
-              context,
-              Icons.key_outlined,
-              'API Key',
-              trailing: isKeyRequired
-                  ? [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.errorContainer,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          '必填',
-                          style: AppText.labelSmall(context).copyWith(color: Theme.of(context).colorScheme.onErrorContainer),
-                        ),
-                      ),
-                    ]
-                  : null,
+            // v1.11.6 批次一 · 改动 2：API Key 卡头从 chip 卡头降为卡内小节标题
+            // （视觉上像第一张卡的延续），必填徽章原样保留（Row + Spacer 布局）。
+            // 注意：AppText 无 titleSmall，用 Theme.textTheme.titleSmall（与 family 三区块同款）。
+            Row(
+              children: [
+                Text('API Key', style: Theme.of(context).textTheme.titleSmall),
+                const Spacer(),
+                if (isKeyRequired)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.errorContainer,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      '必填',
+                      style: AppText.labelSmall(context).copyWith(color: Theme.of(context).colorScheme.onErrorContainer),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: AppSpacing.md),
             TextField(
@@ -603,15 +603,8 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 setState(() {});
               },
             ),
-            if (!isKeyRequired) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                provider == 'apizero'
-                    ? '未填写 Key 时每日可查询 20 次；\n填写 Key 后每日可查询 200 次'
-                    : '未填写 Key 时每日可查询 20 次',
-                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-              ),
-            ],
+            // v1.11.6 批次一 · 改动 2：额度说明删除——详情卡「免费额度」行（:281）
+            // 已含完整额度（无 Key 20 次 / 有 Key 200 次），此处不再说两遍。
           ],
         ),
       ),

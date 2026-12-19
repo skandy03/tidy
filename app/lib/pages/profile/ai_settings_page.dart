@@ -3,22 +3,24 @@ import 'package:provider/provider.dart';
 import '../../models/models.dart';
 import '../../providers/ai_provider.dart';
 import '../../providers/family_ai_provider.dart';
-import '../../providers/house_provider.dart';
 import 'ai_provider_detail_page.dart';
 import 'ai_provider_edit_page.dart';
 import 'family_ai_card.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
-import '../../widgets/two_line_dropdown_item.dart';
+import '../../widgets/model_dropdown_item.dart';
 
 /// AI 设置页（v1.11.2 改动二 / 改动五：三段重排 + 候选链显式化 + 整体美化）。
 ///
-/// 顺序：**① 本机 AI（源）→ ↓ 从本机同步到家庭 → 家庭公用 AI（独立卡，无段头）
-/// → ② 启用线路 → ③ 候选链**——资源 → 约束 → 编排。
+/// 顺序：**① 本机 AI（源）→ ② 家庭公用 AI（独立卡，无段头）→ ③ 启用线路
+/// → ④ 候选链**——资源 → 约束 → 编排。
 ///
 /// v1.11.4 B 批：移除家庭段头（② 家庭公用 AI）——家庭卡与本机卡/线路卡/候选链卡
 /// 同级平铺，卡头自带「家庭」徽章与配置状态，不再需要外层页头；四段变三段，
 /// 原 ③ 启用线路 → ②、原 ④ 候选链 → ③。
+///
+/// v1.11.6 批次一 · 改动 3：「从本机同步到家庭」按钮从本页两段之间移入家庭卡顶部
+/// （见 FamilyAiCard._buildSyncButton），本页不再持有 GlobalKey，也不再订阅 HouseProvider。
 ///
 /// v1.11.2 批次Bfix：移除 `_buildLocalSection` 中未使用的 `scheme` 局部变量
 /// （CI `flutter analyze --no-fatal-infos` 把 warning 视为致命，故必须清零）。
@@ -30,18 +32,14 @@ class AiSettingsPage extends StatefulWidget {
 }
 
 class _AiSettingsPageState extends State<AiSettingsPage> {
-  /// v1.11.2 改动二：经 GlobalKey 调 FamilyAiCardState.syncFromLocal，
-  /// 把「从本机同步到家庭」按钮上提到两段之间（逻辑零变更）。
-  final GlobalKey<FamilyAiCardState> _familyCardKey = GlobalKey<FamilyAiCardState>();
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('AI 设置'),
       ),
-      body: Consumer2<AiProviderProvider, HouseProvider>(
-        builder: (context, aiProvider, house, _) {
+      body: Consumer<AiProviderProvider>(
+        builder: (context, aiProvider, _) {
           return ListView(
             padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
@@ -63,10 +61,8 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
               ),
               // ① 本机 AI（源）
               _buildLocalSection(context, aiProvider),
-              // ↓ 从本机同步到家庭（独立居中 pill 按钮；仅屋主可见，与原编辑卡一致）
-              if (house.isOwner) _buildSyncButton(),
               // 家庭公用 AI（v1.11.4 B 批：段头已移除，卡片直接平铺，卡头自带徽章）
-              FamilyAiCard(key: _familyCardKey),
+              const FamilyAiCard(),
               // ② 启用线路
               _buildLineSection(context, aiProvider),
               // ③ 候选链（含失败自动换源）
@@ -258,11 +254,13 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
               final providerName = provider?.name.split(' / ').first ?? '';
               return DropdownMenuItem(
                 value: model.id,
-                child: Text(
-                  providerName.isNotEmpty ? '${model.name} ($providerName)' : model.name,
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
-                  softWrap: false,
+                // v1.11.6 批次一 · 改动 1：单行 `模型名 (提供商)` + 类型角标
+                // （02:15 拍板：默认聊天/识图下拉也要挂聊天 / 识图角标）。
+                child: ModelDropdownItem(
+                  name: model.name,
+                  provider: providerName,
+                  trailing: _typeChip(model.type),
+                  minWidth: 260,
                 ),
               );
             }),
@@ -386,28 +384,6 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           ),
         ),
       ],
-    );
-  }
-
-  // ===== v1.11.2 改动二：从本机同步到家庭（独立居中 pill 按钮） =====
-
-  Widget _buildSyncButton() {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-      child: Center(
-        child: OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            shape: const StadiumBorder(),
-            backgroundColor: scheme.tertiary.withValues(alpha: 0.1),
-            foregroundColor: scheme.tertiary,
-            side: BorderSide(color: scheme.tertiary.withValues(alpha: 0.4)),
-          ),
-          onPressed: () => _familyCardKey.currentState?.syncFromLocal(),
-          icon: const Icon(Icons.vertical_align_bottom),
-          label: const Text('从本机同步到家庭'),
-        ),
-      ),
     );
   }
 
@@ -659,12 +635,17 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
       final pool = isChat ? family.allModelIds : family.visionModelIds;
       modelOptions = pool
           .where((e) => e.isEnabled && family.isProviderUsable(e.providerId))
-          .map((e) => _ChainModelOption(
-                modelId: e.modelId,
-                label: e.name.isNotEmpty ? e.name : e.modelId,
-                providerName: '家庭公用',
-                type: e.type,
-              ))
+          .map((e) {
+            // v1.11.6 批次一 · 改动 1：家庭线路也显示真实提供商名（服务端 ai-config
+            // 本就下发 provider name，只是客户端此前未存），取不到时回退「家庭公用」。
+            final realName = family.providerNameOf(e.providerId);
+            return _ChainModelOption(
+              modelId: e.modelId,
+              label: e.name.isNotEmpty ? e.name : e.modelId,
+              providerName: realName.isNotEmpty ? realName : '家庭公用',
+              type: e.type,
+            );
+          })
           .toList();
     } else {
       final pool = isChat ? aiProvider.enabledModels : aiProvider.visionModels;
@@ -780,13 +761,12 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
               for (final o in modelOptions)
                 DropdownMenuItem(
                   value: o.modelId,
-                  // v1.11.4 A 批：两行显示（名称 / 提供商 · modelId + 类型角标），
-                  // 公共组件见 widgets/two_line_dropdown_item.dart。
-                  child: TwoLineDropdownItem(
-                    title: o.label,
-                    subtitle: o.providerName.isNotEmpty
-                        ? '${o.providerName} · ${o.modelId}'
-                        : o.modelId,
+                  // v1.11.6 批次一 · 改动 1：单行 `模型名 (提供商)` + 类型角标，
+                  // 删掉原副标题（模型名此前出现两遍）；公共组件见
+                  // widgets/model_dropdown_item.dart。
+                  child: ModelDropdownItem(
+                    name: o.label,
+                    provider: o.providerName,
                     trailing: _typeChip(o.type),
                     minWidth: 260,
                   ),
