@@ -289,7 +289,7 @@ username=admin&password=secret123
 
 **POST .../extend** 请求体：`{"due_date": "YYYY-MM-DD", "note"?}`。**POST .../cancel** 请求体：`{"note"?}`。
 
-**响应要点**：`LoanDetailOut` = `{loan, lines, events}`；`loan` 含服务端 join 填充的 `item_name` 与汇总冗余 `returned_quantity`。**借出/归还不写 `quantity_logs`、不直接改 `items.quantity`**——可用量由服务端实时计算（`items.quantity` − 活跃借出量）。物品被物理删除时其活跃借出自动置 `cancelled` 并写一条 `loan_due` 通知。
+**响应要点**：`LoanDetailOut` = `{loan, lines, events}`；`loan` 含服务端 join 填充的 `item_name` 与汇总冗余 `returned_quantity`。**借出/归还不写 `quantity_logs`、不直接改 `items.quantity`**——可用量由服务端实时计算（`items.quantity` − 活跃借出量）。物品被物理删除时其活跃借出自动置 `cancelled` 并写一条 `loan_due` 通知（**仅对有账号借用人**；外部借用人只记名字、不发通知）。
 
 ## codes（扫码短码，v5 起）
 

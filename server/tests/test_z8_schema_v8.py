@@ -3,7 +3,7 @@
 覆盖：
 - 合成 v7 库 → run_migrations → user_version=8、6 表齐全、items.tracking_mode 加列、
   既有行回填 'qty'、一致性备份 .bak 生成、幂等重放；
-- 全新库 create_all 后共 22 张表；
+- 全新库 create_all 后共 23 张表；
 - ORM 六表往返：默认 status/计数方式、日历日期 due_date 字符串往返；
 - 唯一约束：inventory_checks (assignment_id, item_id)、
   inventory_assignments (session_id, assignee_user_id, space_id) 触发 IntegrityError。
@@ -35,7 +35,7 @@ NEW_TABLES = [
     "loan_lines",
     "loan_events",
 ]
-EXPECTED_TOTAL_TABLES = 22  # 16 旧表 + 6 新表
+EXPECTED_TOTAL_TABLES = 23  # 17 旧表（v9 起含 ai_daily_usage）+ 6 新表
 
 
 # ---------- 1. v7→v8 迁移回放 + 幂等 ----------
@@ -81,7 +81,7 @@ def test_migration_v7_to_v8_replay_and_idempotent(monkeypatch):
 
     conn = sqlite3.connect(db_path)
     try:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 8
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 9
         tables = {
             r[0]
             for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
@@ -98,13 +98,13 @@ def test_migration_v7_to_v8_replay_and_idempotent(monkeypatch):
     mig.run_migrations()
     conn = sqlite3.connect(db_path)
     try:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 8
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 9
     finally:
         conn.close()
 
 
-def test_fresh_create_all_yields_22_tables():
-    """全新库 create_all 后表数 = 22（16 旧 + 6 新）。"""
+def test_fresh_create_all_yields_23_tables():
+    """全新库 create_all 后表数 = 23（17 旧 + 6 新）。"""
     tmp = tempfile.mkdtemp(prefix="tidy-mig8b-")
     db_path = os.path.join(tmp, "tidy.db")
     engine = create_engine(f"sqlite:///{db_path}")

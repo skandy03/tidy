@@ -16,6 +16,7 @@ from .. import models, schemas
 from ..deps import (
     get_current_user,
     get_db,
+    get_db_write,
     get_membership,
     user_house_ids,
 )
@@ -462,7 +463,9 @@ def delete_item(
     item_id: str,
     permanent: bool = Query(False, description="true=物理删除并清理图片；默认移入回收站"),
     user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    # v1.11.8 E1：写事务——「读 item → 判定 → 联动取消活跃借出 → commit」整段进写锁，
+    # 防与归还流程并发时把 returned 覆盖回 cancelled（与批次一同构，最后一处同类窗口）。
+    db: Session = Depends(get_db_write),
 ):
     item = _get_item_or_404(db, item_id)
     _gate_item(db, user, item, min_role="editor")

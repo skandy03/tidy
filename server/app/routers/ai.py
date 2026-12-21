@@ -9,14 +9,18 @@
 """
 import json
 import logging
+import os
+import uuid
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..deps import ROLE_ORDER, get_current_user, get_db, get_membership
 from ..rate_limit import FailureLimiter
+from ..timeutil import utc_now_naive
 
 router = APIRouter(prefix="/api", tags=["ai"])
 
@@ -26,6 +30,57 @@ _KEY_PLACEHOLDER = "******"
 
 # 进程内失败限流：按 user_id 记连续失败，5 次锁 5 分钟（与邀请码 limiter 同假设：单 worker）
 proxy_limiter = FailureLimiter(max_failures=5, lock_seconds=300)
+
+# ---- v1.11.8 D2 家庭 AI 每日配额 ----
+# 按 (house_id, UTC 自然日) 计数；上限读 house_ai_config.ai_daily_quota，
+# NULL 时回落环境变量 AI_DAILY_QUOTA（默认 100）。配额是保护家庭共享 Key 的
+# 用量闸，与 proxy_limiter（连续失败熔断）正交。
+_QUOTA_DEFAULT = int(os.environ.get("AI_DAILY_QUOTA", "100"))
+
+
+def _usage_day() -> str:
+    """配额按 UTC 自然日（服务端确定性，跨日自动清零）。"""
+    return utc_now_naive().date().isoformat()
+
+
+def _effective_daily_quota(db: Session, house_id: str) -> int:
+    cfg = _load_config(db, house_id)
+    if cfg is not None and cfg.ai_daily_quota is not None:
+        return cfg.ai_daily_quota
+    return _QUOTA_DEFAULT
+
+
+def _today_usage(db: Session, house_id: str) -> int:
+    row = (
+        db.query(models.AiDailyUsage)
+        .filter(
+            models.AiDailyUsage.house_id == house_id,
+            models.AiDailyUsage.day == _usage_day(),
+        )
+        .first()
+    )
+    return row.used if row else 0
+
+
+def _record_usage(db: Session, house_id: str) -> None:
+    """上游 HTTP 200 后 +1（含软失败 parseOk=false——已实际计费，与 B2 口径自洽）。
+
+    单条 UPSERT 原子自增：并发下不丢计数；失败不阻断主响应（配额是保护性闸，
+    记录失败最多导致当日略偏少，跨日即自动清零，不致命）。
+    """
+    try:
+        db.execute(
+            text(
+                "INSERT INTO ai_daily_usage (id, house_id, day, used) "
+                "VALUES (:i, :h, :d, 1) "
+                "ON CONFLICT(house_id, day) DO UPDATE SET used = used + 1"
+            ),
+            {"i": str(uuid.uuid4()), "h": house_id, "d": _usage_day()},
+        )
+        db.commit()
+    except Exception as exc:  # noqa: BLE001 配额记录失败仅告警，不改变主响应
+        db.rollback()
+        log.warning("[ai] 记录每日用量失败 house=%s err=%s", house_id, exc)
 
 
 def _load_config(db: Session, house_id: str) -> models.HouseAiConfig | None:
@@ -91,6 +146,8 @@ def get_ai_config(
         default_chat_model_id=data.get("default_chat_model_id", ""),
         default_vision_model_id=data.get("default_vision_model_id", ""),
         updated_at=cfg.updated_at if cfg else None,
+        ai_daily_quota=cfg.ai_daily_quota if cfg else None,
+        ai_daily_used=_today_usage(db, house_id),
     )
 
 
@@ -147,6 +204,9 @@ def put_ai_config(
     else:
         cfg.config_json = blob
         cfg.updated_by = user.id
+    # v1.11.8 D2：None = 不改（保留现值/默认）；0 = 不限；>0 = 上限（schema 已校验 0..100000）
+    if body.ai_daily_quota is not None:
+        cfg.ai_daily_quota = body.ai_daily_quota
     db.commit()
     db.refresh(cfg)
 
@@ -259,6 +319,18 @@ def ai_proxy(
         proxy_limiter.record_failure(user.id)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="家庭 AI 尚未配置 Key")
 
+    # v1.11.8 D2 家庭 AI 每日配额：转发上游前检查（保护家庭共享 Key 的用量闸）。
+    # 语义：0=不限；>0=当日已用 >= 上限 → 429。与 proxy_limiter（失败熔断）正交；
+    # 不 record_failure——配额超限不是上游失败。
+    limit = _effective_daily_quota(db, body.house_id)
+    if limit > 0:
+        used = _today_usage(db, body.house_id)
+        if used >= limit:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"今日家庭 AI 用量已达上限（{used}/{limit}），请明日 0 点（UTC）后重试",
+            )
+
     base = (provider.get("api_base_url") or "").rstrip("/")
     if not base.startswith("http"):
         proxy_limiter.record_failure(user.id)
@@ -275,7 +347,9 @@ def ai_proxy(
             resp = client.post(base + path, headers=headers, json=payload)
         resp.raise_for_status()
         proxy_limiter.clear(user.id)
-        return resp.json()
+        data = resp.json()  # 解析成功才计数（ValueError 走 except，不计用量）
+        _record_usage(db, body.house_id)
+        return data
     except httpx.HTTPStatusError as e:
         proxy_limiter.record_failure(user.id)
         message = _sanitize(_upstream_message(e.response), key)

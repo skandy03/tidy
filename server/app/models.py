@@ -327,8 +327,33 @@ class HouseAiConfig(Base):
         String(36), ForeignKey("houses.id", ondelete="CASCADE"), primary_key=True
     )
     config_json: Mapped[str] = mapped_column(Text, default="{}")
+    # v9（v1.11.8 D2）：家庭 AI 每日配额上限（次/UTC 自然日）。
+    # NULL=环境变量 AI_DAILY_QUOTA 默认；0=不限；>0=上限。属 AI 专属设置，
+    # 挂本表（Key 只落此表的家庭 AI 配置表），不进 config_json blob。
+    ai_daily_quota: Mapped[int | None] = mapped_column(Integer, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(default=_now, onupdate=_now)
     updated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+class AiDailyUsage(Base):
+    """家庭 AI 每日用量（v9，v1.11.8 D2）：按 (house_id, UTC 自然日) 记一次调用成功。
+
+    used 每次上游 HTTP 200 +1（软失败 parseOk=false 已实际计费，故也计入——与
+    B2「可能重复计费」说明口径自洽）；上限读 house_ai_config.ai_daily_quota。
+    配额按 UTC 自然日（服务端确定性，跨日自动清零）；不进 export 导出包，备份只在数据库层。
+    """
+
+    __tablename__ = "ai_daily_usage"
+    __table_args__ = (
+        UniqueConstraint("house_id", "day", name="uq_ai_usage_house_day"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    house_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("houses.id", ondelete="CASCADE")
+    )
+    day: Mapped[str] = mapped_column(String(10))  # YYYY-MM-DD（UTC 自然日）
+    used: Mapped[int] = mapped_column(Integer, default=0)
 
 
 # ---------- v8 家庭协作增强（A+B）：分工盘点 + 借出归还 ----------

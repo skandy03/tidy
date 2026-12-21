@@ -8,7 +8,7 @@ v1.10.0 时间规范化 C2：
 from datetime import datetime
 from typing import Annotated, Optional
 
-from pydantic import BaseModel, ConfigDict, PlainSerializer
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
 
 from .timeutil import to_iso_z
 
@@ -278,11 +278,14 @@ class AiConfigIn(BaseModel):
     """家庭 AI 配置写入：结构沿用 App AiProvider/AiModel.toJson（snake_case）。
 
     providers/models 为完整 list[dict]；api_key 为 "******" 占位时不覆盖原值。
+    ai_daily_quota：家庭 AI 每日配额上限（次/UTC 自然日）；None=不改（用环境变量
+    AI_DAILY_QUOTA 默认）、0=不限、>0=上限。v1.11.8 D2。
     """
     providers: list[dict]
     models: list[dict]
     default_chat_model_id: str = ""
     default_vision_model_id: str = ""
+    ai_daily_quota: Optional[int] = Field(None, ge=0, le=100000)
 
 
 class AiConfigOut(BaseModel):
@@ -293,6 +296,9 @@ class AiConfigOut(BaseModel):
     default_chat_model_id: str = ""
     default_vision_model_id: str = ""
     updated_at: OptionalInstantDT = None
+    # v1.11.8 D2：配额上限（None=默认环境变量）+ 今日已用（UTC 自然日），供客户端显示剩余
+    ai_daily_quota: Optional[int] = None
+    ai_daily_used: int = 0
 
 
 class AiTestIn(BaseModel):
@@ -611,6 +617,10 @@ class LoanReturnIn(BaseModel):
 class LoanExtendIn(BaseModel):
     due_date: str  # YYYY-MM-DD
     note: Optional[str] = None
+    # v1.11.8 B1：客户端本地时区偏移（分钟，-840~840）——服务端据此算「今天」下限，
+    # 否则 UTC 日期下限会让东八区用户在当地凌晨把「今天」延到 UTC 日期上被 400。
+    # 默认 0：旧客户端不传时行为与 v1.11.7 完全一致（向后兼容）。
+    tz_offset_minutes: int = Field(0, ge=-840, le=840)
 
 
 class LoanCancelIn(BaseModel):

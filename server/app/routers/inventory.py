@@ -15,9 +15,10 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from .. import models, schemas
-from ..deps import get_db, require_house_role
+from ..deps import get_db, get_db_write, require_house_role
 from ..services import activity
 from ..timeutil import utc_now_naive
 
@@ -445,7 +446,7 @@ def check_item(
     assignment_id: str,
     house_id: str,
     body: schemas.InventoryCheckIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_write),
     m: models.HouseMembership = Depends(require_house_role("editor")),
 ):
     """按 (assignment_id, item_id) upsert；重复确认以最后一次为准。
@@ -501,6 +502,31 @@ def check_item(
     if not a.started_at:
         a.started_at = now
     _recount(db, a)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # v1.11.8 B3 幂等兜底：并发双插撞唯一索引 uq_inv_check（写锁已把这类竞态
+        # 降到极端罕见，此处仍兜底）——回滚后重读最新行覆盖，保持「以最后一次为准」，
+        # 不把 IntegrityError 直抛成 500。
+        db.rollback()
+        a = _get_assignment_or_404(db, assignment_id)
+        latest = (
+            db.query(models.InventoryCheck)
+            .filter(
+                models.InventoryCheck.assignment_id == a.id,
+                models.InventoryCheck.item_id == body.item_id,
+            )
+            .first()
+        )
+        if latest is None:
+            raise  # 冲突来自其它约束，按原样抛出
+        latest.result = body.result
+        latest.checked_by = m.user_id
+        latest.checked_at = now
+        latest.note = body.note
+        _recount(db, a)
+        db.commit()
+        db.refresh(latest)
+        return latest
     db.refresh(chk)
     return chk

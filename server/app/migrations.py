@@ -12,7 +12,7 @@ from uuid import uuid4
 from .database import DB_PATH, Base, engine
 from . import models  # noqa: F401  确保模型已注册到 Base.metadata
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 _BACKUP_KEEP = 3
 
 
@@ -55,6 +55,7 @@ def _migrations():
         6: [_v6_house_sharing],
         7: [_v7_user_avatar, _v7_house_ai_config],
         8: [_v8_items_tracking_mode, _v8_house_collaboration],
+        9: [_v9_ai_daily_quota],
     }
 
 
@@ -411,6 +412,32 @@ def _v8_house_collaboration(conn) -> None:
         "CREATE INDEX IF NOT EXISTS idx_loan_events_loan "
         "ON loan_events (loan_id)"
     )
+
+
+def _v9_ai_daily_quota(conn) -> None:
+    """v9: 家庭 AI 每日配额（v1.11.8 D2）——ai_daily_usage 用量表 + house_ai_config.ai_daily_quota 列。
+
+    幂等：新装库 create_all 已建（模型注册），此处兜底旧库升级。
+    列类型与 models.py 一致：day VARCHAR(10) YYYY-MM-DD（UTC 自然日）。
+    配额语义：NULL=环境变量 AI_DAILY_QUOTA 默认；0=不限；>0=上限。
+    """
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS ai_daily_usage (
+            id VARCHAR(36) PRIMARY KEY,
+            house_id VARCHAR(36) NOT NULL REFERENCES houses (id) ON DELETE CASCADE,
+            day VARCHAR(10) NOT NULL,
+            used INTEGER NOT NULL DEFAULT 0
+        )
+        """
+    )
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_ai_usage_house_day "
+        "ON ai_daily_usage (house_id, day)"
+    )
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(house_ai_config)").fetchall()}
+    if "ai_daily_quota" not in cols:
+        conn.execute("ALTER TABLE house_ai_config ADD COLUMN ai_daily_quota INTEGER")
 
 
 def run_migrations() -> list[str]:
