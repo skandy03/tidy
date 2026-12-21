@@ -5,3 +5,19 @@ import tempfile
 # 必须在导入 app 之前设置（database.py 在 import 时读环境变量建目录/连库）
 _TEST_DATA_DIR = tempfile.mkdtemp(prefix="tidy-test-")
 os.environ["TIDY_DATA_DIR"] = _TEST_DATA_DIR
+
+# v1.11.7 P2-7：每用例前后自动清进程内限速器状态，消除用例顺序耦合。
+# 此前靠 test_z3_membership / test_v190_ai 各自显式 reset，新增用例若不 reset 会被
+# 前序用例的失败计数污染（如邀请码/代理失败后锁 5 分钟）。autouse 全局兜底。
+import pytest  # noqa: E402
+from app.rate_limit import invite_limiter  # noqa: E402
+from app.routers.ai import proxy_limiter  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limiters():
+    invite_limiter.reset()
+    proxy_limiter.reset()
+    yield
+    invite_limiter.reset()
+    proxy_limiter.reset()

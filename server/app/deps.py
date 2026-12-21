@@ -8,10 +8,12 @@ v6 家庭共享：
 """
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from . import auth, models
-from .database import SessionLocal
+from .database import SessionLocal, WriteSessionLocal
 
 # tokenUrl 仅为 OpenAPI 文档展示用
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
@@ -24,6 +26,32 @@ def get_db():
     try:
         yield db
     finally:
+        db.close()
+
+
+def get_db_write():
+    """写事务 session：读前 `BEGIN IMMEDIATE` 取 SQLite 写锁（v1.11.7 D1=B）。
+
+    供借出/归还/延期/取消等「读-判-写」入口使用。普通 get_db 用默认 DEFERRED
+    隔离级别，SQLite 在首次**写**才升级锁，无法串行化「先读后写」竞态；本依赖
+    绑 autocommit 写引擎，在第一条语句前显式 BEGIN IMMEDIATE，使整段读-改-写
+    同处一个写事务、读前即持 RESERVED 锁。锁等待超 busy_timeout → OperationalError
+    （"database is locked"），依赖阶段捕获转 409 友好提示（FastAPI 会把未捕获的
+    OperationalError 变 500，故须在此转）；finally 兜底回滚释放锁。
+    """
+    db = WriteSessionLocal()
+    try:
+        try:
+            db.execute(text("BEGIN IMMEDIATE"))
+        except OperationalError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="操作繁忙，请稍后重试",
+            ) from exc
+        yield db
+    finally:
+        if db.in_transaction():
+            db.rollback()
         db.close()
 
 

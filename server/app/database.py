@@ -40,6 +40,29 @@ def _set_sqlite_pragma(dbapi_connection, connection_record):
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+# v1.11.7 D1=B：借出/归还/延期/取消的写事务专用引擎。
+# SQLite（pysqlite）默认 DEFERRED 隔离级别在**首次写**才升级拿锁，两个并发
+# 「读-判-写」各先读后写、写时锁等待超时仍可能基于旧快照超借/重复结算，无法
+# 串行化读后写竞态。故此处用 autocommit（isolation_level=None）+ 读前显式
+# `BEGIN IMMEDIATE`（见 deps.get_db_write），保证整段读-改-写同处一个写事务、
+# 读前即持 RESERVED 锁。写引擎与读引擎同库、同 WAL/busy_timeout/foreign_keys。
+write_engine = create_engine(
+    DB_URL,
+    connect_args={"check_same_thread": False, "isolation_level": None},
+)
+
+
+@event.listens_for(write_engine, "connect")
+def _set_write_sqlite_pragma(dbapi_connection, connection_record):
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA journal_mode=WAL")
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.execute("PRAGMA busy_timeout=5000")
+    cursor.close()
+
+
+WriteSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=write_engine)
+
 
 class Base(DeclarativeBase):
     pass

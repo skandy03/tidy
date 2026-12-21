@@ -22,7 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..deps import get_db, require_house_role
+from ..deps import get_db, get_db_write, require_house_role
 from ..services import activity
 from ..services.loan_lifecycle import add_loan_notification, cancel_active_loans_for_item
 from ..timeutil import to_date_string, utc_now_naive
@@ -130,7 +130,8 @@ def _local_today(tz_offset_minutes: int) -> str:
 def create_loan(
     house_id: str,
     body: schemas.LoanCreateIn,
-    db: Session = Depends(get_db),
+    # v1.11.7 D1=B：写事务（读前 BEGIN IMMEDIATE）——可用量校验与插入同处一个写事务
+    db: Session = Depends(get_db_write),
     m: models.HouseMembership = Depends(require_house_role("editor")),
 ):
     item = _get_item_or_404(db, body.item_id, house_id)
@@ -294,7 +295,8 @@ def return_loan_line(
     loan_id: str,
     house_id: str,
     body: schemas.LoanReturnIn,
-    db: Session = Depends(get_db),
+    # v1.11.7 D1=B：写事务——剩余量校验与结清/拆行同处一个写事务，防重复结算
+    db: Session = Depends(get_db_write),
     m: models.HouseMembership = Depends(require_house_role("editor")),
 ):
     """按 line_id 逐行还（A1）；qty 型混合结果按 result 拆行（C8）。
@@ -404,7 +406,8 @@ def extend_loan(
     loan_id: str,
     house_id: str,
     body: schemas.LoanExtendIn,
-    db: Session = Depends(get_db),
+    # v1.11.7 D1=B：写事务——status 判定与改期同处一个写事务
+    db: Session = Depends(get_db_write),
     m: models.HouseMembership = Depends(require_house_role("editor")),
 ):
     loan = _get_loan_or_404(db, loan_id, house_id)
@@ -439,7 +442,8 @@ def cancel_loan(
     loan_id: str,
     house_id: str,
     body: schemas.LoanCancelIn | None = None,
-    db: Session = Depends(get_db),
+    # v1.11.7 D1=B：写事务——status 判定与取消同处一个写事务，防与归还并发错乱
+    db: Session = Depends(get_db_write),
     m: models.HouseMembership = Depends(require_house_role("editor")),
 ):
     """未归还前取消：主单 cancelled，明细行保留（不追还，不改行状态）。"""
