@@ -1,5 +1,20 @@
 # 更新说明
 
+## v1.11.7
+
+第八 / 九轮点检合并修复批：**服务端写事务串行化（借出 / 归还并发正确性）+ 服务端发版链 / 部署 / 测试缺口加固 + 客户端 UI 修整与两项裁决 + 文档口径纠错**。无数据库迁移（**schema 仍 v8**）。
+
+此版本更新内容包括：
+
+1. **服务端 · 借出 / 归还写事务串行化**：`database.py` + `deps.py` 新建独立写引擎（autocommit，复用 WAL / busy_timeout / foreign_keys PRAGMA）与 `get_db_write()`（yield 前 `BEGIN IMMEDIATE` 读前取锁、兜底 rollback / close）；`loans.py` 四个写端点（借出 / 归还 / 延期 / 取消）把「读可用量 → 判定 → 写 loan / line / event」整段置于同一写锁内，锁超时转 409 友好提示。修复三类并发竞态——两人并发借同一物品不再超借、两人并发归还同一明细不再重复结算、归还与取消并发不再把已 `returned` 改回 `cancelled`；新增 3 个真实多线程并发用例 + conftest 限速器自动 reset fixture
+2. **服务端 · 发版链 / 部署 / 测试缺口加固**：`build-image.yml` `workflow_dispatch` 加 `version` 必填输入（手动触发禁止回退 `0.1.0`）、`promote` job 仅 tag push 才跑（dispatch 不再覆盖 `latest`）；`items.py` `_parse_cas` 按 naive / aware 分支（`+08:00` 输入不再 spurious 409）+ 3 用例；`deploy.sh` 把 `docker compose up --force-recreate` 包进回滚块并补 DB 备份恢复提示；补 v6→v7 两步骤迁移回放测试与 xlsx 三预算用例
+3. **客户端 · UI 修整**：8 处异常直出统一 `friendlyErrorDetail`；盘点批量改顶部线性进度 + 计数 + 取消按钮 + 逐项成功 / 失败汇总（catch 不中断后续项）；头像对比色公开复用（去硬编码 `Colors.white` 与固定字号）；逾期语义改 `error` + `surfaceContainerLow`，与「今天到期」深浅可区分；7 处裸绿收进 `AppDataPalette`；「借出中」角标走 `AppText.labelSmall` + `AppRadius` / `AppSpacing` token；4 处筛选 Chip 换共享 `AppFilterChip`（读屏可识别选中态）；服务器连接页空态对比度 `Colors.grey` → `onSurfaceVariant`
+4. **客户端 · 两项裁决**：`AppText` 新增 `titleSmall` 门面（具名排版 role 由 8 级补为 9 级），13 处直用 `Theme.of(...).textTheme.titleSmall` 改走门面；`AppDataPalette` 新增 `functionIconTint`（统一 alpha 0.12）身份色淡底 token
+5. **客户端 · 知识债 O1 / O2**：扫码页注释与 `codes.py` 家庭过滤口径对齐（服务端 resolve 已按家庭过滤、客户端比对为兜底）；`main.dart` 缩进修正
+6. **文档 · 口径纠错**：README 删「内置 Key」三级宣称，改「本机自填 Key / 家庭公用 Key」两级并注明「两者均未配置即未配置」；`FAMILY_SHARING.md` 协作入口改「系统设置 → 协作模块卡（v1.11.2 起）」与 USER_GUIDE 对齐；README 拆清「边界层格式规范化（v1.10.0 已做）」与「服务端内部 naive UTC 改造（未做）」两个概念、APK 名更新至本版；`RELEASE_STATE.md` 台账行序修正与 v1.11.1 补时分
+
+> 兼容口径：**服务端与 APK 需同步升级**（服务端 loans / database / items / deploy 均有改动）；**无数据库迁移、schema 仍 v8**，NAS 需 `docker pull` 新镜像并重启。旧服务端配新 APK 接口仍兼容，但借出 / 归还的并发修复与发版链加固不生效。
+
 ## v1.11.6
 
 AI 模型下拉统一 + 扫码两卡收拢 + 同步按钮移入家庭卡：**候选链与默认模型下拉统一为单行「模型名 (提供商) + [聊天|识图] 角标」+ 家庭公用线路括号显示真实提供商名 + 扫码设置页 API 提供商卡与 API Key 卡观感收拢 + 「从本机同步到家庭」按钮移入家庭卡顶部。** **纯客户端、APK 单发**——无服务端升级、无数据库迁移（schema 仍 v8，NAS 不升级）。
