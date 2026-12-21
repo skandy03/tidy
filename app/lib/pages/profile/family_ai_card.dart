@@ -671,7 +671,7 @@ class FamilyAiCardState extends State<FamilyAiCard> {
         // v1.11.5 B 批：C 编辑表单按两组重排——组 1「接口与 Key」/ 组 2「模型与默认」，
         // 组间轻量 Text(titleSmall) 小标题（不引入 AppSectionTitle，避免与卡头 titleMedium 同级）。
         // v1.11.2 改动二：同步按钮已上提到 AI 设置页两段之间，此处不再内联。
-        Text('接口与 Key', style: Theme.of(context).textTheme.titleSmall),
+        Text('接口与 Key', style: AppText.titleSmall(context)),
         const SizedBox(height: AppSpacing.sm),
         // v1.9.3 G4：Base URL + 接口路径合并一行，label 精简不再拥挤
         Row(
@@ -705,7 +705,7 @@ class FamilyAiCardState extends State<FamilyAiCard> {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        Text('模型与默认', style: Theme.of(context).textTheme.titleSmall),
+        Text('模型与默认', style: AppText.titleSmall(context)),
         const SizedBox(height: AppSpacing.sm),
         TextField(
           controller: _modelsCtrl,

@@ -12,6 +12,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../widgets/error_state_view.dart';
+import '../../widgets/filter_chip.dart';
 import 'inventory_session_page.dart';
 
 /// v1.11.0 C2：分工盘点任务列表页（§4.1 入口「分工盘点」）。
@@ -53,17 +54,17 @@ class _InventoryListPageState extends State<InventoryListPage> {
                     AppSpacing.md, AppSpacing.gutter, AppSpacing.sm),
                 child: Row(
                   children: [
-                    ChoiceChip(
-                      label: Text(
-                          '进行中 (${provider.sessions.where((s) => s.isActive).length})'),
+                    AppFilterChip(
+                      label:
+                          '进行中 (${provider.sessions.where((s) => s.isActive).length})',
                       selected: !_showClosed,
-                      onSelected: (_) => setState(() => _showClosed = false),
+                      onTap: () => setState(() => _showClosed = false),
                     ),
                     const SizedBox(width: AppSpacing.sm),
-                    ChoiceChip(
-                      label: const Text('已完成'),
+                    AppFilterChip(
+                      label: '已完成',
                       selected: _showClosed,
-                      onSelected: (_) => setState(() => _showClosed = true),
+                      onTap: () => setState(() => _showClosed = true),
                     ),
                   ],
                 ),
@@ -349,7 +350,7 @@ class _InventoryCreateSheetState extends State<_InventoryCreateSheet> {
       setState(() => _submitting = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
+          SnackBar(content: Text(friendlyErrorDetail(e.toString()))),
         );
       }
     }
@@ -417,14 +418,14 @@ class _InventoryCreateSheetState extends State<_InventoryCreateSheet> {
                 children: _members.map((m) {
                   final uid = m['user_id'] as String;
                   final selected = _assigneeIds.contains(uid);
-                  return FilterChip(
-                    label: Text(_memberName(m)),
+                  return AppFilterChip(
+                    label: _memberName(m),
                     selected: selected,
-                    onSelected: (v) => setState(() {
-                      if (v) {
-                        _assigneeIds.add(uid);
-                      } else {
+                    onTap: () => setState(() {
+                      if (selected) {
                         _assigneeIds.remove(uid);
+                      } else {
+                        _assigneeIds.add(uid);
                       }
                     }),
                   );

@@ -553,10 +553,11 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
           children: [
             // v1.11.6 批次一 · 改动 2：API Key 卡头从 chip 卡头降为卡内小节标题
             // （视觉上像第一张卡的延续），必填徽章原样保留（Row + Spacer 布局）。
-            // 注意：AppText 无 titleSmall，用 Theme.textTheme.titleSmall（与 family 三区块同款）。
+            // 注意：与 family 三区块同款，有意用 titleSmall 档（分组小节标题弱一档，
+            // 不是遗漏），v1.11.7 起走 AppText.titleSmall 门面。
             Row(
               children: [
-                Text('API Key', style: Theme.of(context).textTheme.titleSmall),
+                Text('API Key', style: AppText.titleSmall(context)),
                 const Spacer(),
                 if (isKeyRequired)
                   Container(

@@ -319,10 +319,10 @@ class _BootFlowState extends State<_BootFlow> {
     familyForSwitch = familyAiProvider;
     aiProviderProvider.attachFamily(familyAiProvider);
     // v1.11.0 C1：协作模块（借出 / 盘点）provider
-  loanForSwitch = LoanProvider(api);
-  inventoryForSwitch = InventoryProvider(api);
-  final loanProvider = loanForSwitch;
-  final inventoryProvider = inventoryForSwitch;
+    loanForSwitch = LoanProvider(api);
+    inventoryForSwitch = InventoryProvider(api);
+    final loanProvider = loanForSwitch;
+    final inventoryProvider = inventoryForSwitch;
 
     await Future.wait([
       houseProvider.init().timeout(const Duration(seconds: 15)),

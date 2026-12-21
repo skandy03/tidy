@@ -34,6 +34,11 @@ class _InventoryCheckPageState extends State<InventoryCheckPage> {
   bool _loading = true;
   String? _error;
   String? _busyItemId;
+  // v1.11.7 P2：批量盘点去伪进度（__batch__），改真进度 + 计数 + 取消 + 逐项汇总
+  bool _batchRunning = false;
+  int _batchDone = 0;
+  int _batchTotal = 0;
+  bool _batchCancelRequested = false;
 
   String get _houseId =>
       context.read<HouseProvider>().currentHouse?.id ?? '';
@@ -76,7 +81,7 @@ class _InventoryCheckPageState extends State<InventoryCheckPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.toString())));
+            .showSnackBar(SnackBar(content: Text(friendlyErrorDetail(e.toString()))));
       }
     } finally {
       if (mounted) setState(() => _busyItemId = null);
@@ -84,6 +89,8 @@ class _InventoryCheckPageState extends State<InventoryCheckPage> {
   }
 
   /// 批量「本空间全部标在位」，再逐个改例外。
+  /// v1.11.7 P2：去掉 `_busyItemId='__batch__'` 伪进度；顶部线性进度 + 计数 +
+  /// 取消按钮 + 逐项成功/失败汇总；单项 catch 不中断后续项。
   Future<void> _markAllPresent() async {
     final items = _detail?.items ?? [];
     final pending = items.where((i) => !i.deleted && !i.onLoan && i.result != 'present').toList();
@@ -100,25 +107,52 @@ class _InventoryCheckPageState extends State<InventoryCheckPage> {
       confirmLabel: '全部标在位',
     );
     if (confirmed != true) return;
-    setState(() => _busyItemId = '__batch__');
-    try {
-      for (final item in pending) {
+
+    setState(() {
+      _batchRunning = true;
+      _batchDone = 0;
+      _batchTotal = pending.length;
+      _batchCancelRequested = false;
+    });
+
+    var ok = 0;
+    final failed = <String>[];
+    for (final item in pending) {
+      if (_batchCancelRequested) break; // 取消在项间生效（单项网络请求不受扰）
+      try {
         await context.read<InventoryProvider>().check(
               _houseId,
               widget.assignmentId,
               itemId: item.itemId,
               result: 'present',
             );
+        ok++;
+      } catch (e) {
+        // 单项失败不中断后续项；记录友好文案留汇总
+        failed.add('${item.name}（${friendlyErrorDetail(e.toString())}）');
       }
-      if (mounted) await _load();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.toString())));
-      }
-    } finally {
-      if (mounted) setState(() => _busyItemId = null);
+      if (mounted) setState(() => _batchDone++);
     }
+
+    if (mounted) {
+      setState(() {
+        _batchRunning = false;
+      });
+      await _load(); // 刷新顶部计数
+    }
+    if (!mounted) return;
+    final cancelled = _batchCancelRequested;
+    final base = cancelled
+        ? '已取消：成功 $ok 件，失败 ${failed.length} 件'
+        : '全部标在位完成：成功 $ok 件，失败 ${failed.length} 件';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          failed.isEmpty ? base : '$base；${failed.join('，')}',
+          maxLines: failed.isEmpty ? 1 : 4,
+        ),
+      ),
+    );
   }
 
   /// 路径①/②统一：拿到一个编码 → resolve-code → 定位快照。
@@ -336,7 +370,9 @@ class _InventoryCheckPageState extends State<InventoryCheckPage> {
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
-                      onPressed: _busyItemId == null ? _markAllPresent : null,
+                      onPressed: (_busyItemId != null || _batchRunning)
+                          ? null
+                          : _markAllPresent,
                       icon: const Icon(Icons.done_all_outlined),
                       label: const Text('本空间全部标在位'),
                     ),
@@ -345,10 +381,50 @@ class _InventoryCheckPageState extends State<InventoryCheckPage> {
               ),
             ),
           ),
+          _buildBatchProgress(context),
           const SizedBox(height: AppSpacing.md),
           ...items.map((item) => _buildItemRow(context, item)),
           const SizedBox(height: AppSpacing.xxl),
         ],
+      ),
+    );
+  }
+
+  Widget _buildBatchProgress(BuildContext context) {
+    if (!_batchRunning) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '正在批量标记 $_batchDone / $_batchTotal 件',
+                      style: AppText.bodyMedium(context),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => _batchCancelRequested = true),
+                    child: Text('取消',
+                        style: AppText.bodySmall(context)
+                            .copyWith(color: scheme.error)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              LinearProgressIndicator(
+                value: _batchTotal == 0 ? null : _batchDone / _batchTotal,
+                minHeight: 4,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -450,7 +526,9 @@ class _InventoryCheckPageState extends State<InventoryCheckPage> {
     final disabled = item.deleted && result != 'skipped';
     final color = selected ? activeColor : Theme.of(context).colorScheme.onSurfaceVariant;
     return OutlinedButton.icon(
-      onPressed: (_busyItemId != null || disabled) ? null : () => _setResult(item, result),
+      onPressed: (_busyItemId != null || _batchRunning || disabled)
+          ? null
+          : () => _setResult(item, result),
       style: OutlinedButton.styleFrom(
         foregroundColor: color,
         side: BorderSide(color: selected ? activeColor : Theme.of(context).colorScheme.outlineVariant),

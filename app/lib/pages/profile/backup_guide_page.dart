@@ -379,14 +379,14 @@ class BackupGuidePage extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           Text(
             '群晖 DSM（数据目录 /volume1/docker/tidy）',
-            style: Theme.of(context).textTheme.titleSmall!,
+            style: AppText.titleSmall(context),
           ),
           const SizedBox(height: AppSpacing.sm),
           _CodeBlock(command: synologyCmd),
           const SizedBox(height: AppSpacing.md),
           Text(
             '飞牛 OS（数据目录 /vol1/1000/docker/tidy）',
-            style: Theme.of(context).textTheme.titleSmall!,
+            style: AppText.titleSmall(context),
           ),
           const SizedBox(height: AppSpacing.sm),
           _CodeBlock(command: fnosCmd),
@@ -402,7 +402,7 @@ class BackupGuidePage extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           Text(
             'backup.sh 脚本用法',
-            style: Theme.of(context).textTheme.titleSmall!,
+            style: AppText.titleSmall(context),
           ),
           const SizedBox(height: AppSpacing.sm),
           _CodeBlock(

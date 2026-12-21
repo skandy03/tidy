@@ -23,6 +23,7 @@ import '../../widgets/member_avatar.dart';
 import '../../utils/app_info.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/data_palette.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import 'attribute_manager_page.dart';
 import 'category_manager_page.dart';
@@ -323,13 +324,20 @@ class _ProfileTabState extends State<ProfileTab> {
       final name = nickname.isNotEmpty ? nickname : '简物';
       final ch =
           name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase();
+      final avatarBg = memberAvatarColor(ch);
+      // v1.11.4 I：头像提权重 radius 32→36
+      final radius = 36.0;
       return CircleAvatar(
-        // v1.11.4 I：头像提权重 radius 32→36，字号同比 27→30
-        radius: 36,
-        backgroundColor: memberAvatarColor(ch),
-        child: Text(ch,
-            // AppText 保留：头像首字母固定 30sp 配 radius36，与 member_avatar 同类
-            style: const TextStyle(color: Colors.white, fontSize: 30)),
+        radius: radius,
+        backgroundColor: avatarBg,
+        child: Text(
+          ch,
+          // v1.11.7 P2：对比色与字号与 member_avatar 同口径（去硬编码 Colors.white/30）
+          style: TextStyle(
+            color: onAvatarColor(avatarBg),
+            fontSize: memberAvatarFontSize(radius * 2),
+          ),
+        ),
       );
     }
     return CircleAvatar(
@@ -560,12 +568,12 @@ class _ProfileTabState extends State<ProfileTab> {
               // v1.11.4 I：卡头统一（同卡图标同色——协作绿）
               _buildSectionHeader(Icons.handshake_outlined, '家庭协作',
                   '借出归还 · 分工盘点',
-                  iconColor: const Color(0xFF4CAF50)),
+                  iconColor: AppDataPalette.sectionIconGreen),
               if (showLoans)
                 Consumer<LoanProvider>(
                   builder: (context, loanProvider, _) => ListTile(
                     leading: _tintedIcon(Icons.swap_horiz_outlined,
-                        const Color(0xFF4CAF50)),
+                        AppDataPalette.sectionIconGreen),
                     title: const Text('借出归还'),
                     subtitle: Text('进行中 ${loanProvider.activeCount} 笔'),
                     trailing: const Icon(Icons.chevron_right_outlined),
@@ -581,7 +589,7 @@ class _ProfileTabState extends State<ProfileTab> {
                         .length;
                     return ListTile(
                       leading: _tintedIcon(Icons.fact_check_outlined,
-                          const Color(0xFF4CAF50)),
+                          AppDataPalette.sectionIconGreen),
                       title: const Text('分工盘点'),
                       subtitle: Text('$todo 项待办'),
                       trailing: const Icon(Icons.chevron_right_outlined),
@@ -605,7 +613,7 @@ class _ProfileTabState extends State<ProfileTab> {
           // v1.11.4 I：卡头统一（同卡图标同色——物品绿）
           _buildSectionHeader(Icons.inventory_2_outlined, '物品管理',
               '分类 · 属性 · 标签',
-              iconColor: const Color(0xFF4CAF50)),
+              iconColor: AppDataPalette.sectionIconGreen),
           // G1 收窄：tagProvider 未在本区使用，移出监听（标签增删不再重建本卡）
           // H4：提醒设置 tile 迁入「通用设置」卡（扫码设置之后），
           // SettingsProvider 在本卡不再被使用 → 降级为单 Consumer
@@ -619,7 +627,7 @@ class _ProfileTabState extends State<ProfileTab> {
                 children: [
                   ListTile(
                     leading: _tintedIcon(Icons.category_outlined,
-                        const Color(0xFF4CAF50)),
+                        AppDataPalette.sectionIconGreen),
                     title: const Text('分类管理'),
                     subtitle: Text('${categoryProvider.categories.length} 个分类'),
                     trailing: const Icon(Icons.chevron_right_outlined),
@@ -627,7 +635,7 @@ class _ProfileTabState extends State<ProfileTab> {
                   ),
                   ListTile(
                     leading: _tintedIcon(
-                        Icons.tune_outlined, const Color(0xFF4CAF50)),
+                        Icons.tune_outlined, AppDataPalette.sectionIconGreen),
                     title: const Text('属性管理'),
                     subtitle: const Text('管理动态扩展属性'),
                     trailing: const Icon(Icons.chevron_right_outlined),
@@ -635,7 +643,7 @@ class _ProfileTabState extends State<ProfileTab> {
                   ),
                   ListTile(
                     leading: _tintedIcon(
-                        Icons.label_outlined, const Color(0xFF4CAF50)),
+                        Icons.label_outlined, AppDataPalette.sectionIconGreen),
                     title: const Text('标签管理'),
                     subtitle: const Text('管理物品标签'),
                     trailing: const Icon(Icons.chevron_right_outlined),

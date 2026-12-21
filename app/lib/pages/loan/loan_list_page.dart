@@ -9,6 +9,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../widgets/error_state_view.dart';
+import '../../widgets/filter_chip.dart';
 import 'loan_create_sheet.dart';
 import 'loan_detail_page.dart';
 
@@ -59,17 +60,16 @@ class _LoanListPageState extends State<LoanListPage> {
           AppSpacing.gutter, AppSpacing.md, AppSpacing.gutter, AppSpacing.sm),
       child: Row(
         children: [
-          ChoiceChip(
-            label: Text(
-                '进行中 (${provider.loans.where((l) => l.isActive).length})'),
+          AppFilterChip(
+            label: '进行中 (${provider.loans.where((l) => l.isActive).length})',
             selected: !_showAll,
-            onSelected: (_) => setState(() => _showAll = false),
+            onTap: () => setState(() => _showAll = false),
           ),
           const SizedBox(width: AppSpacing.sm),
-          ChoiceChip(
-            label: const Text('全部'),
+          AppFilterChip(
+            label: '全部',
             selected: _showAll,
-            onSelected: (_) => setState(() => _showAll = true),
+            onTap: () => setState(() => _showAll = true),
           ),
         ],
       ),
@@ -127,28 +127,24 @@ class _LoanTile extends StatelessWidget {
   }
 
   (String, Color, Color) _dueState(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final dd = loan.dueDate;
     if (dd == null) {
-      return (
-        '未设到期',
-        Theme.of(context).colorScheme.onSurfaceVariant,
-        Theme.of(context).colorScheme.surfaceContainerLow
-      );
+      return ('未设到期', scheme.onSurfaceVariant, scheme.surfaceContainerLow);
     }
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     if (dd.isBefore(today)) {
-      return ('已逾期', AppColors.of(context).warning,
-          Theme.of(context).colorScheme.errorContainer);
+      // v1.11.7 P2：逾期用 error + surfaceContainerLow，与「今天到期」两态可区分
+      return ('已逾期', scheme.error, scheme.surfaceContainerLow);
     }
     if (dd == today) {
-      return ('今天到期', AppColors.of(context).warning,
-          Theme.of(context).colorScheme.errorContainer);
+      return ('今天到期', AppColors.of(context).warning, scheme.errorContainer);
     }
     return (
       '${_dateStr(dd)}到期',
-      Theme.of(context).colorScheme.onSurfaceVariant,
-      Theme.of(context).colorScheme.surfaceContainerLow
+      scheme.onSurfaceVariant,
+      scheme.surfaceContainerLow
     );
   }
 

@@ -116,7 +116,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: Theme.of(context).textTheme.titleSmall),
+              Text(title, style: AppText.titleSmall(context)),
               const SizedBox(height: 2),
               Text(
                 subtitle,
@@ -182,7 +182,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
       children: [
         Text(
           '默认模型（未填写候选链时作为首选）',
-          style: Theme.of(context).textTheme.titleSmall,
+          style: AppText.titleSmall(context),
         ),
         const SizedBox(height: AppSpacing.xs),
         // v1.11.5 A 批：补默认模型与候选链的关系说明（二者是不同层，避免误解）。
@@ -289,7 +289,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('大模型提供商', style: Theme.of(context).textTheme.titleSmall),
+        Text('大模型提供商', style: AppText.titleSmall(context)),
         const SizedBox(height: AppSpacing.sm),
         if (providers.isEmpty)
           Padding(
@@ -410,7 +410,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(0, AppSpacing.md, 0, AppSpacing.xs),
-            child: Text(groupTitle, style: Theme.of(context).textTheme.titleSmall),
+            child: Text(groupTitle, style: AppText.titleSmall(context)),
           ),
           if (groupSubtitle.isNotEmpty)
             Padding(
@@ -560,7 +560,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: Theme.of(context).textTheme.titleSmall),
+        Text(title, style: AppText.titleSmall(context)),
         const SizedBox(height: AppSpacing.sm),
         if (!anyLine)
           Padding(

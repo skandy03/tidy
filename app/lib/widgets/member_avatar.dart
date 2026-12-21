@@ -15,9 +15,14 @@ Color memberAvatarColor(String name) {
 }
 
 /// 首字母对比色：浅底用深色字、深底用白字（原统一白字在浅绿底对比仅 1.73:1）。
-Color _onAvatarColor(Color bg) => bg.computeLuminance() > 0.5
+/// v1.11.7 P2：由 _onAvatarColor 公开为 onAvatarColor，我的页默认头像同款共用。
+Color onAvatarColor(Color bg) => bg.computeLuminance() > 0.5
     ? const Color(0xFF1A1C19)
     : Colors.white;
+
+/// 首字母字号：随头像直径比例缩放（直径 × 0.42），我的页与 member_avatar 同口径，
+/// 消除硬编码 fontSize:30（v1.11.7 P2）。
+double memberAvatarFontSize(double size) => size * 0.42;
 
 /// 圆形头像：有 avatarFile 时走服务端 thumb（Bearer 鉴权），失败回退首字母。
 /// owner 时带屋主徽标。字号随 size 动态计算，无法走 AppText 字阶（动态字号豁免）。
@@ -34,7 +39,7 @@ Widget memberAvatar(String name,
     backgroundColor: avatarBg,
     // AppText 保留：头像首字母随尺寸动态缩放
     child: Text(ch,
-        style: TextStyle(color: _onAvatarColor(avatarBg), fontSize: size * 0.42)),
+        style: TextStyle(color: onAvatarColor(avatarBg), fontSize: memberAvatarFontSize(size))),
   );
   Widget avatar = fallback;
   final file = avatarFile ?? '';

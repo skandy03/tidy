@@ -128,23 +128,23 @@ Widget? loanStatusChip(BuildContext context, Item item) {
   if (!onLoan) return null;
   final theme = Theme.of(context);
   return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+    padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
     decoration: BoxDecoration(
       color: theme.colorScheme.tertiaryContainer,
-      borderRadius: BorderRadius.circular(6),
+      // AppRadius.pill：状态徽章语义（文档注明 pill 用于 Chip/状态徽章）。
+      borderRadius: BorderRadius.circular(AppRadius.pill),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(Icons.arrow_outward_outlined,
             size: 11, color: theme.colorScheme.onTertiaryContainer),
-        const SizedBox(width: 2),
+        const SizedBox(width: AppSpacing.xs),
         Text(
           '借出中',
-          style: TextStyle(
-            fontSize: 11,
-            color: theme.colorScheme.onTertiaryContainer,
-          ),
+          style: AppText.labelSmall(context)
+              .copyWith(color: theme.colorScheme.onTertiaryContainer),
         ),
       ],
     ),

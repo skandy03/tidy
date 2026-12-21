@@ -10,6 +10,7 @@ import '../../providers/settings_provider.dart';
 import '../../services/notification_service.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/error_state_view.dart';
 
 /// v1.11.0 C2：创建借出 bottom sheet（借出列表页与物品详情页共用）。
 ///
@@ -189,7 +190,7 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
       setState(() => _submitting = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
+          SnackBar(content: Text(friendlyErrorDetail(e.toString()))),
         );
       }
     }

@@ -80,6 +80,20 @@ class AppDataPalette {
     'backup': Color(0xFF607D8B), // 原 Colors.blueGrey
   };
 
+  /// 功能分区图标绿（v1.11.7 P2：profile_tab 家庭协作/物品管理 7 处裸
+  /// `Color(0xFF4CAF50)` 收口）。身份色、深浅共用 pin HEX（原 Material green）。
+  static const Color sectionIconGreen = Color(0xFF4CAF50);
+
+  /// 身份色淡底统一 alpha（v1.11.7 裁决 2）。
+  ///
+  /// 此前全库 `withValues(alpha:)` 出现 0.08/0.10/0.12/0.15 四种值并存，
+  /// 功能图标（share/import/backup）或身份色要做「淡底承托」时无统一口径。
+  /// 本 token 固定 0.12：功能图标淡底统一走
+  /// `color.withValues(alpha: AppDataPalette.functionIconTint)`。
+  /// 其余手写派生色（状态横幅 / 分类属性淡填充 / 相机覆盖层）按逃逸处理，
+  /// 不开无条件豁免——不在此统一。
+  static const double functionIconTint = 0.12;
+
   /// 家庭动态「动作类型」语义分桶（v1.9.10 A2）。
   ///
   /// 与上面几张身份色表不同：动作是**语义**（新增/修改/移动/删除/同步），

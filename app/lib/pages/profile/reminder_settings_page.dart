@@ -248,7 +248,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                             child: Center(
                               child: Text(
                                 '${settingsProvider.expiringThresholdDays} 天',
-                                style: Theme.of(context).textTheme.titleSmall,
+                                style: AppText.titleSmall(context),
                               ),
                             ),
                           ),

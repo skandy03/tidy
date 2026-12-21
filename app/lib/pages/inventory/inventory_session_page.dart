@@ -73,7 +73,7 @@ class _InventorySessionPageState extends State<InventorySessionPage> {
     } catch (e) {
       if (mounted) {
         setState(() => _loading = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorDetail(e.toString()))));
       }
     }
   }

@@ -323,8 +323,9 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
         return;
       }
       if (resolved.type == 'item') {
-        // D-1 归属校验（v1.7.25）：短码跨家庭允许同码，服务端不按家庭过滤，
-        // 客户端必须比对 resolved.houseId 与当前家庭，防止打开别家物品详情。
+        // D-1 归属校验（v1.7.25）：服务端 resolve 已按"我是成员的家庭"过滤
+        // （codes.py:147-149），跨家庭同码不会再返回别家；客户端仍比对
+        // resolved.houseId 与当前家庭作兜底，防止打开别家物品详情。
         final currentHouseId = context.read<HouseProvider>().currentHouse?.id;
         if (currentHouseId != null &&
             resolved.houseId != null &&
@@ -345,8 +346,9 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
         );
         return;
       }
-      // space（v1.8.1 U1：与 item 分支对称的归属校验——跨家庭同码时
-      // 服务端 resolve 不按当前家庭过滤，直接 focus 会切到别家空间）
+      // space（v1.8.1 U1：与 item 分支对称的归属校验——服务端 resolve 已按
+      // "我是成员的家庭"过滤（codes.py:147-149），跨家庭同码不再返回；
+      // 客户端仍比对 resolved.houseId 作兜底，防止 focus 切到别家空间）
       final currentHouseId = context.read<HouseProvider>().currentHouse?.id;
       if (currentHouseId != null &&
           resolved.houseId != null &&

@@ -166,7 +166,7 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
       if (mounted) await _load();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorDetail(e.toString()))));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -194,7 +194,7 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
       if (mounted) await _load();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorDetail(e.toString()))));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -217,7 +217,7 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
       if (mounted) await _load();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorDetail(e.toString()))));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
