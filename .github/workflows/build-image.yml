@@ -13,6 +13,11 @@ name: build-image
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: '镜像版本号（手动触发必填；禁止占位 0.1.0）'
+        required: true
+        type: string
   push:
     tags:
       - 'v*'
@@ -44,7 +49,8 @@ jobs:
 
       # S0-B2：版本优先取触发 tag（真相源，零同步成本）；此前固定读 main.py 的
       # version="0.1.0"，导致所有镜像 tag 都是 0.1.0，无法区分版本/精准回滚。
-      # tag push（正式发版）→ 用 tag 名；workflow_dispatch 手动触发 → 回退 main.py。
+      # tag push（正式发版）→ 用 tag 名；workflow_dispatch 手动触发 → 强制用输入
+      # 版本（v1.11.7：手动触发不再回退 main.py，且禁止占位 0.1.0）。
       - name: 提取镜像版本
         id: ver
         run: |
@@ -54,10 +60,12 @@ jobs:
               VERSION="${VERSION#v}"
               ;;
             *)
-              VERSION=$(grep -oP '(?<=version=")[^"]+' server/app/main.py | head -1)
+              # 手动触发：只认输入版本，不读 main.py（其 version="0.1.0" 是占位）
+              VERSION="${{ inputs.version }}"
               ;;
           esac
           [ -n "$VERSION" ] || { echo "未能提取版本号（ref=$GITHUB_REF）" >&2; exit 1; }
+          [ "$VERSION" != "0.1.0" ] || { echo "禁止使用占位版本 0.1.0（手动触发须显式传 version 输入）" >&2; exit 1; }
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "镜像版本 tag: $VERSION"
 
@@ -189,9 +197,12 @@ jobs:
 
   # 冒烟通过才把版本 tag 拷贝成 latest（多架构 manifest 直拷，不重建、内容一致）。
   # 挂在最后：smoke 红灯时本 job 不跑，版本 tag 保留、latest 保持上一个通过版。
+  # v1.11.7：仅 tag push（正式发版）才 promote——workflow_dispatch 手动触发构建的
+  # 是「待验证版本」，冒烟通过也不得覆盖 latest，确保 latest 只认正式发版。
   promote:
     runs-on: ubuntu-latest
     needs: [build, smoke]
+    if: startsWith(github.ref, 'refs/tags/')
     timeout-minutes: 10
     steps:
       - uses: docker/login-action@v3
@@ -215,7 +226,9 @@ jobs:
   # （2026-12-09 实测踩坑）。保留最近 10 条 = 当前构建子件 + 少量历史孤儿。
   cleanup:
     runs-on: ubuntu-latest
-    needs: [build, smoke, promote]
+    # v1.11.7：不再依赖 promote——手动触发时 promote 被 if 跳过（latest 不动），
+    # 但 cleanup 仍要清孤儿，否则手动构建的无 tag 版本会累积占配额。
+    needs: [build, smoke]
     timeout-minutes: 5
     steps:
       - name: 删除无 tag 的孤儿版本

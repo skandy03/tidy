@@ -6,7 +6,7 @@
   写操作 commit 后 best-effort 留痕家庭动态（决策 7）
 - v6 CAS：PUT/move 支持 expected_updated_at，不一致 409（撤销与并发编辑同口径，决策 8）
 """
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select, update
@@ -65,13 +65,20 @@ def _special_space(db: Session, house_id: str, space_type: str) -> models.Space 
 
 
 def _parse_cas(expected: str | None, current: datetime) -> None:
-    """CAS 校验：expected_updated_at 与当前 updated_at 不一致 → 409（决策 8）。"""
+    """CAS 校验：expected_updated_at 与当前 updated_at 不一致 → 409（决策 8）。
+
+    v1.11.7：兼容三种输入口径（对齐 docs/API.md:7）——naive 按 UTC 解释直接用；
+    aware（Z 或 ±hh:mm）先换算 UTC 再剥时区。此前一律剥时区，+08:00 会把墙上
+    时间当 UTC 比对，与库中 naive UTC 相差 8 小时 → 假 409。
+    """
     if not expected:
         return
     try:
-        exp = datetime.fromisoformat(expected.replace("Z", "+00:00")).replace(tzinfo=None)
+        exp = datetime.fromisoformat(expected.replace("Z", "+00:00"))
     except ValueError:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="expected_updated_at 格式非法")
+    if exp.tzinfo is not None:
+        exp = exp.astimezone(timezone.utc).replace(tzinfo=None)
     if current != exp:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="物品已被他人修改，请刷新后重试"
