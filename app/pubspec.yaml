@@ -91,6 +91,8 @@ flutter:
     - assets/logo_dark.png
     - assets/splash_welcome.png
     - assets/splash_welcome_dark.png
+    # v1.11.9 改动 2：资产清单 PDF 中文字体（Noto Sans SC 子集，PDF 走 rootBundle 读字节）
+    - assets/fonts/NotoSansSC-Regular.ttf
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

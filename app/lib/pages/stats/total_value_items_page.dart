@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import '../item/item_detail_page.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/space_provider.dart';
@@ -18,6 +22,7 @@ import '../../widgets/batch_progress.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../theme/app_spacing.dart';
+import '../../services/asset_report_service.dart';
 
 class TotalValueItemsPage extends StatefulWidget {
   const TotalValueItemsPage({super.key});
@@ -223,6 +228,16 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                   )
                 : AppBar(
                     title: const Text('物品总价'),
+                    actions: [
+                      // v1.11.9 改动 2：导出资产清单 PDF（仅已估值物品，与页面口径一致）
+                      IconButton(
+                        icon: const Icon(Icons.picture_as_pdf_outlined),
+                        tooltip: '导出资产清单',
+                        onPressed: () => _exportAssetReport(
+                          context, items, currentHouse.name, spaceProvider.spaces,
+                        ),
+                      ),
+                    ],
                   ),
             body: items.isEmpty
                 ? const EmptyStateView(
@@ -245,6 +260,53 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
         );
       },
     );
+  }
+
+  /// v1.11.9 改动 2：导出资产清单 PDF 并分享。
+  /// 口径与页面一致（仅已估值物品），总价按 (price ?? 0) * quantity 汇总。
+  Future<void> _exportAssetReport(
+    BuildContext context,
+    List<Item> items,
+    String houseName,
+    List<Space> spaces,
+  ) async {
+    if (items.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('暂无已估值的物品可导出')),
+      );
+      return;
+    }
+    double total = 0;
+    for (final it in items) {
+      total += (it.price ?? 0) * it.quantity;
+    }
+    try {
+      final bytes = await AssetReportService().build(
+        items: items,
+        spaces: spaces,
+        houseName: houseName,
+        totalValue: total,
+      );
+      final dir = await getApplicationDocumentsDirectory();
+      final safeName = houseName.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+      final file = File(
+        '${dir.path}/资产清单_${safeName}_${DateTime.now().millisecondsSinceEpoch}.pdf',
+      );
+      await file.writeAsBytes(bytes);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'application/pdf')],
+          subject: '$houseName 资产清单',
+          text: '资产清单已生成，共 ${items.length} 种物品',
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('导出失败：$e')),
+        );
+      }
+    }
   }
 
   Widget _buildSummaryCard(BuildContext context, List<Item> items) {
