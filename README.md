@@ -143,7 +143,7 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 
 本仓库 CI 负责门禁与构建：
 
-- **日常使用（推荐）**：GitHub **Releases** 页直接下载对应版本的 APK（当前 `tidy-v1.11.7-arm64.apk`，约 40MB，自用可直装），无需登录 GitHub
+- **日常使用（推荐）**：GitHub **Releases** 页直接下载对应版本的 APK（当前 `tidy-v1.11.8-arm64.apk`，约 40MB，自用可直装），无需登录 GitHub
 - **手动触发**：Actions → build-apk（`workflow_dispatch`）选 `release` 构建自用安装包（仅 arm64、不混淆），或选 `debug` 出试验包；Artifacts 需登录下载且仅保留 90 天
 - **每次 push**：自动跑 pytest + `flutter analyze` + test 门禁，**不再出包**；试验包走手动 dispatch（2026-12-12 起的额度治理策略）
 
