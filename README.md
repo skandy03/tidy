@@ -10,7 +10,7 @@
 
 家庭收纳管理应用：Flutter 客户端（简物）+ 自托管 NAS 后端。数据（数据库 + 图片）全部存在你自己的 NAS/Docker 服务器上，手机端只保留可控上限的缩略图缓存，换机、卸载、多设备都不丢数据。
 
-> 当前版本：**v1.11.8**（家庭 AI 日配额 + 盘点/删除写锁补强 + 延期下限时区化 + 客户端体验与视觉收尾——服务端新增 `ai_daily_usage` 表、`houses.ai_daily_quota` 列并升 schema v9，`POST /ai/proxy` 按上游 200 计数、超限 429；`check_item`/`delete_item` 读前 `BEGIN IMMEDIATE` 写锁 + 幂等兜底；借出延期下限按家庭时区计算；客户端 AI 设置页日配额输入与剩余显示、14 项体验（可访问性/表单校验/危险防抖/文案）与 5 类视觉 token 化（卡头/off-grid/scrim/门面/图标）。**含服务端升级（schema v8→v9 迁移，启动自动执行并留 `tidy.db.pre-v9-*.bak`），服务端与 APK 需同步升级**）。发版台账见 [docs/RELEASE_STATE.md](docs/RELEASE_STATE.md)。
+> 当前版本：**v1.11.8**（家庭 AI 日配额 + 盘点/删除写锁补强 + 延期下限时区化 + 客户端体验与视觉收尾——服务端新增 `ai_daily_usage` 表、`house_ai_config.ai_daily_quota` 列并升 schema v9，`POST /ai/proxy` 按上游 200 计数、超限 429；`check_item`/`delete_item` 读前 `BEGIN IMMEDIATE` 写锁 + 幂等兜底；借出延期下限按家庭时区计算；客户端 AI 设置页日配额输入与剩余显示、14 项体验（可访问性/表单校验/危险防抖/文案）与 5 类视觉 token 化（卡头/off-grid/scrim/门面/图标）。**含服务端升级（schema v8→v9 迁移，启动自动执行并留 `tidy.db.pre-v9-*.bak`），服务端与 APK 需同步升级**）。发版台账见 [docs/RELEASE_STATE.md](docs/RELEASE_STATE.md)。
 
 > 时间口径：**边界层格式规范化（v1.10.0 已做）**——时间点字段统一 UTC 语义、对外输出 ISO 8601 UTC `Z`，日历日期（购买/过期等）按 `YYYY-MM-DD` 墙上时间不做换算，展示层按本地时区；**服务端内部 naive UTC 改造（未做，评估存档）**。详见 [docs/TIMEZONE_ASSESSMENT.md](docs/TIMEZONE_ASSESSMENT.md) 第 5 节。
 

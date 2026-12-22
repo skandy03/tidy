@@ -6,7 +6,7 @@
 
 此版本更新内容包括：
 
-1. **服务端 · 家庭 AI 日配额（D2）**：新增 `ai_daily_usage` 表（`house_id` + `day` + `used`，唯一索引 `(house_id, day)`）与 `houses.ai_daily_quota` 列（NULL = 环境变量 `AI_DAILY_QUOTA` 默认 100、0 = 不限、>0 = 上限），schema 升至 **v9**（22→23 表 / user_version 8→9）；`POST /ai/proxy` 按上游 HTTP 200 计数、超限返回 429（家庭配额 429 立即停，不误当上游限流换候选）；`GET/PUT /houses/{id}/ai-config` 读写扩 `ai_daily_quota` / `ai_daily_used` 字段；新增 11 用例（`test_z12_v1118.py`），schema 断言同步
+1. **服务端 · 家庭 AI 日配额（D2）**：新增 `ai_daily_usage` 表（`house_id` + `day` + `used`，唯一索引 `(house_id, day)`）与 `house_ai_config.ai_daily_quota` 列（NULL = 环境变量 `AI_DAILY_QUOTA` 默认 100、0 = 不限、>0 = 上限），schema 升至 **v9**（22→23 表 / user_version 8→9）；`POST /ai/proxy` 按上游 HTTP 200 计数、超限返回 429（家庭配额 429 立即停，不误当上游限流换候选）；`GET/PUT /houses/{id}/ai-config` 读写扩 `ai_daily_quota` / `ai_daily_used` 字段；新增 11 用例（`test_z12_v1118.py`），schema 断言同步
 2. **服务端 · 盘点 / 删除写锁补强（B3 / E1）**：`check_item`（盘点确认）与 `delete_item`（物品删除联动）读前 `BEGIN IMMEDIATE` 取 SQLite 写锁、锁超时 409；`check_item` 补 IntegrityError 幂等兜底；新增删除 × 归还并发用例（ThreadPoolExecutor 模式）
 3. **服务端 · 延期下限时区化（B1）**：`LoanExtendIn.tz_offset_minutes` + `loans.py _local_today(body.tz_offset_minutes)`，借出延期下限按家庭时区计算；API.md 措辞同步
 4. **客户端 · 体验 14 项**：可访问性 7（订单导入 / 录入卡片 / 二维码打印 / 批量预览 / 空间层级 / 购物清单 / 盘点结果读屏语义）、表单校验 3（盘点清单 / 借出 / 订单 CSV 字段级 inline 校验）、危险语义 / 防抖 2（屋主转移确认 + 借出结果弹窗计数校验）、文案 4（AI 设置计费说明 / 三处异常友好化 / 启动超时措辞 / 无家庭引导重试）
