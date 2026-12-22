@@ -1,6 +1,6 @@
 # tidy 数据库说明
 
-后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，当前 **schema v8，共 22 张表**：`users` + 10 张 NestBack Drift schema v17 业务表（houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications；AiProviders / AiModels 留在客户端不上服务端）+ 服务端陆续新增的 `quantity_logs`（v4 流水）、`house_memberships` / `house_invites` / `house_activity_logs`（v6 家庭协作）、`house_ai_config`（v7 家庭 AI 配置）、`inventory_sessions` / `inventory_assignments` / `inventory_checks`（v8 分工盘点）、`item_loans` / `loan_lines` / `loan_events`（v8 借出归还）。
+后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，当前 **schema v9，共 23 张表**：`users` + 10 张 NestBack Drift schema v17 业务表（houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications；AiProviders / AiModels 留在客户端不上服务端）+ 服务端陆续新增的 `quantity_logs`（v4 流水）、`house_memberships` / `house_invites` / `house_activity_logs`（v6 家庭协作）、`house_ai_config`（v7 家庭 AI 配置）、`inventory_sessions` / `inventory_assignments` / `inventory_checks`（v8 分工盘点）、`item_loans` / `loan_lines` / `loan_events`（v8 借出归还）、`ai_daily_usage`（v9 家庭 AI 日用量）。
 
 ## 连接与 PRAGMA 配置
 
@@ -220,6 +220,7 @@
 | --- | --- |
 | house_id String(36) PK | 一户一行，外键引用 houses(id)，ON DELETE CASCADE |
 | config_json TEXT NOT NULL | JSON blob：providers（含 **api_key 原文**）/ models / 默认模型 |
+| ai_daily_quota Integer nullable | **v9 新增**：家庭每日 AI 调用上限；`NULL` = 用环境变量 `AI_DAILY_QUOTA`（默认 100）、`0` = 不限、`>0` = 上限；仅屋主可写 |
 | updated_at datetime | 最后更新 |
 | updated_by String(36) | 最后更新者 |
 
@@ -322,6 +323,16 @@
 
 索引 `(loan_id)`。**只追加不修改**（追责与回放）；借出/归还只记本表，不写 `quantity_logs`。
 
+### 23. ai_daily_usage（家庭 AI 日用量，v9 新增）
+
+| 字段 | 说明 |
+| --- | --- |
+| house_id String(36) | FK → houses.id，ON DELETE CASCADE；与 day 组成联合唯一索引 |
+| day String(10) | UTC 自然日 `YYYY-MM-DD` |
+| used Integer 默认 0 | 当日已计费调用数（按上游 HTTP 200 计，软失败也计） |
+
+唯一索引 `(house_id, day)`。读写口径：`POST /api/ai/proxy` 按上游 HTTP 200 计数、超上限返回 429；上限读 `house_ai_config.ai_daily_quota`。`GET /api/houses/{id}/ai-config` 回传 `ai_daily_used`（当日已用）。本表仅供配额判定，不进导出包。
+
 ## 外键与级联汇总
 
 | 外键 | ondelete | 备注 |
@@ -333,15 +344,16 @@
 | inventory_checks.assignment_id → inventory_assignments.id | CASCADE | 删分派级联删确认（DB 级） |
 | loan_lines.loan_id → item_loans.id | CASCADE | 删借出主单级联删明细行（DB 级） |
 | loan_events.loan_id → item_loans.id | CASCADE | 删借出主单级联删事件流水（DB 级） |
+| ai_daily_usage.house_id → houses.id | CASCADE | 删家庭级联删当日用量（DB 级） |
 
-其余关联（items↔house/space、categories↔subcategories、绑定表等）**没有数据库级外键**，一致性全部由路由层代码维护（先查后改、批量置 null、级联 delete 语句等）。`PRAGMA foreign_keys=ON` 只影响上述七条真实外键。
+其余关联（items↔house/space、categories↔subcategories、绑定表等）**没有数据库级外键**，一致性全部由路由层代码维护（先查后改、批量置 null、级联 delete 语句等）。`PRAGMA foreign_keys=ON` 只影响上述八条真实外键。
 
 ## 迁移机制
 
 见 `server/app/migrations.py`，启动时（FastAPI lifespan）自动执行：
 
 1. `Base.metadata.create_all` —— 新库直接建全部表；旧库只补缺的表（create_all 幂等）。
-2. 读 `PRAGMA user_version` 与代码内 `SCHEMA_VERSION`（当前为 **8**）比较：
+2. 读 `PRAGMA user_version` 与代码内 `SCHEMA_VERSION`（当前为 **9**）比较：
    - 新库（user_version=0 且为空）：建表后直接写 `user_version = SCHEMA_VERSION`；
    - 旧库且版本落后：**先自动备份** `tidy.db.pre-vN-<时间戳>.bak`（保留最近 3 份，旧的删除），再按版本号顺序执行 `_migrations()` 中注册的迁移函数，最后写 user_version。已注册迁移：
      - v2：categories 加 `description` 列；
@@ -350,7 +362,8 @@
      - v5：spaces/items 加 `short_code` 列 + `(house_id, short_code)` 联合唯一索引；
      - v6：users 加 `token_version`，兜底建 `house_memberships` / `house_invites` / `house_activity_logs` 三表，幂等回填 owner membership；
      - v7：users 加 `avatar_file`，兜底建 `house_ai_config` 表；
-     - v8：`items` 加 `tracking_mode`（默认 `qty`，回填存量行），兜底建 `inventory_sessions` / `inventory_assignments` / `inventory_checks` / `item_loans` / `loan_lines` / `loan_events` 六表。
+     - v8：`items` 加 `tracking_mode`（默认 `qty`，回填存量行），兜底建 `inventory_sessions` / `inventory_assignments` / `inventory_checks` / `item_loans` / `loan_lines` / `loan_events` 六表；
+     - v9：兜底建 `ai_daily_usage` 表（`(house_id, day)` 唯一索引）与 `house_ai_config` 加 `ai_daily_quota` 列（`INTEGER NULL`：`NULL` = 用环境变量 `AI_DAILY_QUOTA` 默认 100、`0` = 不限、`>0` = 上限）。备份文件名 `tidy.db.pre-v9-<时间戳>.bak`。
 3. 迁移日志以 `[migrate]` 前缀打印到 stdout，`docker logs tidy | grep migrate` 可查。
 
 ## 与 NestBack 客户端 schema 的差异

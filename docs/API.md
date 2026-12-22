@@ -1,6 +1,6 @@
 # tidy REST API 参考
 
-适用版本：当前客户端 v1.11.0，服务端 schema **v8**（tag 与构建记录见 `docs/RELEASE_STATE.md`；`/api/health` 只返回 `{"status": "ok"}`，**不返回版本号**）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI）。
+适用版本：当前客户端 v1.11.8，服务端 schema **v9**（tag 与构建记录见 `docs/RELEASE_STATE.md`；`/api/health` 只返回 `{"status": "ok"}`，**不返回版本号**）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI）。
 
 > 镜像 tag 自 S0-B2 起不再固定为 `0.1.0`：正式发版由版本 tag 驱动，镜像 tag = 去掉 `v` 的发布版本号（如 `1.10.0`）；仅手动 dispatch 触发时回退到 `main.py` 的 `version` 字段。tag-first 流水线：版本 tag 经真容器冒烟通过后才提升为 `latest`。
 
@@ -122,6 +122,13 @@ username=admin&password=secret123
 | POST | `/api/ai/proxy` | 家庭 AI 代理转发（成员可用，服务端持 Key） |
 
 家庭 AI 的 providers/models/默认模型以 JSON blob 存在 `house_ai_config.config_json`，**含 api_key 的原文只在服务端**；GET 返回时 Key 替换为 `******` 占位并附 `has_key` 标志，PUT 时占位串表示「保留原 Key 不修改」。`/api/ai/proxy` 接收 OpenAI 兼容请求体（含 `house_id` + `model` + `messages`…），按 `model` 匹配家庭配置里的 provider 注入 Key 后转发，上游错误只透脱敏 message。该表**不进 `/api/export` 导出包**（防止 Key 随备份外泄）。
+
+**v9 新增：家庭 AI 日配额**（schema v8→v9，`ai_daily_usage` 表 + `house_ai_config.ai_daily_quota` 列）：
+
+- `GET /api/houses/{id}/ai-config` 响应新增 `ai_daily_quota`（`int | null`：家庭上限）与 `ai_daily_used`（当日 UTC 自然日已用次数）。
+- `PUT /api/houses/{id}/ai-config` 请求新增可选 `ai_daily_quota`（`0..100000`；`null` = 不改、沿用服务端默认；`0` = 不限；`>0` = 上限）。仅屋主可写。
+- `POST /api/ai/proxy` 按**上游返回 HTTP 200** 计一次（软失败解析失败也计，因为上游已计费；上游 4xx/5xx 不计）。当日已用 `>=` 上限时返回 **429**，`detail` 形如「今日家庭 AI 用量已达上限（N/M），请明日 0 点（UTC）后重试」。该家庭配额 429 与失败熔断 429 正交——客户端识别此文案后**立即停止、不再换源**（换源只会再次计费）。
+- 服务端默认上限由环境变量 `AI_DAILY_QUOTA` 配置（默认 100）；配额记录按 `(house_id, day)` 唯一索引，随家庭级联删除。
 
 ## spaces（空间，树形）
 

@@ -1,9 +1,9 @@
-# 归巢 tidy · 视觉规范终稿（Phase 1 交付）
+# 简物 Tidy · 视觉规范终稿
 
-> 面向：UI 工程师（Phase 3 落地）｜基线：v1.3.9 / Flutter 3 / Material 3
-> 依据：`ui_review/tidy-UI设计评审报告.md` §1.5 / §1.6 / §4.1 / §4.1.1 / §4.2（已冻结，本文件不推翻任何契约）
-> 性质：**视觉定义文件**，不含工程实现代码。所有数值均可直接转为 token 常量。
-> 状态：✅ 与冻结契约**零冲突**；文末「裁决事项」仅列建议性说明，无待改契约项。
+> 面向：UI 工程师 / 设计复核｜初版基线：v1.3.9，随版本迭代修订至 v1.11.8｜Flutter 3 / Material 3
+> 依据：项目早期 `tidy-UI设计评审报告` §1.5 / §1.6 / §4.1 / §4.1.1 / §4.2 的冻结契约（评审报告原件不在本仓库，本文件为契约的落地定义与后续修订记录）
+> 性质：**视觉定义文件**，不含工程实现代码。所有数值均可直接转为 token 常量；token 实现见 `app/lib/theme/app_theme.dart`、`app_spacing.dart`、`app_radius.dart`、`app_text.dart`。
+> 状态：✅ 与冻结契约**零冲突**；§8「裁决事项」仅列建议性说明，无待改契约项。§9 为后续版本新增的色板豁免清单。
 
 ---
 
@@ -14,7 +14,7 @@
 | P1 | **温润克制，不做开发者工具** | 主色鼠尾草绿 `#3B6E5A`；单屏 primary 实色填充面积 ≤15%；大面积只用 surface 层；页内彩色种类 ≤3（primary / warning / error） |
 | P2 | **一义一色， rarity 给危险** | `error` 仅用于不可逆操作与「已过期」；`warning` 仅用于「今日/即将过期」；中性色只陈述状态；**禁止 success / danger 第二套词汇** |
 | P3 | **层级靠色阶，不靠阴影** | 页面 ↔ 卡片用 `surface` / `surfaceContainerLow` 两级置换；阴影只留给弹层；`outlineVariant` 1dp 仅装饰，不作唯一分隔线索 |
-| P4 | **4pt 栅格 + 7 级字阶收口** | 所有间距 ∈ {4,8,12,16,24,32}；圆角 ∈ {8,12,16,999}；字号只取 7 级；中文行高 ≥1.45×；触控目标 ≥48dp |
+| P4 | **4pt 栅格 + 8 级字阶收口** | 所有间距 ∈ {4,8,12,16,24,32}；圆角 ∈ {8,12,16,999}；字号只取 §2.1 的 8 级 pin role（titleSmall 走门面）；中文行高 ≥1.45×；触控目标 ≥48dp |
 | P5 | **深色不是简单反色** | 深色页面底 `#121512`、卡 `#1E221E`、正文 `#E4E7E1`；UI 中**不得出现任何 `#FFFFFF` 背景块或 `grey[300/700]` 文字** |
 
 ---
@@ -27,7 +27,7 @@
 |---|---|---|
 | **新增（唯一新增字段）** | `AppColors.warning` — ThemeExtension 中**只有这一个颜色字段** | 🆕 |
 | **直接复用 Material 3 `ColorScheme`** | `primary / onPrimary / primaryContainer / onPrimaryContainer / surface / onSurface / surfaceContainerLow / onSurfaceVariant / outline / outlineVariant / error / onError / tertiary / tertiaryContainer` | ✅ 不另建常量 |
-| **新增但非颜色** | `AppSpacing` / `AppRadius` / `AppText`（7 级具名 + expiry） | 🆕 工具类 |
+| **新增但非颜色** | `AppSpacing` / `AppRadius` / `AppText`（8 级 pin role + 门面 + expiry） | 🆕 工具类 |
 | **明令禁止** | `success`、`danger`、`warningContainer`、`green`、`orange` 自定义字段；页面内 `const Color(0x…)` / `Colors.white` / `withOpacity` 手写色 | ❌ |
 
 > 关键：色板刻意没有「成功绿」。`later` 用中性 `onSurfaceVariant`，不用绿；若新增 `success` 会把「>30 天=绿=安全」的错误语义固化进系统（评审 §4.1.1）。
@@ -58,7 +58,7 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 
 🔒 = 必须 pin 死、不得由 seed 推导的三组之一。🆕 = ThemeExtension 新增字段。
 
-> **pin 策略说明（非改契约）**：`ColorScheme.fromSeed(#3B6E5A)` 生成的 `onSurfaceVariant` 不保证等于 `#5C615A/#A8ADA4`，三组 HEX 的 AA 结论是对具体数值实测的，必须用 `.copyWith(...)` 显式覆盖 `error / onSurfaceVariant / warning`。此外建议把上表的 `tertiary / tertiaryContainer` 也按 §1.6 数值显式 pin（数值与冻结表完全一致，只是防止 seed 漂移，不构成契约变更）。
+> **pin 策略说明（非改契约）**：`ColorScheme.fromSeed(#3B6E5A)` 生成的 `onSurfaceVariant` 不保证等于 `#5C615A/#A8ADA4`，三组 HEX 的 AA 结论是对具体数值实测的，必须 pin 死——`error / onSurfaceVariant` 由 `AppTheme` 写进 `ColorScheme.copyWith(...)`，`warning` 由 `AppColors` ThemeExtension 承载（见 `app/lib/theme/app_colors.dart`）。上表的 `tertiary / tertiaryContainer` 同样已按本表数值显式 pin（防止 seed 漂移，数值与冻结表一致，不构成契约变更）。
 
 ### 1.3 三级表面分层（替代阴影的唯一方式）
 
@@ -108,9 +108,9 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 
 ## 2. 排版阶梯（中文场景）
 
-### 2.1 7 级具名 role + 专用 expiry
+### 2.1 8 级 pin role + 门面 + 专用 expiry
 
-`AppText` 必须具名到 7 级，**不得只做 body/label/title 三函数**；页面禁止裸写 `TextStyle(fontSize:)` / `Text(height:)`，`height` 只在 textTheme token 里定义一次。
+`AppText` 把 8 级 role 逐一具名（**不得只做 body/label/title 三函数**）；页面禁止裸写 `TextStyle(fontSize:)` / `Text(height:)`，`height` 只在 `AppTheme.textTheme` 里定义一次。下表 8 行即 `app/lib/theme/app_theme.dart` 中 pin 的全部 role；`titleSmall` 由 M3 派生（未在 pin 列表内），v1.11.7 起 `AppText.titleSmall` 提供具名门面供分组标题等弱一档场景使用。
 
 | Role | 字号 | 字重 | 行高 | 中文行高比 | 字距 | 用途 |
 |---|---|---|---|---|---|---|
@@ -118,10 +118,12 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 | `headlineMedium` | 28sp | 500 | 38 | 1.36 | -0.3 | 双列统计卡数值、空态大标题 |
 | `titleLarge` | 22sp | 600 | 30 | 1.36 | -0.2 | 页面标题、对话框标题、空态标题 |
 | `titleMedium` | 16sp | 500 | 24 | 1.50 | 0 | 物品名、卡片标题、统计卡标题（**不是万金油**） |
+| `bodyLarge` | 16sp | 400 | 24 | 1.50 | 0 | 对话框正文等提档场景（v1.8.3 补的 M3 标准档） |
 | `bodyMedium` | 14sp | 400 | 22 | 1.57 | 0 | 正文、过期文字、按钮文字、错误详情 |
 | `bodySmall` | 12sp | 400 | 18 | 1.50 | +0.1 | 次要信息、时间戳、数量、Chip/滑动按钮文字 |
 | `labelSmall` | 11sp | 500 | 16 | 1.45 | +0.3 | 徽章、角标（**不用于 Chip 与可点区域**） |
 | `AppText.expiry` | 14sp | 600 / 400 | 22 | 1.57 | 0 | 5 处过期文字统一；w600 仅 expired/today，其余 w400 |
+| `AppText.titleSmall`（门面） | M3 派生 | — | — | — | — | 弱一档分组标题；读 `Theme.of(context).textTheme.titleSmall!`，无独立 pin 数值 |
 
 ### 2.2 中文排印约束
 
@@ -129,7 +131,7 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 - 中文行高不低于 1.45×，因为 CJK 字面填满 em 框；英文可用 M3 默认值，但本 App 统一以上表为准。
 - 中英混排时数字用 tabular figures（等宽数字），统计卡数值滚动/刷新时不跳动。
 - 超过 2 行的物品名省略，不无限增高卡片；统计大数字允许放大但 `textScaleFactor` 上限 **1.3×**，避免溢出。
-- 过期文案统一 `≥14sp`（`expired_items_page.dart:223` 现 12sp 属待收口样本）；label 必须自解释（「已过期3天」「今日过期」「5天后过期」「—」），**字重不能是唯一线索**（soon 与 today 同色）。
+- 过期文案统一 `≥14sp`（过期页已收口到 `AppText.expiry` 单一出口，跨页逐字一致）；label 必须自解释（「已过期3天」「今日过期」「5天后过期」「—」），**字重不能是唯一线索**（soon 与 today 同色）。
 
 ---
 
@@ -178,7 +180,7 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 | 缩略图 | 64×64dp，radius `sm8`；占位底 L2 + `onSurfaceVariant` 图标；无圆角溢色 |
 | 物品名 | `titleMedium` 16/24 w500 `onSurface`，最多 2 行 |
 | 次要行 | `bodySmall` 12/18 `onSurfaceVariant`：「位置 · 数量」，与标题间距 `xs4` |
-| 过期文字 | `AppText.expiry` 14sp 右对齐或次行；颜色严格按 §4.1 契约 5 级映射 |
+| 过期文字 | `AppText.expiry` 14sp 右对齐或次行；颜色严格按 §6 过期语义色映射（5 级） |
 | 数量步进 | pill，视觉高 36dp / 命中区 48dp；底 L2，图标 `onSurfaceVariant`；+1 用 `primary` 图标，**不占整块绿底** |
 | 默认态 | 无阴影，靠 L0/L1 色阶分层；可选 1dp `outlineVariant` |
 | 选中态 | 底 `primaryContainer` + 2dp `primary` 边框；文字切 `onPrimaryContainer`（light 7.90:1 / dark 6.52:1） |
@@ -258,7 +260,9 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 
 ## 5. 深色模式反白块清单（§1.3 六个反例逐条解法）
 
-| # | 反例位置 | 现状 | 替代方案（token 映射） | 校核 |
+> 表中「反例位置」的行号是初版评审（v1.3.9）时的历史快照。v1.9.12 起 `home_tab` / `stats_tab` / `profile_tab` / `space_tab` 已拆成 `*_sections/` 下的 part 文件，行号不再对应当前代码；定位时以**页面名与控件语义**为准，勿按行号找。六项修复均已落地，此表保留为判定口径。
+
+| # | 反例位置（历史行号） | 现状 | 替代方案（token 映射） | 校核 |
 |---|---|---|---|---|
 | 1 | `home_tab.dart:582` 搜索栏 | `Colors.white` → 深底白条 | 底 `surfaceContainerLow` `#1E221E` + 1dp `outline` `#7E847B`；文字 `onSurface` `#E4E7E1`；hint `onSurfaceVariant` `#A8ADA4`；聚焦 2dp `primary` `#9CD5B7` | 正文 12.91:1，hint 7.05:1，边框 4.79:1 ✅ |
 | 2 | `home_tab.dart:663,676` Chip | 白底 + `grey[700]` 深灰字 | 未选：底 `#1E221E` + 字 `#A8ADA4` + 1dp `outlineVariant` `#3A403A`；选中：底 `primaryContainer` `#265743` + 字 `#B9F0D4` | 未选 7.05:1，选中 6.52:1 ✅ |
@@ -292,7 +296,7 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 - [ ] 主色由默认蓝 → `#3B6E5A`；浅/深各截 5 个主页面，肉眼无白块、无深灰字。
 - [ ] 三组 pin 色（error / warning / onSurfaceVariant）在 Light/Dark 均与本表 HEX 完全一致。
 - [ ] ThemeExtension 只有 `warning` 一个颜色字段；无 `success` / `danger`。
-- [ ] `AppText` 具名 7 级 + `AppText.expiry`；页面无裸 `fontSize:` / `Text(height:)` 新增。
+- [ ] `AppText` 具名 8 级 pin role + `titleSmall` 门面 + `AppText.expiry`；页面无裸 `fontSize:` / `Text(height:)` 新增。
 - [ ] 间距/圆角全部来自 4pt 栅格与 4 档 radius；卡片无阴影。
 - [ ] 滑动按钮 ≥48dp / 文字 ≥12sp / 映射恒定 / error 不在可逆操作上。
 - [ ] 5 处过期文案与颜色一致；「无日期」显示「—」而非空白。
@@ -304,7 +308,7 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 
 **无契约冲突，无待裁决项。** 以下两点为说明性备注，不要求修改契约：
 
-1. §1.2 建议将 `tertiary / tertiaryContainer` 也按 §1.6 数值显式 pin（数值与冻结表一致），仅为防止 `fromSeed` 漂移；若主理人认为"仅 pin 三组"必须字面执行，可不 pin，本规范组件仅把 tertiary 用在低优先级图标，不影响 AA 结论。
+1. §1.2 中 `tertiary / tertiaryContainer` 已按冻结表数值显式 pin（防止 `fromSeed` 漂移，数值与冻结表一致，非契约变更）；三组必 pin 色（`error / onSurfaceVariant / warning`）仍是硬约束，tertiary 仅用于低优先级图标，不影响 AA 结论。
 2. 阈值默认 30→7、无日期显示「—」属工程报告 §4.1 已标记的行为变更，本视觉规范按契约文案设计，不重复裁决。
 
 ---
@@ -327,4 +331,4 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 
 ---
 
-*本文件为视觉设计产出，未修改 `tidy/app/lib` 下任何代码；工程实现细节（ThemeData 注册、Provider、测试）属 Phase 3。*
+*本文件为视觉设计产出；token 工程实现（`app/lib/theme/` 下的 `app_theme.dart` / `app_spacing.dart` / `app_radius.dart` / `app_text.dart`）已随版本落地，v1.11.7 补 `titleSmall` 门面、v1.11.8 补 §9 第 6 类豁免。*

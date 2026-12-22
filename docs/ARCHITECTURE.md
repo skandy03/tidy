@@ -1,6 +1,6 @@
 # tidy 架构总览
 
-tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 + 图片三档目录 + 图书缓存）全部存在用户自己的服务器上，手机只保留可控上限的缓存。客户端改造自开源项目 NestBack（数据从本地 Drift/SQLite 改为 REST API 访问远端）。当前客户端版本 v1.11.0；服务端 schema v8（v1.11.0 含 schema v7→v8 迁移，旧库自动备份 `tidy.db.pre-v8-*.bak` 后迁移）。
+tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 + 图片三档目录 + 图书缓存）全部存在用户自己的服务器上，手机只保留可控上限的缓存。客户端改造自开源项目 NestBack（数据从本地 Drift/SQLite 改为 REST API 访问远端）。当前客户端版本 v1.11.8；服务端 schema v9（v1.11.8 含 schema v8→v9 迁移，新增家庭 AI 日用量表，旧库自动备份 `tidy.db.pre-v9-*.bak` 后迁移；v1.11.0 曾做 v7→v8 迁移）。
 
 ## 分层架构
 
@@ -28,7 +28,7 @@ tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 
 │     │                                            │
 │  deps.py（get_db 会话 / get_current_user JWT）   │
 │     │                                            │
-│  models.py（SQLAlchemy 2.0 ORM，22 张表/schema v8）│
+│  models.py（SQLAlchemy 2.0 ORM，23 张表/schema v9）│
 │  migrations.py（create_all + user_version 迁移） │
 │  auth.py（bcrypt + PyJWT HS256）                 │
 │  images_utils.py（文件名安全 / 三档清理）         │
@@ -37,7 +37,7 @@ tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 
             ▼
 ┌──────────────────────┐   ┌────────────────────────────────┐
 │  SQLite tidy.db      │   │  文件系统（同一 /app/data 卷）  │
-│  22 张表 (v8)        │   │  images/<uuid>.webp 原图      │
+│  23 张表 (v9)        │   │  images/<uuid>.webp 原图      │
 └──────────────────────┘   │  medium/<uuid>_m.webp 1080px   │
                            │  thumbs/<uuid>_t.webp 200px    │
                            │  .secret_key  JWT 密钥         │
@@ -116,6 +116,7 @@ NestBack（本地版）架构 → tidy（自托管版）改造：
 | 用户体系 | 无 | JWT 30 天 + bcrypt + 首用户注册制；之后凭家庭邀请码加入 |
 | 家庭协作 | 无 | 4 位邀请码 / 二维码、屋主 / 成员 / 查看三级角色、家庭动态留痕与一键撤销（v6） |
 | 盘点与借出 | 无 | 分工盘点（快照分派 + 三态确认，进度按快照算）+ 借出归还（逐行明细 + 事件流水，借出不改库存数量、可用量服务端算）（v8） |
+| 家庭 AI 配额 | 无 | 服务端按家庭统计每日 AI 调用（HTTP 200 计数），屋主可设上限，超限 429；用量与配额随 ai-config 端点读写（v9） |
 | 数量增减 | 客户端本地操作 | 服务端原子接口，减 0 自动进垃圾桶 |
 | 分类/标签/属性 | 按 house 或全局（v17 语义） | 服务端全局唯一，多端共享 |
 | 通知 | 本地通知 + 本地记录 | 本地触发 + 服务端 app_notifications（多端已读一致） |

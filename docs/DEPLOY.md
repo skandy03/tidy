@@ -149,7 +149,7 @@ docker exec tidy python -c "import sqlite3;s=sqlite3.connect('/app/data/tidy.db'
 
 **恢复**：解压回原目录 → `docker start tidy`。迁移到新 NAS = 拷贝整个目录 + 重新 `docker run`，无需任何额外步骤。
 
-**自动备份说明**：程序在每次数据库版本迁移（schema 升级）前自动生成 `tidy.db.pre-v<N>-<时间戳>.bak`，自动保留最近 3 份。这是迁移兜底，**不能替代**你自己的定期备份（它只在迁移时产生，不含图片）。**v1.11.0 升级会从 schema v7 迁到 v8**（新增盘点 / 借出 6 张表、`items` 加 `tracking_mode` 列并回填），升级前自动留一份 `tidy.db.pre-v8-*.bak`；`/api/export` 备份包同步升到 **v3**（含新 6 表、按家庭过滤），**v1 / v2 旧备份仍长期可导入**。
+**自动备份说明**：程序在每次数据库版本迁移（schema 升级）前自动生成 `tidy.db.pre-v<N>-<时间戳>.bak`，自动保留最近 3 份。这是迁移兜底，**不能替代**你自己的定期备份（它只在迁移时产生，不含图片）。**v1.11.8 升级会从 schema v8 迁到 v9**（新增 `ai_daily_usage` 表、`house_ai_config.ai_daily_quota` 列），升级前自动留一份 `tidy.db.pre-v9-*.bak`；更早的 v1.11.0 升级曾从 v7 迁到 v8（新增盘点 / 借出 6 张表、`items.tracking_mode`）。`/api/export` 备份包为 **v3**（含盘点 / 借出 6 表、按家庭过滤），**v1 / v2 旧备份仍长期可导入**；v9 的用量表不进导出包。
 
 ## 镜像更新
 
@@ -219,7 +219,9 @@ sh scripts/deploy.sh upgrade   # 升级：先备份 → 拉新 → 重建 → �
 
 > **⚠️ v1.11.0+ / schema v8 前置**：家庭协作增强批（分工盘点 + 借出归还）需 schema v8（新增 6 张表：`inventory_sessions` / `inventory_assignments` / `inventory_checks` / `item_loans` / `loan_lines` / `loan_events`，`items` 加 `tracking_mode`）。旧库升级自动跑 v7→v8 迁移并**备份 `tidy.db.pre-v8-*.bak`**；**APK 与服务端必须同时升级**——旧服务端（≤v7）配新 APK 时盘点 / 借出接口不可用。
 
-> **当前版本 v1.11.0**：家庭协作增强批（A 分工盘点 + B 借出归还），**服务端与 APK 需同时升级到 v1.11.0+，含 schema v7→v8 数据库迁移（旧库自动备份 `tidy.db.pre-v8-*.bak` 后迁移，无需手工处理）**；部署镜像用 `ghcr.io/skandy03/tidy:1.11.0`。旧 App（≥v1.8.4）仍可读取新服务端既有功能；备份升 v3（含新 6 表），v1 / v2 旧备份长期可导入。时间口径详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。
+> **⚠️ v1.11.8+ / schema v9 前置**：家庭 AI 日配额需 schema v9（新增 `ai_daily_usage` 表、`house_ai_config.ai_daily_quota` 列）。旧库升级自动跑 v8→v9 迁移并**备份 `tidy.db.pre-v9-*.bak`**（保留最近 3 份，无需手工处理）；**APK 与服务端必须同时升级**——旧服务端（≤v8）配新 APK 时家庭 AI 配额与盘点 / 删除写锁修复不生效（接口仍兼容，但新功能不可用）。
+
+> **当前版本 v1.11.8**：家庭 AI 日配额 + 盘点 / 删除写锁补强 + 延期下限时区化 + 客户端体验与视觉收尾，**服务端与 APK 需同时升级到 v1.11.8+，含 schema v8→v9 数据库迁移（旧库自动备份 `tidy.db.pre-v9-*.bak` 后迁移，无需手工处理）**；部署镜像用 `ghcr.io/skandy03/tidy:1.11.8`。旧 App（≥v1.8.4）仍可读取新服务端既有功能；备份升 v3（含盘点 / 借出 6 表），v1 / v2 旧备份长期可导入。时间口径详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。更早版本升级路径见 [RELEASE_STATE.md](RELEASE_STATE.md)。
 
 ## AI 部署助手提示词
 
