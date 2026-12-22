@@ -12,7 +12,7 @@ from uuid import uuid4
 from .database import DB_PATH, Base, engine
 from . import models  # noqa: F401  确保模型已注册到 Base.metadata
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 _BACKUP_KEEP = 3
 
 
@@ -56,6 +56,7 @@ def _migrations():
         7: [_v7_user_avatar, _v7_house_ai_config],
         8: [_v8_items_tracking_mode, _v8_house_collaboration],
         9: [_v9_ai_daily_quota],
+        10: [_v10_item_documents, _v10_spaces_box, _v10_house_barcode_config],
     }
 
 
@@ -438,6 +439,59 @@ def _v9_ai_daily_quota(conn) -> None:
     cols = {row[1] for row in conn.execute("PRAGMA table_info(house_ai_config)").fetchall()}
     if "ai_daily_quota" not in cols:
         conn.execute("ALTER TABLE house_ai_config ADD COLUMN ai_daily_quota INTEGER")
+
+
+def _v10_item_documents(conn) -> None:
+    """v10: 物品文档附件表（原样直存的元数据；文件落 DATA_DIR/documents）。
+
+    幂等：新装库 create_all 已建（模型注册），此处兜底旧库升级。
+    item_id 不建 FK（同 quantity_logs）：软删/删空间保留附件，仅永久删除时手动清。
+    """
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS item_documents (
+            id VARCHAR(36) PRIMARY KEY,
+            item_id VARCHAR(36) NOT NULL,
+            house_id VARCHAR(36) NOT NULL,
+            filename VARCHAR(200) NOT NULL,
+            original_name VARCHAR(255) NOT NULL,
+            display_name VARCHAR(100),
+            mime VARCHAR(100) NOT NULL,
+            size INTEGER NOT NULL,
+            uploaded_by VARCHAR(36) NOT NULL,
+            created_at DATETIME NOT NULL
+        )
+        """
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_item_docs_item ON item_documents (item_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_item_docs_house ON item_documents (house_id)")
+
+
+def _v10_spaces_box(conn) -> None:
+    """v10: spaces 加搬家箱双字段（is_box 回填 0，box_no 可空）。
+
+    箱号是人类可读标签（如 BX-7K2M），冲突容忍、不建唯一约束——与短码的
+    (house_id, short_code) 唯一索引语义不同（短码冲突走 reset_short_codes 清空）。
+    """
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(spaces)").fetchall()}
+    if "is_box" not in cols:
+        conn.execute("ALTER TABLE spaces ADD COLUMN is_box INTEGER NOT NULL DEFAULT 0")
+    if "box_no" not in cols:
+        conn.execute("ALTER TABLE spaces ADD COLUMN box_no VARCHAR(16)")
+
+
+def _v10_house_barcode_config(conn) -> None:
+    """v10: 家庭公用扫码源配置表（Key 只落此表，不进 export）。"""
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS house_barcode_config (
+            house_id VARCHAR(36) PRIMARY KEY REFERENCES houses (id) ON DELETE CASCADE,
+            config_json TEXT NOT NULL DEFAULT '{}',
+            updated_at DATETIME NOT NULL,
+            updated_by VARCHAR(36)
+        )
+        """
+    )
 
 
 def run_migrations() -> list[str]:

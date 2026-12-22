@@ -383,6 +383,7 @@ def move_item(
 ):
     item = _get_item_or_404(db, item_id)
     _gate_item(db, user, item, min_role="editor")
+    old_house_id = item.house_id  # v10：附件冗余归属同步用
     from_space = db.get(models.Space, item.space_id)
     from_name = from_space.name if from_space else None
     _parse_cas(expected_updated_at, item.updated_at)
@@ -402,6 +403,11 @@ def move_item(
         item.original_house_id = None
     item.space_id = target.id
     item.house_id = target.house_id
+    if old_house_id != target.house_id:
+        # v10：附件冗余归属随物品跨家庭移动同步（文件按 uuid 落在 documents 目录，不搬盘）
+        db.query(models.ItemDocument).filter(
+            models.ItemDocument.item_id == item.id
+        ).update({models.ItemDocument.house_id: target.house_id}, synchronize_session=False)
     item.modifier_id = user.id
     db.commit()
     db.refresh(item)

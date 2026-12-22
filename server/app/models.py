@@ -92,6 +92,9 @@ class Space(Base):
     default_category_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     # v5 扫码短码：4 位 Crockford Base32，服务端 bind-code 发码（客户端只读）
     short_code: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    # v10 搬家箱：is_box 标记 + box_no 人类可读箱号（不建唯一索引，冲突容忍）
+    is_box: Mapped[bool] = mapped_column(Boolean, default=False)
+    box_no: Mapped[str | None] = mapped_column(String(16), nullable=True)
     owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(default=_now)
     updated_at: Mapped[datetime] = mapped_column(default=_now, onupdate=_now)
@@ -335,6 +338,23 @@ class HouseAiConfig(Base):
     updated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
 
+class HouseBarcodeConfig(Base):
+    """家庭公用扫码源配置（v10）：单表 JSON blob，一户一行，Key 只落此表。
+
+    结构见 routers/barcode.py；Key 明文存库、读端点一律脱敏（占位串 "******"）。
+    明确不进 export TABLES（同 house_ai_config），备份只在数据库层。
+    """
+
+    __tablename__ = "house_barcode_config"
+
+    house_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("houses.id", ondelete="CASCADE"), primary_key=True
+    )
+    config_json: Mapped[str] = mapped_column(Text, default="{}")
+    updated_at: Mapped[datetime] = mapped_column(default=_now, onupdate=_now)
+    updated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
 class AiDailyUsage(Base):
     """家庭 AI 每日用量（v9，v1.11.8 D2）：按 (house_id, UTC 自然日) 记一次调用成功。
 
@@ -535,4 +555,29 @@ class LoanEvent(Base):
     actor_user_id: Mapped[str] = mapped_column(String(36))
     quantity: Mapped[int] = mapped_column(Integer, default=0)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class ItemDocument(Base):
+    """物品文档附件（v10）：原样直存（不压缩/不重编码），每件最多 3 个。
+
+    附件归物品独占，与物品 image_file 的三档图片链路完全分开。
+    item_id 不建 FK（同 QuantityLog）：软删/删空间保留，仅永久删除时手动清行+文件。
+    """
+
+    __tablename__ = "item_documents"
+    __table_args__ = (
+        Index("idx_item_docs_item", "item_id"),
+        Index("idx_item_docs_house", "house_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    item_id: Mapped[str] = mapped_column(String(36))
+    house_id: Mapped[str] = mapped_column(String(36))
+    filename: Mapped[str] = mapped_column(String(200))  # 落盘名 <uuid>.<ext>
+    original_name: Mapped[str] = mapped_column(String(255))
+    display_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    mime: Mapped[str] = mapped_column(String(100))
+    size: Mapped[int] = mapped_column(Integer)
+    uploaded_by: Mapped[str] = mapped_column(String(36))
     created_at: Mapped[datetime] = mapped_column(default=_now)

@@ -5,6 +5,8 @@
 - v6：全端点过 membership 闸（path/house 反查）；写操作 editor+；跨家庭转移两端都过闸；
   写操作 commit 后 best-effort 留痕家庭动态（决策 7）
 """
+import re
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -28,6 +30,21 @@ def _validate_image_file(image_file: str | None) -> None:
     """image_file 由客户端传入，必须校验：防删除路径穿越。"""
     if image_file and not is_safe_filename(image_file):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="image_file 格式非法")
+
+
+def _validate_box_no(box_no: str | None) -> None:
+    """v10 箱号：人类可读标签，1~16 位大写字母/数字/-（校验规范化后的值）。
+
+    小写输入合法（调用方会 .upper() 规范化）；空值合法（清除箱号）。
+    """
+    if box_no is None:
+        return
+    norm = box_no.strip().upper()
+    if norm and not re.fullmatch(r"[0-9A-Z-]{1,16}", norm):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="箱号格式非法（1~16 位大写字母/数字/-）",
+        )
 
 
 def _get_space_or_404(db: Session, space_id: str) -> models.Space:
@@ -86,6 +103,8 @@ def create_space(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="不能手动创建特殊空间")
     if not body.name.strip():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="名称不能为空")
+    if "box_no" in body.model_fields_set:
+        _validate_box_no(body.box_no)
     if body.parent_id:
         parent = db.get(models.Space, body.parent_id)
         if not parent or parent.house_id != body.house_id:
@@ -99,6 +118,11 @@ def create_space(
         type=body.type,
         position=body.position,
         default_category_id=body.default_category_id,
+        # v10 搬家箱双字段：新建时按请求体透传（默认非箱）
+        is_box=bool(body.is_box) if "is_box" in body.model_fields_set else False,
+        box_no=((body.box_no or "").strip().upper() or None)
+        if "box_no" in body.model_fields_set
+        else None,
     )
     db.add(space)
     db.commit()
@@ -130,6 +154,13 @@ def update_space(
     space.image_file = body.image_file
     space.position = body.position
     space.default_category_id = body.default_category_id
+    # v10 搬家箱：旧 App PUT 不带这两个字段 → Pydantic 默认 False/None 会静默清掉标记；
+    # 仅当字段确实出现在请求体（model_fields_set）才赋值（旧 App 写保护，A 批硬要求）。
+    if "is_box" in body.model_fields_set:
+        space.is_box = bool(body.is_box)
+    if "box_no" in body.model_fields_set:
+        _validate_box_no(body.box_no)
+        space.box_no = (body.box_no or "").strip().upper() or None
     # 允许移动到其他父空间（同家庭）
     if body.parent_id != space.parent_id:
         if body.parent_id:
@@ -267,6 +298,11 @@ def move_space_house(
             .filter(models.Space.id.in_(subtree))
             .update({models.Space.house_id: body.house_id}, synchronize_session=False)
         )
+        if item_ids:
+            # v10：整树跨家庭转移时，附件冗余归属随物品同步（文件按 uuid 落盘，不搬盘）
+            db.query(models.ItemDocument).filter(
+                models.ItemDocument.item_id.in_(item_ids)
+            ).update({models.ItemDocument.house_id: body.house_id}, synchronize_session=False)
         db.commit()
         return spaces_count, items_count
 

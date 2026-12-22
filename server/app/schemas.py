@@ -158,6 +158,9 @@ class SpaceIn(BaseModel):
     type: str = "container"
     position: Optional[str] = None
     default_category_id: Optional[str] = None
+    # v10 搬家箱：is_box 标记 + box_no 人类可读箱号
+    is_box: bool = False
+    box_no: Optional[str] = None
 
 
 class SpaceOut(ORMModel):
@@ -171,6 +174,8 @@ class SpaceOut(ORMModel):
     position: Optional[str] = None
     default_category_id: Optional[str] = None
     short_code: Optional[str] = None  # v5 扫码短码（服务端 bind-code 管理，客户端只读）
+    is_box: bool = False  # v10 搬家箱标记
+    box_no: Optional[str] = None  # v10 箱号（可空）
     created_at: InstantDT
     updated_at: InstantDT
 
@@ -625,3 +630,20 @@ class LoanExtendIn(BaseModel):
 
 class LoanCancelIn(BaseModel):
     note: Optional[str] = None
+
+
+# ---------- v10 物品文档附件 ----------
+
+class DocumentRenameIn(BaseModel):
+    display_name: Optional[str] = None  # None 或空串 = 清除自定义名，回落 original_name
+
+
+class DocumentOut(ORMModel):
+    id: str
+    item_id: str
+    original_name: str
+    display_name: Optional[str] = None
+    mime: str
+    size: int
+    uploaded_by: str
+    created_at: InstantDT
