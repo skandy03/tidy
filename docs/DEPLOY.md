@@ -71,6 +71,16 @@ services:
   - `TIDY_GC_ENABLED`：孤儿图片定时清理开关，**默认关闭**（`false`）。设为 `true` 后每 `TIDY_GC_INTERVAL_HOURS` 小时扫一次，只删 24 小时以上无引用文件；建议开启前先做一次完整备份（见下方「备份与恢复」节）。App「我的 → 图片清理」可随时手动预览/执行，无需开定时。
   - `TIDY_GC_INTERVAL_HOURS`：定时间隔，默认 24（最小 1）。
   - `TIDY_GC_GRACE_HOURS`：文件宽限期，默认 24（最小 1）。
+  - `AI_DAILY_QUOTA`：家庭 AI 每人每日默认调用上限，默认 100；0 = 不限。家庭可在 App 内单独覆盖（NULL 用此默认值、0 不限、>0 上限）。需 schema v9（v1.11.8+）。
+  - `BOOKSVC_DATA_DIR`：图书查询缓存与封面目录，默认落在 `TIDY_DATA_DIR/booksvc`（即持久卷下的 `booksvc/`），一般不用改；独立部署才需要单独指定。
+  - `BOOKSVC_OFFLINE`：离线模式开关，默认 `0`；设为 `1`/`true` 时只查本地缓存、不请求外部图书 API。
+  - `BOOKSVC_DAILY_LIMIT`：图书查询每日上限，默认 300；0 = 不限。也可由 App 请求头按家庭临时覆盖。
+  - `BOOKSVC_SHOWAPI_APPID` / `BOOKSVC_SHOWAPI_SECRET`：_showapi_ 图书 API 凭据（可选，不填则跳过该数据源）。
+  - `BOOKSVC_ISBNWORK_KEY`：ISBNWork 数据源 Key（可选）。
+  - `BOOKSVC_JUHE_KEY`：聚合数据图书 API Key（可选）。
+  - `BOOKSVC_GOOGLE_KEY`：Google Books API Key（可选）。
+
+> 上述 `BOOKSVC_*` 仅在使用图书查书功能时需要配置；不配也能正常用主服务（查书接口会返回无可用数据源）。家庭 AI 的 Key 在 App「家庭设置 → 家庭 AI」里配，不通过环境变量。
 
 ## 首次使用（注册首个用户）
 

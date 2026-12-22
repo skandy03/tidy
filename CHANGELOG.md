@@ -1,5 +1,19 @@
 # 更新说明
 
+## v1.11.9
+
+纯客户端功能补齐批：**物品模板（另存 / 套用 + 备份）+ 资产清单 PDF 报告 + 低库存补货建议降级增量 + `tidy://join` 外部唤起 + DEPLOY 环境变量补全**。无服务端改动、无数据库迁移（**schema 仍 v9**），NAS 不升级、tag 不触发 build-image。
+
+此版本更新内容包括：
+
+1. **客户端 · 物品模板（改动 1）**：新建 `item_template_store.dart`（SharedPreferences 持久化，键 `item_templates_v1`，`version=1` 兼容写法）。物品详情页「另存为模板」按钮（`canEdit` 可见）提取字段预设（复用 `Item.toJson()` 核心子集，**排除** id / 空间 / 归属 / 时间戳 / 图片 / 遗留 `minStock`；低库存阈值由 `customAttributes._low_stock_threshold` 覆盖）；录入页卡头「套用模板」按钮，**只填空字段不覆盖已输入**，分类套用触发二级分类联动，品牌 / 储藏 / 保质期 / 保修并入备注（表单无独立控件）；设置备份增 `itemTemplates` 段（旧备份缺字段默认空，不破坏兼容）。模板为个人本机数据，不做家庭共享。
+2. **客户端 · 资产清单 PDF 报告（改动 2）**：新建 `asset_report_service.dart`，按 `pw.Document` 生成封面（家庭名 / 日期 / 币种）+ 汇总（件数 / 总价 / 分类分布）+ 分项明细表（名称 / 分类 / 空间 / 数量 / 单价 / 小计 / 购买与保修到期）；**口径与「物品总价」页一致——只导 `price` 非空的已估值物品**，总价 `(price ?? 0) × quantity`；入口在统计 Tab →「物品总价」详情页 AppBar 右上角 PDF 图标（仅非选择态显示，不干扰批量操作）；输出走 `SharePlus.instance.share(ShareParams(files: [XFile(...)]))`（全库既有范式），本地生成先落盘再分享、全程不上传云。中文字体打包 Noto Sans SC **GB2312 一级字库子集**（SIL OFL 授权，约 1.1MB，pdf 包 `rootBundle` 读字节），字库外字符降级为 `?` 不崩；字体缺失时降级 Helvetica。
+3. **客户端 · 低库存补货建议（改动 4，降级增量）**：每日巡检汇总文案「低库存 N 件」改「建议补货 N 件」（与家庭共享购物清单措辞区分）；低库存页加「导出补货建议」按钮，导出物品名 + 待购数文本（待购数 = 阈值 − 现有数量 + 1，最低 1，与购物清单同口径），走 `Share.shareXFiles` 分享。**不新建清单、不共享、购物清单行为零变化**。
+4. **客户端 · `tidy://join` App Links（改动 5）**：`AndroidManifest.xml` MainActivity 加 VIEW intent-filter（`scheme=tidy` + `host=join`）；新增 `app_links` 依赖（**同步更新 `pubspec.lock`，CI `--enforce-lockfile` 通过**），`main.dart` 的 `_AuthGate` 监听 initialLink + uriLinkStream，复用 `invite_scanner_page.dart` 的 `parseInviteCode` 解析邀请码，导航到 `ServerSettingsPage(initialInviteCode: code)` 走现有加入流程（未登录天然落到登录 / 加入引导页）；去重处理后台恢复重复投递；与 App 内扫码识别并存互不干扰。
+5. **文档 · DEPLOY 环境变量补全（改动 7）**：补全 9 个此前未列的环境变量——`AI_DAILY_QUOTA`、`BOOKSVC_DATA_DIR` / `OFFLINE` / `DAILY_LIMIT` / `SHOWAPI_APPID` / `SHOWAPI_SECRET` / `ISBNWORK_KEY` / `JUHE_KEY` / `GOOGLE_KEY`，并说明图书源 Key 可选、家庭 AI Key 在 App 内配不走环境变量。
+
+> 兼容口径：**纯客户端，服务端零改动、无 schema 迁移，NAS 无需 pull 镜像**；旧服务端配新 APK 全部功能可用。物品模板 / 补货建议导出为个人本机数据，不随家庭共享；PDF 报告为本地生成分享。
+
 ## v1.11.8
 
 家庭 AI 日配额 + 盘点 / 删除写锁补强 + 延期下限时区化 + 客户端体验与视觉收尾批：**服务端写事务补强（盘点确认 / 删除联动）+ 家庭 AI 日配额（schema v9）+ 客户端可访问性 / 表单校验 / 危险防抖 / 文案与视觉 token 化**。有数据库迁移（**schema v8 → v9**）。
