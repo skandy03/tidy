@@ -23,6 +23,7 @@ import '../../providers/settings_provider.dart';
 import '../qr/qr_label_page.dart';
 import '../loan/loan_create_sheet.dart';
 import '../loan/loan_detail_page.dart';
+import '../add/item_template_store.dart';
 import '../../widgets/remote_image.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/space_target_selector.dart';
@@ -236,6 +237,13 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
               tooltip: '二维码标签',
               onPressed: () => _showQrLabel(context),
             ),
+            // v1.11.9 改动 1：另存为模板（字段预设，非物品副本）
+            if (canEdit)
+              IconButton(
+                icon: const Icon(Icons.bookmark_add_outlined),
+                tooltip: '另存为模板',
+                onPressed: () => _saveAsTemplate(context),
+              ),
             if (canEdit)
               IconButton(
                 icon: const Icon(Icons.delete_outline),

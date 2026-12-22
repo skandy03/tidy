@@ -745,7 +745,9 @@ class NotificationService {
           '即将过期 $expiring 件',
         if (settings.summaryIncludeWarranty && warrantySoon > 0)
           '保修将至 $warrantySoon 件',
-        if (settings.summaryIncludeStock && lowStock > 0) '低库存 $lowStock 件',
+        // v1.11.9 改动 4：措辞改「建议补货」，与购物清单（家庭共享联动）区分，
+        // 避免用户误以为已进共享清单。
+        if (settings.summaryIncludeStock && lowStock > 0) '建议补货 $lowStock 件',
         if (settings.summaryIncludeStock && depleting > 0)
           '待耗尽 $depleting 件',
         if (settings.summaryIncludeActivity && activityCount > 0)

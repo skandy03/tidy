@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
 import '../services/prefs_store.dart';
+import '../pages/add/item_template_store.dart';
 
 /// 本地设置备份：只覆盖 shared_preferences 中的设置（扫码配置、AI 配置等），
 /// 不含业务数据（业务数据由服务器管理，走"数据导出/导入"）。
@@ -61,6 +62,9 @@ class SettingsBackupService {
       'chatCandidates': prefs.getString('ai_chat_candidates') ?? '',
       'visionCandidates': prefs.getString('ai_vision_candidates') ?? '',
     };
+
+    // v1.11.9 改动 1：快速录入模板（纯本机字段预设，不含 id/归属/图片）
+    data['itemTemplates'] = await ItemTemplateStore().exportBackup();
 
     return const JsonEncoder.withIndent('  ').convert(data);
   }
@@ -284,6 +288,12 @@ class SettingsBackupService {
         if (vision != null) {
           await prefs.setString('ai_vision_candidates', jsonEncode([vision]));
         }
+      }
+
+      // v1.11.9 改动 1：模板导入（替换式；旧备份无此段时保持现状）
+      if (data.containsKey('itemTemplates')) {
+        final templates = data['itemTemplates'] as List<dynamic>? ?? [];
+        await ItemTemplateStore().importBackup(templates);
       }
 
       // v1.9.3 G2：结构化成功提示——恢复内容可核对

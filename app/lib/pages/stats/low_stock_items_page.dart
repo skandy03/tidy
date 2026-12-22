@@ -1,6 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:provider/provider.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import '../item/item_detail_page.dart';
 import '../home/restock_page.dart';
 import '../../providers/item_provider.dart';
@@ -216,6 +220,12 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
                   ),
                 ]
               : [
+                  // v1.11.9 改动 4：导出补货建议（文本）——与购物清单联动入口并列
+                  IconButton(
+                    icon: const Icon(Icons.file_download_outlined),
+                    onPressed: () => _exportRestockSuggest(context),
+                    tooltip: '导出补货建议',
+                  ),
                   // A 项：联动入口——看到缺货名单直接去购物清单
                   IconButton(
                     icon: const Icon(Icons.shopping_cart_outlined),
@@ -312,6 +322,67 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
     }
 
     return lowStockItems;
+  }
+
+  /// v1.11.9 改动 4：导出补货建议为文本文件并分享。
+  /// 待购数口径与购物清单一致（_defaultBuyCount = 阈值 - 现有数量 + 1，最低 1），
+  /// 不新建清单、不动购物清单逻辑。
+  Future<void> _exportRestockSuggest(BuildContext context) async {
+    final houseProvider = Provider.of<HouseProvider>(context, listen: false);
+    final itemProvider = Provider.of<ItemProvider>(context, listen: false);
+    final currentHouse = houseProvider.currentHouse;
+    if (currentHouse == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('未能加载家庭信息')),
+      );
+      return;
+    }
+
+    final lowStockItems = await _getLowStockItems(itemProvider, currentHouse.id);
+    if (lowStockItems.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('暂无库存不足的物品')),
+      );
+      return;
+    }
+
+    // 逐物品取阈值计算待购数（与购物清单 _defaultBuyCount 同口径）。
+    final lines = <String>[
+      '${currentHouse.name} 补货建议',
+      '生成时间：${DateTime.now().toString().substring(0, 16)}',
+      '合计 ${lowStockItems.length} 件库存不足',
+      '',
+    ];
+    var idx = 1;
+    for (final item in lowStockItems) {
+      final attrs = await itemProvider.getItemAttributes(item.id);
+      final threshold = int.tryParse(attrs['_low_stock_threshold'] ?? '') ?? 0;
+      final need = threshold - item.quantity + 1;
+      final buyCount = need > 1 ? need : 1;
+      final unit = item.unit.isEmpty ? '' : item.unit;
+      lines.add('$idx. ${item.name}：建议补货 $buyCount$unit'
+          '（现有 ${item.quantity}$unit，阈值 $threshold$unit）');
+      idx++;
+    }
+
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final safeName = currentHouse.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+      final file = File(
+          '${dir.path}/补货建议_${safeName}_${DateTime.now().millisecondsSinceEpoch}.txt');
+      await file.writeAsString(lines.join('\n'), encoding: utf8);
+      await Share.shareXFiles(
+        [XFile(file.path, mimeType: 'text/plain')],
+        subject: '${currentHouse.name} 补货建议',
+        text: '补货建议已生成，共 ${lowStockItems.length} 件库存不足',
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('导出失败：$e')),
+        );
+      }
+    }
   }
 
   Widget _buildItemCard(BuildContext context, Item item, ItemProvider itemProvider, SpaceProvider spaceProvider) {

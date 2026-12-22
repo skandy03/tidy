@@ -244,6 +244,41 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
     }
   }
 
+  /// v1.11.9 改动 1：把当前物品另存为「快速录入模板」。
+  /// 模板只取字段预设子集（经 [ItemTemplateStore.toTemplateMap]），
+  /// 排除 id/空间/归属/时间戳/图片路径，不依赖网络、纯本机。
+  Future<void> _saveAsTemplate(BuildContext context) async {
+    final store = ItemTemplateStore();
+    final tpl = store.toTemplateMap(widget.item);
+    if (tpl['name'] == null || (tpl['name'] as String).isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('物品名称为空，无法保存为模板')),
+        );
+      }
+      return;
+    }
+    final name = tpl['name'] as String;
+    // 同名覆盖前确认（避免误覆盖已有模板）。
+    final existing = await store.listTemplates();
+    final dup = existing.any((t) => (t['name'] as String? ?? '') == name);
+    if (dup && mounted) {
+      final overwrite = await showActionConfirmDialog(
+        context: context,
+        title: '覆盖模板',
+        message: '已有同名模板「$name」，是否覆盖？',
+        confirmLabel: '覆盖',
+      );
+      if (overwrite != true || !mounted) return;
+    }
+    await store.saveTemplate(tpl);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已保存为模板「$name」，可在录入页套用')),
+      );
+    }
+  }
+
   Future<void> _showDeleteDialog(BuildContext context) async {
     final spaceProvider = Provider.of<SpaceProvider>(context, listen: false);
     final space = spaceProvider.spaces.firstWhereOrNull((s) => s.id == widget.item.spaceId);

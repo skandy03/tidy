@@ -39,6 +39,7 @@ import '../../services/image_rotate.dart';
 import 'ai_chat_page.dart';
 import 'entry_mode.dart';
 import 'entry_defaults_store.dart';
+import 'item_template_store.dart';
 import '../profile/ai_settings_page.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
@@ -307,16 +308,125 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
     }
   }
 
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _quantityController.dispose();
-    _unitController.dispose();
-    _priceController.dispose();
-    _totalPriceController.dispose();
-    _noteController.dispose();
-    _lowStockThresholdController.dispose();
-    super.dispose();
+  /// v1.11.9 改动 1：套用快速录入模板。
+  ///
+  /// 只填**当前为空**的字段，不覆盖用户已输入内容；分类套上后触发二级分类联动
+  /// （对齐 [basic_fields] 选分类时的 `loadSubcategories`）。
+  /// 模板里的品牌/储藏方式/保质期/保修月数在表单无独立控件，按
+  /// [ai_prefill] 的既有约定以文本形式并入备注（表单不新增控件）。
+  Future<void> _applyTemplate(BuildContext context) async {
+    final store = ItemTemplateStore();
+    final templates = await store.listTemplates();
+    if (!mounted) return;
+    if (templates.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('暂无模板，可先在物品详情页「另存为模板」')),
+      );
+      return;
+    }
+
+    Map<String, dynamic>? picked = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text('选择模板', style: AppText.titleLarge(context)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final t in templates)
+                ListTile(
+                  title: Text(t['name'] as String? ?? '未命名'),
+                  subtitle: Text(_templateSummary(t)),
+                  onTap: () => Navigator.pop(dialogCtx, t),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+
+    // ---- 备注补充行：模板里无独立控件的字段（品牌/储藏/保质期/保修）----
+    final extraNote = <String>[];
+    final brand = picked['brand'] as String?;
+    if (brand != null && brand.isNotEmpty) extraNote.add('品牌: $brand');
+    final storage = picked['storage_method'] as String?;
+    if (storage != null && storage.isNotEmpty) extraNote.add('储藏方式: $storage');
+    final shelf = picked['shelf_life'];
+    if (shelf is int && shelf > 0) extraNote.add('保质期: ${shelf} 天');
+    final warranty = picked['warranty_months'];
+    if (warranty is int && warranty > 0) extraNote.add('保修: ${warranty} 个月');
+
+    setState(() {
+      if (_nameController.text.trim().isEmpty) {
+        final n = picked['name'] as String?;
+        if (n != null && n.isNotEmpty) _nameController.text = n;
+      }
+      if (_unitController.text.trim().isEmpty) {
+        final u = picked['unit'] as String?;
+        if (u != null && u.isNotEmpty) _unitController.text = u;
+      }
+      if (_priceController.text.trim().isEmpty) {
+        final p = picked['price'];
+        if (p is num) _priceController.text = p.toString();
+      }
+      if (_noteController.text.trim().isEmpty) {
+        final n = picked['note'] as String?;
+        final buf = <String>[];
+        if (n != null && n.isNotEmpty) buf.add(n);
+        buf.addAll(extraNote);
+        if (buf.isNotEmpty) _noteController.text = buf.join('\n');
+      } else if (extraNote.isNotEmpty) {
+        _noteController.text = '${_noteController.text}\n${extraNote.join('\n')}';
+      }
+      if (_selectedTags.isEmpty) {
+        final tags = picked['tags'] as String?;
+        if (tags != null && tags.isNotEmpty) {
+          _selectedTags = tags.split(',').where((t) => t.trim().isNotEmpty).toList();
+        }
+      }
+      if (_customAttributes.isEmpty) {
+        final attrs = picked['custom_attributes'];
+        if (attrs is String && attrs.isNotEmpty) {
+          try {
+            final decoded = jsonDecode(attrs);
+            if (decoded is Map<String, dynamic>) {
+              _customAttributes = {for (final e in decoded.entries) e.key: e.value.toString()};
+            }
+          } catch (_) {
+            // 模板属性解析失败不阻塞套用
+          }
+        }
+      }
+      if (_selectedCategoryId == null || _selectedCategoryId!.isEmpty) {
+        final cid = picked['category_id'] as String?;
+        final cname = picked['category'] as String?;
+        if (cid != null && cid.isNotEmpty && cname != null && cname.isNotEmpty) {
+          _selectedCategoryId = cid;
+          _selectedCategory = cname;
+          _selectedSubcategoryId = picked['subcategory_id'] as String?;
+          context.read<CategoryProvider>().loadSubcategories(cid);
+        }
+      }
+      final tm = picked['tracking_mode'] as String?;
+      if (tm == 'serial' || tm == 'qty') _trackingMode = tm!;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('已套用模板「${picked['name'] ?? ''}」，只填空字段')),
+    );
+  }
+
+  /// 模板摘要（用于选择列表副标题）。
+  String _templateSummary(Map<String, dynamic> t) {
+    final parts = <String>[];
+    final cat = t['category'] as String?;
+    if (cat != null && cat.isNotEmpty) parts.add(cat);
+    final unit = t['unit'] as String?;
+    if (unit != null && unit.isNotEmpty) parts.add(unit);
+    if (t['price'] is num) parts.add('¥${t['price']}');
+    return parts.isEmpty ? '字段预设' : parts.join(' · ');
   }
 
 
@@ -420,6 +530,12 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
       appBar: AppBar(
         title: const Text('录入物品'),
         actions: [
+          // v1.11.9 改动 1：套用模板（只填空字段，不覆盖用户已输入）
+          IconButton(
+            icon: const Icon(Icons.bookmark_outlined),
+            tooltip: '套用模板',
+            onPressed: () => _applyTemplate(context),
+          ),
           IconButton(
             icon: const Icon(Icons.camera_alt_outlined),
             tooltip: 'AI识图',
