@@ -2,7 +2,7 @@
 
 > 面向：UI 工程师 / 设计复核｜初版基线：v1.3.9，随版本迭代修订至 v1.11.8｜Flutter 3 / Material 3
 > 依据：项目早期 `tidy-UI设计评审报告` §1.5 / §1.6 / §4.1 / §4.1.1 / §4.2 的冻结契约（评审报告原件不在本仓库，本文件为契约的落地定义与后续修订记录）
-> 性质：**视觉定义文件**，不含工程实现代码。所有数值均可直接转为 token 常量；token 实现见 `app/lib/theme/app_theme.dart`、`app_spacing.dart`、`app_radius.dart`、`app_text.dart`。
+> 性质：**视觉定义文件**，不含工程实现代码。所有数值均可直接转为 token 常量；token 实现见 `app/lib/theme/app_theme.dart`、`app_spacing.dart`（含 `AppRadius`）、`app_colors.dart`、`app_text.dart`。
 > 状态：✅ 与冻结契约**零冲突**；§8「裁决事项」仅列建议性说明，无待改契约项。§9 为后续版本新增的色板豁免清单。
 > 名称：`redesign-vision` 为历史契约名，源自 v1.3.9 的重设计提案；本文件即**现行视觉规范**，契约已落地并随版本迭代至 v1.11.8，名称沿用不再变更。
 
@@ -332,4 +332,4 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 
 ---
 
-*本文件为视觉设计产出；token 工程实现（`app/lib/theme/` 下的 `app_theme.dart` / `app_spacing.dart` / `app_radius.dart` / `app_text.dart`）已随版本落地，v1.11.7 补 `titleSmall` 门面、v1.11.8 补 §9 第 6 类豁免。*
+*本文件为视觉设计产出；token 工程实现（`app/lib/theme/` 下的 `app_theme.dart` / `app_spacing.dart`（含 `AppRadius`）/ `app_colors.dart` / `app_text.dart`）已随版本落地，v1.11.7 补 `titleSmall` 门面、v1.11.8 补 §9 第 6 类豁免。*

@@ -23,7 +23,7 @@ class AppTheme {
   static Color pageBackground(Brightness brightness) =>
       brightness == Brightness.light ? lightPageBackground : darkPageBackground;
 
-  /// 7 级具名 textTheme。中文行高按 redesign-vision.md §2.1 表逐档 pin：
+  /// 8 级具名 textTheme。中文行高按 redesign-vision.md §2.1 表逐档 pin：
   /// height = 行高px / 字号sp，只在 token 里定义一次，页面禁止裸写 height。
   static const TextTheme textTheme = TextTheme(
     displaySmall: TextStyle(
@@ -100,7 +100,7 @@ class AppTheme {
       tertiaryContainer: isLight ? const Color(0xFFEFE1FF) : const Color(0xFF3B3160),
     );
 
-    // 先让 M3 基于 colorScheme 派生完整 textTheme，再 merge 7 级 role，
+    // 先让 M3 基于 colorScheme 派生完整 textTheme，再 merge 8 级 pin role，
     // 保留 titleSmall / labelLarge 等未收口 role，避免现有页面 style 变 null。
     final base = ThemeData(
       useMaterial3: true,
