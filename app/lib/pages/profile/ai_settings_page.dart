@@ -522,7 +522,9 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
               title: const Text('失败自动换源'),
               subtitle: Text(
                 aiProvider.fallbackEnabled
-                    ? '某来源失败（网络 / 限流 / 解析失败）时自动尝试下一候选'
+                    ? '某来源失败（网络 / 限流 / 解析失败）时自动尝试下一候选。'
+                        '上游已返回 HTTP 200 但解析失败的「软失败」也会换源——那次的上游调用'
+                        '可能已被计费，故单次请求最多产生 3 次计费'
                     : '已关闭：只跑首选来源，失败直接报错',
                 style: bodySmall,
               ),

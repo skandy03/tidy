@@ -96,6 +96,7 @@ class _OrderImportPageState extends State<OrderImportPage> {
 
   /// 通道卡：与添加页入口卡同款视觉（身份色图标块 + 标题/描述 + 右箭头），
   /// 直接按 E1 收紧后的规格（lg 内边距 + 56px 图标块）。
+  /// v1.11.8 N5：包 Semantics(button:true) 补可点语义（读屏才能定位「可点」）。
   Widget _buildChannelCard({
     required IconData icon,
     required String title,
@@ -103,7 +104,9 @@ class _OrderImportPageState extends State<OrderImportPage> {
     required Color accentColor,
     required VoidCallback onTap,
   }) {
-    return InkWell(
+    return Semantics(
+      button: true,
+      child: InkWell(
       onTap: onTap,
       borderRadius: const BorderRadius.all(Radius.circular(16)),
       child: Container(
@@ -151,6 +154,7 @@ class _OrderImportPageState extends State<OrderImportPage> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

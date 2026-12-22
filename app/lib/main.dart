@@ -266,7 +266,7 @@ class _BootFlowState extends State<_BootFlow> {
       debugPrint('启动失败: $e');
       _failBoot(
         e is TimeoutException
-            ? '启动超时（20 秒未完成）'
+            ? '启动超时（启动中某一步骤超过 20 秒）'
             : '启动失败，请检查服务器连接后重试',
         authError: isAuth,
       );

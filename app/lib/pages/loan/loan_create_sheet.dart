@@ -38,6 +38,11 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
   String? _borrowerUserId;
   bool _isExternal = false;
   DateTime? _dueDate;
+  // v1.11.8 N17：字段级 inline 校验错误（原来只有 SnackBar，多字段同错时无法定位）。
+  String? _itemError;
+  String? _qtyError;
+  String? _borrowerError;
+  String? _nameError;
   List<Map<String, dynamic>> _members = [];
   bool _membersLoading = false;
   bool _submitting = false;
@@ -144,30 +149,29 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
   }
 
   Future<void> _submit() async {
+    // v1.11.8 N17：校验从 SnackBar 改为字段级 inline errorText（同 N16）。
+    setState(() {
+      _itemError = null;
+      _qtyError = null;
+      _borrowerError = null;
+      _nameError = null;
+    });
     if (_selectedItem == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请选择要借出的物品')),
-      );
+      setState(() => _itemError = '请选择要借出的物品');
       return;
     }
     final isSerial = _selectedItem!.trackingMode == 'serial';
     final qty = isSerial ? 1 : (int.tryParse(_qtyCtrl.text) ?? 1);
     if (!isSerial && qty < 1) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('数量至少为 1')),
-      );
+      setState(() => _qtyError = '数量至少为 1');
       return;
     }
     if (!_isExternal && _borrowerUserId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请选择借用人')),
-      );
+      setState(() => _borrowerError = '请选择借用人');
       return;
     }
     if (_isExternal && _nameCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请填写借用人姓名')),
-      );
+      setState(() => _nameError = '请填写借用人姓名');
       return;
     }
     setState(() => _submitting = true);
@@ -213,19 +217,27 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
           children: [
             Text('借出物品', style: AppText.titleLarge(context)),
             const SizedBox(height: AppSpacing.md),
-            InkWell(
-              onTap: () => _pickItem(context),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              child: InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: '物品',
-                  border: OutlineInputBorder(),
-                  suffixIcon: Icon(Icons.arrow_drop_down),
-                ),
-                child: Text(
-                  _selectedItem == null
-                      ? '选择要借出的物品'
-                      : '${_selectedItem!.name}（库存 ${_selectedItem!.quantity}）',
+            // v1.11.8 N17：物品入口包 button 语义 + errorText（同 N16）。
+            Semantics(
+              button: true,
+              child: InkWell(
+                onTap: () {
+                  if (_itemError != null) setState(() => _itemError = null);
+                  _pickItem(context);
+                },
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: '物品',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: const Icon(Icons.arrow_drop_down),
+                    errorText: _itemError,
+                  ),
+                  child: Text(
+                    _selectedItem == null
+                        ? '选择要借出的物品'
+                        : '${_selectedItem!.name}（库存 ${_selectedItem!.quantity}）',
+                  ),
                 ),
               ),
             ),
@@ -244,9 +256,10 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
             const SizedBox(height: AppSpacing.md),
             if (!_isExternal)
               InputDecorator(
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: '借用人',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  errorText: _borrowerError,
                 ),
                 child: _membersLoading
                     ? const SizedBox(
@@ -263,17 +276,24 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
                                   value: m['user_id'] as String,
                                   child: Text(_memberName(m))))
                               .toList(),
-                          onChanged: (v) => setState(() => _borrowerUserId = v),
+                          onChanged: (v) => setState(() {
+                            _borrowerError = null; // v1.11.8 N17：选择即清错
+                            _borrowerUserId = v;
+                          }),
                         ),
                       ),
               )
             else
               TextField(
                 controller: _nameCtrl,
-                decoration: const InputDecoration(
+                onChanged: (_) {
+                  if (_nameError != null) setState(() => _nameError = null);
+                },
+                decoration: InputDecoration(
                   labelText: '借用人姓名',
                   hintText: '如：隔壁老王',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  errorText: _nameError,
                 ),
               ),
             const SizedBox(height: AppSpacing.md),
@@ -281,24 +301,32 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
               controller: _qtyCtrl,
               enabled: !isSerial,
               keyboardType: TextInputType.number,
+              onChanged: (_) {
+                if (_qtyError != null) setState(() => _qtyError = null);
+              },
               decoration: InputDecoration(
                 labelText: isSerial ? '数量（逐件物品固定 1）' : '数量',
                 border: const OutlineInputBorder(),
+                errorText: _qtyError,
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            InkWell(
-              onTap: () => _pickDueDate(context),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              child: InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: '到期日',
-                  border: OutlineInputBorder(),
-                  suffixIcon: Icon(Icons.event_outlined),
+            // v1.11.8 N17：到期日入口包 button 语义（读屏可定位）。
+            Semantics(
+              button: true,
+              child: InkWell(
+                onTap: () => _pickDueDate(context),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: '到期日',
+                    border: OutlineInputBorder(),
+                    suffixIcon: Icon(Icons.event_outlined),
+                  ),
+                  child: Text(_dueDate == null
+                      ? '未设到期（可选）'
+                      : _dateStr(_dueDate)!),
                 ),
-                child: Text(_dueDate == null
-                    ? '未设到期（可选）'
-                    : _dateStr(_dueDate)!),
               ),
             ),
             const SizedBox(height: AppSpacing.md),

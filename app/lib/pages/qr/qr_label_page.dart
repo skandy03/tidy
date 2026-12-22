@@ -301,6 +301,10 @@ class _QrLabelPageState extends State<QrLabelPage> {
                 Expanded(
                   child: FilledButton.icon(
                     onPressed: _isPrinting ? null : _printLabel,
+                    // v1.11.8 N9：触达高度补齐 48dp（读屏/大字号下点击区达标）。
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                    ),
                     icon: const Icon(Icons.print_outlined),
                     label: const Text('打印'),
                   ),
@@ -309,11 +313,16 @@ class _QrLabelPageState extends State<QrLabelPage> {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: _isSharing ? null : _shareLabel,
+                    // v1.11.8 N9：同上 48dp；分享文案放开到 2 行（原来 maxLines:1 +
+                    // ellipsis，1.3× 字号下可能截断），textAlign 居中保持按钮内对齐。
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                    ),
                     icon: const Icon(Icons.ios_share_outlined),
                     label: const Text(
                       '分享 / 保存',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
                     ),
                   ),
                 ),

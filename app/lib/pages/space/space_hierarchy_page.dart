@@ -164,11 +164,14 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
         context,
         _buildSpaceItem(context, space, hasChildren),
       ),
-      // v1.8.2 E：拖拽卡读屏语义（长按拖动手势 tooltip 无法覆盖）
+      // v1.11.8 R1：补 button + expanded 语义——读屏可定位「可点」并读出当前
+      // 展开/收起态（原来只有 container/label/hint，展开态对读屏不透明）。
       child: Semantics(
         container: true,
+        button: true,
         label: '空间「${space.name}」',
         hint: '长按拖动可移动；使用展开按钮查看或收起子空间',
+        expanded: hasChildren ? _isExpanded(space.id) : null,
         child: _buildSpaceItem(context, space, hasChildren),
       ),
     );
@@ -608,6 +611,9 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
           body: Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: ListView(
+              // v1.11.8 R2：bottomSheet 常驻遮挡末项——ListView 底部留白补齐，
+              // 1.3× 字号下提示条可到 3 行 + viewPadding，留 128dp 保证末项完全滚出遮挡区。
+              padding: const EdgeInsets.only(bottom: 128),
               children: [
                 _buildTree(context, allSpaces, null, 0),
               ],

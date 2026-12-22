@@ -326,16 +326,22 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
   /// 状态统计 chip（v1.7.16 C4 收口）：bg 由调用方直接给语义容器色
   /// （契约：warning 只做文字色，容器用中性底承托），不再手写 alpha 派生；
   /// 字号 bodySmall（契约禁 labelSmall 用于 Chip）。
+  /// v1.11.8 N10：补 container+label 语义——原来纯 Container+Text，
+  /// 读屏遍历读不到「待入库/缺字段/跳过」的统计口径。
   Widget _buildStatChip(String label, Color fg, Color? bg) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xs),
-      decoration: BoxDecoration(
-        color: bg ?? Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-      ),
-      child: Text(
-        label,
-        style: AppText.bodySmall(context).copyWith(color: fg),
+    return Semantics(
+      container: true,
+      label: label,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xs),
+        decoration: BoxDecoration(
+          color: bg ?? Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
+        child: Text(
+          label,
+          style: AppText.bodySmall(context).copyWith(color: fg),
+        ),
       ),
     );
   }
@@ -360,7 +366,18 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(width: 4, color: barColor),
+            // v1.11.8 N10：状态不只靠 4dp 色条编码——补语义标签，读屏可区分
+            // 「就绪/缺字段/跳过」（原来 ready 与 skipped 视觉只差色条深浅，
+            // 色弱/读屏均无法判断行状态）。
+            Semantics(
+              container: true,
+              label: switch (state) {
+                _RowState.ready => '状态：就绪',
+                _RowState.incomplete => '状态：缺字段',
+                _RowState.skipped => '状态：跳过',
+              },
+              child: Container(width: 4, color: barColor),
+            ),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.md),
@@ -370,11 +387,17 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
                     TextField(
                       controller: _nameC[i],
                       style: AppText.titleMedium(context),
-                      decoration: const InputDecoration(
+                      // v1.11.8 N4：品名缺失改字段级 errorText（原来只在行尾给一句
+                      // labelSmall 提示，1.3× 字号下读屏/扫读都定位不到出错字段）。
+                      decoration: InputDecoration(
                         hintText: '品名（必填）',
                         isDense: true,
                         border: InputBorder.none,
                         filled: false,
+                        errorText: state == _RowState.incomplete &&
+                                _nameC[i].text.trim().isEmpty
+                            ? '必填'
+                            : null,
                       ),
                       onChanged: (_) => setState(() {}),
                     ),

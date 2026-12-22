@@ -60,7 +60,8 @@ class _InventoryCheckPageState extends State<InventoryCheckPage> {
           .assignmentDetail(_houseId, widget.assignmentId);
       if (mounted) setState(() => _detail = d);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      // v1.11.8 F1：整页错误态 detail 也走友好化（SnackBar 同类已收口）
+      if (mounted) setState(() => _error = friendlyErrorDetail(e.toString()));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -525,17 +526,22 @@ class _InventoryCheckPageState extends State<InventoryCheckPage> {
     final selected = item.result == result;
     final disabled = item.deleted && result != 'skipped';
     final color = selected ? activeColor : Theme.of(context).colorScheme.onSurfaceVariant;
-    return OutlinedButton.icon(
-      onPressed: (_busyItemId != null || _batchRunning || disabled)
-          ? null
-          : () => _setResult(item, result),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: color,
-        side: BorderSide(color: selected ? activeColor : Theme.of(context).colorScheme.outlineVariant),
-        backgroundColor: selected ? activeColor.withValues(alpha: 0.10) : null,
+    // v1.11.8 N15：补 selected 语义——原来三态只靠颜色编码，
+    // 读屏读不出「在位/缺失/跳过」当前选中项（视觉已四重编码，读屏缺）。
+    return Semantics(
+      selected: selected,
+      child: OutlinedButton.icon(
+        onPressed: (_busyItemId != null || _batchRunning || disabled)
+            ? null
+            : () => _setResult(item, result),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: color,
+          side: BorderSide(color: selected ? activeColor : Theme.of(context).colorScheme.outlineVariant),
+          backgroundColor: selected ? activeColor.withValues(alpha: 0.10) : null,
+        ),
+        icon: Icon(icon, size: 18),
+        label: Text(label, style: AppText.bodySmall(context)),
       ),
-      icon: Icon(icon, size: 18),
-      label: Text(label, style: AppText.bodySmall(context)),
     );
   }
 }

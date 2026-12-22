@@ -431,6 +431,11 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     final buyCount = _buyCountFor(item, threshold);
     return ListTile(
       leading: Checkbox(
+        // v1.11.8 R3：补 semanticsLabel——读屏读得出「入库/只记」后果
+        // （原来只有勾选态，读屏不知道勾了会发生什么）。
+        semanticsLabel: _restockMode
+            ? '${item.name}：勾选后入库'
+            : '${item.name}：勾选后只记（不入库）',
         // v1.8.2 B6：接真实勾选态（只记标记 + 本次会话乐观置位）
         value: _pendingChecked.contains(item.id) ||
             _checkedOnly.contains(item.id),

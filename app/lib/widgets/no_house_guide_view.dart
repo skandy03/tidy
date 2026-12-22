@@ -76,36 +76,22 @@ class NoHouseGuideView extends StatelessWidget {
   }
 
   Future<void> _inputJoin(BuildContext context) async {
-    final controller = TextEditingController();
+    // v1.11.8 N7：空串不再静默 pop（原来点了没反应），改由弹窗 inline errorText 提示。
     final code = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('加入已有家庭'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 4,
-          decoration: const InputDecoration(
-            labelText: '邀请码',
-            hintText: '屋主分享的 4 位邀请码',
-          ),
-          textCapitalization: TextCapitalization.characters,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.pop(ctx, controller.text.trim().toUpperCase()),
-            child: const Text('加入'),
-          ),
-        ],
+      builder: (ctx) => _InputConfirmDialog(
+        title: '加入已有家庭',
+        labelText: '邀请码',
+        hintText: '屋主分享的 4 位邀请码',
+        confirmLabel: '加入',
+        maxLength: 4,
+        capitalization: TextCapitalization.characters,
+        validator: (v) => v.isEmpty ? '请输入邀请码' : null,
       ),
     );
-    if (code == null || code.isEmpty || !context.mounted) return;
-    await _join(context, code);
+    final normalized = code?.trim().toUpperCase();
+    if (normalized == null || normalized.isEmpty || !context.mounted) return;
+    await _join(context, normalized);
   }
 
   Future<void> _join(BuildContext context, String code) async {
@@ -128,37 +114,28 @@ class NoHouseGuideView extends StatelessWidget {
   }
 
   Future<void> _createHouse(BuildContext context) async {
-    final controller = TextEditingController();
+    // v1.11.8 N7：家庭名空输入不再无反馈，改由弹窗 inline errorText 提示。
     final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('创建我的家庭'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: '家庭名称',
-            hintText: '例如：我的家',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final n = controller.text.trim();
-              if (n.isNotEmpty) Navigator.pop(ctx, n);
-            },
-            child: const Text('创建'),
-          ),
-        ],
+      builder: (ctx) => _InputConfirmDialog(
+        title: '创建我的家庭',
+        labelText: '家庭名称',
+        hintText: '例如：我的家',
+        confirmLabel: '创建',
+        validator: (v) => v.isEmpty ? '请输入家庭名称' : null,
       ),
     );
     if (name == null || name.isEmpty || !context.mounted) return;
+    await _createAndNotify(context, name);
+  }
+
+  /// v1.11.8 N7：创建失败 SnackBar 带「重试」Action——原来只有一句"请稍后重试"，
+  /// 用户要退出重进才能再试。重试沿用已捕获的 messenger / errorBg / onError，
+  /// 避免 action 回调里再次解析 context。
+  Future<void> _createAndNotify(BuildContext context, String name) async {
     final messenger = ScaffoldMessenger.of(context);
     final errorBg = Theme.of(context).colorScheme.error;
+    final onError = Theme.of(context).colorScheme.onError;
     final houseProvider = context.read<HouseProvider>();
     try {
       await houseProvider.createHouse(name);
@@ -166,10 +143,90 @@ class NoHouseGuideView extends StatelessWidget {
       messenger.showSnackBar(SnackBar(content: Text('已创建"$name"')));
     } catch (e) {
       messenger.showSnackBar(SnackBar(
-        content: const Text('创建失败，请稍后重试'),
+        content: Text('创建失败：${friendlyErrorDetail(e.toString())}'),
         backgroundColor: errorBg,
+        action: SnackBarAction(
+          label: '重试',
+          textColor: onError,
+          onPressed: () => _createAndNotify(context, name),
+        ),
       ));
     }
   }
+}
 
+/// v1.11.8 N7：单输入确认弹窗（邀请码 / 家庭名称共用）。
+/// 抽成 StatefulWidget 以便把「空输入」从静默 pop 改成 inline errorText——
+/// 原来邀请码空串会静默 pop（外层又判空 return），家庭名空输入则完全无反馈，
+/// 两种都表现为"点了没反应"。
+class _InputConfirmDialog extends StatefulWidget {
+  const _InputConfirmDialog({
+    required this.title,
+    required this.labelText,
+    required this.hintText,
+    required this.confirmLabel,
+    required this.validator,
+    this.maxLength,
+    this.capitalization = TextCapitalization.none,
+  });
+
+  final String title;
+  final String labelText;
+  final String hintText;
+  final String confirmLabel;
+  final String? Function(String value) validator;
+  final int? maxLength;
+  final TextCapitalization capitalization;
+
+  @override
+  State<_InputConfirmDialog> createState() => _InputConfirmDialogState();
+}
+
+class _InputConfirmDialogState extends State<_InputConfirmDialog> {
+  late final TextEditingController _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = _controller.text.trim();
+    final err = widget.validator(value);
+    if (err != null) {
+      setState(() => _error = err);
+      return;
+    }
+    Navigator.pop(context, value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: widget.maxLength,
+        textCapitalization: widget.capitalization,
+        decoration: InputDecoration(
+          labelText: widget.labelText,
+          hintText: widget.hintText,
+          errorText: _error,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: Text(widget.confirmLabel),
+        ),
+      ],
+    );
+  }
 }

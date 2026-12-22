@@ -22,15 +22,22 @@ Future<bool?> showOwnerTransferConfirmDialog({
     barrierDismissible: false,
     builder: (ctx) {
       String? error;
+      // v1.11.8 N6：防抖——verify await 期间主按钮可连点重复提交，
+      // 加提交中标记（按钮禁用 + 显示进度），onSubmitted 也走同一闸。
+      var submitting = false;
       return StatefulBuilder(
         builder: (ctx, setState) {
           Future<void> doSubmit() async {
+            if (submitting) return;
             final password = controller.text;
             if (password.trim().isEmpty) {
               setState(() => error = '请输入登录密码');
               return;
             }
-            setState(() => error = null);
+            setState(() {
+              error = null;
+              submitting = true;
+            });
             String? err;
             try {
               err = await verify(password);
@@ -40,7 +47,12 @@ Future<bool?> showOwnerTransferConfirmDialog({
             if (err == null) {
               if (ctx.mounted) Navigator.pop(ctx, true);
             } else {
-              setState(() => error = err);
+              if (ctx.mounted) {
+                setState(() {
+                  error = err;
+                  submitting = false;
+                });
+              }
             }
           }
 
@@ -80,14 +92,26 @@ Future<bool?> showOwnerTransferConfirmDialog({
                 onPressed: () => Navigator.pop(ctx, false),
                 child: const Text('取消'),
               ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Theme.of(ctx).colorScheme.error,
-                  foregroundColor: Theme.of(ctx).colorScheme.onError,
-                  minimumSize: const Size(0, 48),
+              // v1.11.8 N6：主按钮补 danger 语义标签——读屏要能听出
+              // 「确认转移」意味着失去管理权限且不可撤销。
+              Semantics(
+                button: true,
+                label: '确认转移屋主给$targetName，转移后将失去管理权限且不可撤销',
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Theme.of(ctx).colorScheme.error,
+                    foregroundColor: Theme.of(ctx).colorScheme.onError,
+                    minimumSize: const Size(0, 48),
+                  ),
+                  onPressed: submitting ? null : doSubmit,
+                  child: submitting
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('确认转移'),
                 ),
-                onPressed: doSubmit,
-                child: const Text('确认转移'),
               ),
             ],
           );

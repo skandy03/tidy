@@ -48,7 +48,8 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
           await LoansApi(ApiClient.instance).detail(_houseId, widget.loanId);
       if (mounted) setState(() => _detail = LoanDetail.fromJson(data));
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      // v1.11.8 F1：整页错误态 detail 也走友好化
+      if (mounted) setState(() => _error = friendlyErrorDetail(e.toString()));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -96,6 +97,9 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
     final remaining = line.remaining;
     final qtyCtrl = TextEditingController(text: '$remaining');
     String result = 'returned';
+    // v1.11.8 N18：数量校验在弹窗内做——原来 SnackBar 在校验后弹窗已关闭才飘出，
+    // 用户要重开弹窗改数量；改为 inline errorText + 校验失败弹窗保留。
+    String? qtyError;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -110,21 +114,39 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
               TextField(
                 controller: qtyCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: '归还数量',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  errorText: qtyError,
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
               SegmentedButton<String>(
+                // v1.11.8 N18：损坏/丢失是危险后果，补语义标签——读屏要听得出
+                // 选「损坏/丢失」会被记录且不可撤销，不是普通状态切换。
                 segments: const [
                   ButtonSegment(value: 'returned', label: Text('完好')),
                   ButtonSegment(value: 'damaged', label: Text('损坏')),
                   ButtonSegment(value: 'lost', label: Text('丢失')),
                 ],
                 selected: {result},
-                onSelectionChanged: (s) => setDlg(() => result = s.first),
+                onSelectionChanged: (s) {
+                  setDlg(() {
+                    result = s.first;
+                    qtyError = null;
+                  });
+                },
               ),
+              if (result != 'returned') ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  result == 'damaged'
+                      ? '将以「损坏」状态记录，需与借用人确认后续处理'
+                      : '将以「丢失」状态记录，该物品按丢失计入，需与借用人确认后续处理',
+                  style: AppText.bodySmall(ctx)
+                      .copyWith(color: Theme.of(ctx).colorScheme.error),
+                ),
+              ],
             ],
           ),
           actions: [
@@ -133,8 +155,21 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
               child: const Text('取消'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('确认'),
+              onPressed: () {
+                final q = int.tryParse(qtyCtrl.text) ?? -1;
+                if (q < 1 || q > remaining) {
+                  setDlg(() => qtyError = '归还数量需在 1 ~ $remaining 之间');
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              // v1.11.8 N18：确认按钮文案随所选后果变化——读屏自然听出
+              // 「记录损坏/丢失」是危险提交（原来是固定「确认」，后果不可感知）。
+              child: Text(result == 'damaged'
+                  ? '确认并记录损坏'
+                  : result == 'lost'
+                      ? '确认并记录丢失'
+                      : '确认归还'),
             ),
           ],
         ),
@@ -143,12 +178,7 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
     if (confirmed != true) return;
 
     final qty = int.tryParse(qtyCtrl.text) ?? remaining;
-    if (qty < 1 || qty > remaining) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('归还数量需在 1 ~ 待还数量之间')),
-      );
-      return;
-    }
+    // v1.11.8 N18：校验已前移到弹窗内，这里不再重复——直接走提交（防抖由 _busy 保证）。
 
     setState(() => _busy = true);
     try {

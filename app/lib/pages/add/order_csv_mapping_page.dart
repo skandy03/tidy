@@ -36,6 +36,8 @@ enum _FieldRole { name, quantity, price, date, ignore }
 class _OrderCsvMappingPageState extends State<OrderCsvMappingPage> {
   late List<_FieldRole> _roles;
   bool _remembered = false;
+  // v1.11.8 N4：生成前校验错误改字段级 inline（原来只飘 SnackBar，定位不到映射问题）。
+  String? _generateError;
 
   @override
   void initState() {
@@ -105,6 +107,7 @@ class _OrderCsvMappingPageState extends State<OrderCsvMappingPage> {
   /// 品名列保持唯一：选新列时旧列自动改为忽略。
   void _setRole(int col, _FieldRole role) {
     setState(() {
+      _generateError = null; // v1.11.8 N4：调整映射即清错
       if (role == _FieldRole.name) {
         for (var i = 0; i < _roles.length; i++) {
           if (i != col && _roles[i] == _FieldRole.name) {
@@ -159,18 +162,16 @@ class _OrderCsvMappingPageState extends State<OrderCsvMappingPage> {
   Future<void> _generate() async {
     final nameIdx = _roles.indexOf(_FieldRole.name);
     if (nameIdx < 0) {
-      ScaffoldMessenger.of(context)
-        ..removeCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('请先指定哪一列是品名')));
+      // v1.11.8 N4：SnackBar → 字段级 inline（显示在「生成草稿」按钮上方）。
+      setState(() => _generateError = '请先指定哪一列是品名');
       return;
     }
     final drafts = _buildDrafts();
     if (drafts.isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..removeCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('没有有效数据行（品名列全空）')));
+      setState(() => _generateError = '没有有效数据行（品名列全空）');
       return;
     }
+    setState(() => _generateError = null);
     // 保存映射记忆（即使本次已自动命中，也续期覆盖）
     await _saveMapping();
     if (!mounted) return;
@@ -223,13 +224,29 @@ class _OrderCsvMappingPageState extends State<OrderCsvMappingPage> {
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.lg),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _generate,
-                  icon: const Icon(Icons.dynamic_feed_outlined),
-                  label: Text('生成草稿（${widget.rows.length} 行）'),
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // v1.11.8 N4：inline 校验错误（原来只有 SnackBar，定位不到映射问题）。
+                  if (_generateError != null) ...[
+                    Text(
+                      _generateError!,
+                      style: AppText.bodySmall(context)
+                          .copyWith(color: Theme.of(context).colorScheme.error),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _generate,
+                      icon: const Icon(Icons.dynamic_feed_outlined),
+                      label: Text('生成草稿（${widget.rows.length} 行）'),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -280,10 +297,17 @@ class _OrderCsvMappingPageState extends State<OrderCsvMappingPage> {
           DropdownButtonFormField<_FieldRole>(
             initialValue: _roles[i],
             isDense: true,
-            decoration: const InputDecoration(
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
               contentPadding:
-                  EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.sm),
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.sm),
+              // v1.11.8 N4：缺品名列错误时描红提示——原来 SnackBar 飘完就没了，
+              // 用户不知道「哪一列算品名、该改哪个下拉」。
+              errorText: _generateError != null &&
+                      _roles[i] == _FieldRole.ignore &&
+                      _roles.indexOf(_FieldRole.name) < 0
+                  ? '未指定品名'
+                  : null,
             ),
             items: [
               for (final role in _FieldRole.values)

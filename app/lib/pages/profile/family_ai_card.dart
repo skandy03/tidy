@@ -48,6 +48,10 @@ class FamilyAiCardState extends State<FamilyAiCard> {
   final TextEditingController _modelsCtrl = TextEditingController();
   final TextEditingController _chatCtrl = TextEditingController();
   final TextEditingController _visionCtrl = TextEditingController();
+  // v1.11.8 D2：家庭 AI 每日配额输入（0=不限；null=按服务端默认 AI_DAILY_QUOTA）
+  final TextEditingController _quotaCtrl = TextEditingController();
+  int? _aiDailyQuota;
+  int _aiDailyUsed = 0;
   bool _saving = false;
   bool _testing = false;
 
@@ -65,6 +69,7 @@ class FamilyAiCardState extends State<FamilyAiCard> {
     _modelsCtrl.dispose();
     _chatCtrl.dispose();
     _visionCtrl.dispose();
+    _quotaCtrl.dispose();
     super.dispose();
   }
 
@@ -139,6 +144,12 @@ class FamilyAiCardState extends State<FamilyAiCard> {
             .join('\n');
         _chatCtrl.text = _defaultChat;
         _visionCtrl.text = _defaultVision;
+        // v1.11.8 D2：配额与今日已用（GET /ai-config 返回 ai_daily_quota/ai_daily_used）
+        _aiDailyQuota = data['ai_daily_quota'] == null
+            ? null
+            : (data['ai_daily_quota'] as num).toInt();
+        _aiDailyUsed = (data['ai_daily_used'] as num?)?.toInt() ?? 0;
+        _quotaCtrl.text = _aiDailyQuota?.toString() ?? '';
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -152,6 +163,36 @@ class FamilyAiCardState extends State<FamilyAiCard> {
         _error = '加载失败，请检查网络';
       });
     }
+  }
+
+  /// v1.11.8 D2：配额输入校验（0~100000 整数；空=按服务端默认，属合法）。
+  bool _quotaValid() {
+    final s = _quotaCtrl.text.trim();
+    if (s.isEmpty) return true;
+    final v = int.tryParse(s);
+    return v != null && v >= 0 && v <= 100000;
+  }
+
+  /// v1.11.8 D2：配额输入下方 helper 文案——随输入即时给出「剩余」口径，
+  /// 用户填数就能看清今天还能用多少次（原来配额只在服务端日志里可见）。
+  String _quotaHelper() {
+    final s = _quotaCtrl.text.trim();
+    if (s.isEmpty) {
+      return '未单独设置，按服务端默认；今日已用 $_aiDailyUsed 次';
+    }
+    final v = int.tryParse(s);
+    if (v == null) return '今日已用 $_aiDailyUsed 次（请输入整数）';
+    if (v == 0) return '不限用量；今日已用 $_aiDailyUsed 次';
+    return '今日已用 $_aiDailyUsed 次，剩余 ${v - _aiDailyUsed} 次';
+  }
+
+  /// v1.11.8 D2：成员只读的配额说明（成员无编辑权，但要知道共享 Key 的用量）。
+  String _quotaReadOnlyText() {
+    final q = _aiDailyQuota;
+    if (q == null) return '家庭 AI 今日已用 $_aiDailyUsed 次（上限按服务端默认）';
+    if (q == 0) return '家庭 AI 今日已用 $_aiDailyUsed 次（不限用量）';
+    final remain = (q - _aiDailyUsed).clamp(0, q);
+    return '家庭 AI 今日已用 $_aiDailyUsed 次，上限 $q 次，剩余 $remain 次';
   }
 
   List<Map<String, dynamic>> _parseModels() {
@@ -186,6 +227,11 @@ class FamilyAiCardState extends State<FamilyAiCard> {
     final base = _baseCtrl.text.trim();
     if (!base.startsWith('http')) {
       _toast('请填写合法的 Base URL（以 http 开头）');
+      return;
+    }
+    // v1.11.8 D2：配额校验（0~100000 整数；空=默认）。非法时直接提示，不发请求。
+    if (!_quotaValid()) {
+      _toast('日配额需为 0~100000 的整数（0=不限，留空=默认）');
       return;
     }
     setState(() => _saving = true);
@@ -241,6 +287,10 @@ class FamilyAiCardState extends State<FamilyAiCard> {
         'models': [...parsed, ...keptModels],
         'default_chat_model_id': _chatCtrl.text.trim(),
         'default_vision_model_id': _visionCtrl.text.trim(),
+        // v1.11.8 D2：配额上限（null=服务端默认；0=不限；>0=上限）
+        'ai_daily_quota': _quotaCtrl.text.trim().isEmpty
+            ? null
+            : int.parse(_quotaCtrl.text.trim()),
       };
       await _api.put('/api/houses/$houseId/ai-config', body);
       _keyCtrl.clear();
@@ -660,6 +710,13 @@ class FamilyAiCardState extends State<FamilyAiCard> {
           '本机线路用你本机自填的 Key；家庭线路经 NAS 中转，使用屋主配置的模型与 Key',
           style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
+        const SizedBox(height: AppSpacing.xs),
+        // v1.11.8 D2：成员只读的配额用量说明（不暴露编辑权，但共享 Key 用量要透明）。
+        Text(
+          _quotaReadOnlyText(),
+          style: AppText.bodySmall(context)
+              .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
       ],
     );
   }
@@ -727,6 +784,19 @@ class FamilyAiCardState extends State<FamilyAiCard> {
           controller: _visionCtrl,
           decoration:
               _fieldDec(context, '默认识图模型', helper: '候选链为空时生效；可空'),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        // v1.11.8 D2：家庭 AI 每日配额——屋主可自由填写（空=服务端默认、0=不限、
+        // >0=上限），helper 即时给「剩余」口径。保存时随 PUT ai-config 提交。
+        TextField(
+          controller: _quotaCtrl,
+          keyboardType: TextInputType.number,
+          decoration: _fieldDec(
+            context,
+            '每日 AI 用量上限（次/天）',
+            hint: '留空=服务端默认；0=不限',
+            helper: _quotaHelper(),
+          ),
         ),
         const SizedBox(height: 14),
         Row(

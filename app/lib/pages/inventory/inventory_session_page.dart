@@ -46,7 +46,8 @@ class _InventorySessionPageState extends State<InventorySessionPage> {
       final diff = await provider.sessionDiff(_houseId, widget.sessionId);
       if (mounted) setState(() => _diff = diff);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      // v1.11.8 F1：整页错误态 detail 也走友好化
+      if (mounted) setState(() => _error = friendlyErrorDetail(e.toString()));
     } finally {
       if (mounted) setState(() => _loading = false);
     }

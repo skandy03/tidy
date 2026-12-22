@@ -197,6 +197,7 @@ class _AddTabState extends State<AddTab> {
   /// [isConfigured] 为 false 时右上角显示「未配置」角标
   /// （warning 提示点 + bodySmall，ux-spec §6.1 P1-5），不再点击后才提示。
   /// v1.9.5 K5.1：配好时显示来源短标（本机/家庭），沿用 badge 规格、语义色。
+  /// v1.11.8 N5：包 Semantics(button:true) 补可点语义。
   Widget _buildAIInputCard(
     IconData icon,
     String title,
@@ -206,7 +207,9 @@ class _AddTabState extends State<AddTab> {
     required bool isConfigured,
     required String sourceLabel,
   }) {
-    return InkWell(
+    return Semantics(
+      button: true,
+      child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
       child: Stack(
@@ -263,6 +266,7 @@ class _AddTabState extends State<AddTab> {
           ),
         ],
       ),
+      ),
     );
   }
 
@@ -317,6 +321,7 @@ class _AddTabState extends State<AddTab> {
     );
   }
 
+  /// v1.11.8 N5：包 Semantics(button:true) 补可点语义。
   Widget _buildInputCard(
     IconData icon,
     String title,
@@ -324,7 +329,9 @@ class _AddTabState extends State<AddTab> {
     Color iconColor,
     VoidCallback onTap,
   ) {
-    return InkWell(
+    return Semantics(
+      button: true,
+      child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
       child: Container(
@@ -364,6 +371,7 @@ class _AddTabState extends State<AddTab> {
             Icon(Icons.arrow_forward_ios_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ],
         ),
+      ),
       ),
     );
   }

@@ -215,6 +215,10 @@ class _InventoryCreateSheetState extends State<_InventoryCreateSheet> {
   Space? _selectedSpace;
   DateTime? _dueDate;
   final Set<String> _assigneeIds = {};
+  // v1.11.8 N16：字段级 inline 校验错误（原来只有 SnackBar，多字段时不知错在哪）。
+  String? _titleError;
+  String? _spaceError;
+  String? _assigneeError;
   List<Map<String, dynamic>> _members = [];
   bool _loading = true;
   bool _submitting = false;
@@ -318,22 +322,23 @@ class _InventoryCreateSheetState extends State<_InventoryCreateSheet> {
   }
 
   Future<void> _submit() async {
+    // v1.11.8 N16：校验从 SnackBar 改为字段级 inline errorText——原来三条
+    // SnackBar 飘出后不知是哪一项错，多字段同错时无法定位。
+    setState(() {
+      _titleError = null;
+      _spaceError = null;
+      _assigneeError = null;
+    });
     if (_selectedSpace == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请选择要盘点的空间')),
-      );
+      setState(() => _spaceError = '请选择要盘点的空间');
       return;
     }
     if (_titleCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请填写任务标题')),
-      );
+      setState(() => _titleError = '请填写任务标题');
       return;
     }
     if (_assigneeIds.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请至少指派一名成员')),
-      );
+      setState(() => _assigneeError = '请至少指派一名成员');
       return;
     }
     setState(() => _submitting = true);
@@ -374,40 +379,68 @@ class _InventoryCreateSheetState extends State<_InventoryCreateSheet> {
             const SizedBox(height: AppSpacing.md),
             TextField(
               controller: _titleCtrl,
-              decoration: const InputDecoration(
+              // v1.11.8 N16：输入即清错（inline errorText 随键入消失）。
+              onChanged: (_) {
+                if (_titleError != null) setState(() => _titleError = null);
+              },
+              decoration: InputDecoration(
                 labelText: '任务标题',
                 hintText: '如：客厅月度清点',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
+                errorText: _titleError,
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            InkWell(
-              onTap: () => _pickSpace(context),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              child: InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: '盘点空间',
-                  border: OutlineInputBorder(),
-                  suffixIcon: Icon(Icons.arrow_drop_down),
+            // v1.11.8 N16：入口 InkWell 包 button 语义（读屏可定位「可点」），
+            // InputDecorator 加 errorText 承接空间未选 inline 提示。
+            Semantics(
+              button: true,
+              child: InkWell(
+                onTap: () {
+                  if (_spaceError != null) {
+                    setState(() => _spaceError = null);
+                  }
+                  _pickSpace(context);
+                },
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: '盘点空间',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: const Icon(Icons.arrow_drop_down),
+                    errorText: _spaceError,
+                  ),
+                  child: Text(_selectedSpace?.name ?? '选择空间'),
                 ),
-                child: Text(_selectedSpace?.name ?? '选择空间'),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            InkWell(
-              onTap: () => _pickDueDate(context),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              child: InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: '截止日',
-                  border: OutlineInputBorder(),
-                  suffixIcon: Icon(Icons.event_outlined),
+            Semantics(
+              button: true,
+              child: InkWell(
+                onTap: () => _pickDueDate(context),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: '截止日',
+                    border: OutlineInputBorder(),
+                    suffixIcon: Icon(Icons.event_outlined),
+                  ),
+                  child: Text(_dueDate == null ? '未设（可选）' : _dateStr(_dueDate)!),
                 ),
-                child: Text(_dueDate == null ? '未设（可选）' : _dateStr(_dueDate)!),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
             Text('指派成员', style: AppText.titleMedium(context)),
+            // v1.11.8 N16：指派区无单一字段，错误文字放标题下 inline（原 SnackBar）。
+            if (_assigneeError != null) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                _assigneeError!,
+                style: AppText.bodySmall(context)
+                    .copyWith(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
             const SizedBox(height: AppSpacing.xs),
             if (_loading)
               const Center(child: CircularProgressIndicator())
@@ -422,6 +455,7 @@ class _InventoryCreateSheetState extends State<_InventoryCreateSheet> {
                     label: _memberName(m),
                     selected: selected,
                     onTap: () => setState(() {
+                      _assigneeError = null; // v1.11.8 N16：勾选即清错
                       if (selected) {
                         _assigneeIds.remove(uid);
                       } else {
