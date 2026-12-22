@@ -1,0 +1,330 @@
+# 归巢 tidy · 视觉规范终稿（Phase 1 交付）
+
+> 面向：UI 工程师（Phase 3 落地）｜基线：v1.3.9 / Flutter 3 / Material 3
+> 依据：`ui_review/tidy-UI设计评审报告.md` §1.5 / §1.6 / §4.1 / §4.1.1 / §4.2（已冻结，本文件不推翻任何契约）
+> 性质：**视觉定义文件**，不含工程实现代码。所有数值均可直接转为 token 常量。
+> 状态：✅ 与冻结契约**零冲突**；文末「裁决事项」仅列建议性说明，无待改契约项。
+
+---
+
+## 0. 设计原则（5 条，带可执行阈值）
+
+| # | 原则 | 可量化约束 |
+|---|---|---|
+| P1 | **温润克制，不做开发者工具** | 主色鼠尾草绿 `#3B6E5A`；单屏 primary 实色填充面积 ≤15%；大面积只用 surface 层；页内彩色种类 ≤3（primary / warning / error） |
+| P2 | **一义一色， rarity 给危险** | `error` 仅用于不可逆操作与「已过期」；`warning` 仅用于「今日/即将过期」；中性色只陈述状态；**禁止 success / danger 第二套词汇** |
+| P3 | **层级靠色阶，不靠阴影** | 页面 ↔ 卡片用 `surface` / `surfaceContainerLow` 两级置换；阴影只留给弹层；`outlineVariant` 1dp 仅装饰，不作唯一分隔线索 |
+| P4 | **4pt 栅格 + 7 级字阶收口** | 所有间距 ∈ {4,8,12,16,24,32}；圆角 ∈ {8,12,16,999}；字号只取 7 级；中文行高 ≥1.45×；触控目标 ≥48dp |
+| P5 | **深色不是简单反色** | 深色页面底 `#121512`、卡 `#1E221E`、正文 `#E4E7E1`；UI 中**不得出现任何 `#FFFFFF` 背景块或 `grey[300/700]` 文字** |
+
+---
+
+## 1. 色彩系统
+
+### 1.1 单一数据源（先读这一节，避免双源）
+
+| 来源 | Token | 状态 |
+|---|---|---|
+| **新增（唯一新增字段）** | `AppColors.warning` — ThemeExtension 中**只有这一个颜色字段** | 🆕 |
+| **直接复用 Material 3 `ColorScheme`** | `primary / onPrimary / primaryContainer / onPrimaryContainer / surface / onSurface / surfaceContainerLow / onSurfaceVariant / outline / outlineVariant / error / onError / tertiary / tertiaryContainer` | ✅ 不另建常量 |
+| **新增但非颜色** | `AppSpacing` / `AppRadius` / `AppText`（7 级具名 + expiry） | 🆕 工具类 |
+| **明令禁止** | `success`、`danger`、`warningContainer`、`green`、`orange` 自定义字段；页面内 `const Color(0x…)` / `Colors.white` / `withOpacity` 手写色 | ❌ |
+
+> 关键：色板刻意没有「成功绿」。`later` 用中性 `onSurfaceVariant`，不用绿；若新增 `success` 会把「>30 天=绿=安全」的错误语义固化进系统（评审 §4.1.1）。
+> `warning` 只做文字/图标色，**不造容器色**；需要容器时用 `surfaceContainerLow` 承托，避免引入未冻结的 HEX。
+> `errorContainer / onErrorContainer` 虽是 M3 标准 role，但冻结色板未给数值 → 核心组件**不依赖**它们；若确需使用，直接读 `colorScheme.errorContainer`，禁止手写 HEX。
+
+### 1.2 完整色板（Light / Dark HEX + 预览 CSS 变量 + 语义）
+
+CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart token 一一对应。
+
+| Role | Light | Dark | CSS 变量 | 语义用途 |
+|---|---|---|---|---|
+| `primary` | `#3B6E5A` | `#9CD5B7` | `--primary` | 主操作按钮、进度指示、选中边框、品牌图形 |
+| `onPrimary` | `#FFFFFF` | `#12392A` | `--on-primary` | primary 实底上的文字/图标 |
+| `primaryContainer` | `#B9F0D4` | `#265743` | `--primary-container` | 统计卡底、选中 Chip 底、头像底、空态图形底 |
+| `onPrimaryContainer` | `#1C4A38` | `#B9F0D4` | `--on-primary-container` | 上述容器上的文字/图标 |
+| `surface` | `#FAFAF7` | `#121512` | `--surface` | 页面底（dark）、卡片底（light）、弹层底 |
+| `onSurface` | `#1A1C19` | `#E4E7E1` | `--on-surface` | 正文、物品名、标题 |
+| `surfaceContainerLow` | `#F3F4EF` | `#1E221E` | `--surface-container-low` | 页面底（light）、卡片底（dark）、搜索栏/未选 Chip/输入框底、内嵌块 |
+| `onSurfaceVariant` 🔒 | `#5C615A` | `#A8ADA4` | `--on-surface-variant` | 次要信息、提示文字、`later`/`unknown` 过期文案、未选 Chip 文字 |
+| `outline` | `#767B73` | `#7E847B` | `--outline` | 输入框/搜索栏边框、选中态外框 |
+| `outlineVariant` | `#C4C9C0` | `#3A403A` | `--outline-variant` | 1dp 分隔线、非关键装饰描边（**对比度低，不作唯一线索**） |
+| `error` 🔒 | `#B3261E` | `#F2B8B5` | `--error` | 已过期文字、不可逆操作主按钮、错误态图标 |
+| `onError` | `#FFFFFF` | `#410E0B` | `--on-error` | error 实底上的文字 |
+| `warning` 🔒🆕 | `#9A5B00` | `#FFB74D` | `--warning` | `today` / `soon` 过期文字、未配置提示点 |
+| `tertiary` | `#6A5E8C` | `#CFC4F5` | `--tertiary` | 低优先级辅助：**仅**「复制/拆分」图标与标签，不承载正文 |
+| `tertiaryContainer` | `#EFE1FF` | `#3B3160` | `--tertiary-container` | tertiary 的容器底（低频，非核心路径） |
+
+🔒 = 必须 pin 死、不得由 seed 推导的三组之一。🆕 = ThemeExtension 新增字段。
+
+> **pin 策略说明（非改契约）**：`ColorScheme.fromSeed(#3B6E5A)` 生成的 `onSurfaceVariant` 不保证等于 `#5C615A/#A8ADA4`，三组 HEX 的 AA 结论是对具体数值实测的，必须用 `.copyWith(...)` 显式覆盖 `error / onSurfaceVariant / warning`。此外建议把上表的 `tertiary / tertiaryContainer` 也按 §1.6 数值显式 pin（数值与冻结表完全一致，只是防止 seed 漂移，不构成契约变更）。
+
+### 1.3 三级表面分层（替代阴影的唯一方式）
+
+| 层级 | Light | Dark | 用途 |
+|---|---|---|---|
+| L0 页面底 | `surfaceContainerLow` `#F3F4EF` | `surface` `#121512` | Scaffold background |
+| L1 卡片 / 搜索栏 / 未选 Chip | `surface` `#FAFAF7` | `surfaceContainerLow` `#1E221E` | 物品卡、统计卡、输入框 |
+| L2 内嵌块 / 占位块 | `surfaceContainerLow` `#F3F4EF` | `surface` `#121512` | 缩略图占位、进度轨道、卡片内次级格 |
+
+> 通过 L0/L1/L2 在深浅主题下的**对称置换**，只用手上已 pin 的两个中性 HEX 就能建立清晰层级，不需要 `Colors.black12` 或任何 `withOpacity`。
+> 阴影：默认 **0**；仅 Dialog / FAB 允许 elevation 1–2，阴影色取 `onSurface` 低透明度（由 M3 提供），不得手写 `Colors.black12`。
+
+### 1.4 对比度校核结论（WCAG 2.1，实测值）
+
+| 组合 | Light | Dark | 结论 |
+|---|---|---|---|
+| `error` 文字 / `surface` | **6.25:1** | **10.77:1** | ✅ AA 正文；与契约 6.2/10.7 一致 |
+| `warning` 文字 / `surface` | **5.19:1** | **10.63:1** | ✅ AA 正文；与契约 5.2/10.6 一致 |
+| `onSurfaceVariant` / `surface` | **6.06:1** | **8.04:1** | ✅ AA 正文；与契约 6.1/8.1 一致 |
+| `onSurfaceVariant` / L1 卡片底 | 5.73:1 | 7.05:1 | ✅ AA |
+| `warning` / L1 卡片底 | 4.91:1 | 9.31:1 | ✅ AA |
+| `error` / `primaryContainer` | 5.13:1 | 4.87:1 | ✅ AA（统计卡红数值可用） |
+| `primary` / `onPrimary` | 5.89:1 | 7.67:1 | ✅ AA |
+| `primaryContainer` / `onPrimaryContainer` | 7.90:1 | 6.52:1 | ✅ AA |
+| `surface` / `onSurface` | 16.41:1 | 14.73:1 | ✅ AAA |
+| `outline` / 底 | 3.92–4.79:1 | 4.20–4.79:1 | ✅ 满足 UI 组件边界 3:1；**不可作正文** |
+| `outlineVariant` / 底 | 1.61:1 | 1.73:1 | ⚠️ 仅装饰，必须配合间距/文字，禁止作唯一分隔线索 |
+
+**否决项复核**：`today → errorContainer` 作文字色在浅/深仅约 1.2:1 / 1.1:1，❌ 维持否决。`later → green/primary` ❌ 维持禁用（暗示"安全"，对食品保质期有风险）。
+
+### 1.5 硬编码 → 语义色迁移表（批量整改口径）
+
+| 现有写法 | 替代 token |
+|---|---|
+| `Colors.grey[600]` / `[700]` | `onSurfaceVariant` |
+| `Colors.grey[400]` / `[500]` | `onSurfaceVariant`（次要文字）或 `outline`（图标/边界） |
+| `Colors.grey[300]` | `outlineVariant`（仅装饰）；若是"未配置"状态 → `surfaceContainerLow` 底 + `warning` 提示点 |
+| `Colors.black12` / `grey.withOpacity(.1)` | 删除阴影，改 L0/L1/L2 分层；必要时 Dialog elevation |
+| `Colors.white` 背景 | `surface`（L1）或 `surfaceContainerLow`（L2） |
+| `Colors.red` | `error`（仅不可逆/已过期）；临期改 `warning` |
+| `Colors.green` | `primary`（补货/数量操作）；**过期档位一律不用绿** |
+| `Colors.blue`（编辑） | `primary` |
+| `Colors.purple` | `tertiary` |
+| `Colors.orange` | `warning`；错误态改 `error` |
+
+---
+
+## 2. 排版阶梯（中文场景）
+
+### 2.1 7 级具名 role + 专用 expiry
+
+`AppText` 必须具名到 7 级，**不得只做 body/label/title 三函数**；页面禁止裸写 `TextStyle(fontSize:)` / `Text(height:)`，`height` 只在 textTheme token 里定义一次。
+
+| Role | 字号 | 字重 | 行高 | 中文行高比 | 字距 | 用途 |
+|---|---|---|---|---|---|---|
+| `displaySmall` | 36sp | 400 | 46 | 1.28 | -0.5 | 统计页核心总额/大数字（单卡独占一行时用） |
+| `headlineMedium` | 28sp | 500 | 38 | 1.36 | -0.3 | 双列统计卡数值、空态大标题 |
+| `titleLarge` | 22sp | 600 | 30 | 1.36 | -0.2 | 页面标题、对话框标题、空态标题 |
+| `titleMedium` | 16sp | 500 | 24 | 1.50 | 0 | 物品名、卡片标题、统计卡标题（**不是万金油**） |
+| `bodyMedium` | 14sp | 400 | 22 | 1.57 | 0 | 正文、过期文字、按钮文字、错误详情 |
+| `bodySmall` | 12sp | 400 | 18 | 1.50 | +0.1 | 次要信息、时间戳、数量、Chip/滑动按钮文字 |
+| `labelSmall` | 11sp | 500 | 16 | 1.45 | +0.3 | 徽章、角标（**不用于 Chip 与可点区域**） |
+| `AppText.expiry` | 14sp | 600 / 400 | 22 | 1.57 | 0 | 5 处过期文字统一；w600 仅 expired/today，其余 w400 |
+
+### 2.2 中文排印约束
+
+- 字体：系统字体栈即可（PingFang SC / Microsoft YaHei / Noto Sans CJK SC），**不打包字体**；把 `textTheme` 集中定义一次比换字体更重要。
+- 中文行高不低于 1.45×，因为 CJK 字面填满 em 框；英文可用 M3 默认值，但本 App 统一以上表为准。
+- 中英混排时数字用 tabular figures（等宽数字），统计卡数值滚动/刷新时不跳动。
+- 超过 2 行的物品名省略，不无限增高卡片；统计大数字允许放大但 `textScaleFactor` 上限 **1.3×**，避免溢出。
+- 过期文案统一 `≥14sp`（`expired_items_page.dart:223` 现 12sp 属待收口样本）；label 必须自解释（「已过期3天」「今日过期」「5天后过期」「—」），**字重不能是唯一线索**（soon 与 today 同色）。
+
+---
+
+## 3. 间距 / 圆角 / 组件分层
+
+### 3.1 AppSpacing（4pt 栅格）
+
+| Token | 值 | 典型用法 |
+|---|---|---|
+| `xs` | 4 | 图标与文字最小间隙、徽章内边距 |
+| `sm` | 8 | 卡片内元素间距、Chip 间距 |
+| `md` | 12 | Chip 左右内边距、卡片内分组间距 |
+| `lg` | 16 | 卡片内边距、页面左右安全边距 |
+| `xl` | 24 | 卡片之间间距、区块间距 |
+| `xxl` | 32 | 页面大区块分隔、空态上下留白 |
+| `gutter` | 16 | 列表左右 gutter（与 lg 同值，语义独立，便于统一调整） |
+
+> 禁止 327 处手写 `SizedBox(height:)` 继续新增；所有纵向节奏用上述 token 组合。
+
+### 3.2 AppRadius
+
+| Token | 值 | 用途 |
+|---|---|---|
+| `sm` | 8 | 缩略图、小徽章、内嵌块 |
+| `md` | 12 | 输入框、小卡片、进度条端点 |
+| `lg` | 16 | 物品卡、统计卡、对话框、弹层 |
+| `pill` | 999 | 搜索栏、Chip、状态徽章、数量步进器 |
+
+### 3.3 图标与描边
+
+- 图标统一 **outlined** 风格（当前 521 处 `Icons.*` 中仅 40 处 outlined）；尺寸阶梯 20 / 24 / 64dp。
+- 描边 1dp `outlineVariant`；选中/错误强调 2dp `primary` / `error`。
+- 所有 `IconButton` 需 tooltip + SemanticsLabel，命中区 ≥48×48dp；视觉图标可 24dp，靠 padding 撑开命中区。
+
+---
+
+## 4. 关键组件视觉规则
+
+> 以下规则只定义"长什么样、什么状态"，交互时序/业务逻辑属 Phase 2/3；颜色与尺寸均引用 §1–§3 的 token。
+
+### 4.1 首页物品卡（共享 ItemCard，home/space 复用）
+
+| 区域 | 规则 |
+|---|---|
+| 容器 | radius `lg16`；底 L1（`surface` / `surfaceContainerLow`）；内边距 `lg16`；卡片间距 `xl24`；gutter `gutter16` |
+| 缩略图 | 64×64dp，radius `sm8`；占位底 L2 + `onSurfaceVariant` 图标；无圆角溢色 |
+| 物品名 | `titleMedium` 16/24 w500 `onSurface`，最多 2 行 |
+| 次要行 | `bodySmall` 12/18 `onSurfaceVariant`：「位置 · 数量」，与标题间距 `xs4` |
+| 过期文字 | `AppText.expiry` 14sp 右对齐或次行；颜色严格按 §4.1 契约 5 级映射 |
+| 数量步进 | pill，视觉高 36dp / 命中区 48dp；底 L2，图标 `onSurfaceVariant`；+1 用 `primary` 图标，**不占整块绿底** |
+| 默认态 | 无阴影，靠 L0/L1 色阶分层；可选 1dp `outlineVariant` |
+| 选中态 | 底 `primaryContainer` + 2dp `primary` 边框；文字切 `onPrimaryContainer`（light 7.90:1 / dark 6.52:1） |
+| 按压态 | 用 M3 InkWell 自带 state layer，不自定义颜色 |
+| 禁止 | 白底、灰底文字、渐变、彩色左边条、超过 3 种颜色 |
+
+### 4.2 统计卡（首页"已过期 / 即将过期"两张）
+
+- **视觉要求：常驻可见**，不随显示模式隐藏（行为修复属 Phase 1 评审 P0；视觉侧按"应始终显示"定义）。
+- 双列等宽，radius `lg16`，底 `primaryContainer`，高 ≥96dp，内边距 `lg16`，卡间距 `lg16`。
+- 数值 `headlineMedium` 28/38 w500 `onPrimaryContainer`；「已过期」卡数值改 `error`（4.87:1 / 5.13:1 实测通过），**不做整块红底**。
+- 标签 `bodySmall` 12/18 `onPrimaryContainer`，文案自解释（「已过期」「7天内过期」）。
+- 数字变化用等宽数字，避免宽度跳动；可点击卡需 48dp 以上高度与 SemanticsLabel。
+
+### 4.3 筛选 Chip
+
+| 状态 | 底 | 文字 | 边框 |
+|---|---|---|---|
+| 未选 | L2 `surfaceContainerLow` | `onSurfaceVariant` 12sp w500（用 `bodySmall`，不用 11sp `labelSmall`） | 1dp `outlineVariant` |
+| 选中 | `primaryContainer` | `onPrimaryContainer` 12sp w500 | 1dp `primary` |
+| 禁用 | L2 底 | `onSurfaceVariant`（视觉降级，仍需 ≥4.5:1） | 1dp `outlineVariant` |
+
+- 高度 40dp 视觉 / **48dp 命中区**；radius `pill999`；左右内边距 `md12`；Chip 间距 `sm8`。
+- 深色态**禁止白底 + 深灰字**（§1.3 反例 2）。
+
+### 4.4 搜索栏（深色不白条）
+
+- 底 L1：light `#FAFAF7` / dark `#1E221E`；**任何主题下都不得是 `#FFFFFF`**。
+- 高度 48dp，radius `pill999`，左右内边距 `lg16`；1dp `outline` 边框（深色 `#7E847B`，4.79:1）。
+- 前置搜索图标 20dp `onSurfaceVariant`；hint `onSurfaceVariant`；输入文字 `onSurface`；清除图标仅在有输入时出现。
+- 聚焦态：边框 2dp `primary`，底色不变；禁止聚焦时变白。
+
+### 4.5 空态
+
+- 居中；图形 96dp 圆形底 `primaryContainer` + 64dp outlined 图标 `onPrimaryContainer`。
+- 标题 `titleLarge` 22/30 w600 `onSurface`；说明 `bodyMedium` 14/22 `onSurfaceVariant`，最多 2 行。
+- 主操作 FilledButton `primary`；「筛选无结果」场景追加次要 OutlinedButton「清除筛选」（用 `onSurfaceVariant` 文字 + `outline` 边框）。
+- 上下留白 `xxl32`；两种空态文案必须不同（真无数据 vs 无匹配结果）。
+
+### 4.6 错误态（替代现橙色）
+
+- 图标 24dp `error`，置于 48dp 圆（底 L2），**不用橙色、不用整块红底**。
+- 标题 `titleMedium` 16/24 w500 `onSurface`；详情 `bodyMedium` 14/22 `onSurfaceVariant`；错误码/次要信息 `bodySmall` `onSurfaceVariant`。
+- 「重试」用 FilledButton `primary`（恢复类操作不是危险操作，不用 error）；失败类反馈不自动消失。
+
+### 4.7 进度（批量 >3 件或预计 >1s）
+
+- 顶部线性进度：轨道高 4dp 底 L2，指示条 `primary`，端点 radius `sm8`。
+- 计数 `bodySmall` 12/18 `onSurfaceVariant`：「12 / 100 件」；取消按钮 TextButton `onSurfaceVariant`。
+- 不使用 SnackBar 承载进度，不遮挡列表； indeterminate 用同色条循环动画，完成即回收。
+
+### 4.8 危险确认对话框
+
+- 底 `surface`，radius `lg16`，遮罩用 M3 scrim（`onSurface` 低透明度），**不手写黑半透**。
+- 图标 24dp `error` 置于 40dp 圆（底 L2）；标题 `titleLarge` 22/30 w600 `onSurface`。
+- 正文 `bodyMedium` 14/22 `onSurfaceVariant`：**必须列出受影响对象与数量**（例：「旧相机 · 收纳箱A / 红茶叶 · 厨房」），不能只写「选中的 N 个物品」。
+- 按钮高 ≥48dp：取消 TextButton `onSurfaceVariant`（默认焦点）；不可逆主按钮 FilledButton `error` / `onError`。
+- error 红**只出现在这里与「已过期」文字上**；可逆操作一律不用 error。
+
+### 4.9 滑动动作按钮（§4.2 契约的视觉侧）
+
+| 位置 | 动作 | 底 | 文字/图标 | 性质 |
+|---|---|---|---|---|
+| 左 1 | `-1` | L2 `surfaceContainerLow` | `onSurfaceVariant` | 可逆（中性） |
+| 左 2 | `+1` | `primaryContainer` | `onPrimaryContainer` | 可逆（主色） |
+| 右 1 | 复制 | L2 `surfaceContainerLow` | `onSurfaceVariant` | 可逆（中性） |
+| 右 2 | 拆分 | L2 `surfaceContainerLow` | `onSurfaceVariant` 或 `tertiary` | 可逆（低优先级辅助） |
+
+- **恒定映射**：不随显示模式、是否过期变化；每侧最多 1–2 个。
+- 危险操作「扔掉 / 彻底删除」**移出滑动**，进多选顶栏 + 详情页「更多」；若保留必须固定位置 + 二次确认。
+- 触控目标 **≥48dp**（现 30~40dp 不达标）；文字 **≥12sp**（现 11px 不达标）；图标 outlined 24dp。
+- `extentRatio` 固定 **0.4（2 个）/ 0.2（1 个）**，消灭 16 处 0.25~0.55 的跳动。
+- 语义标签自解释（如「减少数量」「增加数量」「复制物品」「拆分物品」），**颜色不得是唯一编码**。
+- 补货收进详情页按钮，不再作为独立色块，消除「绿在普通态=+1、过期态=补货」的语义漂移。
+
+---
+
+## 5. 深色模式反白块清单（§1.3 六个反例逐条解法）
+
+| # | 反例位置 | 现状 | 替代方案（token 映射） | 校核 |
+|---|---|---|---|---|
+| 1 | `home_tab.dart:582` 搜索栏 | `Colors.white` → 深底白条 | 底 `surfaceContainerLow` `#1E221E` + 1dp `outline` `#7E847B`；文字 `onSurface` `#E4E7E1`；hint `onSurfaceVariant` `#A8ADA4`；聚焦 2dp `primary` `#9CD5B7` | 正文 12.91:1，hint 7.05:1，边框 4.79:1 ✅ |
+| 2 | `home_tab.dart:663,676` Chip | 白底 + `grey[700]` 深灰字 | 未选：底 `#1E221E` + 字 `#A8ADA4` + 1dp `outlineVariant` `#3A403A`；选中：底 `primaryContainer` `#265743` + 字 `#B9F0D4` | 未选 7.05:1，选中 6.52:1 ✅ |
+| 3 | `stats_tab.dart:142` 家庭选择器 | 白色圆斑 | 圆底 `primaryContainer` `#265743` + 字 `onPrimaryContainer` `#B9F0D4`；未选中态底 `#1E221E` + 字 `#A8ADA4` | 6.52:1 / 7.05:1 ✅ |
+| 4 | `profile_tab.dart:309` 未配置状态 | `Colors.grey[300]` 浅灰块 | 底 `surfaceContainerLow` `#1E221E` + 字 `onSurfaceVariant` `#A8ADA4`，前置 6dp `warning` `#FFB74D` 圆点 + 文案「未配置」 | 文字 7.05:1，提示点 9.31:1 ✅ |
+| 5 | `main.dart:335,357,413` 启动页 | 白底 / 黑半透 → 启动白闪 | 底 `surface` `#121512`；品牌图 `primaryContainer` + `onPrimaryContainer`；文案 `onSurface`；遮罩用 scrim，**不手写 `Colors.black54`**；启动页与 App 使用同一套 theme token，从首帧即深色 | 文字 14.73:1 ✅ |
+| 6 | `error_state_view.dart:37,42,51` 错误态 | 橙色，语义错位 | 图标/文字改 `error` `#F2B8B5`；底 L2 `#1E221E`；重试按钮 `primary` `#9CD5B7` / `onPrimary` `#12392A`；**彻底移除 orange** | 错误 9.31:1（L2 底），按钮 7.67:1 ✅ |
+
+**通用禁令（深色 & 浅色均适用）**：`Colors.white` 背景、`Colors.grey[300/400/500/600/700]` 文字/底、`Colors.black12` 阴影、裸 `Color(0x…)`、手写 `withOpacity/withValues` 改色、渐变统计卡。违反任一项即视为回归。
+
+---
+
+## 6. 过期语义色映射（复述冻结契约，供组件直接引用）
+
+| level | token | Light | Dark | 字重 | 文案 |
+|---|---|---|---|---|---|
+| `expired` | `error` 🔒 | `#B3261E` | `#F2B8B5` | w600 | `已过期N天` |
+| `today` | `warning` 🔒🆕 | `#9A5B00` | `#FFB74D` | w600 | `今日过期` |
+| `soon` | `warning` 🔒🆕 | 同上 | 同上 | w400 | `N天后过期` |
+| `later` | `onSurfaceVariant` 🔒 | `#5C615A` | `#A8ADA4` | w400 | `N天后过期` |
+| `unknown` | `onSurfaceVariant` 🔒 | 同上 | 同上 | w400 | `—` |
+
+- 输出单字段 `{ level, label, colorToken }`；5 处消费方只用 `TextStyle(color:)`，无 bgToken/fgToken。
+- 字重由 `AppText.expiry` 按 level 派生，**不作为第 4 个数据字段**。
+- `later` 禁用绿色；`soon/today` 同色相靠 label 自解释，字重不是唯一线索。
+
+---
+
+## 7. 交付检查清单（视觉验收）
+
+- [ ] 主色由默认蓝 → `#3B6E5A`；浅/深各截 5 个主页面，肉眼无白块、无深灰字。
+- [ ] 三组 pin 色（error / warning / onSurfaceVariant）在 Light/Dark 均与本表 HEX 完全一致。
+- [ ] ThemeExtension 只有 `warning` 一个颜色字段；无 `success` / `danger`。
+- [ ] `AppText` 具名 7 级 + `AppText.expiry`；页面无裸 `fontSize:` / `Text(height:)` 新增。
+- [ ] 间距/圆角全部来自 4pt 栅格与 4 档 radius；卡片无阴影。
+- [ ] 滑动按钮 ≥48dp / 文字 ≥12sp / 映射恒定 / error 不在可逆操作上。
+- [ ] 5 处过期文案与颜色一致；「无日期」显示「—」而非空白。
+- [ ] 危险确认列出受影响对象与数量；主按钮 error、取消为默认焦点。
+
+---
+
+## 8. 裁决事项
+
+**无契约冲突，无待裁决项。** 以下两点为说明性备注，不要求修改契约：
+
+1. §1.2 建议将 `tertiary / tertiaryContainer` 也按 §1.6 数值显式 pin（数值与冻结表一致），仅为防止 `fromSeed` 漂移；若主理人认为"仅 pin 三组"必须字面执行，可不 pin，本规范组件仅把 tertiary 用在低优先级图标，不影响 AA 结论。
+2. 阈值默认 30→7、无日期显示「—」属工程报告 §4.1 已标记的行为变更，本视觉规范按契约文案设计，不重复裁决。
+
+---
+
+## 9. 色板豁免清单（v1.9.10 C4 新增）
+
+以下六类**不是**主题语义色、也不参与「页内彩色 ≤3」「禁裸色/禁白块」契约的判定。
+列此清单是为了避免每轮点检把它们重复报成视觉回归——它们各自有明确的存在理由与边界。
+
+| # | 豁免项 | 为什么豁免 | 边界（不得越界） |
+|---|---|---|---|
+| 1 | 相机 / 扫描覆盖层 | 相机取景、扫描框属系统级覆盖 UI，需高对比半透黑板保证取景可辨，非 App 主题 surface | 仅限扫描/相机页面覆盖层；不得外溢到普通页面 scrim |
+| 2 | 图片预览 scrim | 大图预览的背景压暗用 scrim（`onSurface` 低透明度），是模态遮罩而非背景色块 | 只用 scrim，不手写 `Colors.black54/black26`；不用于非模态场景 |
+| 3 | 数据身份色板（`AppDataPalette`） | 分类/属性/录入方式/成员头像/图表系列/功能图标是「类型身份」，深浅共用 pin HEX，类似图表分类色 | 不进 `AppColors` 扩展、不与语义色混用；语义语境（错误/警告/主操作）仍读 `colorScheme` |
+| 4 | 印刷卡 / 标签导出 | 热敏标签、打印卡片面向物理印刷，需固定墨色与尺寸，不随 App 深浅主题变化 | 仅限导出/打印输出物；屏内预览卡仍走主题 token |
+| 5 | 功能图标身份色 | 分享/导入/提醒/备份等功能图标的强调色属身份色，同第 3 类 | 容器一律 `surfaceContainerLow` 承托，不 pin 淡底 HEX（深色下会成白块，违反 P5） |
+| 6 | 图片编辑浮层控件（v1.11.8 N-P3-5 新增） | 裁剪/旋转/删除/关闭等浮于任意亮度照片之上的控制钮圆底，需不透明深底（`Colors.black54`）保证图标可辨，主题 token 不适配 | 仅限图片预览/编辑浮层内的控件圆底；不得外溢到普通页面，不得新增 `black54` 用法 |
+
+> 判定口径：上述豁免只针对**颜色来源**；字号、间距、圆角、对比度等其它契约仍全部适用。
+
+---
+
+*本文件为视觉设计产出，未修改 `tidy/app/lib` 下任何代码；工程实现细节（ThemeData 注册、Provider、测试）属 Phase 3。*

@@ -1,5 +1,21 @@
 # 更新说明
 
+## v1.11.8
+
+家庭 AI 日配额 + 盘点 / 删除写锁补强 + 延期下限时区化 + 客户端体验与视觉收尾批：**服务端写事务补强（盘点确认 / 删除联动）+ 家庭 AI 日配额（schema v9）+ 客户端可访问性 / 表单校验 / 危险防抖 / 文案与视觉 token 化**。有数据库迁移（**schema v8 → v9**）。
+
+此版本更新内容包括：
+
+1. **服务端 · 家庭 AI 日配额（D2）**：新增 `ai_daily_usage` 表（`house_id` + `day` + `used`，唯一索引 `(house_id, day)`）与 `houses.ai_daily_quota` 列（NULL = 环境变量 `AI_DAILY_QUOTA` 默认 100、0 = 不限、>0 = 上限），schema 升至 **v9**（22→23 表 / user_version 8→9）；`POST /ai/proxy` 按上游 HTTP 200 计数、超限返回 429（家庭配额 429 立即停，不误当上游限流换候选）；`GET/PUT /houses/{id}/ai-config` 读写扩 `ai_daily_quota` / `ai_daily_used` 字段；新增 11 用例（`test_z12_v1118.py`），schema 断言同步
+2. **服务端 · 盘点 / 删除写锁补强（B3 / E1）**：`check_item`（盘点确认）与 `delete_item`（物品删除联动）读前 `BEGIN IMMEDIATE` 取 SQLite 写锁、锁超时 409；`check_item` 补 IntegrityError 幂等兜底；新增删除 × 归还并发用例（ThreadPoolExecutor 模式）
+3. **服务端 · 延期下限时区化（B1）**：`LoanExtendIn.tz_offset_minutes` + `loans.py _local_today(body.tz_offset_minutes)`，借出延期下限按家庭时区计算；API.md 措辞同步
+4. **客户端 · 体验 14 项**：可访问性 7（订单导入 / 录入卡片 / 二维码打印 / 批量预览 / 空间层级 / 购物清单 / 盘点结果读屏语义）、表单校验 3（盘点清单 / 借出 / 订单 CSV 字段级 inline 校验）、危险语义 / 防抖 2（屋主转移确认 + 借出结果弹窗计数校验）、文案 4（AI 设置计费说明 / 三处异常友好化 / 启动超时措辞 / 无家庭引导重试）
+5. **客户端 · D2 配额 UI**：家庭公用 AI 卡加「每日 AI 用量上限」输入（0~100000 整数、空 = 服务端默认、0 = 不限、>0 = 剩余显示），成员只读用量说明；`ai_gateway` 家庭配额 429 立即停
+6. **客户端 · 视觉 5 类（N-P3-1/3/5/6/7）**：卡头 token 逃逸 4 处（序号圆点 / 图标 chip / 徽章统一 `surfaceContainerLow` + 标题走 `AppText` + 间距 / 圆角走 token）；off-grid 字面量（间距 2/3/6/10dp、圆角 10、图标 11、`AppSpacing` 误当 radius）9 文件改 token；scrim（图片预览 `barrierColor` 改 `colorScheme.scrim`，图片浮层控件 `black54` 补 §9 第 6 类豁免注释）；门面绕过（titleMedium / labelSmall / bodySmall 改 `AppText`）；filled 图标与 tertiary 越界（`check_circle` / `error` / `chevron_right` / `arrow_drop_down` 改 outlined，识图角标与同步按钮 tertiary 改 primary）
+7. **文档 · 契约入库（F2 / D3）**：`redesign-vision.md`（含 §9 第 6 类豁免）同步进 `docs/`；`RELEASE_STATE.md` 标题下加「当前版本」行
+
+> 兼容口径：**服务端与 APK 需同步升级**（服务端 ai / inventory / items / loans / schema 均有改动）；**有数据库迁移、schema v8 → v9**，NAS 需 `docker pull` 新镜像并重启（首次启动执行 v9 迁移，旧库自动备份 `tidy.db.pre-v9-*.bak`）。旧服务端配新 APK 接口仍兼容，但家庭 AI 配额与盘点 / 删除写锁不生效。
+
 ## v1.11.7
 
 第八 / 九轮点检合并修复批：**服务端写事务串行化（借出 / 归还并发正确性）+ 服务端发版链 / 部署 / 测试缺口加固 + 客户端 UI 修整与两项裁决 + 文档口径纠错**。无数据库迁移（**schema 仍 v8**）。
