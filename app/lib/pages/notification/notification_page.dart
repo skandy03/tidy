@@ -165,7 +165,8 @@ class NotificationPage extends StatelessWidget {
                 margin: const EdgeInsets.only(right: AppSpacing.md),
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(10),
+                  // v1.11.8 N-P3-3：circular(10) off-grid → AppRadius.sm。
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Icon(
                   _getTypeIcon(notification.type),

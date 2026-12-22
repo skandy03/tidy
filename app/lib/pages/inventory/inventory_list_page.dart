@@ -164,7 +164,8 @@ class _SessionTile extends StatelessWidget {
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm, vertical: 2),
+                        // v1.11.8 N-P3-3：vertical:2 off-grid → AppSpacing.xs。
+                        horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
                     decoration: BoxDecoration(
                       color: session.isActive
                           ? scheme.primaryContainer
@@ -407,7 +408,8 @@ class _InventoryCreateSheetState extends State<_InventoryCreateSheet> {
                   decoration: InputDecoration(
                     labelText: '盘点空间',
                     border: const OutlineInputBorder(),
-                    suffixIcon: const Icon(Icons.arrow_drop_down),
+                    // v1.11.8 N-P3-7：filled arrow_drop_down 改 outlined 风格。
+                    suffixIcon: const Icon(Icons.keyboard_arrow_down),
                     errorText: _spaceError,
                   ),
                   child: Text(_selectedSpace?.name ?? '选择空间'),

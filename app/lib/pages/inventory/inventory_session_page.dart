@@ -231,7 +231,8 @@ class _DiffRowTile extends StatelessWidget {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 2),
+            // v1.11.8 N-P3-3：height:2 off-grid → AppSpacing.xs。
+            const SizedBox(height: AppSpacing.xs),
             if (row.onLoan && row.borrowerName != null)
               Text('在 ${row.borrowerName} 那里（借出中，不计缺失）'),
             if (row.lastSeenResult != null)

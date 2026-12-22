@@ -433,7 +433,8 @@ class _InventoryCheckPageState extends State<InventoryCheckPage> {
   Widget _statChip(BuildContext context, String label, Color color) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        // v1.11.8 N-P3-3：vertical:6 off-grid → AppSpacing.sm。
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -472,7 +473,8 @@ class _InventoryCheckPageState extends State<InventoryCheckPage> {
                 if (item.onLoan)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm, vertical: 2),
+                        // v1.11.8 N-P3-3：vertical:2 off-grid → AppSpacing.xs。
+                        horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
                     decoration: BoxDecoration(
                       color: scheme.primaryContainer,
                       borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -629,7 +631,8 @@ class _CodeScannerPageState extends State<_CodeScannerPage> {
               child: Container(
                 margin: const EdgeInsets.all(AppSpacing.lg),
                 padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg, vertical: 10),
+                    // v1.11.8 N-P3-3：vertical:10 off-grid → AppSpacing.sm。
+                    horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
                 decoration: BoxDecoration(
                   color: Theme.of(context)
                       .colorScheme

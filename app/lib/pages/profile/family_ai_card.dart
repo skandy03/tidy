@@ -522,31 +522,33 @@ class FamilyAiCardState extends State<FamilyAiCard> {
             Row(
               children: [
                 _tintedIcon(context, Icons.family_restroom_outlined, scheme.primary),
-                const SizedBox(width: 10),
-                const SizedBox(width: 6),
+                // v1.11.8 N-P3-1：原 SizedBox(width:10)+SizedBox(width:6) 两个硬编码
+                // 连写（合计 16），合并为 AppSpacing.lg；textTheme.titleMedium 绕过改 AppText。
+                const SizedBox(width: AppSpacing.lg),
                 Expanded(
-                  child: Text('家庭公用 AI',
-                      style: Theme.of(context).textTheme.titleMedium),
+                  child: Text(
+                      '家庭公用 AI',
+                      style: AppText.titleMedium(context)),
                 ),
                 // v1.9.4 I8：teal 底「家庭共用」徽章——与本机卡灰描边徽章区分
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xs),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                     color: scheme.primaryContainer,
                   ),
                   child: Text(
                     '家庭共用',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    style: AppText.labelSmall(context).copyWith(
                           color: scheme.onPrimaryContainer,
                         ),
                   ),
                 ),
                 const SizedBox(width: 6),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xs),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                     border: Border.all(color: scheme.outlineVariant),
@@ -565,7 +567,8 @@ class FamilyAiCardState extends State<FamilyAiCard> {
               _buildSyncButton(),
               const SizedBox(height: AppSpacing.sm),
             ],
-            const SizedBox(height: 6),
+            // v1.11.8 N-P3-1：height:6 硬编码→AppSpacing.sm。
+            const SizedBox(height: AppSpacing.sm),
             // v1.11.5 B 批：A 身份概览——共用说明与「当前家庭配置」统计合并为一句副标题，
             // 统计仅 _providerInfos 已加载（!_loading && _error == null）时追加。
             Text(
@@ -633,9 +636,11 @@ class FamilyAiCardState extends State<FamilyAiCard> {
       child: OutlinedButton.icon(
         style: OutlinedButton.styleFrom(
           shape: const StadiumBorder(),
-          backgroundColor: scheme.tertiary.withValues(alpha: 0.1),
-          foregroundColor: scheme.tertiary,
-          side: BorderSide(color: scheme.tertiary.withValues(alpha: 0.4)),
+          // v1.11.8 N-P3-7：同步按钮原用 tertiary 越界（契约 §1.2 tertiary 仅
+          // 复制/拆分图标与标签），改 primary 主操作语义。
+          backgroundColor: scheme.primary.withValues(alpha: 0.1),
+          foregroundColor: scheme.primary,
+          side: BorderSide(color: scheme.primary.withValues(alpha: 0.4)),
         ),
         onPressed: () => syncFromLocal(),
         icon: const Icon(Icons.vertical_align_bottom),

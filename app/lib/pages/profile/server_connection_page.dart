@@ -91,8 +91,9 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                   Icon(Icons.bookmarks_outlined,
                       size: 20, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 10),
+                  // v1.11.8 N-P3-6：textTheme 绕过改 AppText.titleMedium。
                   Text('已保存的服务器',
-                      style: Theme.of(context).textTheme.titleMedium),
+                      style: AppText.titleMedium(context)),
                   const Spacer(),
                   TextButton.icon(
                     onPressed: () => _addServerProfile(sheetContext, server),
@@ -467,7 +468,9 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
           width: 36,
           height: 36,
           decoration: BoxDecoration(
-            color: cs.primary.withValues(alpha: 0.10),
+            // v1.11.8 N-P3-1：图标 chip 底改 surfaceContainerLow（原来
+            // primary.withValues(alpha:0.10) 派生色未走 token）。
+            color: cs.surfaceContainerLow,
             shape: BoxShape.circle,
           ),
           child: Icon(icon, size: 20, color: cs.primary),
@@ -477,15 +480,16 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              // v1.11.8 N-P3-1：textTheme 绕过改 AppText.titleMedium。
+              Text(title, style: AppText.titleMedium(context)),
               if (subtitle != null && subtitle.isNotEmpty) ...[
-                const SizedBox(height: 2),
+                // v1.11.8 N-P3-1：2dp→AppSpacing.xs；副标题用 cs.outline 作正文
+                // 违契约（outline 不可作正文），改 onSurfaceVariant。
+                const SizedBox(height: AppSpacing.xs),
                 Text(
                   subtitle,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: cs.outline),
+                  style: AppText.bodySmall(context)
+                      .copyWith(color: cs.onSurfaceVariant),
                 ),
               ],
             ],
@@ -518,10 +522,9 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
           const SizedBox(width: 5),
           Text(
             label,
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(fontWeight: FontWeight.w600, color: color),
+            // v1.11.8 N-P3-6：textTheme 绕过改 AppText.bodySmall。
+            style: AppText.bodySmall(context)
+                .copyWith(fontWeight: FontWeight.w600, color: color),
           ),
         ],
       ),
@@ -539,10 +542,8 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
       ),
       child: Text(
         label,
-        style: Theme.of(context)
-            .textTheme
-            .bodySmall
-            ?.copyWith(color: cs.onSurfaceVariant),
+        // v1.11.8 N-P3-6：textTheme 绕过改 AppText.bodySmall。
+        style: AppText.bodySmall(context).copyWith(color: cs.onSurfaceVariant),
       ),
     );
   }

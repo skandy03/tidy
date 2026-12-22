@@ -522,7 +522,8 @@ class _LoanRow extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right,
+            // v1.11.8 N-P3-7：chevron_right 改 outlined。
+            Icon(Icons.chevron_right_outlined,
                 color: theme.colorScheme.onSurfaceVariant),
           ],
         ),

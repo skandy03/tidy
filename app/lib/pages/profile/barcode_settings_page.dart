@@ -317,7 +317,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           child: Icon(icon, size: 20, color: iconColor ?? scheme.primary),
         ),
@@ -326,9 +326,11 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              // v1.11.8 N-P3-1/N-P3-6：textTheme 绕过改 AppText.titleMedium。
+              Text(title, style: AppText.titleMedium(context)),
               if (subtitle != null) ...[
-                const SizedBox(height: 2),
+                // v1.11.8 N-P3-1：2dp 硬编码→AppSpacing.xs。
+                const SizedBox(height: AppSpacing.xs),
                 Text(
                   subtitle,
                   style: AppText.bodySmall(context)
@@ -728,11 +730,12 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
       child: Row(
         children: [
           Icon(
+            // v1.11.8 N-P3-7：filled 图标改 outlined，与 info_outlined 一致。
             isSuccess
-                ? Icons.check_circle
+                ? Icons.check_circle_outline
                 : isWarning
                     ? Icons.info_outlined
-                    : Icons.error,
+                    : Icons.error_outline,
             size: 20,
             color: color,
           ),
@@ -871,7 +874,8 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     switch (entry.status) {
       case 'hit':
         color = scheme.primary;
-        icon = Icons.check_circle;
+        // v1.11.8 N-P3-7：filled 图标改 outlined。
+        icon = Icons.check_circle_outline;
         statusLabel = '命中';
       case 'miss':
         color = AppColors.of(context).warning;
@@ -879,7 +883,8 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
         statusLabel = '未命中';
       case 'fail':
         color = scheme.error;
-        icon = Icons.error;
+        // v1.11.8 N-P3-7：filled 图标改 outlined。
+        icon = Icons.error_outline;
         statusLabel = '失败';
       default:
         color = scheme.onSurfaceVariant;

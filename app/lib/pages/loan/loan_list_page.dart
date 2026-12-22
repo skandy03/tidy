@@ -176,7 +176,8 @@ class _LoanTile extends StatelessWidget {
             ),
             Container(
               padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm, vertical: 2),
+                  // v1.11.8 N-P3-3：vertical:2 off-grid → AppSpacing.xs。
+                  horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
               decoration: BoxDecoration(
                 color: statusChip.$2,
                 borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -197,7 +198,8 @@ class _LoanTile extends StatelessWidget {
             const SizedBox(height: AppSpacing.xs),
             Container(
               padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm, vertical: 2),
+                  // v1.11.8 N-P3-3：vertical:2 off-grid → AppSpacing.xs。
+                  horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
               decoration: BoxDecoration(
                 color: dueBg,
                 borderRadius: BorderRadius.circular(AppRadius.sm),

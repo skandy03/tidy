@@ -48,7 +48,8 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
           children: [
             Text(
               '基本信息',
-              style: Theme.of(context).textTheme.titleMedium,
+              // v1.11.8 N-P3-6：textTheme 绕过改 AppText.titleMedium。
+              style: AppText.titleMedium(context),
             ),
             const SizedBox(height: AppSpacing.lg),
             _buildCoverSection(),
@@ -96,22 +97,26 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
           Container(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.sm,
-              vertical: 3,
+              // v1.11.8 N-P3-3：vertical:3 off-grid → AppSpacing.xs。
+              vertical: AppSpacing.xs,
             ),
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(AppSpacing.sm),
+              // v1.11.8 N-P3-3：原误用 AppSpacing.sm 作圆角 token，改 AppRadius.sm（同值 8）。
+              borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
             child: Text(
               label,
-              style: Theme.of(context).textTheme.labelSmall,
+              // v1.11.8 N-P3-6：textTheme 绕过改 AppText.labelSmall。
+              style: AppText.labelSmall(context),
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               '国际源英文原名可修改',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              // v1.11.8 N-P3-6：textTheme 绕过改 AppText.labelSmall。
+              style: AppText.labelSmall(context).copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
             ),

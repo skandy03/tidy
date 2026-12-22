@@ -139,7 +139,8 @@ Widget? loanStatusChip(BuildContext context, Item item) {
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(Icons.arrow_outward_outlined,
-            size: 11, color: theme.colorScheme.onTertiaryContainer),
+            // v1.11.8 N-P3-3：size:11 off-grid → 12（4pt 栅格，与徽章内小图标档一致）。
+            size: 12, color: theme.colorScheme.onTertiaryContainer),
         const SizedBox(width: AppSpacing.xs),
         Text(
           '借出中',
@@ -669,8 +670,9 @@ Widget _gridItemCardBody({
           ),
         if (loanChip != null)
           Positioned(
-            left: 8,
-            top: 8,
+            // v1.11.8 N-P3-3：字面量 8 → AppSpacing.sm（同值）。
+            left: AppSpacing.sm,
+            top: AppSpacing.sm,
             child: IgnorePointer(child: loanChip),
           ),
       ],

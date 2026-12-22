@@ -92,7 +92,10 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           height: 24,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: scheme.primary.withValues(alpha: 0.1),
+            // v1.11.8 N-P3-1：序号圆点改 surfaceContainerLow（原来 primary
+            // withValues(alpha:0.1) 是派生色未走 token，且 0.1 与全库
+            // 0.08/0.12/0.15 并存割裂；契约 §3 分层统一容器色）。
+            color: scheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           child: Text(
@@ -109,7 +112,8 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
             color: scheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(AppRadius.md),
           ),
-          child: Icon(icon, size: 18, color: scheme.primary),
+          // v1.11.8 N-P3-1：图标 18→20（契约图标 {20,24,64}，18 是 off-grid）。
+          child: Icon(icon, size: 20, color: scheme.primary),
         ),
         const SizedBox(width: AppSpacing.md),
         Expanded(
@@ -117,7 +121,8 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(title, style: AppText.titleSmall(context)),
-              const SizedBox(height: 2),
+              // v1.11.8 N-P3-1：2dp 间距改 AppSpacing.xs（4pt 栅格）。
+              const SizedBox(height: AppSpacing.xs),
               Text(
                 subtitle,
                 style: AppText.bodySmall(context)
@@ -812,23 +817,21 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   }
 
   /// v1.11.2 改动四：类型角标（复用 ai_provider_detail_page 761-773 样式）。
-  /// `vision` = 识图+文本（超集，tertiary），`chat` = 仅文本（primary）。
+  /// `vision` = 识图+文本（超集，primary），`chat` = 仅文本（primary）。
+  /// v1.11.8 N-P3-7：识图角标原用 tertiary 越界（契约 §1.2 tertiary 仅
+  /// 复制/拆分图标与标签）——统一 primary，两类型以文字区分。
   Widget _typeChip(String type) {
     final scheme = Theme.of(context).colorScheme;
     final isVision = type == 'vision';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: isVision
-            ? scheme.tertiary.withValues(alpha: 0.1)
-            : scheme.primary.withValues(alpha: 0.1),
+        color: scheme.primary.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
         isVision ? '识图' : '聊天',
-        style: AppText.labelSmall(context).copyWith(
-          color: isVision ? scheme.tertiary : scheme.primary,
-        ),
+        style: AppText.labelSmall(context).copyWith(color: scheme.primary),
       ),
     );
   }

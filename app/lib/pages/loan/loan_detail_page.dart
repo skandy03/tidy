@@ -384,7 +384,8 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
 
   Widget _infoRow(BuildContext context, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      // v1.11.8 N-P3-3：vertical:2 off-grid → AppSpacing.xs。
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

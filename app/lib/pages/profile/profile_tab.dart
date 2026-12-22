@@ -788,7 +788,8 @@ class _ProfileTabState extends State<ProfileTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: Theme.of(context).textTheme.titleMedium),
+                // v1.11.8 N-P3-6：textTheme 绕过改 AppText.titleMedium。
+                Text(title, style: AppText.titleMedium(context)),
                 if (subtitle.isNotEmpty)
                   Text(
                     subtitle,

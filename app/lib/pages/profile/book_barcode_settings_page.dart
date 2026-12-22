@@ -153,7 +153,8 @@ class _BookBarcodeSettingsPageState extends State<BookBarcodeSettingsPage> {
                 )),
             const SizedBox(height: AppSpacing.sm),
             ...kBookSourceKeyField.entries.map((entry) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+                  // v1.11.8 N-P3-3：bottom:10 off-grid → AppSpacing.sm。
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                   child: TextField(
                     controller: _sourceKeyControllers[entry.key],
                     obscureText: entry.key.toLowerCase().contains('secret'),
@@ -285,11 +286,12 @@ class _BookBarcodeSettingsPageState extends State<BookBarcodeSettingsPage> {
       child: Row(
         children: [
           Icon(
+            // v1.11.8 N-P3-7：filled 图标改 outlined，与 info_outlined 一致。
             isSuccess
-                ? Icons.check_circle
+                ? Icons.check_circle_outline
                 : isWarning
                     ? Icons.info_outlined
-                    : Icons.error,
+                    : Icons.error_outline,
             size: 20,
             color: color,
           ),

@@ -15,7 +15,9 @@ Future<void> showPhotoPreview(
   final size = MediaQuery.of(context).size;
   return showDialog<void>(
     context: context,
-    barrierColor: Colors.black,
+    // v1.11.8 N-P3-5：手写 Colors.black 改 colorScheme.scrim token（M3 scrim
+    // role 默认即黑，图片预览需纯黑承托，视觉等值）。
+    barrierColor: Theme.of(context).colorScheme.scrim,
     builder: (dialogContext) => GestureDetector(
       onTap: () => Navigator.of(dialogContext).pop(),
       behavior: HitTestBehavior.opaque,

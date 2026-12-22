@@ -1446,6 +1446,8 @@ class _AiChatPageState extends State<AiChatPage> {
                       child: Container(
                         margin: const EdgeInsets.all(2),
                         decoration: const BoxDecoration(
+                          // black54：图片浮层控件圆底——浮于任意亮度照片之上的承托，
+                          // 主题 token 不适配（§9 豁免清单第 6 类）。
                           color: Colors.black54,
                           shape: BoxShape.circle,
                         ),

@@ -230,7 +230,8 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
                   decoration: InputDecoration(
                     labelText: '物品',
                     border: const OutlineInputBorder(),
-                    suffixIcon: const Icon(Icons.arrow_drop_down),
+                    // v1.11.8 N-P3-7：filled arrow_drop_down 改 outlined 风格。
+                    suffixIcon: const Icon(Icons.keyboard_arrow_down),
                     errorText: _itemError,
                   ),
                   child: Text(
