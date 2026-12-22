@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -27,6 +28,7 @@ import 'pages/inventory/inventory_list_page.dart';
 import 'pages/loan/loan_list_page.dart';
 import 'pages/notification/notification_page.dart';
 import 'pages/profile/server_settings_page.dart';
+import 'pages/profile/invite_scanner_page.dart' show parseInviteCode;
 import 'utils/app_info.dart';
 import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
@@ -713,16 +715,51 @@ class _AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<_AuthGate> {
+  StreamSubscription<Uri>? _linkSub;
+  String? _lastHandledLink;
+
   @override
   void initState() {
     super.initState();
     ApiClient.instance.onUnauthorized.addListener(_onUnauthorized);
+    _initJoinLinks();
   }
 
   @override
   void dispose() {
     ApiClient.instance.onUnauthorized.removeListener(_onUnauthorized);
+    _linkSub?.cancel();
     super.dispose();
+  }
+
+  /// v1.11.9 改动 5：外部 `tidy://join?c=XXXX` 唤起 App 时进入加入流程。
+  /// 复用扫码解析 parseInviteCode；未登录时落到 ServerSettingsPage 的 join 模式
+  /// （该页本身就是登录/注册/加入的引导页，天然满足「未登录先引导」）。
+  Future<void> _initJoinLinks() async {
+    final links = AppLinks();
+    // 冷启动：App 被链接直接拉起
+    try {
+      final initial = await links.getInitialLink();
+      if (initial != null) _handleJoinUri(initial);
+    } catch (_) {
+      // 部分平台无 initial link，忽略
+    }
+    // 热启动：App 在后台被链接唤醒
+    _linkSub = links.uriLinkStream.listen((uri) => _handleJoinUri(uri));
+  }
+
+  void _handleJoinUri(Uri uri) {
+    if (uri.scheme != 'tidy' || uri.host != 'join') return;
+    final raw = uri.toString();
+    if (raw == _lastHandledLink) return; // 去重：后台恢复可能重复投递
+    _lastHandledLink = raw;
+    final code = parseInviteCode(raw);
+    if (code == null) return;
+    final nav = navigatorKey.currentState;
+    if (nav == null) return;
+    nav.push(MaterialPageRoute(
+      builder: (_) => ServerSettingsPage(initialInviteCode: code),
+    ));
   }
 
   void _onUnauthorized(int count) {

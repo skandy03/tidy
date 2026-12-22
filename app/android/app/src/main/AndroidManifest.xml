@@ -31,6 +31,13 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- v1.11.9 改动 5：tidy://join?c=XXXX 邀请链接唤起 App（App Links） -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="tidy" android:host="join"/>
+            </intent-filter>
         </activity>
         <!-- v1.9.2 E2：image_cropper 的 uCrop 裁剪页，不注册裁剪时会闪退 -->
         <activity
