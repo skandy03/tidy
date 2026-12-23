@@ -41,3 +41,22 @@ class ResolvedCode {
 
   bool get found => type != null && id != null;
 }
+
+/// P3-6：bind 短码归属兜底校验文案。
+///
+/// 服务端 resolve 已按“我是成员的家庭”过滤（codes.py:181-216），跨家庭同码
+/// 不会再返回别家；客户端仍比对 resolved.houseId 与当前家庭作第二道兜底，
+/// 防止打开别家物品详情/空间或把别家物品移库。
+///
+/// [action] 为拒绝动作（‘打开’ / ‘移库’）。返回需要提示用户的拒绝文案；
+/// null 表示放行。
+String? shortCodeOwnershipMessage({
+  required String? resolvedHouseId,
+  required String? currentHouseId,
+  required String action,
+}) {
+  if (currentHouseId == null) return null;
+  if (resolvedHouseId == null) return null;
+  if (resolvedHouseId == currentHouseId) return null;
+  return '标签属于其他家庭，无法$action';
+}

@@ -369,10 +369,13 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
         // （codes.py:147-149），跨家庭同码不会再返回别家；客户端仍比对
         // resolved.houseId 与当前家庭作兜底，防止打开别家物品详情。
         final currentHouseId = context.read<HouseProvider>().currentHouse?.id;
-        if (currentHouseId != null &&
-            resolved.houseId != null &&
-            resolved.houseId != currentHouseId) {
-          _resumeScan('标签属于其他家庭，无法打开');
+        final refuse = shortCodeOwnershipMessage(
+          resolvedHouseId: resolved.houseId,
+          currentHouseId: currentHouseId,
+          action: '打开',
+        );
+        if (refuse != null) {
+          _resumeScan(refuse);
           return;
         }
         final api = context.read<ServerSettingsProvider>().api;
@@ -392,10 +395,13 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
       // "我是成员的家庭"过滤（codes.py:147-149），跨家庭同码不再返回；
       // 客户端仍比对 resolved.houseId 作兜底，防止 focus 切到别家空间）
       final currentHouseId = context.read<HouseProvider>().currentHouse?.id;
-      if (currentHouseId != null &&
-          resolved.houseId != null &&
-          resolved.houseId != currentHouseId) {
-        _resumeScan('标签属于其他家庭，无法打开');
+      final refuse = shortCodeOwnershipMessage(
+        resolvedHouseId: resolved.houseId,
+        currentHouseId: currentHouseId,
+        action: '打开',
+      );
+      if (refuse != null) {
+        _resumeScan(refuse);
         return;
       }
       final spaceProvider = context.read<SpaceProvider>();
@@ -428,10 +434,13 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
       }
       // D-1 归属校验（v1.7.25）：移库模式同样拒绝跨家庭物品标签。
       final currentHouseId = context.read<HouseProvider>().currentHouse?.id;
-      if (currentHouseId != null &&
-          resolved.houseId != null &&
-          resolved.houseId != currentHouseId) {
-        _resumeScan('标签属于其他家庭，无法移库');
+      final refuse = shortCodeOwnershipMessage(
+        resolvedHouseId: resolved.houseId,
+        currentHouseId: currentHouseId,
+        action: '移库',
+      );
+      if (refuse != null) {
+        _resumeScan(refuse);
         return;
       }
       final api = context.read<ServerSettingsProvider>().api;

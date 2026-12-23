@@ -53,6 +53,8 @@ jobs:
       # 版本（v1.11.7：手动触发不再回退 main.py，且禁止占位 0.1.0）。
       - name: 提取镜像版本
         id: ver
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           case "$GITHUB_REF" in
             refs/tags/*)
@@ -61,10 +63,11 @@ jobs:
               ;;
             *)
               # 手动触发：只认输入版本，不读 main.py（其 version="0.1.0" 是占位）
-              VERSION="${{ inputs.version }}"
+              VERSION="$INPUT_VERSION"
               ;;
           esac
           [ -n "$VERSION" ] || { echo "未能提取版本号（ref=$GITHUB_REF）" >&2; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "镜像版本号必须是 semver（x.y.z），实际：$VERSION" >&2; exit 1; }
           [ "$VERSION" != "0.1.0" ] || { echo "禁止使用占位版本 0.1.0（手动触发须显式传 version 输入）" >&2; exit 1; }
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "镜像版本 tag: $VERSION"
