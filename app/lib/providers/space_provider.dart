@@ -163,9 +163,39 @@ class SpaceProvider extends ChangeNotifier {
       type: space.type,
       position: space.position,
       defaultCategoryId: defaultCategoryId ?? space.defaultCategoryId,
+      // v1.12.0 D：透传搬家箱双字段，避免全字段覆盖清掉标记
+      isBox: space.isBox,
+      boxNo: space.boxNo,
     );
     await loadSpaces(space.houseId);
     await loadCurrentLevel(space.houseId, parentId: space.parentId);
+  }
+
+  /// v1.12.0 D：标记 / 取消搬家箱。取消标记只置 is_box=false，box_no 保留。
+  Future<void> setBoxFlag(Space space, {required bool isBox}) async {
+    await _spacesApi.update(
+      space.id,
+      houseId: space.houseId,
+      name: space.name,
+      icon: space.icon,
+      imageFile: space.imagePath,
+      parentId: space.parentId,
+      type: space.type,
+      position: space.position,
+      defaultCategoryId: space.defaultCategoryId,
+      isBox: isBox,
+      boxNo: space.boxNo,
+    );
+    await loadSpaces(space.houseId);
+    await loadCurrentLevel(space.houseId, parentId: space.parentId);
+  }
+
+  /// v1.12.0 D-2：生成（或取回已有）搬家箱号；服务端幂等。
+  Future<String> generateBoxNo(Space space) async {
+    final code = await _spacesApi.genBoxNo(space.id);
+    await loadSpaces(space.houseId);
+    await loadCurrentLevel(space.houseId, parentId: space.parentId);
+    return code;
   }
 
   Future<void> deleteSpace(Space space) async {
@@ -248,6 +278,8 @@ class SpaceProvider extends ChangeNotifier {
       type: space.type,
       position: '${maxPosition + 1}',
       defaultCategoryId: space.defaultCategoryId,
+      isBox: space.isBox,
+      boxNo: space.boxNo,
     );
     await loadSpaces(space.houseId);
     await loadCurrentLevel(space.houseId, parentId: space.parentId);
@@ -361,6 +393,8 @@ class SpaceProvider extends ChangeNotifier {
         type: space.type,
         position: '$i',
         defaultCategoryId: space.defaultCategoryId,
+        isBox: space.isBox,
+        boxNo: space.boxNo,
       );
     }
 

@@ -346,6 +346,11 @@ class BindCodeOut(BaseModel):
     code: str
 
 
+class BoxNoOut(BaseModel):
+    """v1.12.0 D-2：搬家箱号（独立命名空间，软避让、不建唯一索引）。"""
+    box_no: str
+
+
 class ResolveCodeOut(BaseModel):
     type: Optional[str] = None  # 'space' / 'item' / None（未绑定或格式不对）
     id: Optional[str] = None

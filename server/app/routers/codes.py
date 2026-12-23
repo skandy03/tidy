@@ -110,6 +110,48 @@ def bind_space_code(
     return schemas.BindCodeOut(code=space.short_code)
 
 
+@router.post("/spaces/{space_id}/box-no", response_model=schemas.BoxNoOut)
+def gen_box_no(
+    space_id: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """生成搬家箱号（独立命名空间，软避让、不建唯一索引）：BX-XXXX。
+
+    幂等：已有箱号则原样返回；未标记为搬家箱则拒绝（400）。
+    """
+    space = db.get(models.Space, space_id)
+    if not space:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="空间不存在")
+    m = get_membership(db, user, space.house_id)
+    if _ROLE_ORDER.get(m.role, -1) < _ROLE_ORDER["editor"]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
+    if not space.is_box:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="请先标记为搬家箱")
+    if space.box_no:
+        return schemas.BoxNoOut(box_no=space.box_no)
+    used = {
+        r[0]
+        for r in db.query(models.Space.box_no)
+        .filter(
+            models.Space.house_id == space.house_id,
+            models.Space.box_no.isnot(None),
+        )
+        .all()
+    }
+    code = None
+    for _ in range(20):
+        cand = "BX-" + _gen_code()
+        if cand not in used:
+            code = cand
+            break
+    if code is None:  # 软避让：极端碰撞下仍生成，不建唯一索引，冲突容忍
+        code = "BX-" + _gen_code()
+    space.box_no = code
+    db.commit()
+    return schemas.BoxNoOut(box_no=code)
+
+
 @router.post("/items/{item_id}/bind-code", response_model=schemas.BindCodeOut)
 def bind_item_code(
     item_id: str,

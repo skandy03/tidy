@@ -165,6 +165,8 @@ class Space {
   final String? position;
   final String? defaultCategoryId;
   final String? shortCode; // v5 扫码短码（服务端 bind-code 管理，客户端只读）
+  final bool isBox; // v1.12.0 D：搬家箱标记
+  final String? boxNo; // v1.12.0 D：搬家箱号 BX-XXXX（独立命名空间，可空）
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -179,6 +181,8 @@ class Space {
     this.position,
     this.defaultCategoryId,
     this.shortCode,
+    this.isBox = false,
+    this.boxNo,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -194,6 +198,8 @@ class Space {
         position: _parseStringOrNull(json['position']),
         defaultCategoryId: _parseStringOrNull(json['default_category_id']),
         shortCode: _parseStringOrNull(json['short_code']),
+        isBox: json['is_box'] == true,
+        boxNo: _parseStringOrNull(json['box_no']),
         createdAt: _parseDate(json['created_at']),
         updatedAt: _parseDate(json['updated_at']),
       );
@@ -208,6 +214,9 @@ class Space {
         'type': type,
         'position': position,
         'default_category_id': defaultCategoryId,
+        'short_code': shortCode,
+        'is_box': isBox,
+        'box_no': boxNo,
         'created_at': _dateToJson(createdAt),
         'updated_at': _dateToJson(updatedAt),
       };
@@ -223,6 +232,8 @@ class Space {
     String? position,
     String? defaultCategoryId,
     String? shortCode,
+    bool? isBox,
+    String? boxNo,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) =>
@@ -237,6 +248,8 @@ class Space {
         position: position ?? this.position,
         defaultCategoryId: defaultCategoryId ?? this.defaultCategoryId,
         shortCode: shortCode ?? this.shortCode,
+        isBox: isBox ?? this.isBox,
+        boxNo: boxNo ?? this.boxNo,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
       );

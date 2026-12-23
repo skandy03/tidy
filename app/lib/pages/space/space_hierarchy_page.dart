@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../models/models.dart';
 import '../../providers/item_provider.dart';
@@ -11,6 +12,7 @@ import '../../widgets/error_state_view.dart';
 import '../../widgets/icon_round_button.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../utils/app_navigation.dart';
 import '../qr/qr_print_center_page.dart';
 import 'space_edit_page.dart';
 
@@ -289,11 +291,20 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                             style: AppText.titleMedium(context),
                           ),
                           Text(
+                            '${space.isBox ? '搬家箱${space.boxNo != null && space.boxNo!.isNotEmpty ? ' · ${space.boxNo}' : ''} · ' : ''}'
                             '${_getSpaceTypeLabel(space.type)} · $childCount 个子空间',
                             style: AppText.bodySmall(context),
                           ),
                         ],
                       ),
+                    ),
+                    // v1.12.0 D：搬家箱标记 / 箱号 / 箱内清单 / 箱号标签
+                    IconRoundButton(
+                      icon: Icons.inventory_2_outlined,
+                      tooltip: space.isBox
+                          ? '搬家箱「${space.boxNo ?? space.name}」'
+                          : '标记「${space.name}」为搬家箱',
+                      onPressed: () => _showBoxMenu(context, space),
                     ),
                     // v1.7.26 P2-6：拖拽的读屏/键盘等价入口
                     IconRoundButton(
@@ -458,6 +469,142 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('导出快照失败：$e')),
       );
+    }
+  }
+
+  /// v1.12.0 D：搬家箱操作菜单——标记 / 箱号复制 / 箱内清单 / 打印箱号标签 / 取消标记。
+  Future<void> _showBoxMenu(BuildContext context, Space space) async {
+    final house = context.read<HouseProvider>();
+    final canEdit = house.canEdit;
+    final houseId = house.currentHouse?.id;
+    final code = space.boxNo;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Text(
+                space.isBox ? '搬家箱 · ${code ?? "待生成箱号"}' : '「${space.name}」搬家箱操作',
+                style: AppText.titleMedium(sheetContext),
+              ),
+            ),
+            if (space.isBox) ...[
+              ListTile(
+                leading: const Icon(Icons.list_alt_outlined),
+                title: const Text('查看箱内清单'),
+                subtitle: Text('进入「${space.name}」查看物品'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  AppNavigation.goToSpace(space.id);
+                },
+              ),
+              if (code != null && code.isNotEmpty)
+                ListTile(
+                  leading: const Icon(Icons.copy_outlined),
+                  title: Text('复制箱号：$code'),
+                  onTap: () async {
+                    await Clipboard.setData(ClipboardData(text: code));
+                    if (sheetContext.mounted) Navigator.pop(sheetContext);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('箱号已复制')),
+                      );
+                    }
+                  },
+                ),
+              if (houseId != null)
+                ListTile(
+                  leading: const Icon(Icons.print_outlined),
+                  title: const Text('打印箱号标签'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => QrPrintCenterPage(
+                          initialHouseId: houseId,
+                          initialSelection: {'s:${space.id}'},
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              if (canEdit)
+                ListTile(
+                  leading: const Icon(Icons.bookmark_remove_outlined),
+                  title: const Text('取消搬家箱标记'),
+                  subtitle: const Text('仅取消标记，箱号保留以便追溯'),
+                  onTap: () async {
+                    Navigator.pop(sheetContext);
+                    try {
+                      await context.read<SpaceProvider>().setBoxFlag(space, isBox: false);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('已取消搬家箱标记')),
+                        );
+                      }
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('操作失败：$e')),
+                        );
+                      }
+                    }
+                  },
+                ),
+            ] else ...[
+              if (canEdit)
+                ListTile(
+                  leading: const Icon(Icons.inventory_2_outlined),
+                  title: const Text('标记为搬家箱'),
+                  subtitle: Text(code == null ? '同时生成 BX-XXXX 箱号' : '沿用已有箱号 $code'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _markAsBox(context, space);
+                  },
+                )
+              else
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+                  child: Text('仅编辑成员可标记搬家箱'),
+                ),
+              ListTile(
+                leading: const Icon(Icons.list_alt_outlined),
+                title: const Text('查看空间内清单'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  AppNavigation.goToSpace(space.id);
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _markAsBox(BuildContext context, Space space) async {
+    final sp = context.read<SpaceProvider>();
+    try {
+      final code = space.boxNo != null && space.boxNo!.isNotEmpty
+          ? space.boxNo!
+          : await sp.generateBoxNo(space);
+      await sp.setBoxFlag(space, isBox: true);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('已标记为搬家箱 $code')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('标记失败：$e')),
+        );
+      }
     }
   }
 

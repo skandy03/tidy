@@ -169,6 +169,9 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
       final houseName = QrLabelPage.houseNameOf(context, space.houseId);
       final parentPath = spaceProv.getSpacePath(space, includeSelf: false);
       final bits = <String>[
+        // v1.12.0 D：搬家箱号印在名称下方（四档模板共用 subtitle，不动尺寸布局）
+        if (space.isBox && space.boxNo != null && space.boxNo!.isNotEmpty)
+          '箱号：${space.boxNo}',
         if (houseName != null && houseName.isNotEmpty) houseName,
         if (parentPath.isNotEmpty) '父链：$parentPath',
       ];
