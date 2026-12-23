@@ -172,6 +172,31 @@ void main() {
 
     expect(bookCoverDownloadHeaders('https://covers.openlibrary.org/b/id/1-M.jpg',
         baseUrl: 'http://nas:8001', token: 'secret'), isEmpty);
+
+    // v1.13.0 E：协议+主机+端口严格同源——「同前缀不同主机」不得带 token
+    expect(
+      bookCoverDownloadHeaders('http://nas:8001.evil.com/steal',
+          baseUrl: 'http://nas:8001', token: 'secret'),
+      isEmpty,
+    );
+    // 豆瓣 host 精确匹配：`evil-doubanio.com.attacker.com` 不再补 Referer
+    expect(
+      bookCoverDownloadHeaders('https://evil-doubanio.com.attacker.com/x.jpg',
+          baseUrl: 'http://nas:8001', token: 'secret'),
+      isEmpty,
+    );
+    // 子域仍算豆瓣；端口不同则不算同源
+    expect(
+      bookCoverDownloadHeaders('https://img.doubanio.com/x.jpg',
+          baseUrl: 'http://nas:8001', token: 'secret')
+          .containsKey('Referer'),
+      isTrue,
+    );
+    expect(
+      bookCoverDownloadHeaders('http://nas:9000/api/covers/1',
+          baseUrl: 'http://nas:8001', token: 'secret'),
+      isEmpty,
+    );
   });
 
   group('v1.12.2 B 批：开关与设置备份往返', () {

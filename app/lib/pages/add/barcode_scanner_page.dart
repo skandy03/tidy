@@ -169,8 +169,11 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
       // v1.12.2：仅主服务不可用/解析失败（BookSvcUnavailable 或 lookup 返回 null）
       // 才转本机免 Key 兜底；服务端 found=false 视为查无，不重复打豆瓣/OpenLibrary。
       final allowLocalFallback = settingsProvider.bookLocalFallback;
-      Future<BookLookup?> tryLocalFallback() =>
-          allowLocalFallback ? BookLocalFallbackService().lookup(isbn) : Future.value(null);
+      Future<BookLookup?> tryLocalFallback() {
+        if (!allowLocalFallback) return Future.value(null);
+        final service = BookLocalFallbackService();
+        return service.lookup(isbn).whenComplete(service.close);
+      }
       void finishBookScan(BookLookup? book, {String? source}) {
         if (!mounted) return;
         setState(() => _isProcessing = false);

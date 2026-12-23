@@ -27,6 +27,10 @@ class BookLocalFallbackService {
 
   final http.Client _client;
 
+  /// 释放底层连接。调用方按「每查一次一个实例」使用，用完即关；
+  /// 测试注入的 client 由测试自行管理。
+  void close() => _client.close();
+
   Future<BookLookup?> lookup(String isbn) async {
     final code = normalizeIsbn(isbn);
     if (!isValidIsbn13(code)) return null;
@@ -91,13 +95,30 @@ Map<String, String> bookCoverDownloadHeaders(
   String token = '',
 }) {
   final headers = <String, String>{};
-  if (baseUrl.isNotEmpty && imageUrl.startsWith(baseUrl) && token.isNotEmpty) {
+  // v1.13.0 E：严格同源——协议 + 主机 + 端口 全等且路径前缀匹配才带 token，
+  // 避免 `http://nas:8001` 前缀匹配到 `http://nas:8001.evil.com/...` 泄密。
+  if (baseUrl.isNotEmpty &&
+      token.isNotEmpty &&
+      _sameOrigin(imageUrl, baseUrl) &&
+      imageUrl.startsWith(baseUrl)) {
     headers['Authorization'] = 'Bearer $token';
   }
-  if (Uri.tryParse(imageUrl)?.host.contains('doubanio.com') == true) {
+  // 豆瓣 host 精确匹配（含子域）：`evil-doubanio.com.attacker.com` 不再命中。
+  final host = Uri.tryParse(imageUrl)?.host;
+  if (host == 'doubanio.com' || (host != null && host.endsWith('.doubanio.com'))) {
     headers['Referer'] = BookLocalFallbackService.doubanCoverReferer;
   }
   return headers;
+}
+
+/// 严格同源判定：协议、主机、端口（缺省按协议默认端口）三者必须全等。
+bool _sameOrigin(String a, String b) {
+  final u = Uri.tryParse(a);
+  final v = Uri.tryParse(b);
+  if (u == null || v == null) return false;
+  if (u.scheme != v.scheme || u.host != v.host) return false;
+  int port(Uri x) => x.hasPort ? x.port : (x.scheme == 'https' ? 443 : 80);
+  return port(u) == port(v);
 }
 
 /// 豆瓣 rexxar 响应 → [BookLookup]；无有效书名返回 null。

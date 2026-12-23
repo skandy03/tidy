@@ -339,10 +339,11 @@ class _AiChatPageState extends State<AiChatPage> {
     }
 
     VisionScanResult? lastResult;
+    final client = http.Client();
     final response = await AiGateway.postCompletionWithFallback(
       candidates: candidates,
       houseId: currentHouse?.id,
-      client: http.Client(),
+      client: client,
       timeout: aiInferenceTimeout,
       urlBuilder: urlBuilder,
       headersBuilder: headersBuilder,
@@ -353,7 +354,7 @@ class _AiChatPageState extends State<AiChatPage> {
         return lastResult != null;
       },
       enabled: aiProvider.fallbackEnabled,
-    );
+    ).whenComplete(client.close);
 
     if (response.statusCode != 200 || lastResult == null) {
       if (response.statusCode == 200) {

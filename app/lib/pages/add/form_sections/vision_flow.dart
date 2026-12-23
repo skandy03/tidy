@@ -232,10 +232,11 @@ mixin ItemFormVisionFlow on State<ItemFormPage> {
           });
 
       VisionScanResult? lastResult;
+      final client = http.Client();
       final response = await AiGateway.postCompletionWithFallback(
         candidates: candidates,
         houseId: houseId,
-        client: http.Client(),
+        client: client,
         timeout: const Duration(seconds: 60),
         urlBuilder: urlBuilder,
         headersBuilder: headersBuilder,
@@ -251,7 +252,7 @@ mixin ItemFormVisionFlow on State<ItemFormPage> {
             progressText.value = '正在尝试备用源 ${i + 1}/$total（${_visionSourceLabel(c)}）...';
           }
         },
-      );
+      ).whenComplete(client.close);
 
       if (dialogOpen && mounted) {
         dialogOpen = false;

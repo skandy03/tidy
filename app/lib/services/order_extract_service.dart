@@ -55,6 +55,10 @@ class OrderExtractService {
 
   final http.Client _client;
 
+  /// 释放底层连接。调用方按「单次导入一个实例」使用，用完后关闭；
+  /// 测试注入的 client 由测试自行管理。
+  void close() => _client.close();
+
   static const String _prompt =
       '请从这张订单截图中提取所有商品条目，只输出一个严格的 JSON 数组，'
       '不要输出任何解释文字、代码块标记或其他内容。\n\n'

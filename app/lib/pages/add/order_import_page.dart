@@ -273,6 +273,8 @@ class _OrderImportPageState extends State<OrderImportPage> {
         }
       }
     } finally {
+      // E 批：单次导入共用一个提取服务实例，走完循环即关，避免 http.Client 泄漏
+      service.close();
       if (mounted) {
         setState(() {
           _extracting = false;

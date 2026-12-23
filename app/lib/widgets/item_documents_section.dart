@@ -207,11 +207,12 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
 
   Future<void> _view(ItemDocument doc) async {
     setState(() => _busy = true);
+    File? tmp;
     try {
       final bytes = await _api.downloadBytes(doc.id);
       final ext = p.extension(doc.originalName).toLowerCase();
       final safeName = doc.shownName.replaceAll(RegExp(r'[/\\:*?"<>|\x00-\x1f]'), '_');
-      final tmp = File('${Directory.systemTemp.path}/doc_view_${DateTime.now().microsecondsSinceEpoch}_$safeName$ext');
+      tmp = File('${Directory.systemTemp.path}/doc_view_${DateTime.now().microsecondsSinceEpoch}_$safeName$ext');
       await tmp.writeAsBytes(bytes);
       await SharePlus.instance.share(ShareParams(files: [XFile(tmp.path)]));
     } on ApiException catch (e) {
@@ -219,6 +220,12 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
     } catch (e) {
       _toast('查看失败：${friendlyActionDetail(e.toString())}');
     } finally {
+      // v1.13.0 E：分享临时文件用完即删（系统级 tmp 不能只留到进程结束）
+      if (tmp != null) {
+        try {
+          if (await tmp.exists()) await tmp.delete();
+        } catch (_) {}
+      }
       if (mounted) setState(() => _busy = false);
     }
   }

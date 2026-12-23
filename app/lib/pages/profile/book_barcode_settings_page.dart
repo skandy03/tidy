@@ -248,7 +248,8 @@ class _BookBarcodeSettingsPageState extends State<BookBarcodeSettingsPage> {
     // v1.12.2：主服务不可达时如实展示本机免 Key 兜底结果（豆瓣 / OpenLibrary）。
     Future<void> reportUnavailable(String message) async {
       if (settingsProvider.bookLocalFallback) {
-        final hit = await BookLocalFallbackService().lookup(probeIsbn);
+        final service = BookLocalFallbackService();
+        final hit = await service.lookup(probeIsbn).whenComplete(service.close);
         if (!mounted) return;
         if (hit != null) {
           setState(() {

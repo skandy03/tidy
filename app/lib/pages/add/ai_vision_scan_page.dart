@@ -675,10 +675,11 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
           });
 
       VisionScanResult? lastResult;
+      final client = http.Client();
       final response = await AiGateway.postCompletionWithFallback(
         candidates: candidates,
         houseId: houseId,
-        client: http.Client(),
+        client: client,
         timeout: aiInferenceTimeout,
         urlBuilder: urlBuilder,
         headersBuilder: headersBuilder,
@@ -696,7 +697,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
             });
           }
         },
-      );
+      ).whenComplete(client.close);
 
       if (response.statusCode != 200 || lastResult == null) {
         if (response.statusCode == 200) {
