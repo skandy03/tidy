@@ -7,6 +7,7 @@ import '../../api/book_transport.dart';
 import '../../api/books_api.dart';
 import '../../config/book_config.dart';
 import '../../providers/settings_provider.dart';
+import '../../services/book_local_fallback.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
@@ -123,10 +124,26 @@ class _BookBarcodeSettingsPageState extends State<BookBarcodeSettingsPage> {
               const SizedBox(height: AppSpacing.md),
               _buildTestResultBanner(
                 _bookSvcTestResult!,
-                isSuccess: _bookSvcTestResult!.startsWith('已连接：'),
+                isSuccess: _bookSvcTestResult!.startsWith('已连接：') ||
+                    _bookSvcTestResult!.startsWith('本机兜底命中：'),
                 isWarning: _bookSvcTestResult!.startsWith('已连接'),
               ),
             ],
+            const Divider(height: 24),
+            // v1.12.2：仅免 Key 源的本机兜底（豆瓣 → OpenLibrary），不下发任何 Key。
+            SwitchListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text('本机免 Key 兜底查书',
+                  style: AppText.bodyMedium(context)),
+              subtitle: Text(
+                '主服务不可达时依次尝试豆瓣 / OpenLibrary，均失败则手动填写',
+                style: AppText.bodySmall(context).copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+              value: settingsProvider.bookLocalFallback,
+              onChanged: (value) => settingsProvider.setBookLocalFallback(value),
+            ),
             const Divider(height: 24),
             Text('启用数据源',
                 style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600)),
@@ -221,10 +238,6 @@ class _BookBarcodeSettingsPageState extends State<BookBarcodeSettingsPage> {
   Future<void> _testBookSvc(SettingsProvider settingsProvider) async {
     final config = _collectSourceConfig();
     await settingsProvider.setBookSourceConfig(config);
-    if (ApiClient.instance.baseUrl.isEmpty) {
-      setState(() => _bookSvcTestResult = '请先配置并登录主服务');
-      return;
-    }
     final isbn = _testIsbnController.text.trim();
     final probeIsbn =
         (isbn.length == 10 || isbn.length == 13) ? isbn : '9787536692930';
@@ -232,6 +245,32 @@ class _BookBarcodeSettingsPageState extends State<BookBarcodeSettingsPage> {
       _isTestingBookSvc = true;
       _bookSvcTestResult = null;
     });
+    // v1.12.2：主服务不可达时如实展示本机免 Key 兜底结果（豆瓣 / OpenLibrary）。
+    Future<void> reportUnavailable(String message) async {
+      if (settingsProvider.bookLocalFallback) {
+        final hit = await BookLocalFallbackService().lookup(probeIsbn);
+        if (!mounted) return;
+        if (hit != null) {
+          setState(() {
+            _isTestingBookSvc = false;
+            _bookSvcTestResult =
+                '本机兜底命中：${hit.title}（豆瓣 / OpenLibrary，未使用 Key）';
+          });
+          return;
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _isTestingBookSvc = false;
+          _bookSvcTestResult = message;
+        });
+      }
+    }
+
+    if (ApiClient.instance.baseUrl.isEmpty) {
+      await reportUnavailable('请先配置并登录主服务');
+      return;
+    }
     try {
       final api = BooksApi(const BookMainTransport(), sourceConfig: config);
       final result = await api.lookup(probeIsbn);
@@ -247,20 +286,10 @@ class _BookBarcodeSettingsPageState extends State<BookBarcodeSettingsPage> {
         }
       });
     } on BookSvcUnavailable catch (_) {
-      if (mounted) {
-        setState(() {
-          _isTestingBookSvc = false;
-          _bookSvcTestResult = '未连接：请检查主服务地址与登录状态';
-        });
-      }
+      await reportUnavailable('未连接：请检查主服务地址与登录状态');
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isTestingBookSvc = false;
-          _bookSvcTestResult = '未连接：请检查主服务地址与登录状态';
-          debugPrint('查书服务连接失败: ' + e.toString());
-        });
-      }
+      debugPrint('查书服务连接失败: ' + e.toString());
+      await reportUnavailable('未连接：请检查主服务地址与登录状态');
     }
   }
 

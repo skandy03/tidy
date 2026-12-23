@@ -44,6 +44,8 @@ class SettingsBackupService {
       'useServer': prefs.getBool('barcode_use_server') ?? true,
       'bookSvcUrl': prefs.getString('book_svc_url') ?? '',
       'bookSourceConfig': prefs.getString('book_source_config') ?? '',
+      // v1.12.2：图书免 Key 本机兜底开关（缺字段默认开）
+      'bookLocalFallback': prefs.getBool('book_local_fallback') ?? true,
     };
 
     // AI 设置 - 提供商（存储在 shared_preferences JSON）
@@ -136,6 +138,9 @@ class SettingsBackupService {
           await prefs.setString(
               'book_source_config', barcode['bookSourceConfig'] as String);
         }
+        // v1.12.2：缺字段默认 true
+        await prefs.setBool(
+            'book_local_fallback', barcode['bookLocalFallback'] != false);
       }
 
       // 导入 AI 提供商 - 按 name 匹配，更新已有或新增

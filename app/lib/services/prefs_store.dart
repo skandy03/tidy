@@ -14,6 +14,10 @@ class PrefsStore {
   static const String keyUsername = 'username';
   // v1.9.4 I10：多服务器档案（旧单键保留兼容与回滚）
   static const String _keyServerProfiles = 'serverProfiles';
+  // v1.12.2 热敏标签机直印：本机配对记忆（不进服务端）
+  static const String keyThermalPrinterMac = 'thermal_printer_mac';
+  static const String keyThermalPaperWidth = 'thermal_paper_width';
+  static const String keyThermalDensity = 'thermal_density';
 
   Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
 
@@ -140,5 +144,41 @@ class PrefsStore {
     ];
     await saveServerProfiles(profiles);
     return profiles;
+  }
+
+  // ---------- v1.12.2 热敏直印：本机配对记忆 ----------
+
+  Future<String> getThermalPrinterMac() async {
+    final prefs = await _prefs();
+    return prefs.getString(keyThermalPrinterMac) ?? '';
+  }
+
+  Future<void> setThermalPrinterMac(String mac) async {
+    final prefs = await _prefs();
+    if (mac.isEmpty) {
+      await prefs.remove(keyThermalPrinterMac);
+    } else {
+      await prefs.setString(keyThermalPrinterMac, mac);
+    }
+  }
+
+  Future<String> getThermalPaperWidth() async {
+    final prefs = await _prefs();
+    return prefs.getString(keyThermalPaperWidth) ?? '58mm';
+  }
+
+  Future<void> setThermalPaperWidth(String width) async {
+    final prefs = await _prefs();
+    await prefs.setString(keyThermalPaperWidth, width);
+  }
+
+  Future<int> getThermalDensity() async {
+    final prefs = await _prefs();
+    return prefs.getInt(keyThermalDensity) ?? 160;
+  }
+
+  Future<void> setThermalDensity(int threshold) async {
+    final prefs = await _prefs();
+    await prefs.setInt(keyThermalDensity, threshold);
   }
 }

@@ -40,6 +40,8 @@ class SettingsProvider extends ChangeNotifier {
   static const String _keyBarcodeUseServer = 'barcode_use_server';
   static const String _keyBookSvcUrl = 'book_svc_url';
   static const String _keyBookSourceConfig = 'book_source_config';
+  // v1.12.2：图书免 Key 本机兜底开关（默认开）
+  static const String _keyBookLocalFallback = 'book_local_fallback';
   static const String _keyDataSaverMode = 'data_saver_mode';
   static const String _keyListViewMode = 'list_view_mode';
   static const String _keyAvatarPath = 'avatar_path';
@@ -78,6 +80,7 @@ class SettingsProvider extends ChangeNotifier {
   bool _barcodeUseServer = true;
   String _bookSvcUrl = '';
   BookSourceConfig _bookSourceConfig = BookSourceConfig.defaults();
+  bool _bookLocalFallback = true;
   bool _dataSaverMode = false;
   String _listViewMode = 'list'; // 'list' | 'grid'
   String? _avatarPath;
@@ -115,6 +118,7 @@ class SettingsProvider extends ChangeNotifier {
   bool get barcodeIntlMasterEnabled => _barcodeIntlMasterEnabled;
   String get bookSvcUrl => _bookSvcUrl;
   BookSourceConfig get bookSourceConfig => _bookSourceConfig;
+  bool get bookLocalFallback => _bookLocalFallback;
   bool get dataSaverMode => _dataSaverMode;
   String get listViewMode => _listViewMode;
   bool get isGridView => _listViewMode == 'grid';
@@ -270,6 +274,7 @@ class SettingsProvider extends ChangeNotifier {
     _bookSvcUrl = prefs.getString(_keyBookSvcUrl) ?? '';
     _bookSourceConfig =
         BookSourceConfig.fromPrefsString(prefs.getString(_keyBookSourceConfig) ?? '');
+    _bookLocalFallback = prefs.getBool(_keyBookLocalFallback) ?? true;
     _dataSaverMode = prefs.getBool(_keyDataSaverMode) ?? false;
     final savedViewMode = prefs.getString(_keyListViewMode);
     _listViewMode = savedViewMode == 'grid' ? 'grid' : 'list';
@@ -474,6 +479,13 @@ class SettingsProvider extends ChangeNotifier {
     _bookSourceConfig = config;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyBookSourceConfig, config.toPrefsString());
+    notifyListeners();
+  }
+
+  Future<void> setBookLocalFallback(bool value) async {
+    _bookLocalFallback = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyBookLocalFallback, value);
     notifyListeners();
   }
 }

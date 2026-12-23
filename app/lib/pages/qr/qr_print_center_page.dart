@@ -18,6 +18,9 @@ import '../../theme/app_text.dart';
 import '../../widgets/batch_progress.dart';
 import '../../widgets/filter_chip.dart';
 import '../../widgets/qr_label_card.dart';
+import '../../widgets/thermal_label_card.dart';
+import '../../widgets/thermal_pairing_sheet.dart';
+import '../../services/thermal_printer_service.dart';
 import 'qr_label_page.dart';
 import '../../theme/app_spacing.dart';
 
@@ -63,12 +66,14 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
   final _customWController = TextEditingController(text: '60');
   final _customHController = TextEditingController(text: '50');
   final GlobalKey _previewKey = GlobalKey();
+  final GlobalKey _thermalPreviewKey = GlobalKey(); // v1.12.2 热敏 1-bit 截图载体
   _LabelSpec? _previewSpec; // 预览/生成期间当前渲染的标签
   bool _isPrinting = false;
 
   @override
   void initState() {
     super.initState();
+    ThermalPrinterService.instance.init();
     if (widget.initialHouseId != null) {
       _range = _RangeMode.all;
     }
@@ -209,6 +214,18 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
         ..showSnackBar(const SnackBar(content: Text('请先选择要打印的对象')));
       return;
     }
+    // v1.12.2：热敏直印档需先配对；未配对给出明确提示，可切回系统打印
+    if (_paper == '58mm') {
+      final connected = await ThermalPrinterService.instance.ensureConnected();
+      if (!mounted) return;
+      if (!connected) {
+        ScaffoldMessenger.of(context)
+          ..removeCurrentSnackBar()
+          ..showSnackBar(const SnackBar(
+              content: Text('未配对热敏打印机，请先配对，或切换为系统打印')));
+        return;
+      }
+    }
     setState(() => _isPrinting = true);
     final messenger = ScaffoldMessenger.of(context);
     final progress = showBatchProgress(context, label: '打印标签', total: specs.length);
@@ -272,6 +289,19 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
         messenger.showSnackBar(const SnackBar(content: Text('没有生成任何标签')));
         return;
       }
+      // v1.12.2：58mm 热敏档走 BLE 直印（rendered 为 1-bit 点阵，非 PNG）；
+      // 绑码/取消/降级/汇总口径完全复用，仅输出通道替换。
+      if (_paper == '58mm') {
+        final printed = await ThermalPrinterService.instance.printBitmaps(rendered);
+        final parts = <String>['热敏直印完成：$printed 张'];
+        if (degraded > 0) parts.add('$degraded 张未能生成短码，已用可扫深链替代');
+        if (renderFailed > 0) parts.add('$renderFailed 张预览渲染失败');
+        messenger.showSnackBar(SnackBar(
+          content: Text(parts.join('；')),
+          duration: const Duration(seconds: 6),
+        ));
+        return;
+      }
       final doc = await _buildPdf(rendered);
       await Printing.layoutPdf(onLayout: (_) => doc.save());
       // v1.7.25 D-6：打印完成后汇总降级情况
@@ -292,7 +322,26 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
     }
   }
 
+  String get _pairedLabel {
+    final mac = ThermalPrinterService.instance.pairedMac ?? '';
+    if (mac.isEmpty) return '配对打印机';
+    return '已配对 ${mac.length >= 4 ? mac.substring(mac.length - 4) : mac} · 重配';
+  }
+
+  ThermalLabelSpec _toThermalSpec(_LabelSpec s) => ThermalLabelSpec(
+        name: s.name,
+        payload: s.payload,
+        subtitle: s.subtitle ?? '',
+        footer: s.footer,
+        shortCode: s.shortCode ?? '',
+      );
+
   Future<Uint8List?> _capturePreview() async {
+    // v1.12.2：热敏档截 1-bit 点阵（0=黑/255=白），其他档仍截 PNG 供 PDF 排版
+    if (_paper == '58mm') {
+      if (_thermalPreviewKey.currentContext == null) return null;
+      return ThermalLabelRenderer.renderBitmap(_thermalPreviewKey);
+    }
     final boundary = _previewKey.currentContext?.findRenderObject();
     if (boundary is! RenderRepaintBoundary) return null;
     final image = await boundary.toImage(pixelRatio: 4);
@@ -420,18 +469,31 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
                   border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                   borderRadius: BorderRadius.circular(4),
                 ),
-                child: RepaintBoundary(
-                  key: _previewKey,
-                  child: _previewSpec != null
-                      ? QrLabelCard(
-                          name: _previewSpec!.name,
-                          payload: _previewSpec!.payload,
-                          subtitle: _previewSpec!.subtitle,
-                          footer: _previewSpec!.footer,
-                          shortCode: _previewSpec!.shortCode,
-                        )
-                      : _buildInitialPreview(),
-                ),
+                child: _paper == '58mm'
+                    ? ThermalLabelCard(
+                        spec: _previewSpec != null
+                            ? _toThermalSpec(_previewSpec!)
+                            : const ThermalLabelSpec(
+                                name: '58mm 热敏预览',
+                                payload: 'tidy://bind/DEMO',
+                                subtitle: '',
+                                footer: '',
+                                shortCode: 'DEMO',
+                              ),
+                        boundaryKey: _thermalPreviewKey,
+                      )
+                    : RepaintBoundary(
+                        key: _previewKey,
+                        child: _previewSpec != null
+                            ? QrLabelCard(
+                                name: _previewSpec!.name,
+                                payload: _previewSpec!.payload,
+                                subtitle: _previewSpec!.subtitle,
+                                footer: _previewSpec!.footer,
+                                shortCode: _previewSpec!.shortCode,
+                              )
+                            : _buildInitialPreview(),
+                      ),
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -646,12 +708,24 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
                 DropdownMenuItem(value: 'A4', child: Text('A4（60×50 排 15 张）')),
                 DropdownMenuItem(value: '60x50', child: Text('60×50')),
                 DropdownMenuItem(value: '50x30', child: Text('50×30')),
+                DropdownMenuItem(value: '58mm', child: Text('58mm 热敏（直印）')),
                 DropdownMenuItem(value: 'custom', child: Text('自定义')),
               ],
               onChanged: (v) => setState(() => _paper = v ?? 'A4'),
             ),
           ),
         ),
+        if (_paper == '58mm') ...[
+          const SizedBox(width: AppSpacing.md),
+          TextButton.icon(
+            onPressed: () async {
+              await showThermalPairingSheet(context);
+              if (mounted) setState(() {});
+            },
+            icon: const Icon(Icons.bluetooth_outlined, size: 18),
+            label: Text(_pairedLabel),
+          ),
+        ],
         if (_paper == 'custom') ...[
           const SizedBox(width: AppSpacing.md),
           SizedBox(

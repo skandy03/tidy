@@ -18,6 +18,9 @@ import '../../models/models.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../widgets/qr_label_card.dart';
+import '../../widgets/thermal_label_card.dart';
+import '../../widgets/thermal_pairing_sheet.dart';
+import '../../services/thermal_printer_service.dart';
 import '../../theme/app_spacing.dart';
 
 /// 二维码标签页：物品码 / 空间码共用（v1.7.22 D-7 Y 重构）。
@@ -119,6 +122,7 @@ class QrLabelPage extends StatefulWidget {
 
 class _QrLabelPageState extends State<QrLabelPage> {
   final GlobalKey _labelKey = GlobalKey();
+  final GlobalKey _thermalKey = GlobalKey(); // v1.12.2 热敏 1-bit 截图载体
   bool _isSharing = false;
   bool _isPrinting = false;
   bool _binding = false;
@@ -238,6 +242,38 @@ class _QrLabelPageState extends State<QrLabelPage> {
     }
   }
 
+  /// v1.12.2：直印 58mm 热敏标签（未配对先弹配对面板；失败可切回系统打印）。
+  Future<void> _printThermal() async {
+    if (_isPrinting) return;
+    final service = ThermalPrinterService.instance;
+    await service.init();
+    if (!mounted) return;
+    if (!await service.ensureConnected()) {
+      await showThermalPairingSheet(context);
+      if (!mounted) return;
+      if (!await service.ensureConnected()) return;
+    }
+    setState(() => _isPrinting = true);
+    try {
+      await WidgetsBinding.instance.endOfFrame;
+      final bitmap = await ThermalLabelRenderer.renderBitmap(_thermalKey);
+      await service.printBitmaps([bitmap]);
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..removeCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('热敏标签已直印')));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..removeCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('热敏直印失败，请检查连接或改用系统打印')));
+      }
+    } finally {
+      if (mounted) setState(() => _isPrinting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -254,6 +290,17 @@ class _QrLabelPageState extends State<QrLabelPage> {
                 : const Icon(Icons.print_outlined),
             tooltip: '打印标签',
             onPressed: _printLabel,
+          ),
+          IconButton(
+            icon: _isPrinting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.print),
+            tooltip: '直印热敏（58mm）',
+            onPressed: _isPrinting ? null : _printThermal,
           ),
           IconButton(
             icon: _isSharing
@@ -291,6 +338,32 @@ class _QrLabelPageState extends State<QrLabelPage> {
                     subtitle: widget.subtitle,
                     footer: widget.footer,
                     shortCode: _shortCode,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            // v1.12.2：58mm 热敏紧凑版式预览（Transform 在 RepaintBoundary 外层，不影响 1-bit 截图）
+            Text('58mm 热敏直印预览', style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: AppSpacing.sm),
+            Center(
+              child: ClipRect(
+                child: SizedBox(
+                  width: 192,
+                  height: 170,
+                  child: Transform.scale(
+                    scale: 0.5,
+                    alignment: Alignment.topLeft,
+                    child: ThermalLabelCard(
+                      spec: ThermalLabelSpec(
+                        name: widget.name,
+                        payload: _payload,
+                        subtitle: widget.subtitle ?? '',
+                        footer: widget.footer,
+                        shortCode: _shortCode ?? '',
+                      ),
+                      boundaryKey: _thermalKey,
+                    ),
                   ),
                 ),
               ),

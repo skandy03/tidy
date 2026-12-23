@@ -66,6 +66,9 @@ dependencies:
   printing: ^5.14.0
   pdf: ^3.11.0
   app_links: ^7.2.2
+  # v1.12.2 热敏标签机直印：BLE 传输 + 1-bit 二值化（ESC/POS raster 自实现）
+  flutter_blue_plus: ^1.35.0
+  image: ^4.3.0
 
 dev_dependencies:
   flutter_test:

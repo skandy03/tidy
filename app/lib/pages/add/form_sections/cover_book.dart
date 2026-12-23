@@ -329,12 +329,12 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
     try {
       // 图书封面来自主服务 /api/books/covers/（JWT 鉴权）；
       // 仅当 URL 属于主服务时附加 token，绝不把 token 发给第三方图床。
-      final headers = <String, String>{};
-      final base = ApiClient.instance.baseUrl;
-      if (base.isNotEmpty && imageUrl.startsWith(base)) {
-        final token = ApiClient.instance.token;
-        if (token.isNotEmpty) headers['Authorization'] = 'Bearer $token';
-      }
+      // v1.12.2：主服务 URL 附 token；豆瓣封面直链补 Referer（否则 403）。
+      final headers = bookCoverDownloadHeaders(
+        imageUrl,
+        baseUrl: ApiClient.instance.baseUrl,
+        token: ApiClient.instance.token,
+      );
       final response = await http
           .get(Uri.parse(imageUrl), headers: headers)
           .timeout(const Duration(seconds: 15));

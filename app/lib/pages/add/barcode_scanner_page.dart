@@ -14,6 +14,7 @@ import '../../providers/server_settings_provider.dart';
 import '../../api/items_api.dart';
 import '../../models/models.dart';
 import '../../services/barcode_service.dart';
+import '../../services/book_local_fallback.dart';
 import '../../utils/app_navigation.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../theme/app_text.dart';
@@ -165,11 +166,12 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
         _resumeScan('不是有效的 ISBN-13，请重新扫描');
         return;
       }
-      try {
-        final book = await BooksApi(
-          const BookMainTransport(),
-          sourceConfig: settingsProvider.bookSourceConfig,
-        ).lookup(isbn);
+      // v1.12.2：仅主服务不可用/解析失败（BookSvcUnavailable 或 lookup 返回 null）
+      // 才转本机免 Key 兜底；服务端 found=false 视为查无，不重复打豆瓣/OpenLibrary。
+      final allowLocalFallback = settingsProvider.bookLocalFallback;
+      Future<BookLookup?> tryLocalFallback() =>
+          allowLocalFallback ? BookLocalFallbackService().lookup(isbn) : Future.value(null);
+      void finishBookScan(BookLookup? book, {String? source}) {
         if (!mounted) return;
         setState(() => _isProcessing = false);
         Navigator.pop(context, BarcodeScanResult(
@@ -183,11 +185,33 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
           description: (book?.intro ?? '').isNotEmpty ? _clip(book!.intro, 200) : null,
           coverUrl: book?.coverUrl,
           subcategory: (book?.subcategory ?? '').isNotEmpty ? book!.subcategory : null,
-          source: null,
+          source: source,
         ));
+      }
+      try {
+        final book = await BooksApi(
+          const BookMainTransport(),
+          sourceConfig: settingsProvider.bookSourceConfig,
+        ).lookup(isbn);
+        if (!mounted) return;
+        if (book == null) {
+          final fallback = await tryLocalFallback();
+          if (!mounted) return;
+          if (fallback != null) {
+            finishBookScan(fallback, source: '本机兜底');
+            return;
+          }
+        }
+        finishBookScan(book);
         return;
       } on BookSvcUnavailable catch (_) {
         if (!mounted) return;
+        final fallback = await tryLocalFallback();
+        if (!mounted) return;
+        if (fallback != null) {
+          finishBookScan(fallback, source: '本机兜底');
+          return;
+        }
         setState(() => _isProcessing = false);
         ScaffoldMessenger.of(context)
           ..removeCurrentSnackBar()
