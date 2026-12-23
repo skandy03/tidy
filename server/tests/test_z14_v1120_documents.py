@@ -3,10 +3,12 @@
 import io
 import json
 import os
+import threading
 import time
 import urllib.parse
-import zipfile
 import uuid
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
 
 from app import models
 from app.database import DOCUMENTS_DIR, SessionLocal
@@ -291,3 +293,38 @@ def test_13_import_budget_constants():
     assert export_router.MAX_ZIP_ENTRIES >= 4000
     assert export_router.MAX_UNCOMPRESSED_PER_FILE >= 20 * 1024 * 1024
     assert docs_router.MAX_DOCS_PER_ITEM == 3
+
+
+def test_14_concurrent_upload_never_exceeds_max():
+    """P2-3（v1.13.0 B 批）：4 并发上传同一物品，最多 3 成功、磁盘无孤儿文件。
+
+    count→校验→写盘→commit 已整段进 get_db_write（BEGIN IMMEDIATE），并发在 count 处串行化：
+    前 3 个依次插入并提交，第 4 个读到 3 而 400（在写盘前拒绝，故不产生孤儿文件）。
+    """
+    d = _setup("t14")
+    before = {p.name for p in DOCUMENTS_DIR.iterdir()}
+    barrier = threading.Barrier(4)
+    codes = [None] * 4
+
+    def worker(i):
+        barrier.wait()
+        codes[i] = _upload(d["h"], d["item"], PDF, f"并发{i}.pdf").status_code
+
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        futs = [ex.submit(worker, i) for i in range(4)]
+        for f in futs:
+            f.result()
+
+    assert sorted(codes) == [201, 201, 201, 400], codes
+
+    with SessionLocal() as db:
+        n = (
+            db.query(models.ItemDocument)
+            .filter(models.ItemDocument.item_id == d["item"])
+            .count()
+        )
+    assert n == 3, f"并发击穿上限：库内 {n} 条"
+
+    # 磁盘新增文件恰为 3 个（每次成功上传 1 个），无任何无引用孤儿文件
+    new = {p.name for p in DOCUMENTS_DIR.iterdir()} - before
+    assert len(new) == 3, f"孤儿文件：{sorted(new)}"

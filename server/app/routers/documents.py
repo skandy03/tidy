@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..database import DOCUMENTS_DIR
-from ..deps import ROLE_ORDER, get_current_user, get_db, get_membership
+from ..deps import ROLE_ORDER, get_current_user, get_db, get_db_write, get_membership
 
 router = APIRouter(prefix="/api", tags=["documents"])
 
@@ -77,8 +77,11 @@ async def upload_document(
     file: UploadFile = File(...),
     display_name: str | None = Form(None),
     user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_write),
 ):
+    # P2-3（v1.13.0 B 批）：count→校验→写盘→commit 整段进 get_db_write（BEGIN IMMEDIATE 写事务）。
+    # 并发上传在 count 处串行化（首个 commit 后第二个才 count），保证 ≤MAX_DOCS_PER_ITEM 不被并发击穿；
+    # 样例同 items.py:468-476 delete_item（弱模型照抄）。
     item = _get_item_gated(db, user, item_id, "editor")
     count = (
         db.query(models.ItemDocument)

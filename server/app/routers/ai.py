@@ -16,9 +16,11 @@ from datetime import timedelta
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
+from ..database import WriteSessionLocal
 from ..deps import ROLE_ORDER, get_current_user, get_db, get_membership
 from ..rate_limit import FailureLimiter
 from ..timeutil import utc_now_naive
@@ -63,29 +65,73 @@ def _today_usage(db: Session, house_id: str, tz_offset_minutes: int = 0) -> int:
     return row.used if row else 0
 
 
-def _record_usage(db: Session, house_id: str, tz_offset_minutes: int = 0) -> None:
-    """上游 HTTP 200 后 +1（含软失败 parseOk=false——已实际计费，与 B2 口径自洽）。
+def _reserve_quota(house_id: str, tz_offset_minutes: int, limit: int) -> tuple[bool, bool]:
+    """家庭 AI 配额原子预占（P2-7，v1.13.0 B 批）。
 
-    单条 UPSERT 原子自增：并发下不丢计数；失败不阻断主响应（配额是保护性闸，
-    记录失败最多导致当日略偏少，跨日即自动清零，不致命）。
+    在**独立写事务**里 `BEGIN IMMEDIATE` 取写锁后做条件 UPSERT
+    （`used < :limit` 才 +1），返回 `(allowed, reserved)`：
+    - `allowed=True` 可转发；`reserved=True` 本次确已 +1，上游失败须 `_release_quota` 扣回；
+    - `allowed=False` 已达上限（rowcount=0），调用方应 429。
+
+    为何不用请求级 `get_db_write`：预占只需单条原子语句，用独立短事务可在上游转发前
+    释放写锁，避免跨 LLM 上游调用长时间持有 SQLite 写锁、阻塞同家庭其他写请求（B3）。
+    条件 UPSERT 的 `WHERE used < :limit` 本身即原子闸，`BEGIN IMMEDIATE` 保证快照新鲜、
+    无「读快照过期（SQLITE_BUSY_SNAPSHOT）」竞态。与 proxy_limiter（失败熔断）正交。
     """
-    try:
-        db.execute(
-            text(
-                "INSERT INTO ai_daily_usage (id, house_id, day, used) "
-                "VALUES (:i, :h, :d, 1) "
-                "ON CONFLICT(house_id, day) DO UPDATE SET used = used + 1"
-            ),
-            {
-                "i": str(uuid.uuid4()),
-                "h": house_id,
-                "d": _usage_day(tz_offset_minutes),
-            },
-        )
-        db.commit()
-    except Exception as exc:  # noqa: BLE001 配额记录失败仅告警，不改变主响应
-        db.rollback()
-        log.warning("[ai] 记录每日用量失败 house=%s err=%s", house_id, exc)
+    with WriteSessionLocal() as wdb:
+        try:
+            wdb.execute(text("BEGIN IMMEDIATE"))
+        except OperationalError as exc:
+            # 极端锁忙（5s busy_timeout 仍拿不到）：降级为「放行但不计数」，
+            # 沿用本模块「配额记录失败不阻断主响应」的哲学——配额是保护性闸，非计费表。
+            log.warning("[ai] 配额预占取写锁失败 house=%s err=%s", house_id, exc)
+            return True, False
+        try:
+            res = wdb.execute(
+                text(
+                    "INSERT INTO ai_daily_usage (id, house_id, day, used) "
+                    "VALUES (:i, :h, :d, 1) "
+                    "ON CONFLICT(house_id, day) DO UPDATE SET used = used + 1 "
+                    "WHERE ai_daily_usage.used < :limit"
+                ),
+                {
+                    "i": str(uuid.uuid4()),
+                    "h": house_id,
+                    "d": _usage_day(tz_offset_minutes),
+                    "limit": limit,
+                },
+            )
+            wdb.commit()
+            ok = res.rowcount > 0
+            return ok, ok
+        except Exception as exc:  # noqa: BLE001 预占失败仅告警，不阻断主响应
+            wdb.rollback()
+            log.warning("[ai] 配额预占失败 house=%s err=%s", house_id, exc)
+            return True, False
+
+
+def _release_quota(house_id: str, tz_offset_minutes: int) -> None:
+    """上游失败时扣回预占（P2-7）：把 `used` -1，下限 0，与「200 才计数」语义对齐。
+
+    用独立写事务（同 _reserve_quota），不与请求会话的读快照纠缠。
+    """
+    with WriteSessionLocal() as wdb:
+        try:
+            wdb.execute(text("BEGIN IMMEDIATE"))
+        except OperationalError:
+            return
+        try:
+            wdb.execute(
+                text(
+                    "UPDATE ai_daily_usage SET used = used - 1 "
+                    "WHERE house_id = :h AND day = :d AND used > 0"
+                ),
+                {"h": house_id, "d": _usage_day(tz_offset_minutes)},
+            )
+            wdb.commit()
+        except Exception as exc:  # noqa: BLE001
+            wdb.rollback()
+            log.warning("[ai] 配额扣回失败 house=%s err=%s", house_id, exc)
 
 
 def _load_config(db: Session, house_id: str) -> models.HouseAiConfig | None:
@@ -311,7 +357,7 @@ def ai_proxy(
         None,
     )
     if not model:
-        proxy_limiter.record_failure(user.id)
+        # P2-8：配置类确定性错误（重试必再失败）不计入失败限流，与「配额超限不计失败」同口径
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="家庭 AI 未配置该模型，请在 AI 设置中配置")
     provider = next(
         (p for p in (data.get("providers") or [])
@@ -319,20 +365,22 @@ def ai_proxy(
         None,
     )
     if not provider:
-        proxy_limiter.record_failure(user.id)
+        # P2-8：配置类确定性错误不计入失败限流
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="模型的提供商已禁用或未配置")
     key = provider.get("api_key") or provider.get("built_in_api_key") or ""
     if not key:
-        proxy_limiter.record_failure(user.id)
+        # P2-8：配置类确定性错误不计入失败限流
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="家庭 AI 尚未配置 Key")
 
-    # v1.11.8 D2 家庭 AI 每日配额：转发上游前检查（保护家庭共享 Key 的用量闸）。
-    # 语义：0=不限；>0=当日已用 >= 上限 → 429。与 proxy_limiter（失败熔断）正交；
-    # 不 record_failure——配额超限不是上游失败。
+    # v1.11.8 D2 家庭 AI 每日配额：转发上游前**原子预占**（P2-7，v1.13.0 B 批）。
+    # 语义：0=不限；>0=条件 UPSERT（used < limit 才 +1）预占，rowcount=0 即已达上限 → 429。
+    # 与 proxy_limiter（失败熔断）正交；配置类错误/配额超限均不计入失败限流（P2-8）。
     limit = _effective_daily_quota(db, body.house_id)
+    reserved = False
     if limit > 0:
-        used = _today_usage(db, body.house_id, body.tz_offset_minutes)
-        if used >= limit:
+        allowed, reserved = _reserve_quota(body.house_id, body.tz_offset_minutes, limit)
+        if not allowed:
+            used = _today_usage(db, body.house_id, body.tz_offset_minutes)
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail=f"今日家庭 AI 用量已达上限（{used}/{limit}），请明日 0 点后重试",
@@ -340,7 +388,7 @@ def ai_proxy(
 
     base = (provider.get("api_base_url") or "").rstrip("/")
     if not base.startswith("http"):
-        proxy_limiter.record_failure(user.id)
+        # P2-8：配置类确定性错误不计入失败限流
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="家庭 AI 接口地址无效")
     path = provider.get("api_path") or "/chat/completions"
 
@@ -354,16 +402,22 @@ def ai_proxy(
             resp = client.post(base + path, headers=headers, json=payload)
         resp.raise_for_status()
         proxy_limiter.clear(user.id)
-        data = resp.json()  # 解析成功才计数（ValueError 走 except，不计用量）
-        _record_usage(db, body.house_id, body.tz_offset_minutes)
-        return data
+        # 上游 200 且 JSON 可解析 → 保留预占（解析失败 ValueError 走 except 扣回），
+        # 与 P2-7「200 才计数」语义一致：失败既不超发也不冤枉成功请求。
+        return resp.json()
     except httpx.HTTPStatusError as e:
+        if reserved:
+            _release_quota(body.house_id, body.tz_offset_minutes)
         proxy_limiter.record_failure(user.id)
         message = _sanitize(_upstream_message(e.response), key)
         raise HTTPException(status_code=e.response.status_code, detail=message)
     except httpx.HTTPError as e:
+        if reserved:
+            _release_quota(body.house_id, body.tz_offset_minutes)
         proxy_limiter.record_failure(user.id)
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=_sanitize(f"上游服务不可用：{e}", key))
     except ValueError:
+        if reserved:
+            _release_quota(body.house_id, body.tz_offset_minutes)
         proxy_limiter.record_failure(user.id)
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="上游返回了无法解析的响应")

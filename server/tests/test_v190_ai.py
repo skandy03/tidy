@@ -221,19 +221,40 @@ def test_proxy_member_allowed_but_house_isolated():
         monkeypatch.undo()
 
 
-def test_proxy_rate_limit_429_after_failures():
+def test_proxy_rate_limit_429_after_failures(monkeypatch):
+    """上游失败（非配置类）仍计入失败限流：5 次上游 401 后锁定 429。"""
+    monkeypatch.setattr(ai_router.httpx, "Client", _ErrorClient)
     owner_h, owner_tok = _register(f"airate_{_uniq}")
     house = _house(owner_h, f"AI限流家_{_uniq}")
-    # 无配置 → 每次调用记一次失败；连续 5 次后锁定
+    assert _put_config(owner_h, house["id"]).status_code == 200
     for _ in range(5):
+        r = client.post("/api/ai/proxy", json={
+            "house_id": house["id"], "model": "deepseek-chat",
+            "messages": [{"role": "user", "content": "hi"}],
+        }, headers=owner_h)
+        assert r.status_code == 401, r.text
+    r = client.post("/api/ai/proxy", json={
+        "house_id": house["id"], "model": "deepseek-chat",
+        "messages": [{"role": "user", "content": "hi"}],
+    }, headers=owner_h)
+    assert r.status_code == 429, r.text
+
+
+def test_config_400_does_not_lock():
+    """P2-8（v1.13.0 B 批）：配置类 400（未配置模型）不计入失败限流，连续 6 次仍 400 不 429。"""
+    owner_h, _ = _register(f"ainolock_{_uniq}")
+    house = _house(owner_h, f"AI不锁家_{_uniq}")
+    for _ in range(6):
         r = client.post("/api/ai/proxy", json={
             "house_id": house["id"], "model": "x", "messages": [],
         }, headers=owner_h)
-        assert r.status_code == 400
+        assert r.status_code == 400, (r.status_code, r.text)
+        assert "未配置该模型" in r.json()["detail"]
+    # 失败限流未被触发：第 6 次后仍可正常发起（此处以仍 400 而非 429 佐证）
     r = client.post("/api/ai/proxy", json={
         "house_id": house["id"], "model": "x", "messages": [],
     }, headers=owner_h)
-    assert r.status_code == 429, r.text
+    assert r.status_code == 400, r.text
 
 
 def test_proxy_no_config_400_and_unknown_model_400():

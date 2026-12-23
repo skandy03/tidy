@@ -6,7 +6,9 @@
 - 服务端转发上游前显式剔除 house_id / tz_offset_minutes，不污染 OpenAI body
 - 不迁移 schema、不改历史 ai_daily_usage 行
 """
+import threading
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 from app import models
@@ -117,3 +119,38 @@ def test_tz_offset_bounds(monkeypatch):
         params={"tz_offset_minutes": "-900"}, headers=owner_h,
     )
     assert g.status_code == 422
+
+
+def test_concurrent_proxy_never_exceeds_quota(monkeypatch):
+    """P2-7（v1.13.0 B 批）：8 并发转发，配额 5 → 恰 5 次 200、3 次 429，used 恰为 5。
+
+    预占是单条条件 UPSERT（`used < :limit` 才 +1）+ BEGIN IMMEDIATE 写事务串行化，
+    并发下不可能「读到同一 used 后各自 +1」而超发；未预占成功的请求不发上游。
+    """
+    monkeypatch.setattr(ai_router.httpx, "Client", _FakeClient)
+    owner_h, house_id = _setup(quota=5)
+    barrier = threading.Barrier(8)
+    codes = [None] * 8
+
+    def worker(i):
+        barrier.wait()
+        codes[i] = _call_proxy(owner_h, house_id, tz_offset_minutes=480).status_code
+
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        futs = [ex.submit(worker, i) for i in range(8)]
+        for f in futs:
+            f.result()
+
+    assert codes.count(200) == 5, codes
+    assert codes.count(429) == 3, codes
+
+    rows = _usage_rows(house_id)
+    assert len(rows) == 1 and rows[0].used == 5, (
+        f"配额超发：{[(x.day, x.used) for x in rows]}"
+    )
+
+    g = client.get(
+        f"/api/houses/{house_id}/ai-config",
+        params={"tz_offset_minutes": "480"}, headers=owner_h,
+    )
+    assert g.status_code == 200 and g.json()["ai_daily_used"] == 5, g.text
