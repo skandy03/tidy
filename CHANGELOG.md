@@ -1,5 +1,17 @@
 # 更新说明
 
+## v1.12.2
+
+图书免 Key 本机兜底 + 58mm 热敏标签机直印：**纯客户端升级，服务端零改动、无数据库迁移（schema 仍 v10）**，NAS 无需 pull 镜像或重启，旧服务端配新 APK 完全兼容。
+
+此版本更新内容包括：
+
+1. **图书 · 仅免 Key 源的本机兜底**：新增 `BookLocalFallbackService`（只接收 ISBN-13，不带 `X-Book-Config`、不读 `BookSourceConfig`、不下发或内嵌任何 Key），按「豆瓣（m.douban.com rexxar）→ OpenLibrary」顺序查询、10 秒总预算、命中即停；仅当主服务不可达（`BookSvcUnavailable`）或解析失败（`lookup == null`）时触发，服务端明确 `found=false` 视为查无、不重复打外部源；两源均失败维持原有「查书服务未连接，可手动填写」提示并正常手填。命中结果带「本机兜底」来源角标；`cover_book.dart` 对 `doubanio.com` 封面补 `Referer: https://m.douban.com/` 且不携带任何 token。图书扫码设置页新增「本机免 Key 兜底查书」开关（默认开），进设置备份往返（旧备份缺字段默认开）。
+2. **热敏 · 58mm BLE 直印地基与入口**：新增 2 个依赖 `flutter_blue_plus` / `image`（`pubspec.lock` 同步），AndroidManifest 补蓝牙扫描/连接权限（`neverForLocation`），配对面板进入时用 `permission_handler` 运行时申请（Android 11- 补定位权限）；`ThermalPrinterService` + `BleThermalTransport` 实现扫描/配对/记忆 MAC（仅存本机 `PrefsStore`，不进服务端）、BLE 分包 ≤180B 逐包 await + 20ms 间隔、自检标签；`ThermalLabelCard` 为 58mm 203dpi 独立紧凑版式（384×340 dots、200 dots QR、白底黑字 1-bit 二值化）；ESC/POS `GS v 0` raster 编码自实现，不引入 `esc_pos_utils_plus`。
+3. **热敏 · 打印中心与单张标签页接入**：打印中心纸张规格新增「58mm 热敏（直印）」档与配对状态行，未配对时提示「未配对热敏打印机，请先配对，或切换为系统打印」，可切回系统打印；单张标签页增「直印热敏（58mm）」按钮；A4 / 60×50 / 50×30 / 自定义四档与系统打印兜底保持不变。
+
+> 兼容口径：纯客户端，服务端零改动、schema 仍 v10，NAS 无需升级，旧服务端配新 APK 全部功能可用。图书本机兜底仅访问免 Key 公共源，主服务在线时优先走主服务；热敏直印需 58mm BLE 打印机（支持 ESC/POS `GS v 0`），配对 MAC 仅存本机；真机联调按用户指南 §十四 逐项走查。
+
 ## v1.12.1
 
 家庭 AI 日配额本地日界小修：**服务端 + 客户端双端升级，无数据库迁移（schema 仍 v10）**，NAS 需 `docker pull ghcr.io/skandy03/tidy:1.12.1` 并重启（旧库原样可用，无需备份）。

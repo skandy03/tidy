@@ -1,6 +1,6 @@
 # tidy 架构总览
 
-tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 + 图片三档目录 + 图书缓存）全部存在用户自己的服务器上，手机只保留可控上限的缓存。客户端改造自开源项目 NestBack（数据从本地 Drift/SQLite 改为 REST API 访问远端）。当前客户端版本 v1.12.0；服务端 schema v10（v1.12.0 含 schema v9→v10 迁移，新增 `item_documents` / `house_barcode_config` 两表与 `spaces.is_box/box_no` 两列，旧库自动备份 `tidy.db.pre-v10-*.bak` 后迁移；v1.11.8 曾做 v8→v9 迁移，v1.11.0 曾做 v7→v8 迁移）。
+tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 + 图片三档目录 + 图书缓存）全部存在用户自己的服务器上，手机只保留可控上限的缓存。客户端改造自开源项目 NestBack（数据从本地 Drift/SQLite 改为 REST API 访问远端）。当前客户端版本 v1.12.2；服务端 schema v10（v1.12.0 含 schema v9→v10 迁移，新增 `item_documents` / `house_barcode_config` 两表与 `spaces.is_box/box_no` 两列，旧库自动备份 `tidy.db.pre-v10-*.bak` 后迁移；v1.11.8 曾做 v8→v9 迁移，v1.11.0 曾做 v7→v8 迁移）。
 
 ## 分层架构
 
@@ -99,6 +99,31 @@ GC（`image_gc.py`）同时扫描三档图片目录与 `documents/`，引用集�
 ```
 
 纯客户端只读快照（`SnapshotReportService`）不占服务端路由与表：两档 Scope（全家庭 / 单空间含子树），文本或 PDF 经 `SharePlus` 分享，不含附件、标签、条码、用户名、邮箱与服务端地址。
+
+## 图书本机兜底与热敏直印（v1.12.2，纯客户端）
+
+两条链路都只在客户端落地，**服务端零改动、schema 仍 v10**：
+
+```
+图书 ISBN 扫码 → BooksApi.lookup(isbn)（主服务，带 X-Book-Config）
+  ├─ 命中 / found=false → 直接返回（明确查无不重复打外部源）
+  └─ BookSvcUnavailable 或 lookup==null 且开关 bookLocalFallback=true
+       → BookLocalFallbackService.lookup(String isbn)（不收配置、不读 Key）
+           豆瓣 m.douban.com/rexxar → OpenLibrary /api/books，10s 总预算、命中即停
+           两源均失败 → null → 维持「查书服务未连接，可手动填写」
+```
+
+`BookLocalFallbackService` 接口只暴露 ISBN，请求头不含 `X-Book-Config`，任何 Key 都不进本机代码；`cover_book.dart` 对 `doubanio.com` 封面补 `Referer: https://m.douban.com/` 且绝不外泄 token。开关与设置备份（`bookLocalFallback`，默认开）同走 `SettingsProvider` / `SettingsBackupService`。
+
+```
+热敏直印（打印中心「58mm 热敏（直印）」档 / 单张标签页直印按钮）
+  → ThermalLabelCard（384×340 dots、200 dots QR、白底黑字）
+  → 1-bit 二值化（pixel 0/255）→ EscPosRasterEncoder（自实现 GS v 0）
+  → BleThermalTransport（flutter_blue_plus，分包 ≤180B + 20ms 间隔）
+  → 58mm BLE 打印机；配对 MAC 仅存 PrefsStore（本机）
+```
+
+未配对时提示并可切回系统打印；A4 / 60×50 / 50×30 / 自定义四档的 PDF 排版与通用打印路径保持不变。`esc_pos_utils_plus` 未引入，ESC/POS 编码由纯 Dart 实现并有单测覆盖。
 
 ## 关键设计决策
 
