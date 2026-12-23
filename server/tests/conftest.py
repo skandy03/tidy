@@ -12,12 +12,15 @@ os.environ["TIDY_DATA_DIR"] = _TEST_DATA_DIR
 import pytest  # noqa: E402
 from app.rate_limit import invite_limiter  # noqa: E402
 from app.routers.ai import proxy_limiter  # noqa: E402
+from app.routers.barcode import barcode_limiter  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
 def _reset_rate_limiters():
     invite_limiter.reset()
     proxy_limiter.reset()
+    barcode_limiter.reset()
     yield
     invite_limiter.reset()
     proxy_limiter.reset()
+    barcode_limiter.reset()

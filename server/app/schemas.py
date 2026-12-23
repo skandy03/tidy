@@ -647,3 +647,54 @@ class DocumentOut(ORMModel):
     size: int
     uploaded_by: str
     created_at: InstantDT
+
+
+# ---------- v10 家庭公用扫码源 ----------
+
+class BarcodeConfigIn(BaseModel):
+    primary: str = "apizero"
+    backup: str = "apizero-pro"
+    intl_enabled: bool = True
+    upc_enabled: bool = False
+    keys: dict[str, str] = {}   # 源名 -> Key；值 "******" 表示不覆盖原值，"" 表示清空
+
+
+class BarcodeConfigOut(BaseModel):
+    house_id: str
+    is_owner: bool
+    primary: str
+    backup: str
+    intl_enabled: bool
+    upc_enabled: bool
+    keys: dict[str, str]          # 一律脱敏：有值 "******"，无值 ""
+    has_key: dict[str, bool]
+    configured: bool
+    updated_at: OptionalInstantDT = None
+
+
+class BarcodeConfigTestIn(BaseModel):
+    barcode: str = "6901234567892"   # 自检用条码，缺省用样例码
+
+
+class BarcodeConfigTestOut(BaseModel):
+    ok: bool
+    message: str
+
+
+class BarcodeProxyIn(BaseModel):
+    house_id: str
+    barcode: str
+
+
+class BarcodeProxyOut(BaseModel):
+    barcode: str
+    found: bool
+    source: str = "none"
+    name: Optional[str] = None
+    brand: Optional[str] = None
+    manufacturer: Optional[str] = None
+    spec: Optional[str] = None
+    price: Optional[float] = None
+    category: Optional[str] = None
+    description: Optional[str] = None
+    image_url: Optional[str] = None

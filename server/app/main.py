@@ -38,6 +38,7 @@ from .routers import (
     ai,
     attributes,
     auth,
+    barcode,
     books,
     categories,
     codes,
@@ -98,6 +99,7 @@ app.include_router(houses.router)
 app.include_router(spaces.router)
 app.include_router(items.router)
 app.include_router(codes.router)
+app.include_router(barcode.router)
 app.include_router(stats.router)
 app.include_router(categories.router)
 app.include_router(categories.sub_router)
