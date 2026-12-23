@@ -1,5 +1,19 @@
 # 更新说明
 
+## v1.12.0
+
+文档附件 + 搬家箱 + 商品扫码服务端双路 + 只读清单快照 + 周期维护提醒：**服务端与 APK 双端升级，schema v9 → v10**（自动备份 `tidy.db.pre-v10-*.bak`），备份升 v4，NAS 需 `docker pull ghcr.io/skandy03/tidy:1.12.0` 并重启。
+
+此版本更新内容包括：
+
+1. **服务端 · schema v10 两表两列 + 旧 App 写保护**：新增 `item_documents`（物品文档附件）与 `house_barcode_config`（家庭公用扫码源配置，含 Key 永不进导出）两表，`spaces` 加 `is_box` / `box_no` 两列；`update_space` 改按 `model_fields_set` 仅更新请求体显式字段，旧版 APK 全字段 PUT 不清搬家箱标记；物品跨家庭移动与空间整树转移同步 `item_documents.house_id`。
+2. **服务端 · 物品文档附件 5 端点**：上传 / 列表 / 原样下载 / 改名 / 删除；魔数白名单 JPEG / PNG / WebP / PDF，单文件 ≤20MB、每件 ≤3 个；`path.write_bytes(data)` 原样直存（不压缩、不重编码、不剥 EXIF，SHA-256 一致），`display_name` 自定义展示名 + `FileResponse(filename=...)` 中文下载头；软删与删空间不动附件，仅物品永久删除清行与文件；GC 引用集纳入 `item_documents.filename`。
+3. **服务端 · 导出导入 v4**：`TABLES` 16→17 张（新增 `item_documents`），zip 打包/导入增加 `documents/`，解压预算 400MB/2000 条 → 800MB/4000 条；`house_barcode_config` / `house_ai_config` 永不进导出。
+4. **服务端 · 商品扫码双路 4 端点**：`GET/PUT /houses/{id}/barcode-config` + `/test` + `POST /api/barcode/proxy`；配置读端点 Key 一律脱敏为 `******`，屋主可写、成员 403；代理三级链（主国内源 → 备国内源 → OFF 四库 → UPCitemdb），`FailureLimiter(5 次 / 300s)` 仅连续上游异常/未配置计失败。
+5. **客户端 · 附件区 / 快照 / 搬家箱 / 扫码双路 / 周期维护**：详情页附件区（复用已有 `file_selector`，旧服务端 404 静默隐藏）+ 孤儿清理页 `documents` 类；全员可见纯客户端只读清单快照（全家庭 / 单空间含子树，文本或 PDF，不含附件与 PII）；搬家箱标记 / `BX-XXXX` 箱号端点 / 箱内清单 / 四档标签打印 / 取消保留箱号；扫码线路双勾 + 家庭公用扫码源卡 + 设置备份 `useLocal/useServer`；周期维护四档（每周/每月/每季/每年，完成即重置）+ 详情页独立区 + 四条写路径保全 + 每日巡检汇总去重 + 设置开关。
+
+> 兼容口径：服务端与 APK 需同时升级到 v1.12.0+（schema v10）；旧 App（v1.11.9）配新服务端既有功能可用且搬家箱标记不被旧版 PUT 清掉，新附件区静默隐藏；旧备份 v1/v2/v3 仍可导入。
+
 ## v1.11.9
 
 纯客户端功能补齐批：**物品模板（另存 / 套用 + 备份）+ 资产清单 PDF 报告 + 低库存补货建议降级增量 + `tidy://join` 外部唤起 + DEPLOY 环境变量补全**。无服务端改动、无数据库迁移（**schema 仍 v9**），NAS 不升级、tag 不触发 build-image。
@@ -12,7 +26,7 @@
 4. **客户端 · `tidy://join` App Links（改动 5）**：`AndroidManifest.xml` MainActivity 加 VIEW intent-filter（`scheme=tidy` + `host=join`）；新增 `app_links` 依赖（**同步更新 `pubspec.lock`，CI `--enforce-lockfile` 通过**），`main.dart` 的 `_AuthGate` 监听 initialLink + uriLinkStream，复用 `invite_scanner_page.dart` 的 `parseInviteCode` 解析邀请码，导航到 `ServerSettingsPage(initialInviteCode: code)` 走现有加入流程（未登录天然落到登录 / 加入引导页）；去重处理后台恢复重复投递；与 App 内扫码识别并存互不干扰。
 5. **文档 · DEPLOY 环境变量补全（改动 7）**：补全 9 个此前未列的环境变量——`AI_DAILY_QUOTA`、`BOOKSVC_DATA_DIR` / `OFFLINE` / `DAILY_LIMIT` / `SHOWAPI_APPID` / `SHOWAPI_SECRET` / `ISBNWORK_KEY` / `JUHE_KEY` / `GOOGLE_KEY`，并说明图书源 Key 可选、家庭 AI Key 在 App 内配不走环境变量。
 
-> 兼容口径：**纯客户端，服务端零改动、无 schema 迁移，NAS 无需 pull 镜像**；旧服务端配新 APK 全部功能可用。物品模板 / 补货建议导出为个人本机数据，不随家庭共享；PDF 报告为本地生成分享。
+> 兼容口径：纯客户端，服务端零改动、无 schema 迁移，NAS 无需 pull 镜像（v1.11.9 的 tag 同样按 `build-image.yml` tag-first 流程触发服务端镜像构建，但服务端代码未变，不升级亦可）；旧服务端配新 APK 全部功能可用。物品模板 / 补货建议导出为个人本机数据，不随家庭共享；PDF 报告为本地生成分享。
 
 ## v1.11.8
 

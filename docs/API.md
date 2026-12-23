@@ -139,7 +139,8 @@ username=admin&password=secret123
 | GET | `/api/spaces?house_id=&parent_id=` | 列表查询，两个过滤参数均可省略。返回平铺列表，客户端自行组树 |
 | POST | `/api/spaces` | 创建空间，`201` |
 | PUT | `/api/spaces/{space_id}` | 更新（改名/图标/父空间等） |
-| POST | `/api/spaces/{space_id}/move-house` | **跨家庭整树转移**（v1.7.21）：子树空间 + 其中物品一并换 `house_id` |
+| POST | `/api/spaces/{space_id}/move-house` | **跨家庭整树转移**（v1.7.21）：子树空间 + 其中物品一并换 `house_id`；`is_box/box_no` 透传保留 |
+| POST | `/api/spaces/{space_id}/box-no` | **v1.12.0 D-2**：生成搬家箱号 `BX-XXXX`（幂等，editor+；复用短码字母表、独立命名空间、软避让不建唯一索引） |
 | DELETE | `/api/spaces/{space_id}` | 删除空间及其全部后代空间 |
 
 `short_code`（4 位扫码短码）由 `bind-code` 端点管理，`SpaceIn` 不接受该字段；`SpaceOut` 只读返回。短码跨家庭可重复，同一家庭内 `(house_id, short_code)` 联合唯一。
@@ -155,9 +156,15 @@ username=admin&password=secret123
   "image_file": null,
   "parent_id": null,
   "position": null,
-  "default_category_id": null
+  "default_category_id": null,
+  "is_box": false,
+  "box_no": null
 }
 ```
+
+v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockford 字符，或 null；规范化大写）随空间存取。
+**旧 App 写保护**：`PUT /api/spaces/{id}` 仅当请求体**显式包含** `is_box` / `box_no` 键时才修改对应列——旧版 APK 不带这两键的全字段 PUT 不会清掉搬家箱标记；显式 `is_box=false` 只清标记、`box_no` 保留。
+**`POST /api/spaces/{space_id}/box-no`**：非搬家箱 `400 请先标记为搬家箱`；viewer `403`；非成员按空间归属反查 `404`；已有箱号原样返回；同家庭最多 20 次软避让，极端碰撞仍生成（不建唯一索引，冲突容忍）。
 
 校验：家庭不存在 → `404`；`type` 是特殊类型 → `400 不能手动创建特殊空间`；名称为空 → `400`；`parent_id` 无效或跨家庭 → `400 父空间无效`。
 
@@ -298,6 +305,38 @@ username=admin&password=secret123
 
 **响应要点**：`LoanDetailOut` = `{loan, lines, events}`；`loan` 含服务端 join 填充的 `item_name` 与汇总冗余 `returned_quantity`。**借出/归还不写 `quantity_logs`、不直接改 `items.quantity`**——可用量由服务端实时计算（`items.quantity` − 活跃借出量）。物品被物理删除时其活跃借出自动置 `cancelled` 并写一条 `loan_due` 通知（**仅对有账号借用人**；外部借用人只记名字、不发通知）。
 
+## documents（物品文档附件，v1.12.0 / schema v10）
+
+均需 Bearer JWT，按所属空间/物品的家庭成员权限裁决（viewer 可读可下，editor+ 可增删改名）。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/items/{item_id}/documents` | multipart 上传（字段名 `file`，可选表单字段 `display_name` 自定义名称）；`201` |
+| GET | `/api/items/{item_id}/documents` | 列出该物品附件（按上传时间倒序） |
+| GET | `/api/documents/{doc_id}` | 原样下载，`FileResponse(filename=display_name or original_name)` 自动生成 RFC 5987 中文文件名头 |
+| PATCH | `/api/documents/{doc_id}` | 仅改 `display_name`（`{"display_name": "新名字"}`），不改磁盘文件名 |
+| DELETE | `/api/documents/{doc_id}` | 删除附件行与磁盘文件 |
+
+- **原样直存**：`DATA_DIR/documents/<uuid>.<ext>`，直接 `path.write_bytes(data)`；**不经过 Pillow、不压缩、不重编码、不剥 EXIF**，上传字节与落盘字节 SHA-256 一致。
+- 魔数白名单：JPEG（`image/jpeg`）、PNG（`image/png`）、WebP（`image/webp`）、PDF（`application/pdf`）；非法类型 `400`。
+- 配额：单文件 ≤ **20MB**（`413`），每件物品最多 **3 个**（`400`）。
+- 删除口径：软删进回收站、删除所在空间均**不动附件**；仅 `DELETE /api/items/{id}?permanent=true` 同时清 `item_documents` 行与磁盘文件；跨家庭移动/整树转移同步 `item_documents.house_id`。
+- `DocumentOut` 不暴露内部 `filename`（仅 `id / item_id / original_name / display_name / mime / size / uploaded_by / created_at`）。
+
+## barcode（家庭公用扫码源与双路代理，v1.12.0 / schema v10）
+
+服务端家庭公用配置存 `house_barcode_config`（一户一行 JSON blob，含 Key，**永不进导出包**）。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/houses/{house_id}/barcode-config` | 读配置（成员可读）；所有 Key 一律脱敏为 `"******"` 并附 `has_key` 布尔表；旧库未配置返回 `configured=false` |
+| PUT | `/api/houses/{house_id}/barcode-config` | 仅屋主可写（成员 `403`）；`"******"` 表示不覆盖已有真 Key，`""` 表示清空 |
+| POST | `/api/houses/{house_id}/barcode-config/test` | 屋主自检一条条码，返回脱敏提示文案（不回显 Key） |
+| POST | `/api/barcode/proxy` | `{"house_id", "barcode"}`；成员按家庭归属校验，B 家庭用 A 家庭 `house_id` → `404` |
+
+- 查询链：主国内源 → 备国内源 → Open Food Facts 四库 → UPCitemdb；响应 `{"found", "source", "name", ...}` 供客户端映射，不返回内部 `_err` / `_upstream_failed`。
+- 限流：`barcode_limiter = FailureLimiter(max_failures=5, lock_seconds=300)`；连续上游异常/未配置计失败，正常未命中与 UPC 失败不计失败；锁定期内 proxy 返回 `429`。
+
 ## codes（扫码短码，v5 起）
 
 短码为 **4 位 Crockford Base32 变体**（字符集 `23456789ABCDEFGHJKMNPQRSTVWXYZ`，去掉 0/O/1/I/L/U 防混淆）；按家庭隔离，`(house_id, short_code)` 联合唯一，跨家庭允许同码。`GET /api/resolve-code/{code}` 只在我为成员的家庭内查找，跨家庭同码不会串台。
@@ -391,22 +430,22 @@ username=admin&password=secret123
 
 **GET /api/export**
 
-- `include_images=false`（默认）：返回 `tidy-export.json`——`{"schema_version": 3, "time_convention", "exported_at", "tables": {...}}`。
+- `include_images=false`（默认）：返回 `tidy-export.json`——`{"schema_version": 4, "time_convention", "exported_at", "tables": {...}}`。
   - **v1.10.0 时间规范**：`time_convention = "instant=utc_iso8601_z;civil_date=YYYY-MM-DD"`；`exported_at` 为 UTC `Z`（如 `2026-12-16T08:38:20.123456Z`）。
   - **时间点字段**（`created_at`/`updated_at`/`joined_at`/`expires_at`/`used_at`）输出 ISO 8601 UTC `Z`；**日历日期字段**（`purchase_date`/`production_date`/`expire_date`/`opened_date`）输出 `YYYY-MM-DD`，不参与时区换算。
   - 详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。
-- **导出表范围**（`export.py` 的 `TABLES`）：houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications + **v1.11.0 新增 6 张**（`inventory_sessions` / `inventory_assignments` / `inventory_checks` / `item_loans` / `loan_lines` / `loan_events`）共 **16 张**。**安全排除**：`users`（含密码哈希与头像）、`house_ai_config`（含明文 AI Key）、house_memberships / house_invites / house_activity_logs / quantity_logs 均不进导出包——**Key 与凭据不随备份外泄**。
+- **导出表范围**（`export.py` 的 `TABLES`）：houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications + **v1.11.0 新增 6 张**（`inventory_sessions` / `inventory_assignments` / `inventory_checks` / `item_loans` / `loan_lines` / `loan_events`）新增 `item_documents` 共 **17 张**。**安全排除**：`users`（含密码哈希与头像）、`house_ai_config`（含明文 AI Key）、`house_barcode_config`（含明文扫码源 Key）、house_memberships / house_invites / house_activity_logs / quantity_logs 均不进导出包——**Key 与凭据不随备份外泄**。
   - **家庭过滤（v1.11.0）**：新 6 表按调用者所属家庭过滤——`inventory_sessions` / `item_loans` 直接按 `house_id` 取；`inventory_assignments` / `inventory_checks` 经 `session_id`、`loan_lines` / `loan_events` 经 `loan_id` 派生过滤，避免跨家庭数据外泄。
-- `include_images=true`：返回 `tidy-export.zip`——`manifest.json` + `images/`、`medium/`、`thumbs/` 三个目录全部文件。
+- `include_images=true`：返回 `tidy-export.zip`——`manifest.json` + `images/`、`medium/`、`thumbs/`、`documents/` 四个目录全部文件（附件原样打包）。
 
 **POST /api/import**
 
-- 上传 JSON 文件或 zip（含 `manifest.json`）；压缩后大小上限 **200MB**（`413`）；zip 另有三重解压预算：条目数 **2000**、单文件解压 **100MB**、累计解压 **400MB**（超限 `400` 中文提示）；空文件 / 解析失败 / 缺 `tables` 字段 → `400`。
-- **备份版本**：v3（`schema_version=3`，时间点带 `Z`、日历日期 `YYYY-MM-DD`、含新 6 表）、v2（`schema_version=2`，时间点带 `Z`、日历日期 `YYYY-MM-DD`、不含新 6 表）与 v1（旧 naive UTC 串）均可导入；导入端统一归一为库内 naive UTC，时间点与日历日期往返不漂移。v3 备份需 v1.11.0+ 服务端，v2 备份需 v1.10.0+ 服务端，v1 备份长期兼容。
+- 上传 JSON 文件或 zip（含 `manifest.json`）；压缩后大小上限 **200MB**（`413`）；zip 另有三重解压预算：条目数 **4000**、单文件解压 **100MB**、累计解压 **800MB**（超限 `400` 中文提示）；空文件 / 解析失败 / 缺 `tables` 字段 → `400`。
+- **备份版本**：v4（`schema_version=4`，含 `item_documents` 与 `documents/` 附件）、v3（`schema_version=3`，时间点带 `Z`、日历日期 `YYYY-MM-DD`、含新 6 表）、v2（`schema_version=2`，时间点带 `Z`、日历日期 `YYYY-MM-DD`、不含新 6 表）与 v1（旧 naive UTC 串）均可导入；导入端统一归一为库内 naive UTC，时间点与日历日期往返不漂移。v3 备份需 v1.11.0+ 服务端，v2 备份需 v1.10.0+ 服务端，v1 备份长期兼容。
 - `dry_run=true`（默认）：走完整导入流程后 **rollback**，不写任何数据，**图片也不落盘**，只返回"会发生什么"；要真写必须**显式**传 `dry_run=false`。App 的「导入预览」走此模式。
 - 整个导入是**一个事务**，任何错误整体回滚（`400 导入失败已回滚：...`）。
-- **幂等**：houses/spaces/items 等 16 张表按主键识别已存在的记录（复用不重建），重复导入不会翻倍；复合主键表（如 `item_attributes`）缺任一主键列的行计入 `skipped`，不插入。新 6 表按 `TABLES` 定义序**逐表 flush**（表间无 relationship，避免 `inventory_assignments` 先于 `inventory_sessions` 撞 FOREIGN KEY）。
-- zip 导入时图片按**去掉目录前缀后**的文件名白名单（`[\w.\-]+`）校验并落盘到对应三档目录；非法名字跳过。
+- **幂等**：houses/spaces/items 等 17 张表按主键识别已存在的记录（复用不重建），重复导入不会翻倍；复合主键表（如 `item_attributes`）缺任一主键列的行计入 `skipped`，不插入。新 6 表按 `TABLES` 定义序**逐表 flush**（表间无 relationship，避免 `inventory_assignments` 先于 `inventory_sessions` 撞 FOREIGN KEY）。
+- zip 导入时图片与附件按**去掉目录前缀后**的文件名白名单（`[\w.\-]+`）校验并落盘到对应目录（`images/`、`medium/`、`thumbs/`、`documents/`）；非法名字跳过。
 - 响应：`{"ok": true, "dry_run", "file", "format": "json|zip", "created": {表: 数}, "reused": {表: 数}, "skipped": {表: 数}, "totals": {表: 数}, "images_written": 数}`（`dry_run=true` 时 `images_written` 是"将会写入"的数量）。
 
 ## maintenance（图片 GC）
@@ -420,7 +459,7 @@ username=admin&password=secret123
 | GET | `/api/maintenance/image-gc/image?name=&tier=thumb\|medium` | 读取孤儿图缩略图/中图（**owner-only**，name 必须在当前孤儿清单内，否则 `404`） |
 
 - `grace_hours` 默认 24，范围 `1~720`，越界 → `422`。
-- 只处理三档目录中超过宽限期、且 `items` / `spaces` / `users.avatar_file` 都不引用的 `uuid[_m|_t]` 图片；其他文件一律跳过。**S0-B1 起用户头像计入引用集，不会被误清理。**
+- 处理三档图片目录与 `documents/` 附件目录中超过宽限期、且 `items` / `spaces` / `users.avatar_file` / `item_documents.filename` 都不引用的 `uuid[_m|_t]` 文件（`jpg/jpeg/png/webp/pdf`）；其他文件一律跳过。**用户头像与已引用附件均计入引用集，不会被误清理。**
 - 响应：`dry_run, grace_hours, scanned{kind:n}, orphan_count, orphan_bytes, skipped_non_uuid, skipped_recent, orphans[], deleted_count, deleted_bytes`；`orphans[]` 每项含 `name / kind / bytes / path`。
 - 服务端定时扫描默认关闭，可用 `TIDY_GC_ENABLED=true` 开启；详见 `docs/DEPLOY.md`。
 - 导出与清理并发时，个别图片可能刚好消失：`/api/export?include_images=true` 会静默跳过不可读文件，备份 zip 可能缺图。

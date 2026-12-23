@@ -1,6 +1,6 @@
 # tidy 数据库说明
 
-后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，当前 **schema v9，共 23 张表**：`users` + 10 张 NestBack Drift schema v17 业务表（houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications；AiProviders / AiModels 留在客户端不上服务端）+ 服务端陆续新增的 `quantity_logs`（v4 流水）、`house_memberships` / `house_invites` / `house_activity_logs`（v6 家庭协作）、`house_ai_config`（v7 家庭 AI 配置）、`inventory_sessions` / `inventory_assignments` / `inventory_checks`（v8 分工盘点）、`item_loans` / `loan_lines` / `loan_events`（v8 借出归还）、`ai_daily_usage`（v9 家庭 AI 日用量）。
+后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，当前 **schema v10，共 25 张表**：`users` + 10 张 NestBack Drift schema v17 业务表（houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications；AiProviders / AiModels 留在客户端不上服务端）+ 服务端陆续新增的 `quantity_logs`（v4 流水）、`house_memberships` / `house_invites` / `house_activity_logs`（v6 家庭协作）、`house_ai_config`（v7 家庭 AI 配置）、`inventory_sessions` / `inventory_assignments` / `inventory_checks`（v8 分工盘点）、`item_loans` / `loan_lines` / `loan_events`（v8 借出归还）、`ai_daily_usage`（v9 家庭 AI 日用量）、`item_documents`（v10 物品文档附件）、`house_barcode_config`（v10 家庭公用扫码源配置）。
 
 ## 连接与 PRAGMA 配置
 
@@ -25,7 +25,8 @@
 ├── booksvc/                # 图书查询缓存与下载的封面（随数据卷一起备份）
 ├── images/                 # 原图 <uuid>.webp（客户端压缩后上传，服务端转存 WebP q88；历史 .jpg 保留兼容）
 ├── medium/                 # 1080px WebP q75 详情图 <uuid>_m.webp
-└── thumbs/                 # 200px WebP q70 缩略图 <uuid>_t.webp
+├── thumbs/                 # 200px WebP q70 缩略图 <uuid>_t.webp
+└── documents/              # v1.12.0：物品附件原样直存 <uuid>.<ext>（jpg/png/webp/pdf，不重编码）
 ```
 
 整个目录即全量数据：拷目录 = 完整备份。
@@ -74,6 +75,8 @@
 | position | String(200) nullable | |
 | default_category_id | String(36) nullable | |
 | short_code | String(8) nullable | **v5 新增**：4 位 Crockford Base32 短码；`(house_id, short_code)` 联合唯一，扫码直达 |
+| is_box | Boolean NOT NULL default 0 | **v10 新增**：搬家箱标记（旧 App 不带此键的 PUT 不清标记） |
+| box_no | String(16) nullable | **v10 新增**：搬家箱号 `BX-` + 4 位 Crockford 字符，独立命名空间、软避让、**不建唯一索引**；取消标记时保留 |
 | owner_id / created_at / updated_at | | |
 
 索引：`idx_spaces_house(house_id)`、`idx_spaces_parent(parent_id)`。
@@ -333,6 +336,34 @@
 
 唯一索引 `(house_id, day)`。读写口径：`POST /api/ai/proxy` 按上游 HTTP 200 计数、超上限返回 429；上限读 `house_ai_config.ai_daily_quota`。`GET /api/houses/{id}/ai-config` 回传 `ai_daily_used`（当日已用）。本表仅供配额判定，不进导出包。
 
+### 24. item_documents（物品文档附件，v10 新增）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| id | PK | uuid，同时作为 `documents/<uuid>.<ext>` 落盘名 stem |
+| item_id | **FK → items.id, ondelete CASCADE** | 所属物品 |
+| house_id | String(36) | 冗余家庭归属，随物品/空间跨家庭移动同步 |
+| filename | String(200) | 内部落盘文件名（不对外暴露） |
+| original_name | String(255) | 上传原始文件名 |
+| display_name | String(255) nullable | 用户自定义展示名；NULL/空串回落 `original_name`；下载头用此名 |
+| mime | String(80) | 魔数白名单：jpeg / png / webp / pdf |
+| size | Integer | 字节数，单文件 ≤ 20MB；每件物品 ≤ 3 个 |
+| uploaded_by | String(36) | 上传用户 id |
+| created_at | DateTime | 上传时间 |
+
+附件**原样直存**（`path.write_bytes(data)`），不压缩、不重编码、不剥 EXIF；软删 / 删空间不动附件，仅 `DELETE /api/items/{id}?permanent=true` 清理行与磁盘文件。
+
+### 25. house_barcode_config（家庭公用扫码源配置，v10 新增）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| house_id | **PK, FK → houses.id, ondelete CASCADE** | 一户一行 |
+| config_json | Text | JSON blob（主/备国内源、国际四库/UPC 开关、4 个源 Key） |
+| updated_at | DateTime | 更新时间 |
+| updated_by | String(36) | 最后修改者 |
+
+读端点所有 Key 脱敏为 `"******"`；**`house_barcode_config` 与 `house_ai_config` 均永不进导出包**。
+
 ## 外键与级联汇总
 
 | 外键 | ondelete | 备注 |
@@ -345,15 +376,17 @@
 | loan_lines.loan_id → item_loans.id | CASCADE | 删借出主单级联删明细行（DB 级） |
 | loan_events.loan_id → item_loans.id | CASCADE | 删借出主单级联删事件流水（DB 级） |
 | ai_daily_usage.house_id → houses.id | CASCADE | 删家庭级联删当日用量（DB 级） |
+| item_documents.item_id → items.id | CASCADE | 删物品级联删附件元数据行（DB 级）；磁盘文件由路由层清理 |
+| house_barcode_config.house_id → houses.id | CASCADE | 删家庭级联删扫码源配置（DB 级） |
 
-其余关联（items↔house/space、categories↔subcategories、绑定表等）**没有数据库级外键**，一致性全部由路由层代码维护（先查后改、批量置 null、级联 delete 语句等）。`PRAGMA foreign_keys=ON` 只影响上述八条真实外键。
+其余关联（items↔house/space、categories↔subcategories、绑定表等）**没有数据库级外键**，一致性全部由路由层代码维护（先查后改、批量置 null、级联 delete 语句等）。`PRAGMA foreign_keys=ON` 只影响上述十条真实外键。
 
 ## 迁移机制
 
 见 `server/app/migrations.py`，启动时（FastAPI lifespan）自动执行：
 
 1. `Base.metadata.create_all` —— 新库直接建全部表；旧库只补缺的表（create_all 幂等）。
-2. 读 `PRAGMA user_version` 与代码内 `SCHEMA_VERSION`（当前为 **9**）比较：
+2. 读 `PRAGMA user_version` 与代码内 `SCHEMA_VERSION`（当前为 **10**）比较：
    - 新库（user_version=0 且为空）：建表后直接写 `user_version = SCHEMA_VERSION`；
    - 旧库且版本落后：**先自动备份** `tidy.db.pre-vN-<时间戳>.bak`（保留最近 3 份，旧的删除），再按版本号顺序执行 `_migrations()` 中注册的迁移函数，最后写 user_version。已注册迁移：
      - v2：categories 加 `description` 列；
@@ -364,6 +397,7 @@
      - v7：users 加 `avatar_file`，兜底建 `house_ai_config` 表；
      - v8：`items` 加 `tracking_mode`（默认 `qty`，回填存量行），兜底建 `inventory_sessions` / `inventory_assignments` / `inventory_checks` / `item_loans` / `loan_lines` / `loan_events` 六表；
      - v9：兜底建 `ai_daily_usage` 表（`(house_id, day)` 唯一索引）与 `house_ai_config` 加 `ai_daily_quota` 列（`INTEGER NULL`：`NULL` = 用环境变量 `AI_DAILY_QUOTA` 默认 100、`0` = 不限、`>0` = 上限）。备份文件名 `tidy.db.pre-v9-<时间戳>.bak`。
+     - v10：兜底建 `item_documents` 表、`house_barcode_config` 表，给 `spaces` 加 `is_box`（布尔默认 0，存量行回填 0）与 `box_no`（nullable）两列。备份文件名 `tidy.db.pre-v10-<时间戳>.bak`；导出格式同步升 **v4**（`TABLES` 17 张，含 `item_documents`，不含两张含 Key 表；zip 打包 `documents/`，解压预算 800MB / 4000 条）。
 3. 迁移日志以 `[migrate]` 前缀打印到 stdout，`docker logs tidy | grep migrate` 可查。
 
 ## 与 NestBack 客户端 schema 的差异

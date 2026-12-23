@@ -1,6 +1,6 @@
 # tidy 架构总览
 
-tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 + 图片三档目录 + 图书缓存）全部存在用户自己的服务器上，手机只保留可控上限的缓存。客户端改造自开源项目 NestBack（数据从本地 Drift/SQLite 改为 REST API 访问远端）。当前客户端版本 v1.11.8；服务端 schema v9（v1.11.8 含 schema v8→v9 迁移，新增家庭 AI 日用量表，旧库自动备份 `tidy.db.pre-v9-*.bak` 后迁移；v1.11.0 曾做 v7→v8 迁移）。
+tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 + 图片三档目录 + 图书缓存）全部存在用户自己的服务器上，手机只保留可控上限的缓存。客户端改造自开源项目 NestBack（数据从本地 Drift/SQLite 改为 REST API 访问远端）。当前客户端版本 v1.12.0；服务端 schema v10（v1.12.0 含 schema v9→v10 迁移，新增 `item_documents` / `house_barcode_config` 两表与 `spaces.is_box/box_no` 两列，旧库自动备份 `tidy.db.pre-v10-*.bak` 后迁移；v1.11.8 曾做 v8→v9 迁移，v1.11.0 曾做 v7→v8 迁移）。
 
 ## 分层架构
 
@@ -21,14 +21,14 @@ tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 
 │     │                                            │
 │  routers/（auth/houses/spaces/items/stats/       │
 │  categories/tags/attributes/notifications/       │  ← 校验、权限、业务语义
-│  images/export/books/maintenance/codes/ai/       │
-│  inventory/loans）                               │
+│  images/documents/barcode/export/books/          │
+│  maintenance/codes/ai/inventory/loans）           │
 │     │                                            │
 │  schemas.py（Pydantic 请求/响应）                 │
 │     │                                            │
 │  deps.py（get_db 会话 / get_current_user JWT）   │
 │     │                                            │
-│  models.py（SQLAlchemy 2.0 ORM，23 张表/schema v9）│
+│  models.py（SQLAlchemy 2.0 ORM，25 张表/schema v10）│
 │  migrations.py（create_all + user_version 迁移） │
 │  auth.py（bcrypt + PyJWT HS256）                 │
 │  images_utils.py（文件名安全 / 三档清理）         │
@@ -37,9 +37,10 @@ tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 
             ▼
 ┌──────────────────────┐   ┌────────────────────────────────┐
 │  SQLite tidy.db      │   │  文件系统（同一 /app/data 卷）  │
-│  23 张表 (v9)        │   │  images/<uuid>.webp 原图      │
+│  25 张表 (v10)       │   │  images/<uuid>.webp 原图      │
 └──────────────────────┘   │  medium/<uuid>_m.webp 1080px   │
                            │  thumbs/<uuid>_t.webp 200px    │
+                           │  documents/<uuid>.<ext> 附件    │
                            │  .secret_key  JWT 密钥         │
                            └────────────────────────────────┘
 ```
@@ -53,6 +54,8 @@ flowchart LR
     C --> D[(SQLite tidy.db\nWAL)]
     B --> E[images_utils / Pillow]
     E --> F[images/ medium/ thumbs/\n三档图片文件]
+    B --> H[documents 原样直存]
+    H --> I[documents/\n附件：jpg/png/webp/pdf，不重编码]
     B --> G[auth.py\nbcrypt + PyJWT]
     G --> D
 ```
@@ -76,6 +79,26 @@ flowchart LR
 v1.9.1 起「系统设置 → 保留拍摄信息」可让**原图档**保留上传字节（详情图 / 缩略图仍强制剥离），默认关闭；当前 App 上传前会压缩，真机原图通常已无 EXIF。
 
 文件名由**服务端 uuid4 生成**；读取接口校验文件名不含路径成分（`/`、`\`、`..`），防目录穿越。
+
+## 文档附件与 GC 管线（v1.12.0）
+
+附件与物品图片完全分离：`POST /api/items/{id}/documents` 按魔数白名单（JPEG/PNG/WebP/PDF）校验后直接 `path.write_bytes(data)` 落盘 `DATA_DIR/documents/<uuid>.<ext>`，**不经过 Pillow、不压缩、不重编码、不剥 EXIF**，上传与落盘字节 SHA-256 一致。单文件 ≤20MB、每件物品 ≤3 个；`display_name` 可自定义，下载通过 `FileResponse(filename=...)` 自动生成 RFC 5987 中文文件名头。
+
+GC（`image_gc.py`）同时扫描三档图片目录与 `documents/`，引用集含 `item_documents.filename`；软删进回收站、删空间均不动附件，仅 `DELETE /api/items/{id}?permanent=true` 清理行与磁盘文件。导出 v4 的 `TABLES` 扩至 17 张（含 `item_documents`），zip 打包 `documents/`，解压预算升至 800MB / 4000 条；`house_barcode_config` 与 `house_ai_config` 含 Key 永不进导出包。
+
+## 商品扫码双路数据流（v1.12.0）
+
+```
+扫码 → Client 双路开关（本机 / 服务器，默认双勾）
+  ├─ 本机线路优先：BarcodeService.queryBarcodeWithFallback
+  │    主国内源 → 备国内源 → OFF 四库 → UPCitemdb（角标 本机·…）
+  └─ 未命中或异常 → POST /api/barcode/proxy {house_id, barcode}
+       服务端三级链：主国内源 → 备国内源 → OFF 四库 → UPCitemdb
+       源配置来自 house_barcode_config（读端点 Key 脱敏为 ******，屋主可写）
+       FailureLimiter(5 次/300s)：仅上游异常/未配置计失败（角标 服务端·…）
+```
+
+纯客户端只读快照（`SnapshotReportService`）不占服务端路由与表：两档 Scope（全家庭 / 单空间含子树），文本或 PDF 经 `SharePlus` 分享，不含附件、标签、条码、用户名、邮箱与服务端地址。
 
 ## 关键设计决策
 

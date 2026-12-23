@@ -104,7 +104,7 @@ services:
 推荐两种方案：
 
 1. **Tailscale（最简单，推荐）**：NAS 与手机都装 Tailscale 登录同一账号，App 里服务器地址填 Tailscale IP（`http://100.x.x.x:8630`）。全链路 WireGuard 加密、零配置证书、不改路由器。
-2. **HTTPS 反向代理**：Nginx Proxy Manager / 群晖反向代理等挂上证书，App 地址填 `https://` 域名。注意反代需要支持 ≥10MB 的图片上传体（调大 `client_max_body_size` 类配置）。
+2. **HTTPS 反向代理**：Nginx Proxy Manager / 群晖反向代理等挂上证书，App 地址填 `https://` 域名。注意反代需要支持 ≥20MB 的附件上传体（`client_max_body_size 25m` 及以上，并同步放宽反代请求体超时）。
 
 ## 备份与恢复
 
@@ -159,7 +159,7 @@ docker exec tidy python -c "import sqlite3;s=sqlite3.connect('/app/data/tidy.db'
 
 **恢复**：解压回原目录 → `docker start tidy`。迁移到新 NAS = 拷贝整个目录 + 重新 `docker run`，无需任何额外步骤。
 
-**自动备份说明**：程序在每次数据库版本迁移（schema 升级）前自动生成 `tidy.db.pre-v<N>-<时间戳>.bak`，自动保留最近 3 份。这是迁移兜底，**不能替代**你自己的定期备份（它只在迁移时产生，不含图片）。**v1.11.8 升级会从 schema v8 迁到 v9**（新增 `ai_daily_usage` 表、`house_ai_config.ai_daily_quota` 列），升级前自动留一份 `tidy.db.pre-v9-*.bak`；更早的 v1.11.0 升级曾从 v7 迁到 v8（新增盘点 / 借出 6 张表、`items.tracking_mode`）。`/api/export` 备份包为 **v3**（含盘点 / 借出 6 表、按家庭过滤），**v1 / v2 旧备份仍长期可导入**；v9 的用量表不进导出包。
+**自动备份说明**：程序在每次数据库版本迁移（schema 升级）前自动生成 `tidy.db.pre-v<N>-<时间戳>.bak`，自动保留最近 3 份。这是迁移兜底，**不能替代**你自己的定期备份（它只在迁移时产生，不含图片）。**v1.11.8 升级会从 schema v8 迁到 v9**（新增 `ai_daily_usage` 表、`house_ai_config.ai_daily_quota` 列），升级前自动留一份 `tidy.db.pre-v9-*.bak`；更早的 v1.11.0 升级曾从 v7 迁到 v8（新增盘点 / 借出 6 张表、`items.tracking_mode`）。v1.12.0 升级会从 schema v9 迁到 v10（新增 `item_documents` / `house_barcode_config` 两表、`spaces.is_box/box_no` 两列），升级前自动留 `tidy.db.pre-v10-*.bak`。**`documents/` 目录随 `/app/data` 卷一起备份**（附件原样直存，不重编码）；`/api/export` 备份包为 **v4**（`TABLES` 17 张含 `item_documents`、zip 含 `documents/`、解压预算 800MB / 4000 条），**v1 / v2 / v3 旧备份仍长期可导入**；`house_ai_config` 与 `house_barcode_config` 含 Key，均不进导出包。商品扫码服务端双路代理需要容器出口可达国内扫码源与 Open Food Facts / UPCitemdb（无法出网时客户端仍可走本机线路）。
 
 ## 镜像更新
 
@@ -231,7 +231,11 @@ sh scripts/deploy.sh upgrade   # 升级：先备份 → 拉新 → 重建 → �
 
 > **⚠️ v1.11.8+ / schema v9 前置**：家庭 AI 日配额需 schema v9（新增 `ai_daily_usage` 表、`house_ai_config.ai_daily_quota` 列）。旧库升级自动跑 v8→v9 迁移并**备份 `tidy.db.pre-v9-*.bak`**（保留最近 3 份，无需手工处理）；**APK 与服务端必须同时升级**——旧服务端（≤v8）配新 APK 时家庭 AI 配额与盘点 / 删除写锁修复不生效（接口仍兼容，但新功能不可用）。
 
-> **当前版本 v1.11.8**：家庭 AI 日配额 + 盘点 / 删除写锁补强 + 延期下限时区化 + 客户端体验与视觉收尾，**服务端与 APK 需同时升级到 v1.11.8+，含 schema v8→v9 数据库迁移（旧库自动备份 `tidy.db.pre-v9-*.bak` 后迁移，无需手工处理）**；部署镜像用 `ghcr.io/skandy03/tidy:1.11.8`。旧 App（≥v1.8.4）仍可读取新服务端既有功能；备份升 v3（含盘点 / 借出 6 表），v1 / v2 旧备份长期可导入。时间口径详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。更早版本升级路径见 [RELEASE_STATE.md](RELEASE_STATE.md)。
+> **⚠️ v1.12.0+ / schema v10 前置**：文档附件 / 搬家箱 / 家庭公用扫码源需 schema v10（新增 `item_documents` / `house_barcode_config` 两表、`spaces.is_box/box_no` 两列），旧库升级自动跑 v9→v10 迁移并**备份 `tidy.db.pre-v10-*.bak`**；**APK 与服务端需同时升级**——旧服务端（≤v9）配新 APK 时上述新功能接口不可用（附件区静默隐藏、扫码自动回落本机线路），旧 App（v1.11.9）配新服务端时旧版全字段 PUT 不清搬家箱标记。
+
+> **当前版本 v1.12.0**：文档附件（原样直存 / 自定义名 / 20MB / 每件 3 个）+ 搬家箱（标记 / 箱号 / 标签 / 整树转移保留）+ 商品扫码服务端双路 + 纯客户端只读快照 + 周期维护，**服务端与 APK 需同时升级到 v1.12.0+，含 schema v9→v10 数据库迁移（旧库自动备份 `tidy.db.pre-v10-*.bak` 后迁移，无需手工处理）**；部署镜像用 `ghcr.io/skandy03/tidy:1.12.0`。备份升 v4（含 `documents/` 附件），v1 / v2 / v3 旧备份长期可导入；反代请放宽 `client_max_body_size 25m`。时间口径详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。更早版本升级路径见 [RELEASE_STATE.md](RELEASE_STATE.md)。
+
+> **历史版本 v1.11.8**：家庭 AI 日配额 + 盘点 / 删除写锁补强 + 延期下限时区化 + 客户端体验与视觉收尾，**服务端与 APK 需同时升级到 v1.11.8+，含 schema v8→v9 数据库迁移（旧库自动备份 `tidy.db.pre-v9-*.bak` 后迁移，无需手工处理）**；部署镜像用 `ghcr.io/skandy03/tidy:1.11.8`。旧 App（≥v1.8.4）仍可读取新服务端既有功能；备份升 v3（含盘点 / 借出 6 表），v1 / v2 旧备份长期可导入。时间口径详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。更早版本升级路径见 [RELEASE_STATE.md](RELEASE_STATE.md)。
 
 ## AI 部署助手提示词
 
