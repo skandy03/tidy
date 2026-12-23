@@ -419,7 +419,7 @@ def _v9_ai_daily_quota(conn) -> None:
     """v9: 家庭 AI 每日配额（v1.11.8 D2）——ai_daily_usage 用量表 + house_ai_config.ai_daily_quota 列。
 
     幂等：新装库 create_all 已建（模型注册），此处兜底旧库升级。
-    列类型与 models.py 一致：day VARCHAR(10) YYYY-MM-DD（UTC 自然日）。
+    列类型与 models.py 一致：day VARCHAR(10) YYYY-MM-DD（客户端本地自然日，缺省 UTC）。
     配额语义：NULL=环境变量 AI_DAILY_QUOTA 默认；0=不限；>0=上限。
     """
     conn.execute(

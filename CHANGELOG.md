@@ -1,5 +1,17 @@
 # 更新说明
 
+## v1.12.1
+
+家庭 AI 日配额本地日界小修：**服务端 + 客户端双端升级，无数据库迁移（schema 仍 v10）**，NAS 需 `docker pull ghcr.io/skandy03/tidy:1.12.1` 并重启（旧库原样可用，无需备份）。
+
+此版本更新内容包括：
+
+1. **服务端 · 配额按客户端本地自然日归零**：`POST /api/ai/proxy` 请求体与 `GET/PUT /api/houses/{id}/ai-config` query 新增可选 `tz_offset_minutes`（`-840..840`，缺省 0 = UTC 自然日，东八区=480）；`_usage_day` / `_today_usage` / `_record_usage` 统一按 `utc_now_naive() + timedelta(minutes=offset)` 取日历日，消除东八区 00:00–08:00 消费记在前一天、配额在早上 8 点才重置的偏差。429 文案改为「请明日 0 点后重试」。
+2. **服务端 · 防透传**：`ai_proxy` 转发上游 OpenAI 前显式剔除 `house_id` 与 `tz_offset_minutes`，不污染上游请求体。
+3. **客户端 · 全链路带本地偏移**：`AiGateway` 代理请求带 `tz_offset_minutes`；家庭 AI 配置 GET 带同口径 query，`ai_daily_used` 与配额判定同日；直连 OpenAI 的 body 不变。
+
+> 兼容口径：新 APK + 旧服务端（v1.12.0）多传字段被 `AiProxyIn(extra="allow")` 接收但旧逻辑忽略，仍按 UTC 日、不出错；旧 APK + 新服务端缺省 0，行为不变；不迁移 `ai_daily_usage` 历史行。
+
 ## v1.12.0
 
 文档附件 + 搬家箱 + 商品扫码服务端双路 + 只读清单快照 + 周期维护提醒：**服务端与 APK 双端升级，schema v9 → v10**（自动备份 `tidy.db.pre-v10-*.bak`），备份升 v4，NAS 需 `docker pull ghcr.io/skandy03/tidy:1.12.0` 并重启。

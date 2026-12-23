@@ -283,7 +283,7 @@ class AiConfigIn(BaseModel):
     """家庭 AI 配置写入：结构沿用 App AiProvider/AiModel.toJson（snake_case）。
 
     providers/models 为完整 list[dict]；api_key 为 "******" 占位时不覆盖原值。
-    ai_daily_quota：家庭 AI 每日配额上限（次/UTC 自然日）；None=不改（用环境变量
+    ai_daily_quota：家庭 AI 每日配额上限（次/客户端本地自然日，缺省 UTC）；None=不改（用环境变量
     AI_DAILY_QUOTA 默认）、0=不限、>0=上限。v1.11.8 D2。
     """
     providers: list[dict]
@@ -301,7 +301,7 @@ class AiConfigOut(BaseModel):
     default_chat_model_id: str = ""
     default_vision_model_id: str = ""
     updated_at: OptionalInstantDT = None
-    # v1.11.8 D2：配额上限（None=默认环境变量）+ 今日已用（UTC 自然日），供客户端显示剩余
+    # v1.11.8 D2：配额上限（None=默认环境变量）+ 今日已用（客户端本地自然日，缺省 UTC），供客户端显示剩余
     ai_daily_quota: Optional[int] = None
     ai_daily_used: int = 0
 
@@ -324,6 +324,9 @@ class AiProxyIn(BaseModel):
     messages: list[dict]
     temperature: Optional[float] = None
     max_tokens: Optional[int] = None
+    # v1.12.1：客户端本地时区偏移（东八区=480），用于家庭 AI 日配额本地日界；
+    # 缺省 0 = UTC 自然日（旧客户端兼容）。转发上游前会显式剔除本字段。
+    tz_offset_minutes: int = Field(0, ge=-840, le=840)
 
 
 class MoveHouseIn(BaseModel):

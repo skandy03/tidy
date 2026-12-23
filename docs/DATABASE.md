@@ -331,7 +331,7 @@
 | 字段 | 说明 |
 | --- | --- |
 | house_id String(36) | FK → houses.id，ON DELETE CASCADE；与 day 组成联合唯一索引 |
-| day String(10) | UTC 自然日 `YYYY-MM-DD` |
+| day String(10) | `YYYY-MM-DD`：客户端本地自然日（v1.12.1，按 `tz_offset_minutes` 折算；缺省/旧客户端为 UTC 自然日） |
 | used Integer 默认 0 | 当日已计费调用数（按上游 HTTP 200 计，软失败也计） |
 
 唯一索引 `(house_id, day)`。读写口径：`POST /api/ai/proxy` 按上游 HTTP 200 计数、超上限返回 429；上限读 `house_ai_config.ai_daily_quota`。`GET /api/houses/{id}/ai-config` 回传 `ai_daily_used`（当日已用）。本表仅供配额判定，不进导出包。

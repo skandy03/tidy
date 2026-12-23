@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
+import '../services/ai_gateway.dart';
 
 /// 家庭脱敏模型条目（v1.11.1）。
 ///
@@ -94,8 +95,9 @@ class FamilyAiProvider extends ChangeNotifier {
       return;
     }
     try {
-      final data =
-          await _api.get('/api/houses/$houseId/ai-config') as Map<String, dynamic>;
+      final data = await _api.get(
+            '/api/houses/$houseId/ai-config', AiGateway.tzQuery)
+          as Map<String, dynamic>;
       final providers = (data['providers'] as List<dynamic>? ?? [])
           .whereType<Map<String, dynamic>>()
           .toList();

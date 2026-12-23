@@ -125,9 +125,9 @@ username=admin&password=secret123
 
 **v9 新增：家庭 AI 日配额**（schema v8→v9，`ai_daily_usage` 表 + `house_ai_config.ai_daily_quota` 列）：
 
-- `GET /api/houses/{id}/ai-config` 响应新增 `ai_daily_quota`（`int | null`：家庭上限）与 `ai_daily_used`（当日 UTC 自然日已用次数）。
+- `GET /api/houses/{id}/ai-config` 响应新增 `ai_daily_quota`（`int | null`：家庭上限）与 `ai_daily_used`（当日已用次数）。**v1.12.1 起** GET/PUT 支持可选 query `tz_offset_minutes`（`-840..840`，缺省 0 = UTC 自然日；东八区传 480），按客户端本地自然日返回/回读 `ai_daily_used`。
 - `PUT /api/houses/{id}/ai-config` 请求新增可选 `ai_daily_quota`（`0..100000`；`null` = 不改、沿用服务端默认；`0` = 不限；`>0` = 上限）。仅屋主可写。
-- `POST /api/ai/proxy` 按**上游返回 HTTP 200** 计一次（软失败解析失败也计，因为上游已计费；上游 4xx/5xx 不计）。当日已用 `>=` 上限时返回 **429**，`detail` 形如「今日家庭 AI 用量已达上限（N/M），请明日 0 点（UTC）后重试」。该家庭配额 429 与失败熔断 429 正交——客户端识别此文案后**立即停止、不再换源**（换源只会再次计费）。
+- `POST /api/ai/proxy` 按**上游返回 HTTP 200** 计一次（软失败解析失败也计，因为上游已计费；上游 4xx/5xx 不计）。**v1.12.1 起**请求体支持可选 `tz_offset_minutes`（`-840..840`，缺省 0 = UTC 自然日，东八区=480）：配额校验与计数均按该本地自然日归零，且该字段与 `house_id` 在转发上游前显式剔除，不进 OpenAI 请求体。当日已用 `>=` 上限时返回 **429**，`detail` 形如「今日家庭 AI 用量已达上限（N/M），请明日 0 点后重试」。该家庭配额 429 与失败熔断 429 正交——客户端识别此文案后**立即停止、不再换源**（换源只会再次计费）。
 - 服务端默认上限由环境变量 `AI_DAILY_QUOTA` 配置（默认 100）；配额记录按 `(house_id, day)` 唯一索引，随家庭级联删除。
 
 ## spaces（空间，树形）

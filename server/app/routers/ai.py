@@ -11,9 +11,10 @@ import json
 import logging
 import os
 import uuid
+from datetime import timedelta
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -31,16 +32,16 @@ _KEY_PLACEHOLDER = "******"
 # 进程内失败限流：按 user_id 记连续失败，5 次锁 5 分钟（与邀请码 limiter 同假设：单 worker）
 proxy_limiter = FailureLimiter(max_failures=5, lock_seconds=300)
 
-# ---- v1.11.8 D2 家庭 AI 每日配额 ----
-# 按 (house_id, UTC 自然日) 计数；上限读 house_ai_config.ai_daily_quota，
-# NULL 时回落环境变量 AI_DAILY_QUOTA（默认 100）。配额是保护家庭共享 Key 的
-# 用量闸，与 proxy_limiter（连续失败熔断）正交。
+# ---- v1.11.8 D2 家庭 AI 每日配额（v1.12.1 本地日界） ----
+# 按 (house_id, 客户端本地自然日) 计数；offset 缺省 0 = UTC 自然日（旧客户端兼容）。
+# 上限读 house_ai_config.ai_daily_quota，NULL 时回落环境变量 AI_DAILY_QUOTA（默认 100）。
+# 配额是保护家庭共享 Key 的用量闸，与 proxy_limiter（连续失败熔断）正交。
 _QUOTA_DEFAULT = int(os.environ.get("AI_DAILY_QUOTA", "100"))
 
 
-def _usage_day() -> str:
-    """配额按 UTC 自然日（服务端确定性，跨日自动清零）。"""
-    return utc_now_naive().date().isoformat()
+def _usage_day(tz_offset_minutes: int = 0) -> str:
+    """配额按客户端本地自然日（沿用 loans._local_today / stats 的偏移折算口径）。"""
+    return (utc_now_naive() + timedelta(minutes=tz_offset_minutes)).date().isoformat()
 
 
 def _effective_daily_quota(db: Session, house_id: str) -> int:
@@ -50,19 +51,19 @@ def _effective_daily_quota(db: Session, house_id: str) -> int:
     return _QUOTA_DEFAULT
 
 
-def _today_usage(db: Session, house_id: str) -> int:
+def _today_usage(db: Session, house_id: str, tz_offset_minutes: int = 0) -> int:
     row = (
         db.query(models.AiDailyUsage)
         .filter(
             models.AiDailyUsage.house_id == house_id,
-            models.AiDailyUsage.day == _usage_day(),
+            models.AiDailyUsage.day == _usage_day(tz_offset_minutes),
         )
         .first()
     )
     return row.used if row else 0
 
 
-def _record_usage(db: Session, house_id: str) -> None:
+def _record_usage(db: Session, house_id: str, tz_offset_minutes: int = 0) -> None:
     """上游 HTTP 200 后 +1（含软失败 parseOk=false——已实际计费，与 B2 口径自洽）。
 
     单条 UPSERT 原子自增：并发下不丢计数；失败不阻断主响应（配额是保护性闸，
@@ -75,7 +76,11 @@ def _record_usage(db: Session, house_id: str) -> None:
                 "VALUES (:i, :h, :d, 1) "
                 "ON CONFLICT(house_id, day) DO UPDATE SET used = used + 1"
             ),
-            {"i": str(uuid.uuid4()), "h": house_id, "d": _usage_day()},
+            {
+                "i": str(uuid.uuid4()),
+                "h": house_id,
+                "d": _usage_day(tz_offset_minutes),
+            },
         )
         db.commit()
     except Exception as exc:  # noqa: BLE001 配额记录失败仅告警，不改变主响应
@@ -107,6 +112,7 @@ def _is_owner(membership: models.HouseMembership) -> bool:
 @router.get("/houses/{house_id}/ai-config", response_model=schemas.AiConfigOut)
 def get_ai_config(
     house_id: str,
+    tz_offset_minutes: int = Query(0, ge=-840, le=840),
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -147,7 +153,7 @@ def get_ai_config(
         default_vision_model_id=data.get("default_vision_model_id", ""),
         updated_at=cfg.updated_at if cfg else None,
         ai_daily_quota=cfg.ai_daily_quota if cfg else None,
-        ai_daily_used=_today_usage(db, house_id),
+        ai_daily_used=_today_usage(db, house_id, tz_offset_minutes),
     )
 
 
@@ -155,6 +161,7 @@ def get_ai_config(
 def put_ai_config(
     house_id: str,
     body: schemas.AiConfigIn,
+    tz_offset_minutes: int = Query(0, ge=-840, le=840),
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -211,7 +218,7 @@ def put_ai_config(
     db.refresh(cfg)
 
     # 回读脱敏版（复用 GET 的脱敏逻辑）
-    return get_ai_config(house_id, user, db)
+    return get_ai_config(house_id, tz_offset_minutes, user, db)
 
 
 @router.post("/houses/{house_id}/ai-config/test", response_model=schemas.AiTestOut)
@@ -324,11 +331,11 @@ def ai_proxy(
     # 不 record_failure——配额超限不是上游失败。
     limit = _effective_daily_quota(db, body.house_id)
     if limit > 0:
-        used = _today_usage(db, body.house_id)
+        used = _today_usage(db, body.house_id, body.tz_offset_minutes)
         if used >= limit:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=f"今日家庭 AI 用量已达上限（{used}/{limit}），请明日 0 点（UTC）后重试",
+                detail=f"今日家庭 AI 用量已达上限（{used}/{limit}），请明日 0 点后重试",
             )
 
     base = (provider.get("api_base_url") or "").rstrip("/")
@@ -337,8 +344,8 @@ def ai_proxy(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="家庭 AI 接口地址无效")
     path = provider.get("api_path") or "/chat/completions"
 
-    # 构造转发 body：剔除 house_id，其余原样透传（含 extra allow 的 top_p 等）。
-    payload = body.model_dump(exclude={"house_id"}, exclude_none=True)
+    # 构造转发 body：剔除 house_id 与本地日界参数，其余原样透传（含 extra allow 的 top_p 等）。
+    payload = body.model_dump(exclude={"house_id", "tz_offset_minutes"}, exclude_none=True)
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     headers.update(_custom_headers(provider))
 
@@ -348,7 +355,7 @@ def ai_proxy(
         resp.raise_for_status()
         proxy_limiter.clear(user.id)
         data = resp.json()  # 解析成功才计数（ValueError 走 except，不计用量）
-        _record_usage(db, body.house_id)
+        _record_usage(db, body.house_id, body.tz_offset_minutes)
         return data
     except httpx.HTTPStatusError as e:
         proxy_limiter.record_failure(user.id)

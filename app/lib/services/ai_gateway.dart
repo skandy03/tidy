@@ -19,6 +19,14 @@ class AiGateway {
 
   static final ApiClient _api = ApiClient.instance;
 
+  /// v1.12.1：客户端本地时区偏移（东八区=480）。与 stats_api.dart 口径一致，
+  /// 用于家庭 AI 日配额按用户本地日历日归零（服务端缺省 0 = UTC 日，旧端兼容）。
+  static int get tzOffsetMinutes => DateTime.now().timeZoneOffset.inMinutes;
+
+  /// 同口径的 GET query 参数（供 ai-config 读取 ai_daily_used 时使用）。
+  static Map<String, String> get tzQuery =>
+      {'tz_offset_minutes': '$tzOffsetMinutes'};
+
   /// 发一次 OpenAI 兼容 chat/completions。
   ///
   /// [url]/[headers]/[body] 为调用方已构造好的直连参数（家庭代理路径下 [url] 不用，
@@ -44,7 +52,11 @@ class AiGateway {
       // 家庭公用：走服务端代理，Key 留在服务端
       try {
         final decoded = jsonDecode(body) as Map<String, dynamic>;
-        final proxyBody = Map<String, dynamic>.from(decoded)..['house_id'] = houseId;
+        // v1.12.1：只给服务端代理加日界偏移，不污染直连 OpenAI 的 body；
+        // 服务端转发上游时会显式剔除 house_id 与 tz_offset_minutes。
+        final proxyBody = Map<String, dynamic>.from(decoded)
+          ..['house_id'] = houseId
+          ..['tz_offset_minutes'] = tzOffsetMinutes;
         final result = await _api.post('/api/ai/proxy', proxyBody);
         return http.Response(jsonEncode(result), 200, headers: {
           'content-type': 'application/json; charset=utf-8',

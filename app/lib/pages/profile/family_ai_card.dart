@@ -6,6 +6,7 @@ import '../../models/models.dart';
 import '../../providers/ai_provider.dart';
 import '../../providers/family_ai_provider.dart';
 import '../../providers/house_provider.dart';
+import '../../services/ai_gateway.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/two_line_dropdown_item.dart';
@@ -91,7 +92,9 @@ class FamilyAiCardState extends State<FamilyAiCard> {
       return;
     }
     try {
-      final data = await _api.get('/api/houses/$houseId/ai-config') as Map<String, dynamic>;
+      final data = await _api.get(
+            '/api/houses/$houseId/ai-config', AiGateway.tzQuery)
+          as Map<String, dynamic>;
       final providers = (data['providers'] as List<dynamic>? ?? [])
           .whereType<Map<String, dynamic>>()
           .toList();
@@ -241,7 +244,8 @@ class FamilyAiCardState extends State<FamilyAiCard> {
       // （其余提供商/模型原样保留），再全量回写。
       Map<String, dynamic> current = {};
       try {
-        final data = await _api.get('/api/houses/$houseId/ai-config');
+        final data = await _api.get(
+            '/api/houses/$houseId/ai-config', AiGateway.tzQuery);
         if (data is Map) current = Map<String, dynamic>.from(data);
       } catch (_) {
         // 取不到旧配置（如首配）按空处理，行为与旧版一致
