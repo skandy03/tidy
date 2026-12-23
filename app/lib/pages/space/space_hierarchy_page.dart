@@ -4,6 +4,7 @@ import '../../models/models.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/house_provider.dart';
+import '../../services/snapshot_report_service.dart';
 import '../../widgets/space_avatar.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/error_state_view.dart';
@@ -300,6 +301,12 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                       tooltip: '移动「${space.name}」',
                       onPressed: () => _showMoveMenu(context, space),
                     ),
+                    // v1.12.0 改动 2：单空间（含子树）只读快照，全员可用
+                    IconRoundButton(
+                      icon: Icons.ios_share_outlined,
+                      tooltip: '导出「${space.name}」快照',
+                      onPressed: () => _shareSpaceSnapshot(context, space),
+                    ),
                     // H2 空间跨家庭转移入口（多家庭时显示）
                     Builder(
                       builder: (rowContext) {
@@ -416,6 +423,40 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('转移失败，请检查网络后重试')),
+      );
+    }
+  }
+
+  /// v1.12.0 改动 2：导出该空间（含全部后代子树）只读快照，纯客户端、不含附件与 PII。
+  Future<void> _shareSpaceSnapshot(BuildContext context, Space space) async {
+    final pdf = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('导出「${space.name}」快照'),
+        content: const Text('包含该空间及其全部子空间内的物品（不含附件与账户信息）：'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('纯文本')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('PDF')),
+        ],
+      ),
+    );
+    if (pdf == null || !context.mounted) return;
+    try {
+      final spaces = context.read<SpaceProvider>().spaces;
+      final items = context.read<ItemProvider>().allItems;
+      await shareSnapshot(
+        pdf: pdf,
+        scopeLabel: '空间「${space.name}」含子空间',
+        fileNameScope: space.name,
+        spaces: spaces,
+        items: SnapshotReportService.itemsInScope(
+          spaces: spaces, items: items, spaceId: space.id,
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('导出快照失败：$e')),
       );
     }
   }

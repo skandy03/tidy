@@ -18,6 +18,7 @@ import '../../providers/ai_provider.dart';
 import '../../services/import_export_service.dart';
 import '../../services/backup_reminder_service.dart';
 import '../../services/settings_backup_service.dart';
+import '../../services/snapshot_report_service.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import 'backup_guide_page.dart';
 import '../../widgets/app_section_title.dart';
@@ -69,6 +70,18 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
             _buildImportSection(context),
             const SizedBox(height: AppSpacing.xl),
           ],
+          // v1.12.0 改动 2：只读清单快照对所有成员开放（不受上方 owner-only 闸限制）
+          AppSectionTitle('只读快照', first: !isOwner),
+          Card(
+            child: ListTile(
+              leading: _tintedIcon(Icons.description_outlined,
+                  Theme.of(context).colorScheme.primary),
+              title: const Text('导出只读快照'),
+              subtitle: const Text('全家庭物品清单（文本 / PDF，不含附件，非实时）'),
+              onTap: _shareSnapshotDialog,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xl),
           const AppSectionTitle('本机设置'),
           _buildSettingsBackupSection(context),
           if (_isProcessing) ...[
@@ -663,5 +676,44 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
     );
+  }
+
+  /// v1.12.0 改动 2：全家庭只读快照，所有成员可用，不读 PII / 附件。
+  Future<void> _shareSnapshotDialog() async {
+    final house = context.read<HouseProvider>().currentHouse;
+    if (house == null) {
+      _showMessage('请先选择家庭');
+      return;
+    }
+    final pdf = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('导出只读快照'),
+        content: const Text('选择快照格式（仅含物品名称/分类/位置/数量/估值/备注，不含附件与账户信息）：'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('纯文本')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('PDF')),
+        ],
+      ),
+    );
+    if (pdf == null) return;
+    try {
+      final spaces = context.read<SpaceProvider>().spaces
+          .where((s) => s.houseId == house.id)
+          .toList();
+      final ip = context.read<ItemProvider>();
+      if (ip.allItems.isEmpty || ip.allItems.first.houseId != house.id) {
+        await ip.loadItems(house.id);
+      }
+      final items = ip.allItems.where((e) => e.houseId == house.id).toList();
+      await shareSnapshot(
+        pdf: pdf,
+        scopeLabel: '全家庭「${house.name}」',
+        spaces: spaces,
+        items: items,
+      );
+    } catch (e) {
+      _showMessage('导出快照失败：$e');
+    }
   }
 }

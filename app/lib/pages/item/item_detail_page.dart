@@ -309,7 +309,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                 const SizedBox(height: AppSpacing.lg),
               ],
               // v1.12.0 改动 1：文档附件独立增删，不随物品保存提交
-              ItemDocumentsSection(item: widget.item.id, canEdit: canEdit),
+              ItemDocumentsSection(itemId: widget.item.id, canEdit: canEdit),
               const SizedBox(height: AppSpacing.lg),
             ],
             if (!widget.isCopy && !widget.isSplit && canEdit) ...[
