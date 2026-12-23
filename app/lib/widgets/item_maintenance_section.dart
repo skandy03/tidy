@@ -6,6 +6,7 @@ import '../providers/item_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text.dart';
 import '../utils/maintenance_cycle.dart';
+import 'error_state_view.dart';
 
 /// v1.12.0 D2：详情页「周期维护」独立区（不设置 / 每周 / 每月 / 每季 / 每年）。
 ///
@@ -31,6 +32,8 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection> {
   String _interval = '';
   bool _loading = true;
   bool _busy = false;
+  // v1.13.0 D：属性加载失败标记——失败时禁止保存（防止基于空 _attrs 覆盖低库存等键）
+  bool _loadError = false;
 
   @override
   void initState() {
@@ -57,15 +60,31 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection> {
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _loadError = true;
+      });
     }
   }
 
   Future<void> _save({String? markDoneToday}) async {
     if (_busy || !widget.canEdit) return;
+    // v1.13.0 D：加载失败时禁止保存——否则会用空 _attrs 生成只含维护键的载荷，
+    // 把低库存等非维护键一并抹掉（P1-1 兜底）。
+    if (_loadError) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('属性加载失败，无法保存设置，请重试')),
+        );
+      }
+      return;
+    }
     setState(() => _busy = true);
     try {
-      final full = Map<String, String>.from(_attrs);
+      // v1.13.0 D：保存前重读全量属性（保全低库存等非维护键），
+      // 避免基于陈旧/空 _attrs 覆盖并发变更或加载失败后的空数据。
+      final existing = await context.read<ItemProvider>().getItemAttributes(widget.item.id);
+      final full = Map<String, String>.from(existing);
       // v1.13.0 C 批 P1-1：服务端改 merge-upsert，「不发键=保留」，清空/关闭必须传空值才删除（§四.1）。
       if (_interval.isEmpty) {
         full[maintenanceIntervalKey] = '';
@@ -93,9 +112,7 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('保存失败：$e')),
-        );
+        showFriendlyError(context, e.toString(), prefix: '保存失败：');
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -141,7 +158,15 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection> {
               '上次完成：${lastDone == null || lastDone.isEmpty ? '未记录' : lastDone}',
               style: AppText.bodySmall(context),
             ),
-            if (!widget.canEdit) ...[
+            // v1.13.0 D：加载失败显示错误态（不再给出可能误保存的表单/按钮）
+            if (_loadError) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                '属性加载失败，无法编辑周期维护（请返回重试）',
+                style: AppText.bodySmall(context)
+                    .copyWith(color: Theme.of(context).colorScheme.error),
+              ),
+            ] else if (!widget.canEdit) ...[
               const SizedBox(height: AppSpacing.xs),
               Text('周期：${maintenanceIntervalLabel(_interval)}', style: AppText.bodySmall(context)),
             ] else ...[

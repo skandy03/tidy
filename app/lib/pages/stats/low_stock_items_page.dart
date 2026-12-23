@@ -378,9 +378,7 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('导出失败：$e')),
-        );
+        showFriendlyError(context, e.toString(), prefix: '导出失败：');
       }
     }
   }

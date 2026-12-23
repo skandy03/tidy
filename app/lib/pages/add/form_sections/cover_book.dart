@@ -266,7 +266,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
       }
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text('裁剪失败：${e.toString()}')));
+        messenger.showSnackBar(SnackBar(content: Text('裁剪失败：${friendlyActionDetail(e.toString())}')));
       }
     } finally {
       if (mounted) setState(() => _isCroppingCover = false);
@@ -318,7 +318,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
       }
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text('旋转失败：${e.toString()}')));
+        messenger.showSnackBar(SnackBar(content: Text('旋转失败：${friendlyActionDetail(e.toString())}')));
       }
     } finally {
       if (mounted) setState(() => _isRotatingCover = false);

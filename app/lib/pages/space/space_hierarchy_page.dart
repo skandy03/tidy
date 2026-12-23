@@ -466,9 +466,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('导出快照失败：$e')),
-      );
+      showFriendlyError(context, e.toString(), prefix: '导出快照失败：');
     }
   }
 
@@ -549,9 +547,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                       }
                     } catch (e) {
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('操作失败：$e')),
-                        );
+                        showFriendlyError(context, e.toString(), prefix: '操作失败：');
                       }
                     }
                   },
@@ -601,9 +597,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('标记失败：$e')),
-        );
+        showFriendlyError(context, e.toString(), prefix: '标记失败：');
       }
     }
   }

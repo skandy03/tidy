@@ -20,6 +20,7 @@ import '../../services/backup_reminder_service.dart';
 import '../../services/settings_backup_service.dart';
 import '../../services/snapshot_report_service.dart';
 import '../../widgets/danger_confirm_dialog.dart';
+import '../../widgets/error_state_view.dart';
 import 'backup_guide_page.dart';
 import '../../widgets/app_section_title.dart';
 import '../../theme/app_spacing.dart';
@@ -713,7 +714,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         items: items,
       );
     } catch (e) {
-      _showMessage('导出快照失败：$e');
+      _showMessage('导出快照失败：${friendlyActionDetail(e.toString())}');
     }
   }
 }

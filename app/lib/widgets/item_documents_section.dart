@@ -11,6 +11,7 @@ import '../models/models.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text.dart';
 import 'danger_confirm_dialog.dart';
+import 'error_state_view.dart';
 
 /// v1.12.0 物品文档附件区（原样直存，不压缩、不重编码）。
 ///
@@ -92,7 +93,7 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
         ],
       );
     } catch (e) {
-      _toast('无法打开文件选择器：$e');
+      _toast('无法打开文件选择器：${friendlyActionDetail(e.toString())}');
       return;
     }
     if (picked == null) return;
@@ -139,7 +140,7 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
     } on ApiException catch (e) {
       _toast('上传失败：${e.message}');
     } catch (e) {
-      _toast('上传失败：$e');
+      _toast('上传失败：${friendlyActionDetail(e.toString())}');
     } finally {
       try {
         if (await tmp.exists()) await tmp.delete();
@@ -176,7 +177,7 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
     } on ApiException catch (e) {
       _toast('重命名失败：${e.message}');
     } catch (e) {
-      _toast('重命名失败：$e');
+      _toast('重命名失败：${friendlyActionDetail(e.toString())}');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -198,7 +199,7 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
     } on ApiException catch (e) {
       _toast('删除失败：${e.message}');
     } catch (e) {
-      _toast('删除失败：$e');
+      _toast('删除失败：${friendlyActionDetail(e.toString())}');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -216,7 +217,7 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
     } on ApiException catch (e) {
       _toast('查看失败：${e.message}');
     } catch (e) {
-      _toast('查看失败：$e');
+      _toast('查看失败：${friendlyActionDetail(e.toString())}');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

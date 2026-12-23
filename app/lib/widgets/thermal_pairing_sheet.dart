@@ -4,6 +4,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../services/thermal_printer_service.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text.dart';
+import 'error_state_view.dart';
 
 /// 58mm 热敏打印机配对面板：扫描（含运行时权限）、配对、自检打印、清除记忆。
 /// 配对 MAC 只存本机 PrefsStore，不进服务端。
@@ -49,7 +50,7 @@ class _ThermalPairingSheetState extends State<_ThermalPairingSheet> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _message = e.toString().replaceFirst('Bad state: ', ''));
+      setState(() => _message = friendlyActionDetail(e.toString().replaceFirst('Bad state: ', '')));
     } finally {
       if (mounted) setState(() => _scanning = false);
     }
@@ -71,7 +72,7 @@ class _ThermalPairingSheetState extends State<_ThermalPairingSheet> {
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _message = '配对失败：${e.toString().replaceFirst('Bad state: ', '')}');
+      setState(() => _message = '配对失败：${friendlyActionDetail(e.toString().replaceFirst('Bad state: ', ''))}');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

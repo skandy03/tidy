@@ -302,9 +302,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('导出失败：$e')),
-        );
+        showFriendlyError(context, e.toString(), prefix: '导出失败：');
       }
     }
   }

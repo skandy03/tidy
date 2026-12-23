@@ -4,14 +4,9 @@ import 'package:flutter/material.dart';
 import '../theme/app_text.dart';
 import '../theme/app_spacing.dart';
 
-/// 把上游传来的 `error.toString()` 归类为固定友好串；已友好的服务端消息原样保留。
-///
-/// - 网络类异常（Socket/握手/域名解析等）→ 固定网络文案
-/// - 超时类 → 固定超时文案
-/// - 其余：含中文视为服务端已友好化消息（ApiException.toString 即 message），原样展示
-/// - 纯英文技术串（FormatException/TypeError 等）→ 兜底通用文案
-/// - 原始串始终 debugPrint 留排查线索
-String friendlyErrorDetail(String raw) {
+/// 公共归类逻辑：网络/超时→固定文案，含中文→原样，纯英文技术串→[fallback]。
+/// 原始串始终 debugPrint 留排查线索。
+String _friendlyClassify(String raw, {required String fallback}) {
   void log() {
     debugPrint('[ErrorStateView] 原始错误: $raw');
   }
@@ -40,7 +35,40 @@ String friendlyErrorDetail(String raw) {
     return raw;
   }
   log();
-  return '加载失败，请下拉重试';
+  return fallback;
+}
+
+/// 把上游传来的 `error.toString()` 归类为固定友好串；已友好的服务端消息原样保留。
+///
+/// 用于「列表/页面加载」语境：网络类异常（Socket/握手/域名解析等）→ 固定网络文案；
+/// 超时类 → 固定超时文案；其余含中文视为服务端已友好化消息（ApiException.toString
+/// 即 message）原样展示；纯英文技术串（FormatException/TypeError 等）→ 加载兜底文案。
+String friendlyErrorDetail(String raw) =>
+    _friendlyClassify(raw, fallback: '加载失败，请下拉重试');
+
+/// [friendlyErrorDetail] 的「动作类失败」版本（上传/删除/重命名/裁剪/标记等）。
+///
+/// 分类规则相同，但英文技术串兜底改用中性动作文案，避免出现
+/// 「上传失败：加载失败，请下拉重试」这类语境错位的串。
+String friendlyActionDetail(String raw) =>
+    _friendlyClassify(raw, fallback: '操作失败，请稍后重试');
+
+/// 轻量友好错误提示：把 raw（通常是 `error.toString()`）经 [friendlyActionDetail]
+/// 归类后弹 SnackBar。用于「一行提示即可」的动作失败场景（D 批 P2-1），
+/// 避免把 SocketException/FormatException 等英文技术串直接怼到用户。
+///
+/// [prefix] 保留调用方上下文（如「上传失败：」），无则只显示友好详情。
+void showFriendlyError(BuildContext context, String raw, {String? prefix}) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  final friendly = friendlyActionDetail(raw);
+  messenger
+    ..removeCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(prefix == null || prefix.isEmpty ? friendly : '$prefix$friendly'),
+      ),
+    );
 }
 
 /// 统一的错误态展示：居中的错误色卡片 + 说明 + 可选「重试 / 次级操作」。

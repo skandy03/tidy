@@ -16,6 +16,7 @@ import '../../api/books_api.dart';
 import '../../api/book_transport.dart';
 import '../../widgets/remote_image.dart';
 import '../../widgets/duplicate_check.dart';
+import '../../widgets/error_state_view.dart';
 import 'package:http/http.dart' as http;
 import '../../services/ai_gateway.dart';
 import '../../services/ai_candidate_chain.dart';
