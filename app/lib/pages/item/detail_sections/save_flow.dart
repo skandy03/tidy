@@ -119,6 +119,18 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
     }
     _customAttributes.remove('_low_stock_reminder');
 
+    // v1.12.0 D2 写路径保全：_customAttributes 来自摘要区（已过滤下划线键），
+    // 详情保存会用整表 replaceAttributes，因此必须把维护键原样补回，
+    // 否则用户一点「保存修改」就把周期维护/电池提醒计划抹掉。
+    // 复制模式不继承原物品的维护计划。
+    if (!widget.isCopy) {
+      final existing = await itemProvider.getItemAttributes(widget.item.id);
+      final merged = mergeMaintenanceKeys(existing, _customAttributes);
+      _customAttributes
+        ..clear()
+        ..addAll(merged);
+    }
+
     // 复制模式：创建新物品，原物品不变
     if (widget.isCopy) {
       await itemProvider.addItem(

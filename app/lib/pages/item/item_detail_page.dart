@@ -29,6 +29,8 @@ import '../../widgets/photo_preview.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/item_edit_shared.dart';
 import '../../widgets/item_documents_section.dart';
+import '../../widgets/item_maintenance_section.dart';
+import '../../utils/maintenance_cycle.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
@@ -308,6 +310,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                 _buildQuantityLogSection(),
                 const SizedBox(height: AppSpacing.lg),
               ],
+              // v1.12.0 D2：周期维护 / 电池提醒独立区（动态属性，不随物品保存提交）
+              ItemMaintenanceSection(item: widget.item, canEdit: canEdit),
+              const SizedBox(height: AppSpacing.lg),
               // v1.12.0 改动 1：文档附件独立增删，不随物品保存提交
               ItemDocumentsSection(itemId: widget.item.id, canEdit: canEdit),
               const SizedBox(height: AppSpacing.lg),

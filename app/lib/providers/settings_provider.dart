@@ -17,6 +17,8 @@ class SettingsProvider extends ChangeNotifier {
   // v1.8.1 F4：巡检内容三开关（true=进汇总，默认全开兼容旧设置）
   static const String _keySummaryIncludeExpiry = 'summary_include_expiry';
   static const String _keySummaryIncludeWarranty = 'summary_include_warranty';
+  // v1.12.0 D2：周期维护 / 电池提醒汇总段（默认开）
+  static const String _keySummaryIncludeMaintenance = 'summary_include_maintenance';
   static const String _keySummaryIncludeStock = 'summary_include_stock';
   // A 组：巡检内容开关——家庭动态段（默认关，与其余内容开关矩阵对齐）
   static const String _keySummaryIncludeActivity = 'summary_include_activity';
@@ -56,6 +58,7 @@ class SettingsProvider extends ChangeNotifier {
   bool _enableDailySummary = false;
   bool _summaryIncludeExpiry = true;
   bool _summaryIncludeWarranty = true;
+  bool _summaryIncludeMaintenance = true;
   bool _summaryIncludeStock = true;
   bool _summaryIncludeActivity = false;
   bool _summaryIncludeLoans = false;
@@ -92,6 +95,7 @@ class SettingsProvider extends ChangeNotifier {
   // v1.8.1 F4：巡检内容三开关
   bool get summaryIncludeExpiry => _summaryIncludeExpiry;
   bool get summaryIncludeWarranty => _summaryIncludeWarranty;
+  bool get summaryIncludeMaintenance => _summaryIncludeMaintenance;
   bool get summaryIncludeStock => _summaryIncludeStock;
   // A 组：家庭动态段开关（默认关）
   bool get summaryIncludeActivity => _summaryIncludeActivity;
@@ -242,6 +246,7 @@ class SettingsProvider extends ChangeNotifier {
     _enableDailySummary = prefs.getBool(_keyEnableDailySummary) ?? false;
     _summaryIncludeExpiry = prefs.getBool(_keySummaryIncludeExpiry) ?? true;
     _summaryIncludeWarranty = prefs.getBool(_keySummaryIncludeWarranty) ?? true;
+    _summaryIncludeMaintenance = prefs.getBool(_keySummaryIncludeMaintenance) ?? true;
     _summaryIncludeStock = prefs.getBool(_keySummaryIncludeStock) ?? true;
     _summaryIncludeActivity = prefs.getBool(_keySummaryIncludeActivity) ?? false;
     _summaryIncludeLoans = prefs.getBool(_keySummaryIncludeLoans) ?? false;
@@ -335,6 +340,13 @@ class SettingsProvider extends ChangeNotifier {
     _summaryIncludeWarranty = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keySummaryIncludeWarranty, value);
+    notifyListeners();
+  }
+
+  Future<void> setSummaryIncludeMaintenance(bool value) async {
+    _summaryIncludeMaintenance = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keySummaryIncludeMaintenance, value);
     notifyListeners();
   }
 

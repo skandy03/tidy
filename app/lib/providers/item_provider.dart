@@ -402,6 +402,17 @@ class ItemProvider extends ChangeNotifier {
     }
   }
 
+  /// v1.12.0 D2：整表替换动态属性（调用方须先读完整 map 再改），并同步缓存。
+  Future<void> replaceItemAttributes(String itemId, Map<String, String> attrs) async {
+    final rows = attrs.entries
+        .where((e) => e.value.isNotEmpty)
+        .map((e) => ItemAttribute(itemId: itemId, attributeId: e.key, value: e.value))
+        .toList();
+    await _itemsApi.replaceAttributes(itemId, rows);
+    _itemAttributes[itemId] = Map<String, String>.from(attrs);
+    notifyListeners();
+  }
+
   Future<void> setItemAttributeValue(String itemId, String attributeId, String value) async {
     final existing = await _itemsApi.listAttributes(itemId);
     final newAttrs = existing

@@ -1,0 +1,208 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/models.dart';
+import '../providers/item_provider.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_text.dart';
+import '../utils/maintenance_cycle.dart';
+
+/// v1.12.0 D2：详情页「周期维护」独立区（不设置 / 每周 / 每月 / 每季 / 每年）。
+///
+/// 全部数据存 item_attributes 的 `_maintenance_*` 伪键，绝不写 Item.customAttributes。
+/// 保存走「读完整 map → 改键 → 整表替换」，非维护动态属性原样带走。
+class ItemMaintenanceSection extends StatefulWidget {
+  final Item item;
+  final bool canEdit;
+
+  const ItemMaintenanceSection({
+    super.key,
+    required this.item,
+    required this.canEdit,
+  });
+
+  @override
+  State<ItemMaintenanceSection> createState() => _ItemMaintenanceSectionState();
+}
+
+class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection> {
+  Map<String, String> _attrs = {};
+  final _labelController = TextEditingController();
+  String _interval = '';
+  bool _loading = true;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _labelController.text = '';
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _labelController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final attrs = await context.read<ItemProvider>().getItemAttributes(widget.item.id);
+      if (!mounted) return;
+      setState(() {
+        _attrs = attrs;
+        _interval = attrs[maintenanceIntervalKey] ?? '';
+        _labelController.text = attrs[maintenanceLabelKey] ?? '';
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _save({String? markDoneToday}) async {
+    if (_busy || !widget.canEdit) return;
+    setState(() => _busy = true);
+    try {
+      final full = Map<String, String>.from(_attrs);
+      if (_interval.isEmpty) {
+        full.remove(maintenanceIntervalKey);
+      } else {
+        full[maintenanceIntervalKey] = _interval;
+      }
+      final label = _labelController.text.trim();
+      if (label.isEmpty) {
+        full.remove(maintenanceLabelKey);
+      } else {
+        full[maintenanceLabelKey] = label.length > 20 ? label.substring(0, 20) : label;
+      }
+      if (markDoneToday != null) {
+        full[maintenanceLastDoneKey] = markDoneToday;
+      }
+      // 周期关闭时同时清掉上次完成日，避免下次开启直接沿用旧日期
+      if (_interval.isEmpty) {
+        full.remove(maintenanceLastDoneKey);
+      }
+      await context.read<ItemProvider>().replaceItemAttributes(widget.item.id, full);
+      if (!mounted) return;
+      setState(() => _attrs = full);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(markDoneToday != null ? '已记录本次完成' : '周期维护设置已保存')),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('保存失败：$e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const SizedBox.shrink();
+    final lastDone = _attrs[maintenanceLastDoneKey];
+    final next = nextMaintenanceDate(widget.item, _attrs);
+    final label = _attrs[maintenanceLabelKey];
+    final displayTitle = (label != null && label.trim().isNotEmpty)
+        ? '周期维护 · ${label.trim()}'
+        : '周期维护';
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      elevation: 0,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.autorenew_outlined, size: 20),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(displayTitle, style: AppText.titleMedium(context)),
+                ),
+                if (next != null)
+                  Text(
+                    '下次 ${_fmt(next)}',
+                    style: AppText.bodySmall(context).copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              '上次完成：${lastDone == null || lastDone.isEmpty ? '未记录' : lastDone}',
+              style: AppText.bodySmall(context),
+            ),
+            if (!widget.canEdit) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text('周期：${maintenanceIntervalLabel(_interval)}', style: AppText.bodySmall(context)),
+            ] else ...[
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _interval,
+                      decoration: const InputDecoration(
+                        labelText: '维护周期',
+                        isDense: true,
+                      ),
+                      items: [
+                        for (final opt in [
+                          ('', '不设置'),
+                          ('week', '每周'),
+                          ('month', '每月'),
+                          ('quarter', '每季'),
+                          ('year', '每年'),
+                        ])
+                          DropdownMenuItem(value: opt.$1, child: Text(opt.$2)),
+                      ],
+                      onChanged: _busy
+                          ? null
+                          : (v) => setState(() => _interval = v ?? ''),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  OutlinedButton.icon(
+                    onPressed: (_busy || _interval.isEmpty) ? null : () => _save(markDoneToday: todayYmd()),
+                    icon: const Icon(Icons.check_circle_outline, size: 18),
+                    label: const Text('已完成'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TextField(
+                controller: _labelController,
+                enabled: !_busy,
+                maxLength: 20,
+                decoration: const InputDecoration(
+                  labelText: '提醒标签（可选，如换滤芯 / 换电池）',
+                  isDense: true,
+                  counterText: '',
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.tonal(
+                  onPressed: _busy ? null : () => _save(),
+                  child: const Text('保存设置'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _fmt(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+}

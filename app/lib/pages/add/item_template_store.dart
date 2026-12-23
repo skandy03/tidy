@@ -15,6 +15,7 @@ import '../../models/models.dart';
 ///
 /// 低库存阈值不在单列字段中：业务全走动态属性 `_low_stock_threshold`
 /// （存于 [Item.customAttributes]），模板通过 customAttributes 覆盖即可。
+/// v1.12.0 D2：周期维护键 `_maintenance_*` 同样不进模板（动态属性本就不持久化到模板）。
 class ItemTemplateStore {
   static const String _prefsKey = 'item_templates_v1';
   static const int _version = 1;

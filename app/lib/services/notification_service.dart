@@ -15,6 +15,7 @@ import '../api/loans_api.dart';
 import '../api/meta_api.dart';
 import '../models/models.dart';
 import '../providers/settings_provider.dart';
+import '../utils/maintenance_cycle.dart';
 import '../utils/server_time.dart';
 import '../main.dart';
 
@@ -658,44 +659,58 @@ class NotificationService {
       int lowStock = 0;
       int depleting = 0;
       int warrantySoon = 0; // v1.7.26 D-6：保修到期（ purchaseDate + warrantyMonths ）
+      int maintenanceSoon = 0; // v1.12.0 D2：周期维护 / 电池提醒
       final now = DateTime.now();
       final thresholdEnd =
           now.add(Duration(days: settings.expiringThresholdDays));
+      final today = DateTime(now.year, now.month, now.day);
 
       for (final house in houses) {
         final items = await itemsApi.list(houseId: house.id);
-        // 物品过多时跳过低库存统计（属性为逐物品请求，N+1 成本高）：
+        // 物品过多时跳过动态属性统计（属性为逐物品请求，N+1 成本高）：
         // 通知文案自动省略该段，其余计数不受影响。
-        // v1.8.1 F4：内容开关关掉的维度同样跳过统计（低库存关掉还省请求）。
+        // v1.8.1 F4：内容开关关掉的维度同样跳过统计；v1.12.0 D2 维护不依赖库存开关。
         final fetchAttrs =
             items.length <= 300 && settings.summaryIncludeStock;
+        final fetchMaintenance =
+            items.length <= 300 && settings.summaryIncludeMaintenance;
         for (final item in items) {
           final ed = item.expireDate;
           if (settings.summaryIncludeExpiry &&
               ed != null &&
-              !ed.isBefore(DateTime(now.year, now.month, now.day)) &&
+              !ed.isBefore(today) &&
               !ed.isAfter(thresholdEnd)) {
             expiring++;
           }
           if (settings.summaryIncludeStock && item.quantity <= 1) depleting++;
           // v1.7.26 D-6：保修到期日落在阈值窗口内则计入
           final warrantyEnd = _warrantyExpiry(item);
-          if (settings.summaryIncludeWarranty &&
+          final warrantyHit = settings.summaryIncludeWarranty &&
               warrantyEnd != null &&
-              !warrantyEnd.isBefore(DateTime(now.year, now.month, now.day)) &&
-              !warrantyEnd.isAfter(thresholdEnd)) {
-            warrantySoon++;
-          }
-          if (fetchAttrs) {
-            // 低库存阈值存于每物品动态属性（键 _low_stock_threshold），
-            // 与低库存统计页同口径。
-            final attrs = await itemsApi.listAttributes(item.id);
-            final matched = attrs
-                .where((a) => a.attributeId == '_low_stock_threshold')
-                .toList();
-            if (matched.isNotEmpty) {
-              final t = int.tryParse(matched.first.value ?? '');
+              !warrantyEnd.isBefore(today) &&
+              !warrantyEnd.isAfter(thresholdEnd);
+          if (warrantyHit) warrantySoon++;
+          // 两个维度共用一次 listAttributes，避免同一物品重复请求；
+          // 两个开关都关时完全不发 listAttributes 请求。
+          if (fetchAttrs || fetchMaintenance) {
+            final rows = await itemsApi.listAttributes(item.id);
+            final attrMap = <String, String>{
+              for (final a in rows) a.attributeId: a.value ?? '',
+            };
+            if (fetchAttrs) {
+              final t = int.tryParse(attrMap['_low_stock_threshold'] ?? '');
               if (t != null && item.quantity <= t) lowStock++;
+            }
+            // 去重：同一物品同日已有保修提醒则不再计维护（优先保修）
+            if (fetchMaintenance &&
+                !warrantyHit &&
+                isMaintenanceDue(
+                  item,
+                  attrMap,
+                  now: now,
+                  thresholdDays: settings.expiringThresholdDays,
+                )) {
+              maintenanceSoon++;
             }
           }
         }
@@ -745,6 +760,8 @@ class NotificationService {
           '即将过期 $expiring 件',
         if (settings.summaryIncludeWarranty && warrantySoon > 0)
           '保修将至 $warrantySoon 件',
+        if (settings.summaryIncludeMaintenance && maintenanceSoon > 0)
+          '维护将至 $maintenanceSoon 件',
         // v1.11.9 改动 4：措辞改「建议补货」，与购物清单（家庭共享联动）区分，
         // 避免用户误以为已进共享清单。
         if (settings.summaryIncludeStock && lowStock > 0) '建议补货 $lowStock 件',

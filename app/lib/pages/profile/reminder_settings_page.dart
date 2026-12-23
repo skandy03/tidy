@@ -427,6 +427,18 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                           contentPadding:
                               const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                           dense: true,
+                          title: const Text('周期维护 / 换电池'),
+                          subtitle: const Text('按物品设置的维护周期提醒'),
+                          value: settingsProvider.summaryIncludeMaintenance,
+                          onChanged: (value) {
+                            settingsProvider.setSummaryIncludeMaintenance(value);
+                            _refreshDailySummary();
+                          },
+                        ),
+                        SwitchListTile(
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                          dense: true,
                           title: const Text('库存待购（低库存/待耗尽）'),
                           value: settingsProvider.summaryIncludeStock,
                           onChanged: (value) {

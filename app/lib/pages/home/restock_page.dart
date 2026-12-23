@@ -291,6 +291,10 @@ class _RestockPageState extends State<RestockPage> {
 
     attributes.remove('_low_stock_reminder');
     attributes.remove('_low_stock_threshold');
+    // v1.12.0 D2：补货复制品不继承原物品的周期维护计划（动态属性整表复制）
+    attributes.remove('_maintenance_interval');
+    attributes.remove('_maintenance_last_done');
+    attributes.remove('_maintenance_label');
 
     if (_productionDateController.text.isNotEmpty) {
       final attributeProvider = context.read<AttributeProvider>();
