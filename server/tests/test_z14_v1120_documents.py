@@ -13,7 +13,7 @@ from app.database import DOCUMENTS_DIR, SessionLocal
 from app.image_gc import scan_orphans
 from app.routers import documents as docs_router
 from app.routers import export as export_router
-from tests.collab_helpers import add_member, client, make_user, new_house, new_item, new_space
+from collab_helpers import add_member, client, make_user, new_house, new_item, new_space
 
 JPEG = b"\xff\xd8\xff\xe1\x00\x10Exif\x00\x00" + b"PAYLOAD-EXIF-UNTOUCHED" * 4
 PNG = b"\x89PNG\r\n\x1a\n" + b"PNG-BODY"

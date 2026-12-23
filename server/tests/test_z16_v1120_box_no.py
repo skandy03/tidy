@@ -7,7 +7,7 @@
 from app import models
 from app.database import SessionLocal
 from app.routers.codes import CODE_ALPHABET
-from tests.collab_helpers import add_member, client, make_user, new_house, new_space
+from collab_helpers import add_member, client, make_user, new_house, new_space
 
 
 def _mark_box(h, space_id, *, house_id, name="箱"):

@@ -20,7 +20,7 @@ from sqlalchemy import create_engine
 from app.database import Base, SessionLocal
 from app import migrations as mig
 from app import models
-from tests.collab_helpers import client, make_user, new_house, new_space, new_item
+from collab_helpers import client, make_user, new_house, new_space, new_item
 
 DOC_COLS = {
     "id", "item_id", "house_id", "filename", "original_name",
