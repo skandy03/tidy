@@ -41,7 +41,7 @@ def _synthesize_v8(db_path: str):
 
 
 def test_migration_v8_to_v9_replay_and_idempotent(monkeypatch):
-    """合成 v8 形态库 → run_migrations → v10：ai_daily_usage / 加列 / 备份 / 幂等。"""
+    """合成 v8 形态库 → run_migrations → 最新版本：ai_daily_usage / 加列 / 备份 / 幂等。"""
     from app import migrations as mig
 
     tmp = tempfile.mkdtemp(prefix="tidy-mig9-")
@@ -67,7 +67,7 @@ def test_migration_v8_to_v9_replay_and_idempotent(monkeypatch):
 
     conn = sqlite3.connect(db_path)
     try:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 10
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == mig.SCHEMA_VERSION
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert "ai_daily_usage" in tables
         cols = {r[1] for r in conn.execute("PRAGMA table_info(house_ai_config)")}
@@ -79,6 +79,6 @@ def test_migration_v8_to_v9_replay_and_idempotent(monkeypatch):
     mig.run_migrations()
     conn = sqlite3.connect(db_path)
     try:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 10
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == mig.SCHEMA_VERSION
     finally:
         conn.close()

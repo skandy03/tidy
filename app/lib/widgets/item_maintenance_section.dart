@@ -66,14 +66,15 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection> {
     setState(() => _busy = true);
     try {
       final full = Map<String, String>.from(_attrs);
+      // v1.13.0 C 批 P1-1：服务端改 merge-upsert，「不发键=保留」，清空/关闭必须传空值才删除（§四.1）。
       if (_interval.isEmpty) {
-        full.remove(maintenanceIntervalKey);
+        full[maintenanceIntervalKey] = '';
       } else {
         full[maintenanceIntervalKey] = _interval;
       }
       final label = _labelController.text.trim();
       if (label.isEmpty) {
-        full.remove(maintenanceLabelKey);
+        full[maintenanceLabelKey] = '';
       } else {
         full[maintenanceLabelKey] = label.length > 20 ? label.substring(0, 20) : label;
       }
@@ -82,7 +83,7 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection> {
       }
       // 周期关闭时同时清掉上次完成日，避免下次开启直接沿用旧日期
       if (_interval.isEmpty) {
-        full.remove(maintenanceLastDoneKey);
+        full[maintenanceLastDoneKey] = '';
       }
       await context.read<ItemProvider>().replaceItemAttributes(widget.item.id, full);
       if (!mounted) return;

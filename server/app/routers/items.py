@@ -438,14 +438,38 @@ def replace_attributes(
     item_id: str,
     body: schemas.AttributesReplaceIn,
     user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_write),
 ):
-    """整体替换物品属性（对齐客户端删后重插模式）。"""
+    """merge-upsert 物品属性（P1-1，v1.13.0 C 批）。
+
+    不再整表替换（旧实现 delete-all + re-insert 会抹掉并发另一设备写入的动态属性，
+    如低库存阈值，属最高业务风险 P1-1）。新语义：
+    - `value == ""` → 删除该键（客户端删键路径改传空值，§四.1）；
+    - 其余 → 按 (item_id, attribute_id) upsert（不存在则插、存在则改）；
+    - **不传的键保留**（旧客户端「不发键=保留」，不再整表替换，避免并发覆盖）。
+    写事务（BEGIN IMMEDIATE）防并发覆盖（B1），样例同 delete_item（:468-476）。
+    """
     item = _get_item_or_404(db, item_id)
     _gate_item(db, user, item, min_role="editor")
-    db.query(models.ItemAttribute).filter(models.ItemAttribute.item_id == item_id).delete()
     for attr in body.attributes:
-        db.add(models.ItemAttribute(item_id=item_id, attribute_id=attr.attribute_id, value=attr.value))
+        if attr.value == "":
+            db.query(models.ItemAttribute).filter(
+                models.ItemAttribute.item_id == item_id,
+                models.ItemAttribute.attribute_id == attr.attribute_id,
+            ).delete()
+        else:
+            row = (
+                db.query(models.ItemAttribute)
+                .filter(
+                    models.ItemAttribute.item_id == item_id,
+                    models.ItemAttribute.attribute_id == attr.attribute_id,
+                )
+                .first()
+            )
+            if row is None:
+                db.add(models.ItemAttribute(item_id=item_id, attribute_id=attr.attribute_id, value=attr.value))
+            else:
+                row.value = attr.value
     db.commit()
     return (
         db.query(models.ItemAttribute)

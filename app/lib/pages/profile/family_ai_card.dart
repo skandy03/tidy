@@ -53,6 +53,9 @@ class FamilyAiCardState extends State<FamilyAiCard> {
   final TextEditingController _quotaCtrl = TextEditingController();
   int? _aiDailyQuota;
   int _aiDailyUsed = 0;
+  // v1.13.0 C 批 P2-5：家庭可信配额日界时区（分钟偏移；null=跟随客户端请求偏移，B9）。
+  // 屋主设置器可写、成员只读（B11）。
+  int? _familyTzOffsetMinutes;
   bool _saving = false;
   bool _testing = false;
 
@@ -152,6 +155,10 @@ class FamilyAiCardState extends State<FamilyAiCard> {
             ? null
             : (data['ai_daily_quota'] as num).toInt();
         _aiDailyUsed = (data['ai_daily_used'] as num?)?.toInt() ?? 0;
+        // v1.13.0 C 批 P2-5：回显家庭可信时区（null=跟随客户端请求偏移）
+        _familyTzOffsetMinutes = data['family_tz_offset_minutes'] == null
+            ? null
+            : (data['family_tz_offset_minutes'] as num).toInt();
         _quotaCtrl.text = _aiDailyQuota?.toString() ?? '';
         _loading = false;
       });
@@ -196,6 +203,72 @@ class FamilyAiCardState extends State<FamilyAiCard> {
     if (q == 0) return '家庭 AI 今日已用 $_aiDailyUsed 次（不限用量）';
     final remain = (q - _aiDailyUsed).clamp(0, q);
     return '家庭 AI 今日已用 $_aiDailyUsed 次，上限 $q 次，剩余 $remain 次';
+  }
+
+  // v1.13.0 C 批 P2-5：家庭配额日界时区选项（key=分钟偏移）。
+  // _tzFollowDevice 为下拉专用哨兵值（超出服务端 -840..840 校验范围，不会误写）。
+  static const int _tzFollowDevice = 99999;
+  static const Map<int, String> _tzOptions = {
+    _tzFollowDevice: '跟随设备时区（默认）',
+    480: 'UTC+8 北京 / 新加坡 / 香港',
+    540: 'UTC+9 东京 / 首尔',
+    420: 'UTC+7 曼谷 / 雅加达',
+    360: 'UTC+6 达卡 / 阿斯塔纳',
+    330: 'UTC+5:30 新德里',
+    0: 'UTC+0 伦敦',
+    -300: 'UTC-5 纽约',
+    -480: 'UTC-8 洛杉矶',
+    600: 'UTC+10 悉尼',
+  };
+
+  /// v1.13.0 C 批：时区标签——命中预设给完整说明，未命中给通用格式。
+  static String _tzLabel(int minutes) {
+    final preset = _tzOptions[minutes];
+    if (preset != null) return preset;
+    final sign = minutes < 0 ? '-' : '+';
+    final abs = minutes.abs();
+    final h = abs ~/ 60;
+    final m = abs % 60;
+    return m == 0 ? 'UTC$sign$h' : 'UTC$sign$h:$m';
+  }
+
+  /// v1.13.0 C 批：成员只读的家庭时区说明（成员无编辑权，但要看清配额日界口径）。
+  String _familyTzReadOnlyText() {
+    final tz = _familyTzOffsetMinutes;
+    if (tz == null) return '配额日界：跟随设备时区';
+    return '配额日界：${_tzLabel(tz)}';
+  }
+
+  /// v1.13.0 C 批：屋主「家庭配额日界时区」选择器（B11 屋主可写）。
+  /// 每日配额 0 点按该时区结算；选「跟随设备时区」即回退为按客户端请求偏移（B9）。
+  Widget _buildFamilyTzSelector(BuildContext context) {
+    final current = _familyTzOffsetMinutes;
+    final labels = Map<int, String>.from(_tzOptions);
+    // 服务端若存有预设外偏移（如手工写入），补一个条目，避免下拉无匹配值而报错
+    if (current != null && !labels.containsKey(current)) {
+      labels[current] = _tzLabel(current);
+    }
+    final value = current ?? _tzFollowDevice;
+    return DropdownButtonFormField<int>(
+      key: ValueKey('family-tz-$value'),
+      initialValue: value,
+      isExpanded: true,
+      decoration: _fieldDec(
+        context,
+        '家庭配额日界时区',
+        helper: '每日配额 0 点按家庭时区结算；跟随设备时区为默认',
+      ),
+      items: [
+        for (final e in labels.entries)
+          DropdownMenuItem(value: e.key, child: Text(e.value)),
+      ],
+      onChanged: (v) {
+        if (v == null) return;
+        setState(() {
+          _familyTzOffsetMinutes = (v == _tzFollowDevice) ? null : v;
+        });
+      },
+    );
   }
 
   List<Map<String, dynamic>> _parseModels() {
@@ -295,6 +368,10 @@ class FamilyAiCardState extends State<FamilyAiCard> {
         'ai_daily_quota': _quotaCtrl.text.trim().isEmpty
             ? null
             : int.parse(_quotaCtrl.text.trim()),
+        // v1.13.0 C 批 P2-5：家庭可信配额日界时区。
+        // family_tz_offset_minutes=null 且 reset=true → 服务端清回跟随设备（B9）。
+        'family_tz_offset_minutes': _familyTzOffsetMinutes,
+        'reset_family_tz_offset': _familyTzOffsetMinutes == null,
       };
       await _api.put('/api/houses/$houseId/ai-config', body);
       _keyCtrl.clear();
@@ -726,6 +803,12 @@ class FamilyAiCardState extends State<FamilyAiCard> {
           style: AppText.bodySmall(context)
               .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
+        // v1.13.0 C 批 P2-5：成员只读的家庭时区说明（配额日界口径要透明，B11）。
+        Text(
+          _familyTzReadOnlyText(),
+          style: AppText.bodySmall(context)
+              .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
       ],
     );
   }
@@ -807,6 +890,9 @@ class FamilyAiCardState extends State<FamilyAiCard> {
             helper: _quotaHelper(),
           ),
         ),
+        const SizedBox(height: AppSpacing.md),
+        // v1.13.0 C 批 P2-5：家庭可信配额日界时区（屋主可写，B11）
+        _buildFamilyTzSelector(context),
         const SizedBox(height: 14),
         Row(
           children: [

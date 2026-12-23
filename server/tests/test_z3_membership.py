@@ -587,8 +587,8 @@ def test_12_migration_v5_to_v6_replay_and_idempotent(monkeypatch):
 
     conn = sqlite3.connect(db_path)
     try:
-        # 版本号 + 三张新表 + token_version 列（v1.12.0 起 SCHEMA_VERSION=10）
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 10
+        # 版本号 + 三张新表 + token_version 列（v1.13.0 起 SCHEMA_VERSION=11）
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == mig.SCHEMA_VERSION
         tables = {
             r[0] for r in conn.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'"
@@ -626,7 +626,7 @@ def test_12_migration_v5_to_v6_replay_and_idempotent(monkeypatch):
     mig.run_migrations()
     conn = sqlite3.connect(db_path)
     try:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 10
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == mig.SCHEMA_VERSION
         assert conn.execute("SELECT count(*) FROM house_memberships").fetchone()[0] == 2
     finally:
         conn.close()

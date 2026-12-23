@@ -291,6 +291,12 @@ class AiConfigIn(BaseModel):
     default_chat_model_id: str = ""
     default_vision_model_id: str = ""
     ai_daily_quota: Optional[int] = Field(None, ge=0, le=100000)
+    # v11（P2-5）：家庭可信配额日界时区。None=不改（保留现值）；0=UTC；正=UTC+（东八区 480）；
+    # 落库后为 NULL=跟随客户端请求偏移（B9 旧客户端兼容），屋主写、成员只读（B11）。
+    family_tz_offset_minutes: Optional[int] = Field(None, ge=-840, le=840)
+    # v1.13.0 C 批（P2-5）：重置旗标——true 时把家庭时区清回 NULL（跟随客户端请求偏移）。
+    # 因「None=不改」无法表达「显式清空」，故用独立布尔；旧客户端不传 → False，行为不变（B9）。
+    reset_family_tz_offset: bool = False
 
 
 class AiConfigOut(BaseModel):
@@ -304,6 +310,8 @@ class AiConfigOut(BaseModel):
     # v1.11.8 D2：配额上限（None=默认环境变量）+ 今日已用（客户端本地自然日，缺省 UTC），供客户端显示剩余
     ai_daily_quota: Optional[int] = None
     ai_daily_used: int = 0
+    # v11（P2-5）：家庭可信时区回显（None=跟随客户端请求偏移），供屋主设置器显示、成员只读
+    family_tz_offset_minutes: Optional[int] = None
 
 
 class AiTestIn(BaseModel):

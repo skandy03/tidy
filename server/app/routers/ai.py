@@ -138,6 +138,18 @@ def _load_config(db: Session, house_id: str) -> models.HouseAiConfig | None:
     return db.get(models.HouseAiConfig, house_id)
 
 
+def _resolve_tz(db: Session, house_id: str, request_offset: int) -> int:
+    """P2-5（v1.13.0 C 批）：配额日界时区解析——家庭可信时区优先，NULL 回退客户端请求偏移（B9）。
+
+    老客户端不传 `family_tz_offset_minutes`、服务端无该列值时为 NULL → 行为与 v1.12.2 完全一致。
+    伪造客户端偏移不再能绕过家庭配额日界（可信日界由屋主持久化在 house_ai_config）。
+    """
+    cfg = _load_config(db, house_id)
+    if cfg is not None and cfg.tz_offset_minutes is not None:
+        return cfg.tz_offset_minutes
+    return request_offset
+
+
 def _config_dict(cfg: models.HouseAiConfig | None) -> dict:
     if not cfg:
         return {}
@@ -199,7 +211,9 @@ def get_ai_config(
         default_vision_model_id=data.get("default_vision_model_id", ""),
         updated_at=cfg.updated_at if cfg else None,
         ai_daily_quota=cfg.ai_daily_quota if cfg else None,
-        ai_daily_used=_today_usage(db, house_id, tz_offset_minutes),
+        # P2-5：成员看到的计数用家庭可信时区（与配额日界一致，§四.3）；NULL 回退请求偏移
+        ai_daily_used=_today_usage(db, house_id, _resolve_tz(db, house_id, tz_offset_minutes)),
+        family_tz_offset_minutes=cfg.tz_offset_minutes if cfg else None,
     )
 
 
@@ -260,6 +274,12 @@ def put_ai_config(
     # v1.11.8 D2：None = 不改（保留现值/默认）；0 = 不限；>0 = 上限（schema 已校验 0..100000）
     if body.ai_daily_quota is not None:
         cfg.ai_daily_quota = body.ai_daily_quota
+    # v11（P2-5）：None = 不改（保留现值/NULL=跟随请求偏移）；范围 -840..840（schema 已校验）。屋主独占写（B11）
+    # v1.13.0 C 批：reset_family_tz_offset=true 显式清回 NULL（None=不改 无法表达「显式清空」）。
+    if body.reset_family_tz_offset:
+        cfg.tz_offset_minutes = None
+    elif body.family_tz_offset_minutes is not None:
+        cfg.tz_offset_minutes = body.family_tz_offset_minutes
     db.commit()
     db.refresh(cfg)
 
@@ -376,11 +396,12 @@ def ai_proxy(
     # 语义：0=不限；>0=条件 UPSERT（used < limit 才 +1）预占，rowcount=0 即已达上限 → 429。
     # 与 proxy_limiter（失败熔断）正交；配置类错误/配额超限均不计入失败限流（P2-8）。
     limit = _effective_daily_quota(db, body.house_id)
+    tz = _resolve_tz(db, body.house_id, body.tz_offset_minutes)
     reserved = False
     if limit > 0:
-        allowed, reserved = _reserve_quota(body.house_id, body.tz_offset_minutes, limit)
+        allowed, reserved = _reserve_quota(body.house_id, tz, limit)
         if not allowed:
-            used = _today_usage(db, body.house_id, body.tz_offset_minutes)
+            used = _today_usage(db, body.house_id, tz)
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail=f"今日家庭 AI 用量已达上限（{used}/{limit}），请明日 0 点后重试",
@@ -407,17 +428,17 @@ def ai_proxy(
         return resp.json()
     except httpx.HTTPStatusError as e:
         if reserved:
-            _release_quota(body.house_id, body.tz_offset_minutes)
+            _release_quota(body.house_id, tz)
         proxy_limiter.record_failure(user.id)
         message = _sanitize(_upstream_message(e.response), key)
         raise HTTPException(status_code=e.response.status_code, detail=message)
     except httpx.HTTPError as e:
         if reserved:
-            _release_quota(body.house_id, body.tz_offset_minutes)
+            _release_quota(body.house_id, tz)
         proxy_limiter.record_failure(user.id)
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=_sanitize(f"上游服务不可用：{e}", key))
     except ValueError:
         if reserved:
-            _release_quota(body.house_id, body.tz_offset_minutes)
+            _release_quota(body.house_id, tz)
         proxy_limiter.record_failure(user.id)
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="上游返回了无法解析的响应")

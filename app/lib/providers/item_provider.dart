@@ -367,8 +367,9 @@ class ItemProvider extends ChangeNotifier {
     await _itemsApi.update(item.id, updated);
 
     if (customAttributes != null) {
+      // v1.13.0 C 批 P1-1：服务端改 merge-upsert，空值=删键，故不在此过滤空串
+      // （旧「整表替换」时代的过滤已失效，过滤会导致服务端保留而非删除，§四.1）。
       final attrs = customAttributes.entries
-          .where((e) => e.value.isNotEmpty)
           .map((e) => ItemAttribute(
                 itemId: item.id,
                 attributeId: e.key,
@@ -403,9 +404,12 @@ class ItemProvider extends ChangeNotifier {
   }
 
   /// v1.12.0 D2：整表替换动态属性（调用方须先读完整 map 再改），并同步缓存。
+  ///
+  /// v1.13.0 C 批 P1-1：服务端由「整表替换」改为 merge-upsert，`value == ""` = 删键，
+  /// 因此这里必须传全量（含空值），不再过滤空串——过滤会让删键请求根本发不出去，
+  /// 而服务端「不发键」语义已改为保留（§四.1）。
   Future<void> replaceItemAttributes(String itemId, Map<String, String> attrs) async {
     final rows = attrs.entries
-        .where((e) => e.value.isNotEmpty)
         .map((e) => ItemAttribute(itemId: itemId, attributeId: e.key, value: e.value))
         .toList();
     await _itemsApi.replaceAttributes(itemId, rows);

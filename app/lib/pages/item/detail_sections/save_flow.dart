@@ -107,17 +107,12 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
         ? 1
         : (int.tryParse(_quantityController.text) ?? 1);
 
-    // 最低库存阈值
+    // 最低库存阈值：merge 语义下「不发键=保留」，清空/无效输入必须显式传空值才删除（§四.1）
     final thresholdText = _lowStockThresholdController.text.trim();
-    if (thresholdText.isNotEmpty) {
-      final threshold = int.tryParse(thresholdText);
-      if (threshold != null && threshold >= 0) {
-        _customAttributes['_low_stock_threshold'] = threshold.toString();
-      }
-    } else {
-      _customAttributes.remove('_low_stock_threshold');
-    }
-    _customAttributes.remove('_low_stock_reminder');
+    final threshold = thresholdText.isEmpty ? null : int.tryParse(thresholdText);
+    _customAttributes['_low_stock_threshold'] =
+        (threshold != null && threshold >= 0) ? threshold.toString() : '';
+    _customAttributes['_low_stock_reminder'] = '';
 
     // v1.12.0 D2 写路径保全：_customAttributes 来自摘要区（已过滤下划线键），
     // 详情保存会用整表 replaceAttributes，因此必须把维护键原样补回，

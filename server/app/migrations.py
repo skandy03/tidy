@@ -12,7 +12,7 @@ from uuid import uuid4
 from .database import DB_PATH, Base, engine
 from . import models  # noqa: F401  确保模型已注册到 Base.metadata
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 _BACKUP_KEEP = 3
 
 
@@ -57,6 +57,7 @@ def _migrations():
         8: [_v8_items_tracking_mode, _v8_house_collaboration],
         9: [_v9_ai_daily_quota],
         10: [_v10_item_documents, _v10_spaces_box, _v10_house_barcode_config],
+        11: [_v11_ai_family_tz],
     }
 
 
@@ -494,18 +495,41 @@ def _v10_house_barcode_config(conn) -> None:
     )
 
 
+def _v11_ai_family_tz(conn) -> None:
+    """v11: 家庭 AI 配额可信日界时区（P2-5，v1.13.0）。
+
+    house_ai_config.tz_offset_minutes INTEGER NULL——NULL=跟随客户端请求偏移（B9 旧客户端兼容）；
+    正值=UTC+（东八区 480），范围 -840..840；屋主写、成员只读（B11）。
+    挂本表（Key 只落此表的家庭 AI 配置表），不进 config_json blob、不进 export 导出包。
+    幂等：新装库 create_all 已建（模型注册），此处兜底旧库升级。
+    """
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(house_ai_config)").fetchall()}
+    if "tz_offset_minutes" not in cols:
+        conn.execute("ALTER TABLE house_ai_config ADD COLUMN tz_offset_minutes INTEGER")
+
+
 def run_migrations() -> list[str]:
     logs: list[str] = []
+    # P2-9（v1.13.0 C 批）：备份必须在 create_all 之前（B7 强化）。
+    # create_all 只按最新模型补缺失表，不改旧表已有列；但若先 create_all 再备份，
+    # 新建表（如 v10/v11 表）可能已在备份前建出，备份不再代表「迁移前」的 v10 状态。
+    # 故先读 current → 需要迁移且已有数据则备份 → 再 create_all → 应用步骤。
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        current = conn.execute("PRAGMA user_version").fetchone()[0]
+        if current < SCHEMA_VERSION and current > 0:  # 已有数据的旧库才备份
+            bak = _backup(DB_PATH, SCHEMA_VERSION)
+            if bak:
+                logs.append(f"[migrate] backup -> {bak}")
+    finally:
+        conn.close()
+
     Base.metadata.create_all(bind=engine)
 
     conn = sqlite3.connect(DB_PATH)
     try:
         current = conn.execute("PRAGMA user_version").fetchone()[0]
         if current < SCHEMA_VERSION:
-            if current > 0:  # 已有数据的旧库才备份
-                bak = _backup(DB_PATH, SCHEMA_VERSION)
-                if bak:
-                    logs.append(f"[migrate] backup -> {bak}")
             steps = _migrations()
             for version in sorted(steps):
                 if current < version <= SCHEMA_VERSION:

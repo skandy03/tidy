@@ -81,7 +81,7 @@ def test_migration_v7_to_v8_replay_and_idempotent(monkeypatch):
 
     conn = sqlite3.connect(db_path)
     try:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 10
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == mig.SCHEMA_VERSION
         tables = {
             r[0]
             for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
@@ -98,7 +98,7 @@ def test_migration_v7_to_v8_replay_and_idempotent(monkeypatch):
     mig.run_migrations()
     conn = sqlite3.connect(db_path)
     try:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 10
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == mig.SCHEMA_VERSION
     finally:
         conn.close()
 

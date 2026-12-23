@@ -334,6 +334,9 @@ class HouseAiConfig(Base):
     # NULL=环境变量 AI_DAILY_QUOTA 默认；0=不限；>0=上限。属 AI 专属设置，
     # 挂本表（Key 只落此表的家庭 AI 配置表），不进 config_json blob。
     ai_daily_quota: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # v11（v1.13.0，P2-5）：家庭可信配额日界时区（屋主可配）。NULL=跟随客户端请求偏移（B9 旧客户端兼容）。
+    # 正值=UTC+（东八区 480）；范围 -840..840；屋主写、成员只读（B11）。挂本表（Key 只落此表），不进 export。
+    tz_offset_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(default=_now, onupdate=_now)
     updated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
 

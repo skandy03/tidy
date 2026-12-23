@@ -154,3 +154,78 @@ def test_concurrent_proxy_never_exceeds_quota(monkeypatch):
         params={"tz_offset_minutes": "480"}, headers=owner_h,
     )
     assert g.status_code == 200 and g.json()["ai_daily_used"] == 5, g.text
+
+
+def test_family_tz_blocks_forged_offset(monkeypatch):
+    """P2-5（v1.13.0 C 批）：屋主设家庭可信时区 480 后，成员伪造 tz_offset_minutes=0 不能改用 UTC 日桶。
+
+    此刻 UTC 16:30 = 东八区次日 00:30。若家庭时区生效，计数必落 2026-12-23 桶；
+    伪造 0（UTC）本会落 2026-12-22 桶，被家庭时区拦下 → 证明可信日界不可绕过（B9 旧客户端不受影响）。
+    """
+    monkeypatch.setattr(ai_router.httpx, "Client", _FakeClient)
+    monkeypatch.setattr(ai_router, "utc_now_naive", lambda: datetime(2026, 12, 22, 16, 30))
+    owner_h, house_id = _setup(quota=10)
+
+    # 屋主设置家庭可信时区 = 东八区（+480），并回显
+    payload = _config_payload()
+    payload["ai_daily_quota"] = 10
+    payload["family_tz_offset_minutes"] = 480
+    r = _put_config(owner_h, house_id, payload)
+    assert r.status_code == 200, r.text
+    g = client.get(f"/api/houses/{house_id}/ai-config", headers=owner_h)
+    assert g.status_code == 200 and g.json()["family_tz_offset_minutes"] == 480, g.text
+
+    # 伪造偏移 0（UTC 日）调用——应仍计入家庭时区的东八区日 12-23
+    r1 = _call_proxy(owner_h, house_id, tz_offset_minutes=0)
+    assert r1.status_code == 200, r1.text
+    rows = _usage_rows(house_id)
+    assert [(x.day, x.used) for x in rows] == [("2026-12-23", 1)], (
+        f"家庭时区应锁定东八区日 12-23，实际 {[(x.day, x.used) for x in rows]}"
+    )
+
+    # GET ai_daily_used 亦用家庭时区（成员视图一致，§四.3）
+    g = client.get(
+        f"/api/houses/{house_id}/ai-config",
+        params={"tz_offset_minutes": "0"}, headers=owner_h,
+    )
+    assert g.status_code == 200 and g.json()["ai_daily_used"] == 1, g.text
+
+
+def test_family_tz_reset_flag_clears_to_follow_device(monkeypatch):
+    """P2-5（v1.13.0 C 批）：`family_tz_offset_minutes=None` 语义是「不改」，显式清空须走
+    `reset_family_tz_offset` 旗标。清回 NULL 后回退为按客户端请求偏移（B9）。
+    """
+    monkeypatch.setattr(ai_router.httpx, "Client", _FakeClient)
+    monkeypatch.setattr(ai_router, "utc_now_naive", lambda: datetime(2026, 12, 22, 16, 30))
+    owner_h, house_id = _setup(quota=10)
+
+    # 先设家庭时区 480
+    payload = _config_payload()
+    payload["ai_daily_quota"] = 10
+    payload["family_tz_offset_minutes"] = 480
+    assert _put_config(owner_h, house_id, payload).status_code == 200, payload
+
+    # 重置旗标清回 NULL：GET 回显 None，请求偏移 0 重新生效（落 UTC 日 12-22 桶）
+    reset = _config_payload()
+    reset["ai_daily_quota"] = 10
+    reset["family_tz_offset_minutes"] = None
+    reset["reset_family_tz_offset"] = True
+    assert _put_config(owner_h, house_id, reset).status_code == 200
+    g = client.get(f"/api/houses/{house_id}/ai-config", headers=owner_h)
+    assert g.status_code == 200 and g.json()["family_tz_offset_minutes"] is None, g.text
+
+    r = _call_proxy(owner_h, house_id, tz_offset_minutes=0)
+    assert r.status_code == 200, r.text
+    assert [(x.day, x.used) for x in _usage_rows(house_id)] == [("2026-12-22", 1)], (
+        f"清回后应按请求偏移 0（UTC 日）落 12-22，实际 {[(x.day, x.used) for x in _usage_rows(house_id)]}"
+    )
+
+    # 对照：仅传 family_tz_offset_minutes=None（不带旗标）= 不改，现值 480 保留
+    p = _config_payload()
+    p["family_tz_offset_minutes"] = 480
+    _put_config(owner_h, house_id, p)
+    keep = _config_payload()
+    keep["family_tz_offset_minutes"] = None
+    _put_config(owner_h, house_id, keep)
+    g = client.get(f"/api/houses/{house_id}/ai-config", headers=owner_h)
+    assert g.json()["family_tz_offset_minutes"] == 480, g.text
