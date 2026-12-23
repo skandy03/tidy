@@ -28,7 +28,11 @@ class _FamilyBarcodeCardState extends State<FamilyBarcodeCard> {
   bool _intlEnabled = true;
   bool _upcEnabled = false;
   bool _busy = false;
-  String? _houseIdLoaded;
+
+  // v1.13.0 F：配置版本号回填。load() 先赋 _houseId 再 await，仅比 houseId
+  // 会在刷新时过早 return，服务端值永远不落卡；改按版本号 + 无未保存编辑守卫。
+  int _lastSyncedVersion = -1;
+  bool _dirty = false;
 
   @override
   void dispose() {
@@ -38,9 +42,18 @@ class _FamilyBarcodeCardState extends State<FamilyBarcodeCard> {
     super.dispose();
   }
 
+  /// 记录一次用户编辑（置 dirty，防止后台刷新覆盖未保存改动）。
+  void _markDirty(void Function() change) {
+    setState(() {
+      _dirty = true;
+      change();
+    });
+  }
+
   void _syncFrom(FamilyBarcodeProvider fp) {
-    if (_houseIdLoaded == fp.houseId) return;
-    _houseIdLoaded = fp.houseId;
+    if (_busy || _dirty) return;
+    if (_lastSyncedVersion == fp.configVersion) return;
+    _lastSyncedVersion = fp.configVersion;
     // 首次构建期间直接赋初值（不调 setState，避免在 build 中 markNeedsBuild）
     _primary = fp.primary;
     _backup = fp.backup;
@@ -66,7 +79,10 @@ class _FamilyBarcodeCardState extends State<FamilyBarcodeCard> {
       keys: changed,
     );
     if (!mounted) return;
-    setState(() => _busy = false);
+    setState(() {
+      _busy = false;
+      if (ok) _dirty = false; // 保存成功才清脏标记；失败保留用户编辑
+    });
     for (final c in _keys.values) {
       c.clear();
     }
@@ -146,7 +162,7 @@ class _FamilyBarcodeCardState extends State<FamilyBarcodeCard> {
                       .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                       .toList(),
                   onChanged: fp.isOwner && !_busy
-                      ? (v) => setState(() => _primary = v ?? 'apizero')
+                      ? (v) => _markDirty(() => _primary = v ?? 'apizero')
                       : null,
                 ),
                 const SizedBox(height: AppSpacing.sm),
@@ -157,7 +173,7 @@ class _FamilyBarcodeCardState extends State<FamilyBarcodeCard> {
                       .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                       .toList(),
                   onChanged: fp.isOwner && !_busy
-                      ? (v) => setState(() => _backup = v ?? 'apizero-pro')
+                      ? (v) => _markDirty(() => _backup = v ?? 'apizero-pro')
                       : null,
                 ),
                 SwitchListTile(
@@ -165,7 +181,7 @@ class _FamilyBarcodeCardState extends State<FamilyBarcodeCard> {
                   title: const Text('国际源（OFF 四库）'),
                   value: _intlEnabled,
                   onChanged: fp.isOwner && !_busy
-                      ? (v) => setState(() => _intlEnabled = v)
+                      ? (v) => _markDirty(() => _intlEnabled = v)
                       : null,
                 ),
                 SwitchListTile(
@@ -174,7 +190,7 @@ class _FamilyBarcodeCardState extends State<FamilyBarcodeCard> {
                   subtitle: const Text('经 NAS 中转，需出口可达'),
                   value: _upcEnabled,
                   onChanged: fp.isOwner && !_busy
-                      ? (v) => setState(() => _upcEnabled = v)
+                      ? (v) => _markDirty(() => _upcEnabled = v)
                       : null,
                 ),
                 if (fp.isOwner) ...[
@@ -185,6 +201,7 @@ class _FamilyBarcodeCardState extends State<FamilyBarcodeCard> {
                           controller: _keys[k],
                           obscureText: true,
                           enabled: !_busy,
+                          onChanged: (_) => setState(() => _dirty = true),
                           decoration: InputDecoration(
                             labelText: '$k Key',
                             hintText: (fp.hasKey[k] ?? false)

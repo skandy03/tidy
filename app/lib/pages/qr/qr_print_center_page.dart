@@ -277,23 +277,29 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
         }
         progress.update(i + 1);
       }
-      progress.dismiss();
       // v1.7.25 P2-4（D-4 A）：取消即停，不再用部分结果生成 PDF
       if (cancelled) {
+        progress.dismiss();
         final hint = degraded > 0 ? '；其中 $degraded 张未能生成短码' : '';
         final failHint = renderFailed > 0 ? '；$renderFailed 张预览渲染失败' : '';
         messenger.showSnackBar(SnackBar(content: Text('已生成 $processed 张后取消，未继续打印$hint$failHint')));
         return;
       }
       if (rendered.isEmpty) {
+        progress.dismiss();
         messenger.showSnackBar(const SnackBar(content: Text('没有生成任何标签')));
         return;
       }
       // v1.12.2：58mm 热敏档走 BLE 直印（rendered 为 1-bit 点阵，非 PNG）；
       // 绑码/取消/降级/汇总口径完全复用，仅输出通道替换。
+      // v1.13.0 F：打印阶段保留进度句柄以支持中途取消，并汇总 failed/cancelled。
       if (_paper == '58mm') {
-        final printed = await ThermalPrinterService.instance.printBitmaps(rendered);
+        final (printed, failed, printCancelled) = await ThermalPrinterService.instance
+            .printBitmaps(rendered, isCancelled: () => progress.isCancelled);
+        progress.dismiss();
         final parts = <String>['热敏直印完成：$printed 张'];
+        if (printCancelled) parts.add('已取消，剩余标签未打印');
+        if (failed > 0) parts.add('$failed 张打印失败，请检查打印机连接');
         if (degraded > 0) parts.add('$degraded 张未能生成短码，已用可扫深链替代');
         if (renderFailed > 0) parts.add('$renderFailed 张预览渲染失败');
         messenger.showSnackBar(SnackBar(
@@ -302,6 +308,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
         ));
         return;
       }
+      progress.dismiss();
       final doc = await _buildPdf(rendered);
       await Printing.layoutPdf(onLayout: (_) => doc.save());
       // v1.7.25 D-6：打印完成后汇总降级情况

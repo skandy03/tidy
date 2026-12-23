@@ -18,6 +18,12 @@ class FamilyBarcodeProvider extends ChangeNotifier {
   bool _upcEnabled = false;
   Map<String, bool> _hasKey = {};
 
+  // v1.13.0 F：配置版本号——每次 load 完成递增，卡片据此回填服务端值。
+  // （load() 先赋 _houseId 再 await，仅比 houseId 会在刷新时过早 return，
+  //   服务端值永远不落卡；改用版本号解决。）
+  int _configVersion = 0;
+  int get configVersion => _configVersion;
+
   String? get houseId => _houseId;
   bool get configured => _configured;
   bool get isOwner => _isOwner;
@@ -41,11 +47,12 @@ class FamilyBarcodeProvider extends ChangeNotifier {
     _houseId = houseId;
     if (houseId == null || !_api.hasToken) {
       _reset();
+      _configVersion++;
       notifyListeners();
       return;
     }
     try {
-      final d = await _api.get('/api/houses/$houseId/barcode-config') as Map<String, dynamic>;
+      final d = await fetchConfig(houseId);
       _configured = d['configured'] == true;
       _isOwner = d['is_owner'] == true;
       _primary = (d['primary'] as String?) ?? 'apizero';
@@ -59,7 +66,13 @@ class FamilyBarcodeProvider extends ChangeNotifier {
     } catch (_) {
       _reset();  // 旧服务端 404 或网络异常：视为未配置
     }
+    _configVersion++;
     notifyListeners();
+  }
+
+  /// 拉取家庭扫码源配置（抽出为公开方法，便于单测注入慢响应/固定数据）。
+  Future<Map<String, dynamic>> fetchConfig(String houseId) async {
+    return await _api.get('/api/houses/$houseId/barcode-config') as Map<String, dynamic>;
   }
 
   Future<bool> save({

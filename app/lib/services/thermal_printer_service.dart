@@ -71,16 +71,59 @@ class BleThermalTransport {
     return seen.values.toList();
   }
 
-  Future<void> connect(String mac) async {
-    if (isConnected && _device?.remoteId.str == mac) return;
+  /// 常见 ESC/POS 热敏机「可写特征」UUID 白名单（小写比较，按优先级排序）。
+  static const List<String> writableFeatureUuids = [
+    '0000ff02-0000-1000-8000-00805f9b34fb',
+    '0000af00-c000-1000-8000-00805f9b34fb',
+    '0000ff04-0000-1000-8000-00805f9b34fb',
+    '0000ff01-0000-1000-8000-00805f9b34fb',
+  ];
+
+  /// 打印机 Service UUID：收集候选特征时优先探该 service。
+  static const String printerServiceUuid = '000018f0-0000-1000-8000-00805f9b34fb';
+
+  /// 特征选择（纯函数，便于单测）：上次记忆的 UUID 优先 → 白名单按序 → 兜底首个。
+  /// [candidates] 为已发现的可写特征 UUID（小写）；无候选返回 null。
+  static String? pickWritableUuid(List<String> candidates, String? preferredUuid) {
+    final prefer = preferredUuid?.toLowerCase();
+    if (prefer != null && prefer.isNotEmpty && candidates.contains(prefer)) {
+      return prefer;
+    }
+    for (final uuid in writableFeatureUuids) {
+      if (candidates.contains(uuid)) return uuid;
+    }
+    return candidates.isEmpty ? null : candidates.first;
+  }
+
+  /// 连接设备并按优先级选特征；返回选中特征 UUID（供上层记忆，下次直连复现）。
+  Future<String?> connect(String mac, {String? preferredUuid}) async {
+    if (isConnected && _device?.remoteId.str == mac) {
+      return _writable?.uuid.str.toLowerCase();
+    }
     await disconnect();
     final device = BluetoothDevice.fromId(mac);
     await device.connect(timeout: const Duration(seconds: 15));
     final services = await device.discoverServices(timeout: 15);
-    BluetoothCharacteristic? chosen;
-    for (final s in services) {
+    // v1.13.0 F：不再盲取第一个可写特征——打印机 service 排前，保证白名单特征先被选中
+    final ordered = [...services]
+      ..sort((a, b) => _serviceRank(a).compareTo(_serviceRank(b)));
+    final candidates = <String>[];
+    for (final s in ordered) {
       for (final c in s.characteristics) {
         if (c.properties.write || c.properties.writeWithoutResponse) {
+          candidates.add(c.uuid.str.toLowerCase());
+        }
+      }
+    }
+    final chosenUuid = pickWritableUuid(candidates, preferredUuid);
+    if (chosenUuid == null) {
+      await device.disconnect();
+      throw StateError('未找到可写 BLE 特征，请确认打印机支持 ESC/POS');
+    }
+    BluetoothCharacteristic? chosen;
+    for (final s in ordered) {
+      for (final c in s.characteristics) {
+        if (c.uuid.str.toLowerCase() == chosenUuid) {
           chosen = c;
           break;
         }
@@ -93,7 +136,12 @@ class BleThermalTransport {
     }
     _device = device;
     _writable = chosen;
+    return chosenUuid;
   }
+
+  /// 打印机 service 排前（0），其余排后（1）。
+  static int _serviceRank(BluetoothService s) =>
+      s.uuid.str.toLowerCase() == printerServiceUuid ? 0 : 1;
 
   Future<void> disconnect() async {
     final d = _device;
@@ -107,17 +155,17 @@ class BleThermalTransport {
   }
 
   /// 分包写入：每包 ≤180B，逐包 await 并留 20ms 间隔防止丢包。
+  /// v1.13.0 F：分包统一走 [splitEscPosPackets]，不再手写一份切片逻辑。
   Future<void> write(Uint8List bytes) async {
     final c = _writable;
     if (c == null || _device == null || !_device!.isConnected) {
       throw StateError('热敏打印机未连接');
     }
-    const chunkSize = 180;
     final withoutResponse = !c.properties.write && c.properties.writeWithoutResponse;
-    for (var offset = 0; offset < bytes.length; offset += chunkSize) {
-      final end = (offset + chunkSize < bytes.length) ? offset + chunkSize : bytes.length;
-      await c.write(bytes.sublist(offset, end), withoutResponse: withoutResponse);
-      if (end < bytes.length) {
+    final packets = splitEscPosPackets(bytes);
+    for (var i = 0; i < packets.length; i++) {
+      await c.write(packets[i], withoutResponse: withoutResponse);
+      if (i + 1 < packets.length) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
       }
     }
@@ -252,14 +300,21 @@ class ThermalLabelRenderer {
 
 /// 热敏打印服务（单例）：权限、扫描、配对记忆、渲染与打印。
 class ThermalPrinterService {
-  ThermalPrinterService({BleThermalTransport? transport, PrefsStore? prefs})
-      : transport = transport ?? BleThermalTransport(),
-        _prefs = prefs ?? PrefsStore();
+  ThermalPrinterService({
+    BleThermalTransport? transport,
+    PrefsStore? prefs,
+    Future<bool> Function()? permissions,
+  }) : transport = transport ?? BleThermalTransport(),
+        _prefs = prefs ?? PrefsStore(),
+        _permissions = permissions ?? ensurePermissions;
 
   static final ThermalPrinterService instance = ThermalPrinterService();
 
   final BleThermalTransport transport;
   final PrefsStore _prefs;
+
+  /// 权限检查注入点：默认走 [ensurePermissions]，单测可注入固定结果。
+  final Future<bool> Function() _permissions;
 
   String? _pairedMac;
   String? get pairedMac => _pairedMac;
@@ -269,29 +324,93 @@ class ThermalPrinterService {
     _pairedMac = await _prefs.getThermalPrinterMac();
   }
 
-  /// 运行时蓝牙权限申请（Android 12+ neverForLocation；Android 11- 补定位）。
+  /// 解析 Android SDK：`Platform.operatingSystemVersion` 形如 `version 14 (SDK 34)`。
+  /// 解析不到返回 null，由调用方按 12+ 处理（不申请定位）。
+  static int? parseAndroidSdk(String osVersion) {
+    final m = RegExp(r'SDK (\d+)').firstMatch(osVersion);
+    return m == null ? null : int.tryParse(m.group(1)!);
+  }
+
+  /// 当前 Android SDK；非 Android 或解析失败一律按 12+ 处理。
+  static int androidSdkVersion() {
+    if (!Platform.isAndroid) return 12;
+    return parseAndroidSdk(Platform.operatingSystemVersion) ?? 12;
+  }
+
+  /// ≤30（Android 11 及以下）扫描 BLE 需要定位权限；12+ 不再需要。
+  static bool needsLocationPermission(int sdk) => sdk <= 30;
+
+  /// 权限齐备判定（纯函数，便于单测）。
+  ///
+  /// Android ≤30 必须已授权定位；12+ 不申请定位。
+  static bool bluetoothReady({
+    required bool scanGranted,
+    required bool connectGranted,
+    required int sdk,
+    bool locationGranted = false,
+    bool isAndroid = true,
+  }) {
+    if (!scanGranted || !connectGranted) return false;
+    if (isAndroid && needsLocationPermission(sdk) && !locationGranted) return false;
+    return true;
+  }
+
+  /// 权限未就绪提示：含「权限」关键词，配对面板据此显示「前往系统设置」入口。
+  /// （permanentlyDenied 时 request() 不再弹框，只能引导去设置页手动开。）
+  static String permissionHint() =>
+      '需要蓝牙权限（Android 11 及以下还需定位权限）；若曾拒绝，请到系统设置中开启';
+
+  /// 运行时蓝牙权限申请（v1.13.0 F：按 SDK 分流定位权限并校验结果）。
   static Future<bool> ensurePermissions() async {
     final scan = await Permission.bluetoothScan.request();
     final connect = await Permission.bluetoothConnect.request();
-    if (Platform.isAndroid && (!scan.isGranted || !connect.isGranted)) {
-      await Permission.locationWhenInUse.request();
+    var sdk = 12;
+    var locationGranted = false;
+    if (Platform.isAndroid) {
+      sdk = androidSdkVersion();
+      if (needsLocationPermission(sdk)) {
+        final loc = await Permission.locationWhenInUse.request();
+        locationGranted = loc.isGranted;
+      }
     }
-    return scan.isGranted && connect.isGranted;
+    return bluetoothReady(
+      scanGranted: scan.isGranted,
+      connectGranted: connect.isGranted,
+      sdk: sdk,
+      locationGranted: locationGranted,
+      isAndroid: Platform.isAndroid,
+    );
   }
 
   Future<List<ThermalDevice>> scanDevices() async {
-    if (!await ensurePermissions()) {
-      throw StateError('需要蓝牙权限才能搜索热敏打印机，请在系统设置中开启');
+    if (!await _permissions()) {
+      throw StateError(permissionHint());
     }
     return transport.scan();
   }
 
-  /// 配对并写入本机 MAC；连接失败不写记忆。
+  /// 连接并记住上次选中的特征 UUID（同机复现，避免每次盲取第一个可写特征）。
+  Future<void> _connectWithMemory(String mac) async {
+    final uuid = await transport.connect(
+      mac,
+      preferredUuid: await _prefs.getThermalFeatureUuid(),
+    );
+    if (uuid != null) await _prefs.setThermalFeatureUuid(uuid);
+  }
+
+  /// 配对：连接设备 + 打印自检标签，**自检成功后才写入本机记忆**。
+  /// 自检失败时断开并清空记忆，不留「已配对却连不上」的假象。
   Future<void> pair(ThermalDevice device) async {
-    if (!await ensurePermissions()) {
-      throw StateError('需要蓝牙权限才能连接热敏打印机');
+    if (!await _permissions()) {
+      throw StateError(permissionHint());
     }
-    await transport.connect(device.mac);
+    await _connectWithMemory(device.mac);
+    try {
+      await printSelfTest();
+    } catch (e) {
+      await clearPairing();
+      rethrow;
+    }
     _pairedMac = device.mac;
     await _prefs.setThermalPrinterMac(device.mac);
   }
@@ -303,7 +422,7 @@ class ThermalPrinterService {
     final mac = _pairedMac;
     if (mac == null || mac.isEmpty) return false;
     try {
-      await transport.connect(mac).timeout(const Duration(seconds: 3));
+      await _connectWithMemory(mac).timeout(const Duration(seconds: 3));
       return true;
     } catch (_) {
       return false;
@@ -332,19 +451,31 @@ class ThermalPrinterService {
     await transport.write(EscPosRasterEncoder.encode(pixels, width, height));
   }
 
-  /// 打印一组已二值化的标签点阵；逐张检查取消，返回成功张数。
-  Future<int> printBitmaps(
+  /// 打印一组已二值化的标签点阵。
+  ///
+  /// 返回 `(printed, failed, cancelled)`：成功张数 / 失败张数 / 是否中途取消。
+  /// 取消后不再发送后续标签（v1.7.25 D-4 A 取消即停口径）。
+  Future<(int, int, bool)> printBitmaps(
     List<Uint8List> bitmaps, {
     int widthDots = 384,
     bool Function()? isCancelled,
   }) async {
     var printed = 0;
+    var failed = 0;
+    var cancelled = false;
     for (final bm in bitmaps) {
-      if (isCancelled?.call() == true) break;
+      if (isCancelled?.call() == true) {
+        cancelled = true;
+        break;
+      }
       final height = bm.length ~/ widthDots;
-      await transport.write(EscPosRasterEncoder.encode(bm, widthDots, height));
-      printed++;
+      try {
+        await transport.write(EscPosRasterEncoder.encode(bm, widthDots, height));
+        printed++;
+      } catch (_) {
+        failed++;
+      }
     }
-    return printed;
+    return (printed, failed, cancelled);
   }
 }

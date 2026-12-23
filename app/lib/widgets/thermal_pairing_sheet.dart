@@ -63,11 +63,12 @@ class _ThermalPairingSheetState extends State<_ThermalPairingSheet> {
       _message = null;
     });
     try {
+      // v1.13.0 F：pair() 内部先自检、成功才写记忆；失败已回滚，此处只收尾提示。
       await widget.service.pair(device);
-      await widget.service.printSelfTest();
       if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(content: Text('已配对 ${device.name}，并打印自检标签')),
       );
     } catch (e) {

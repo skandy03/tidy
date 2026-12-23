@@ -18,6 +18,8 @@ class PrefsStore {
   static const String keyThermalPrinterMac = 'thermal_printer_mac';
   static const String keyThermalPaperWidth = 'thermal_paper_width';
   static const String keyThermalDensity = 'thermal_density';
+  // v1.13.0 F：记住上次选中的可写特征 UUID（同机复现，不再盲取第一个）
+  static const String keyThermalFeatureUuid = 'thermal_feature_uuid';
 
   Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
 
@@ -159,6 +161,20 @@ class PrefsStore {
       await prefs.remove(keyThermalPrinterMac);
     } else {
       await prefs.setString(keyThermalPrinterMac, mac);
+    }
+  }
+
+  Future<String> getThermalFeatureUuid() async {
+    final prefs = await _prefs();
+    return prefs.getString(keyThermalFeatureUuid) ?? '';
+  }
+
+  Future<void> setThermalFeatureUuid(String uuid) async {
+    final prefs = await _prefs();
+    if (uuid.isEmpty) {
+      await prefs.remove(keyThermalFeatureUuid);
+    } else {
+      await prefs.setString(keyThermalFeatureUuid, uuid);
     }
   }
 

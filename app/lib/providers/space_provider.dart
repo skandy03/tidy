@@ -56,7 +56,8 @@ class SpaceProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> loadCurrentLevel(String houseId, {String? parentId}) async {    if (parentId == null) {
+  Future<void> loadCurrentLevel(String houseId, {String? parentId}) async {
+    if (parentId == null) {
       _currentSpace = null;
       _breadcrumb = [];
       _currentSpaces = _spaces
@@ -250,7 +251,8 @@ class SpaceProvider extends ChangeNotifier {
     return type == 'pending' || type == 'trash' || type == 'recycle';
   }
 
-  Future<void> moveSpace(String spaceId, String? newParentId) async {    final space = _spaces.firstWhere((s) => s.id == spaceId);
+  Future<void> moveSpace(String spaceId, String? newParentId) async {
+    final space = _spaces.firstWhere((s) => s.id == spaceId);
 
     // 计算新位置的 position
     final siblings = newParentId == null

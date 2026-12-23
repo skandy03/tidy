@@ -54,7 +54,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
     
     if (currentHouse != null) {
       final allSpaces = spaceProvider.getAllSpacesExceptSpecial(currentHouse.id);
-      _initExpandedNodes(allSpaces, null, 1);
+      _initExpandedNodes(allSpaces);
     }
   }
 
@@ -68,12 +68,12 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
     if (mounted) setState(() {});
   }
 
-  void _initExpandedNodes(List<Space> spaces, String? parentId, int level) {
+  /// v1.9.0 L4：默认展开首层（parentId 为空的顶层空间），
+  /// 让「层级管理」一进来就看到结构，而非全折叠。
+  void _initExpandedNodes(List<Space> spaces) {
     _expandedNodes.clear();
-    // v1.7.26 P2-5（D-1=A）：默认展开首层（level==1 的顶层空间），
-    // 让「层级管理」一进来就看到结构，而非全折叠。
     for (final space in spaces) {
-      if (space.parentId == parentId && level <= 1) {
+      if (space.parentId == null) {
         _expandedNodes[space.id] = true;
       }
     }
