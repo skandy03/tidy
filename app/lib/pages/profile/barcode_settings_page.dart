@@ -9,6 +9,7 @@ import '../../services/barcode_service.dart';
 import '../../services/barcode_cache.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/app_section_title.dart';
+import '../../widgets/family_barcode_card.dart';
 import '../../theme/app_spacing.dart';
 
 class BarcodeSettingsPage extends StatefulWidget {
@@ -202,6 +203,9 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
           return ListView(
             padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
+              // v1.12.0 C3：扫码双路开关 + 家庭公用扫码源（屋主可写、成员只读）
+              const FamilyBarcodeCard(),
+              const SizedBox(height: AppSpacing.xl),
               // v1.11.5 B2 批：配置对象切换器（主源 / 备用源）提到页面最上方，
               // 作为页面级作用域选择器——进页先看到「主源 / 备用源」，再看到配置区块。
               // 不放水平 padding（ListView 自带 EdgeInsets.all(lg)，避免 32dp 双倍缩进）；
@@ -209,7 +213,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               _buildKeyTargetSwitcher(settingsProvider),
               const SizedBox(height: AppSpacing.sm),
               // v1.11.4 C 批：区块标题随配置对象切换（主源 / 备用源）
-              AppSectionTitle(_targetIsBackup ? '备用源配置' : '主源配置', first: true),
+              AppSectionTitle(_targetIsBackup ? '备用源配置' : '主源配置'),
               _buildProviderCard(settingsProvider),
               // v1.11.6 批次一 · 改动 2：两卡间距 lg → sm，视觉收拢（不做成一张大卡）。
               const SizedBox(height: AppSpacing.sm),

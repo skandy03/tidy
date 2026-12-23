@@ -33,6 +33,9 @@ class SettingsProvider extends ChangeNotifier {
   static const String _keyBarcodeUpcitemdbEnabled = 'barcode_upcitemdb_enabled';
   // v1.11.4 F1：国际源总开关——OFF 四库与 UPCitemdb 都是它的子级（真父子层级）
   static const String _keyBarcodeIntlMasterEnabled = 'barcode_intl_master_enabled';
+  // v1.12.0 C3：扫码双路开关（本机 / 服务器，默认双开）
+  static const String _keyBarcodeUseLocal = 'barcode_use_local';
+  static const String _keyBarcodeUseServer = 'barcode_use_server';
   static const String _keyBookSvcUrl = 'book_svc_url';
   static const String _keyBookSourceConfig = 'book_source_config';
   static const String _keyDataSaverMode = 'data_saver_mode';
@@ -68,6 +71,8 @@ class SettingsProvider extends ChangeNotifier {
   bool _barcodeUpcitemdbEnabled = false;
   // v1.11.4 F1：国际源总开关（默认开；OFF 四库与 UPCitemdb 受其控制）
   bool _barcodeIntlMasterEnabled = true;
+  bool _barcodeUseLocal = true;
+  bool _barcodeUseServer = true;
   String _bookSvcUrl = '';
   BookSourceConfig _bookSourceConfig = BookSourceConfig.defaults();
   bool _dataSaverMode = false;
@@ -186,6 +191,29 @@ class SettingsProvider extends ChangeNotifier {
     return isBarcodeKeyReady(_barcodeApiProvider, getBarcodeApiKey(_barcodeApiProvider));
   }
 
+  bool get barcodeUseLocal => _barcodeUseLocal;
+  bool get barcodeUseServer => _barcodeUseServer;
+
+  /// 本机线路是否具备可用配置（不改 isBarcodeConfigured 原语义）。
+  bool get isLocalBarcodeAvailable =>
+      isBarcodeConfigured ||
+      isBarcodeKeyReady(_barcodeBackupProvider, getBarcodeApiKey(_barcodeBackupProvider)) ||
+      _barcodeIntlMasterEnabled;
+
+  Future<void> setBarcodeUseLocal(bool v) async {
+    _barcodeUseLocal = v;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyBarcodeUseLocal, v);
+  }
+
+  Future<void> setBarcodeUseServer(bool v) async {
+    _barcodeUseServer = v;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyBarcodeUseServer, v);
+  }
+
   static bool _isRollapiKeyValid(String key) {
     if (key.isEmpty) return false;
     final parts = key.split(',');
@@ -232,6 +260,8 @@ class SettingsProvider extends ChangeNotifier {
     _barcodeUpcitemdbEnabled = prefs.getBool(_keyBarcodeUpcitemdbEnabled) ?? false;
     // v1.11.4 F1：默认开（老用户升级后国际源行为不变）
     _barcodeIntlMasterEnabled = prefs.getBool(_keyBarcodeIntlMasterEnabled) ?? true;
+    _barcodeUseLocal = prefs.getBool(_keyBarcodeUseLocal) ?? true;
+    _barcodeUseServer = prefs.getBool(_keyBarcodeUseServer) ?? true;
     _bookSvcUrl = prefs.getString(_keyBookSvcUrl) ?? '';
     _bookSourceConfig =
         BookSourceConfig.fromPrefsString(prefs.getString(_keyBookSourceConfig) ?? '');

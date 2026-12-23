@@ -16,12 +16,23 @@ abstract final class BarcodeSources {
   static const String localProducts = 'local:products';
   static const String localPetfood = 'local:petfood';
   static const String localUpcitemdb = 'local:upcitemdb';
+  // v1.12.0 服务端线路来源（`server:` 前缀，与本机链区分角标）
+  static const String serverApizero = 'server:apizero';
+  static const String serverApizeroPro = 'server:apizero-pro';
+  static const String serverApibyte = 'server:apibyte';
+  static const String serverRollapi = 'server:rollapi';
+  static const String serverOff = 'server:off';
+  static const String serverBeauty = 'server:beauty';
+  static const String serverProducts = 'server:products';
+  static const String serverPetfood = 'server:petfood';
+  static const String serverUpcitemdb = 'server:upcitemdb';
 
-  /// 由 [source] 派生商品名旁角标的显示名（去 `local:` 前缀）。
+  /// 由 [source] 派生商品名旁角标的显示名（去 `local:` / `server:` 前缀）。
   /// 非本批来源（如 'none'）返回 null，调用侧不显示。
   static String? badgeLabel(String source) {
     if (source == none) return null;
     if (source.startsWith('local:')) return source.substring('local:'.length);
+    if (source.startsWith('server:')) return source.substring('server:'.length);
     return null;
   }
 
@@ -39,6 +50,15 @@ abstract final class BarcodeSources {
       localProducts: '本机·日用品',
       localPetfood: '本机·宠物',
       localUpcitemdb: '本机·UPCitemdb',
+      serverApizero: '服务端·apizero',
+      serverApizeroPro: '服务端·apizero-pro',
+      serverApibyte: '服务端·apibyte',
+      serverRollapi: '服务端·rollapi',
+      serverOff: '服务端·OFF',
+      serverBeauty: '服务端·美妆',
+      serverProducts: '服务端·日用品',
+      serverPetfood: '服务端·宠物',
+      serverUpcitemdb: '服务端·UPCitemdb',
     };
     return m[source];
   }
@@ -173,6 +193,61 @@ class BarcodeService {
       }
     }
     // 4. 全失败
+    return BarcodeResult(barcode: barcode, found: false, source: BarcodeSources.none);
+  }
+
+  /// v1.12.0 双路编排：本机线路优先（可关），未命中或异常再转服务器线路（可关）。
+  /// 严格不改 [queryBarcodeWithFallback] 原签名；两路都不可用由调用方直接提示手工录入。
+  static Future<BarcodeResult> queryBarcodeDual({
+    required String barcode,
+    required bool useLocal,
+    required bool useServer,
+    required String provider,
+    required String backupProvider,
+    required String apiKey,
+    required String backupApiKey,
+    required bool intlMasterEnabled,
+    required bool intlEnabled,
+    required bool upcEnabled,
+    required bool serverAvailable,
+    required Future<Map<String, dynamic>?> Function(String barcode) proxyCall,
+  }) async {
+    if (useLocal) {
+      try {
+        final r = await queryBarcodeWithFallback(
+          barcode: barcode,
+          provider: provider,
+          backupProvider: backupProvider,
+          apiKey: apiKey,
+          backupApiKey: backupApiKey,
+          intlMasterEnabled: intlMasterEnabled,
+          intlEnabled: intlEnabled,
+          upcEnabled: upcEnabled,
+        );
+        if (r.found) return r;
+      } catch (_) {}
+    }
+    if (useServer && serverAvailable) {
+      try {
+        final data = await proxyCall(barcode);
+        if (data != null && data['found'] == true) {
+          final bare = (data['source'] as String?) ?? 'none';
+          return BarcodeResult(
+            barcode: barcode,
+            found: true,
+            source: 'server:$bare',
+            name: _strOrNull(data['name']),
+            brand: _strOrNull(data['brand']),
+            manufacturer: _strOrNull(data['manufacturer']),
+            spec: _strOrNull(data['spec']),
+            price: (data['price'] is num) ? (data['price'] as num).toDouble() : null,
+            category: _strOrNull(data['category']),
+            description: _strOrNull(data['description']),
+            imageUrl: _strOrNull(data['image_url']),
+          );
+        }
+      } catch (_) {}
+    }
     return BarcodeResult(barcode: barcode, found: false, source: BarcodeSources.none);
   }
 

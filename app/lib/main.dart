@@ -17,6 +17,7 @@ import 'providers/attribute_provider.dart';
 import 'providers/notification_provider.dart';
 import 'providers/ai_provider.dart';
 import 'providers/family_ai_provider.dart';
+import 'providers/family_barcode_provider.dart';
 import 'providers/inventory_provider.dart';
 import 'providers/loan_provider.dart';
 import 'services/prefs_store.dart';
@@ -291,6 +292,7 @@ class _BootFlowState extends State<_BootFlow> {
     // 用 late 持有引用（回调触发必然晚于创建）；与 familyAiProvider 同一模式。
     late final LoanProvider loanForSwitch;
     late final InventoryProvider inventoryForSwitch;
+    late final FamilyBarcodeProvider familyBarcodeForSwitch;
     houseProvider.onHouseSwitched = (house) {
       unawaited(spaceProvider.loadSpaces(house.id).catchError((e) {
         debugPrint('切换家庭后重载空间失败: $e');
@@ -310,6 +312,10 @@ class _BootFlowState extends State<_BootFlow> {
       unawaited(inventoryForSwitch.loadForHouse(house.id).catchError((e) {
         debugPrint('切换家庭后重载盘点失败: $e');
       }));
+      // v1.12.0 C3：切换家庭后重载家庭公用扫码源概览（旧服务端 404 静默）
+      unawaited(familyBarcodeForSwitch.load(house.id).catchError((e) {
+        debugPrint('切换家庭后重载家庭扫码配置失败: $e');
+      }));
     };
     final categoryProvider = CategoryProvider(api);
     final tagProvider = TagProvider(api);
@@ -325,6 +331,8 @@ class _BootFlowState extends State<_BootFlow> {
     inventoryForSwitch = InventoryProvider(api);
     final loanProvider = loanForSwitch;
     final inventoryProvider = inventoryForSwitch;
+    final familyBarcodeProvider = FamilyBarcodeProvider(api);
+    familyBarcodeForSwitch = familyBarcodeProvider;
 
     await Future.wait([
       houseProvider.init().timeout(const Duration(seconds: 15)),
@@ -346,6 +354,8 @@ class _BootFlowState extends State<_BootFlow> {
         notificationProvider.loadNotifications().timeout(const Duration(seconds: 15)),
         // v1.9.5 K1：家庭 AI 概览随主数据一起加载（失败静默，不阻塞进入主界面）
         familyAiProvider.load(houseId).timeout(const Duration(seconds: 15)),
+        // v1.12.0 C3：家庭公用扫码源概览随主数据一起加载（失败静默）
+        familyBarcodeProvider.load(houseId).timeout(const Duration(seconds: 15)),
       ]);
       // v1.11.0 C1：协作模块初始加载——借出/分派角标随启动刷新，
       // best-effort（失败静默），不阻塞进入主界面。
@@ -422,6 +432,7 @@ class _BootFlowState extends State<_BootFlow> {
       notificationProvider: notificationProvider,
       aiProviderProvider: aiProviderProvider,
       familyAiProvider: familyAiProvider,
+      familyBarcodeProvider: familyBarcodeProvider,
       inventoryProvider: inventoryProvider,
       loanProvider: loanProvider,
     );
@@ -602,6 +613,7 @@ class NestBackApp extends StatelessWidget {
   final NotificationProvider notificationProvider;
   final AiProviderProvider aiProviderProvider;
   final FamilyAiProvider familyAiProvider;
+  final FamilyBarcodeProvider familyBarcodeProvider;
   final InventoryProvider inventoryProvider;
   final LoanProvider loanProvider;
   final VoidCallback onUnauthorized;
@@ -620,6 +632,7 @@ class NestBackApp extends StatelessWidget {
     required this.notificationProvider,
     required this.aiProviderProvider,
     required this.familyAiProvider,
+    required this.familyBarcodeProvider,
     required this.inventoryProvider,
     required this.loanProvider,
     required this.onUnauthorized,
@@ -642,6 +655,7 @@ class NestBackApp extends StatelessWidget {
         ChangeNotifierProvider.value(value: aiProviderProvider),
         // v1.9.5 K1：家庭 AI 概览（FamilyAiCard 保存后由 K6 触发 reload）
         ChangeNotifierProvider.value(value: familyAiProvider),
+        ChangeNotifierProvider.value(value: familyBarcodeProvider),
         // v1.11.0 C1：协作模块（借出 / 盘点）provider，页面经 context.read 取用
         ChangeNotifierProvider.value(value: inventoryProvider),
         ChangeNotifierProvider.value(value: loanProvider),

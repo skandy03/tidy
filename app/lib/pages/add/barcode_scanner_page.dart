@@ -8,6 +8,7 @@ import '../../api/codes_api.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/family_barcode_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../api/items_api.dart';
@@ -211,7 +212,16 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
       }
     }
 
-    if (!settingsProvider.isBarcodeConfigured) {
+    // v1.12.0 C3：双路编排——本机线路与服务器线路各自独立开关。
+    final familyBarcode = context.read<FamilyBarcodeProvider>();
+    final houseId = context.read<HouseProvider>().currentHouse?.id;
+    final useLocal = settingsProvider.barcodeUseLocal &&
+        settingsProvider.isLocalBarcodeAvailable;
+    final useServer = settingsProvider.barcodeUseServer &&
+        familyBarcode.configured &&
+        houseId != null &&
+        houseId.isNotEmpty;
+    if (!useLocal && !useServer) {
       if (mounted) {
         setState(() => _isProcessing = false);
         Navigator.pop(context, BarcodeScanResult(
@@ -224,11 +234,11 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
     }
 
     try {
-      // v1.11.3 / v1.11.4 F1：本机三级链——主源 → 国内备源 → 国际源（父开关）。
-      // 国际源开启时才看 OFF 四库与 UPCitemdb 两个子开关；命中即停不合并；
-      // 任一级抛错都被链层吞掉继续下一级，全失败返回 found=false 不抛。
-      final result = await BarcodeService.queryBarcodeWithFallback(
+      final api = context.read<ApiClient>();
+      final result = await BarcodeService.queryBarcodeDual(
         barcode: rawBarcode,
+        useLocal: useLocal,
+        useServer: useServer,
         provider: settingsProvider.barcodeApiProvider,
         backupProvider: settingsProvider.barcodeBackupProvider,
         apiKey: settingsProvider.getBarcodeApiKey(settingsProvider.barcodeApiProvider),
@@ -236,6 +246,11 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
         intlMasterEnabled: settingsProvider.barcodeIntlMasterEnabled,
         intlEnabled: settingsProvider.barcodeIntlFallbackEnabled,
         upcEnabled: settingsProvider.barcodeUpcitemdbEnabled,
+        serverAvailable: useServer,
+        proxyCall: (code) async => await api.post('/api/barcode/proxy', {
+          'house_id': houseId,
+          'barcode': code,
+        }) as Map<String, dynamic>?,
       );
 
       if (mounted) {

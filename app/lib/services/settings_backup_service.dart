@@ -39,6 +39,9 @@ class SettingsBackupService {
       'upcitemdbEnabled': prefs.getBool('barcode_upcitemdb_enabled') ?? false,
       // v1.11.4 F1：国际源总开关（真父子层级；缺字段默认开）
       'intlMasterEnabled': prefs.getBool('barcode_intl_master_enabled') ?? true,
+      // v1.12.0 C3：扫码双路开关（缺字段默认开）
+      'useLocal': prefs.getBool('barcode_use_local') ?? true,
+      'useServer': prefs.getBool('barcode_use_server') ?? true,
       'bookSvcUrl': prefs.getString('book_svc_url') ?? '',
       'bookSourceConfig': prefs.getString('book_source_config') ?? '',
     };
@@ -123,6 +126,9 @@ class SettingsBackupService {
           await prefs.setBool(
               'barcode_intl_master_enabled', barcode['intlMasterEnabled'] == true);
         }
+        // v1.12.0 C3：双路开关（缺字段默认 true）
+        await prefs.setBool('barcode_use_local', barcode['useLocal'] != false);
+        await prefs.setBool('barcode_use_server', barcode['useServer'] != false);
         if (barcode.containsKey('bookSvcUrl')) {
           await prefs.setString('book_svc_url', barcode['bookSvcUrl'] as String);
         }
