@@ -26,12 +26,13 @@ class _ImageGcPageState extends State<ImageGcPage> {
 
   /// v1.9.7 N1：文件名搜索（大小写不敏感）与类型筛选。
   String _query = '';
-  String _kindFilter = 'all'; // all / images / medium / thumbs
+  String _kindFilter = 'all'; // all / images / medium / thumbs / documents
 
   static const _kindLabels = {
     'images': '原图',
     'medium': '详情',
     'thumbs': '缩略图',
+    'documents': '文档',
   };
 
   @override
@@ -67,7 +68,7 @@ class _ImageGcPageState extends State<ImageGcPage> {
     final confirmed = await showActionConfirmDialog(
       context: context,
       title: '确认清理孤儿图片',
-      message: '将删除 24 小时前生成、且数据库中没有任何引用的图片文件（原图/详情/缩略图）。'
+      message: '将删除 24 小时前生成、且数据库中没有任何引用的文件（原图/详情/缩略图/文档附件）。'
           '删除不可撤销，建议先确认服务器磁盘已另行备份（JSON 备份只含数据，不含图片）。确定继续？',
       confirmLabel: '确认清理',
       danger: true,
@@ -125,25 +126,39 @@ class _ImageGcPageState extends State<ImageGcPage> {
     final name = map['name']?.toString() ?? '';
     final kind = map['kind']?.toString() ?? '';
     final kindLabel = _kindLabels[kind] ?? kind;
+    // v10 documents 孤儿不请求图片预览端点（tier 只收 thumb|medium，pdf 无预览）
+    final isDocument = kind == 'documents';
     return ListTile(
       dense: true,
-      leading: RemoteImage(
-        imageFile: name,
-        tier: ImageTier.thumb,
-        width: 48,
-        height: 48,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        urlBuilder: _orphanUrlBuilder(api),
-        placeholder: Container(
-          width: 48,
-          height: 48,
-          color: Theme.of(context).colorScheme.surfaceContainerLow,
-          child: Icon(Icons.image_outlined, size: 18),
-        ),
-      ),
+      leading: isDocument
+          ? Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: Icon(Icons.description_outlined, size: 20),
+            )
+          : RemoteImage(
+              imageFile: name,
+              tier: ImageTier.thumb,
+              width: 48,
+              height: 48,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              urlBuilder: _orphanUrlBuilder(api),
+              placeholder: Container(
+                width: 48,
+                height: 48,
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
+                child: Icon(Icons.image_outlined, size: 18),
+              ),
+            ),
       title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text('$kindLabel · ${_formatBytes(map['bytes'])}'),
-      onTap: () => showPhotoPreview(context, name, urlBuilder: _orphanUrlBuilder(api)),
+      onTap: isDocument
+          ? null
+          : () => showPhotoPreview(context, name, urlBuilder: _orphanUrlBuilder(api)),
     );
   }
 
@@ -236,6 +251,7 @@ class _ImageGcPageState extends State<ImageGcPage> {
                       _buildChip('images', '原图'),
                       _buildChip('medium', '详情'),
                       _buildChip('thumbs', '缩略图'),
+                      _buildChip('documents', '文档'),
                     ],
                   ),
                 ),

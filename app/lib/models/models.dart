@@ -1587,3 +1587,50 @@ class LoanDetail {
             .toList(),
       );
 }
+
+/// v1.12.0 物品文档附件（服务端 DocumentOut）：展示名可自定义，NULL 回落 originalName。
+class ItemDocument {
+  final String id;
+  final String itemId;
+  final String originalName;
+  final String? displayName;
+  final String mime;
+  final int size;
+  final String uploadedBy;
+  final DateTime? createdAt;
+
+  const ItemDocument({
+    required this.id,
+    required this.itemId,
+    required this.originalName,
+    this.displayName,
+    required this.mime,
+    required this.size,
+    required this.uploadedBy,
+    this.createdAt,
+  });
+
+  factory ItemDocument.fromJson(Map<String, dynamic> json) => ItemDocument(
+        id: _parseString(json['id']),
+        itemId: _parseString(json['item_id']),
+        originalName: _parseString(json['original_name'], '未命名'),
+        displayName: _parseStringOrNull(json['display_name']),
+        mime: _parseString(json['mime'], 'application/octet-stream'),
+        size: _parseInt(json['size']),
+        uploadedBy: _parseString(json['uploaded_by']),
+        createdAt: parseServerTime(_parseStringOrNull(json['created_at'])),
+      );
+
+  /// 展示/下载名：自定义名优先，空或 NULL 时回落原始文件名。
+  String get shownName =>
+      (displayName != null && displayName!.trim().isNotEmpty)
+          ? displayName!.trim()
+          : originalName;
+
+  /// 人类可读大小（KB/MB，保留 1 位）。
+  String get sizeLabel {
+    if (size < 1024) return '$size B';
+    if (size < 1024 * 1024) return '${(size / 1024).toStringAsFixed(1)} KB';
+    return '${(size / 1024 / 1024).toStringAsFixed(1)} MB';
+  }
+}

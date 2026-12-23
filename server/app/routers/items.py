@@ -20,6 +20,7 @@ from ..deps import (
     get_membership,
     user_house_ids,
 )
+from ..database import DOCUMENTS_DIR
 from ..images_utils import delete_image_files, is_safe_filename
 from ..services import activity
 from ..services.loan_lifecycle import cancel_active_loans_for_item
@@ -526,6 +527,14 @@ def delete_item(
     )
     # v7 C7：物理删除前取消活跃借用 + 通知（同一事务，失败整体回滚）
     cancel_active_loans_for_item(db, item_id, item_name, user.id, "物品已彻底删除")
+    # v10：永久删除才清附件（软删/删空间保留）；先查文件名，commit 后删盘
+    doc_files = [
+        r[0]
+        for r in db.query(models.ItemDocument.filename)
+        .filter(models.ItemDocument.item_id == item_id)
+        .all()
+    ]
+    db.query(models.ItemDocument).filter(models.ItemDocument.item_id == item_id).delete()
     db.delete(item)  # item_attributes 级联
     # 数量流水无 FK，手动清理避免孤儿
     db.query(models.QuantityLog).filter(models.QuantityLog.item_id == item_id).delete()
@@ -536,4 +545,10 @@ def delete_item(
     )
     if image_file and ref_count == 0:
         delete_image_files(image_file)
+    if doc_files:
+        for name in doc_files:
+            try:
+                (DOCUMENTS_DIR / name).unlink(missing_ok=True)
+            except OSError:
+                pass
     return None

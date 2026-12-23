@@ -96,19 +96,19 @@ def _setup_all() -> dict:
     }
 
 
-def test_export_manifest_is_v3_with_six_new_tables():
-    """导出包 16 张；新 6 表都有行；新表时间点字段全部 ISO Z。"""
+def test_export_manifest_is_v4_with_six_new_tables():
+    """导出包 17 张（v10 增 item_documents）；新 6 表都有行；新表时间点字段全部 ISO Z。"""
     d = _setup_all()
     r = client.get("/api/export", headers=d["owner_h"])
     assert r.status_code == 200, r.text
     m = json.loads(r.content)
 
-    assert m["schema_version"] == 3, m.get("schema_version")
+    assert m["schema_version"] == 4, m.get("schema_version")
     assert m.get("time_convention") == "instant=utc_iso8601_z;civil_date=YYYY-MM-DD"
     assert _iso_z(m["exported_at"])
-    # 16 张表全在包内（10 旧 + 6 新）
+    # 17 张表全在包内（10 旧 + 6 新 + item_documents）
     missing = [t for t in NEW_TABLES if t not in m["tables"]]
-    assert not missing and len(m["tables"]) == 16, f"缺表 {missing}，共 {len(m['tables'])} 张"
+    assert not missing and len(m["tables"]) == 17, f"缺表 {missing}，共 {len(m['tables'])} 张"
 
     # 新表行齐全
     sess = _rows(m, "inventory_sessions", "id")

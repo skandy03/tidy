@@ -1,4 +1,4 @@
-"""孤儿图片扫描/清理：比对三档图片目录与 DB 引用，清理无引用文件。
+"""孤儿图片扫描/清理：比对三档图片目录 + documents 附件目录与 DB 引用，清理无引用文件。
 
 安全约束：
 - 24h 宽限期（mtime），接口侧 grace_hours>=1；
@@ -15,11 +15,16 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from . import models
-from .database import IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR, SessionLocal
+from .database import DOCUMENTS_DIR, IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR, SessionLocal
 
-# images_utils.is_safe_filename 不匹配 _m/_t 派生名，这里自带正则
-_GC_NAME = re.compile(r"^([0-9a-fA-F-]{36})(?:_(m|t))?\.(jpg|jpeg|png|webp)$")
-_DIRS = (("images", IMAGES_DIR), ("medium", MEDIUM_DIR), ("thumbs", THUMBS_DIR))
+# images_utils.is_safe_filename 不匹配 _m/_t 派生名，这里自带正则；pdf 仅出现在 documents 目录
+_GC_NAME = re.compile(r"^([0-9a-fA-F-]{36})(?:_(m|t))?\.(jpg|jpeg|png|webp|pdf)$")
+_DIRS = (
+    ("images", IMAGES_DIR),
+    ("medium", MEDIUM_DIR),
+    ("thumbs", THUMBS_DIR),
+    ("documents", DOCUMENTS_DIR),
+)
 GC_LOCK = threading.RLock()
 
 
@@ -45,6 +50,13 @@ def _referenced_stems(db: Session) -> set[str]:
     # S0-B1：用户头像存的是 <uuid>.webp，同样落在图片目录内。
     # 旧实现只查 Item/Space，头像会被当成孤儿误删（真实数据丢失），必须纳入引用集。
     for (name,) in db.query(models.User.avatar_file).filter(models.User.avatar_file.isnot(None)):
+        stem = _stem_of(name)
+        if stem:
+            refs.add(stem.lower())
+    # v10：物品文档附件（documents 目录 <uuid>.ext），不纳入会被当孤儿误删
+    for (name,) in db.query(models.ItemDocument.filename).filter(
+        models.ItemDocument.filename.isnot(None)
+    ):
         stem = _stem_of(name)
         if stem:
             refs.add(stem.lower())

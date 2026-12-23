@@ -1,6 +1,6 @@
 """数据导出 / 导入（吸收 shounabao 模式）。
 
-- GET /api/export?include_images=true：JSON 全量；含图时打 zip（manifest + 三档图片目录）
+- GET /api/export?include_images=true：JSON 全量；含图时打 zip（manifest + 三档图片目录 + documents 附件目录）
 - POST /api/import?dry_run=true：默认只预检——同一段代码跑完整流程后 rollback，
   只返回"会发生什么"；显式 dry_run=false 才真写。整个导入是一个事务，出错整体回滚。
   幂等：houses/spaces/items 按 id 识别已存在（复用不重建），重复导入不会翻倍。
@@ -16,7 +16,7 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from .. import models
-from ..database import IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR
+from ..database import DOCUMENTS_DIR, IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR
 from ..deps import get_current_user, get_db, user_owned_house_ids
 from ..timeutil import parse_legacy_or_z, to_date_string, to_iso_z, utc_now_z
 
@@ -30,14 +30,14 @@ INSTANT_FIELDS = frozenset({
     "loaned_at", "returned_at", "closed_at", "started_at", "completed_at", "checked_at",
 })
 CIVIL_DATE_FIELDS = frozenset({"production_date", "expire_date", "opened_date", "purchase_date"})
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4  # v10：+ item_documents 表 + documents/ 附件目录
 TIME_CONVENTION = "instant=utc_iso8601_z;civil_date=YYYY-MM-DD"
 
 MAX_IMPORT_BYTES = 200 * 1024 * 1024  # 200MB（含图 zip 压缩后）
 # F2 解压预算（纵深防御：压缩后 200MB 仍可能解开成 GB 级）：单条 / 累计 / 条目数
 MAX_UNCOMPRESSED_PER_FILE = 100 * 1024 * 1024  # 单条解压上限 100MB
-MAX_UNCOMPRESSED_TOTAL = 400 * 1024 * 1024  # 全部条目解压总量 400MB
-MAX_ZIP_ENTRIES = 2000  # 条目数上限（防目录膨胀）
+MAX_UNCOMPRESSED_TOTAL = 800 * 1024 * 1024  # 全部条目解压总量 800MB（v10：附件 3×20MB/件）
+MAX_ZIP_ENTRIES = 4000  # 条目数上限（防目录膨胀）
 
 # v8（S2，v7 C5）：新 6 表全进导出 → 10→16 张，保证备份往返完整可恢复。
 # 顺序 = 父先子后（导入按此顺序插，外键依赖满足）。
@@ -45,6 +45,8 @@ TABLES = [
     ("houses", models.House),
     ("spaces", models.Space),
     ("items", models.Item),
+    ("item_documents", models.ItemDocument),
+    # house_barcode_config / house_ai_config 含 Key，永不进 export
     ("categories", models.Category),
     ("subcategories", models.Subcategory),
     ("tags", models.Tag),
@@ -137,6 +139,7 @@ def export_data(
         "houses": (models.House, models.House.id.in_(owned)),
         "spaces": (models.Space, models.Space.house_id.in_(owned)),
         "items": (models.Item, models.Item.house_id.in_(owned)),
+        "item_documents": (models.ItemDocument, models.ItemDocument.house_id.in_(owned)),
         "inventory_sessions": (models.InventorySession, models.InventorySession.house_id.in_(owned)),
         "inventory_assignments": (
             models.InventoryAssignment, models.InventoryAssignment.house_id.in_(owned)
@@ -163,6 +166,10 @@ def export_data(
                 for r in rows:
                     if r.get("image_file"):
                         allowed_stems.add(r["image_file"].rsplit(".", 1)[0])
+            elif name == "item_documents":
+                for r in rows:
+                    if r.get("filename"):
+                        allowed_stems.add(r["filename"].rsplit(".", 1)[0])
         else:
             rows = [_row_dict(o) for o in db.query(model).all()]
         manifest["tables"][name] = rows
@@ -177,7 +184,10 @@ def export_data(
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, default=str))
-        for label, folder in (("images", IMAGES_DIR), ("medium", MEDIUM_DIR), ("thumbs", THUMBS_DIR)):
+        for label, folder in (
+            ("images", IMAGES_DIR), ("medium", MEDIUM_DIR),
+            ("thumbs", THUMBS_DIR), ("documents", DOCUMENTS_DIR),
+        ):
             for f in folder.iterdir():
                 if f.is_file():
                     # 只打包我名下家庭的图片（按 stem 过滤，medium/thumb 派生名同 stem）。
@@ -272,7 +282,10 @@ def _apply_import(
 
         safe_re = re.compile(r"^[\w.\-]+$")
         for filename, content in image_files.items():
-            for label, folder in (("images/", IMAGES_DIR), ("medium/", MEDIUM_DIR), ("thumbs/", THUMBS_DIR)):
+            for label, folder in (
+                ("images/", IMAGES_DIR), ("medium/", MEDIUM_DIR),
+                ("thumbs/", THUMBS_DIR), ("documents/", DOCUMENTS_DIR),
+            ):
                 if not filename.startswith(label):
                     continue
                 # 安全检查只针对去掉目录前缀后的文件名：
@@ -337,13 +350,13 @@ async def import_data(
                     if total > MAX_UNCOMPRESSED_TOTAL:
                         raise HTTPException(
                             status_code=400,
-                            detail="zip 解压后总量超过 400MB，请拆分后再导入",
+                            detail="zip 解压后总量超过 800MB，请拆分后再导入",
                         )
                 manifest = json.loads(zf.read("manifest.json"))
                 image_files = {
                     info.filename: zf.read(info.filename)
                     for info in infos
-                    if info.filename.startswith(("images/", "medium/", "thumbs/"))
+                    if info.filename.startswith(("images/", "medium/", "thumbs/", "documents/"))
                 }
         except (zipfile.BadZipFile, KeyError, json.JSONDecodeError):
             raise HTTPException(status_code=400, detail="zip 里缺少有效的 manifest.json")

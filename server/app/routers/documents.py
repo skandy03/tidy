@@ -1,0 +1,203 @@
+"""物品文档附件（v10）：原样直存、每件 ≤3 个、单文件 ≤20MB。
+
+- 只做魔数白名单校验（jpeg/png/webp/pdf），不经过 Pillow、不重编码、不生成派生、不剥 EXIF；
+- 落盘名 uuid4 + 真实后缀（不信任客户端原名）；展示名 display_name（可改）只存库；
+- 权限：列表/下载 viewer 可读；上传/重命名/删除 editor+；house_id 从物品反查过 membership；
+- 不进图片三档链路；GC/导出另行扩展（见 image_gc.py、export.py）。
+"""
+import os
+import re
+import uuid
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
+
+from .. import models, schemas
+from ..database import DOCUMENTS_DIR
+from ..deps import ROLE_ORDER, get_current_user, get_db, get_membership
+
+router = APIRouter(prefix="/api", tags=["documents"])
+
+MAX_DOCUMENT_BYTES = 20 * 1024 * 1024  # 20MB（不动 images.MAX_UPLOAD_BYTES 的 10MB）
+MAX_DOCS_PER_ITEM = 3
+
+# 魔数 → (mime, 后缀)。只验文件头，不换字节：附件要求"原样直存"。
+_MAGIC = (
+    (b"\xff\xd8\xff", "image/jpeg", ".jpg"),
+    (b"\x89PNG\r\n\x1a\n", "image/png", ".png"),
+    (b"%PDF-", "application/pdf", ".pdf"),
+)
+
+
+def _detect(data: bytes) -> tuple[str, str] | None:
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp", ".webp"
+    for sig, mime, ext in _MAGIC:
+        if data.startswith(sig):
+            return mime, ext
+    return None
+
+
+_BAD_NAME = re.compile(r'[\x00-\x1f\x7f/\\:*?"<>|]')
+
+
+def _clean_name(raw: str, *, max_len: int = 100) -> str:
+    """清掉路径保留字符与控制字符并截断；不做重名去冲突（展示名可重复）。"""
+    return _BAD_NAME.sub("", (raw or "").strip())[:max_len].strip()
+
+
+def _get_item_gated(db: Session, user: models.User, item_id: str, min_role: str) -> models.Item:
+    item = db.get(models.Item, item_id)
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="物品不存在")
+    m = get_membership(db, user, item.house_id)  # 非成员 404（不透露存在性）
+    if ROLE_ORDER.get(m.role, -1) < ROLE_ORDER[min_role]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
+    return item
+
+
+def _get_doc_gated(db: Session, user: models.User, doc_id: str, min_role: str) -> models.ItemDocument:
+    doc = db.get(models.ItemDocument, doc_id)
+    if not doc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="附件不存在")
+    try:
+        m = get_membership(db, user, doc.house_id)
+    except HTTPException:
+        # 跨家庭：按不存在处理，不透露 doc 是否存在
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="附件不存在")
+    if ROLE_ORDER.get(m.role, -1) < ROLE_ORDER[min_role]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
+    return doc
+
+
+@router.post("/items/{item_id}/documents", response_model=schemas.DocumentOut, status_code=status.HTTP_201_CREATED)
+async def upload_document(
+    item_id: str,
+    file: UploadFile = File(...),
+    display_name: str | None = Form(None),
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    item = _get_item_gated(db, user, item_id, "editor")
+    count = (
+        db.query(models.ItemDocument)
+        .filter(models.ItemDocument.item_id == item.id)
+        .count()
+    )
+    if count >= MAX_DOCS_PER_ITEM:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="每件物品最多 3 个附件")
+
+    data = await file.read(MAX_DOCUMENT_BYTES + 1)
+    if len(data) > MAX_DOCUMENT_BYTES:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="附件超过 20MB")
+    if not data:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="文件为空")
+    detected = _detect(data)
+    if detected is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="仅支持 JPEG/PNG/WebP 图片或 PDF 附件",
+        )
+    mime, ext = detected
+
+    # 展示名：显式传空/非法清洗后为空 → 400；未传则取原名去扩展名，清后为空存 NULL
+    original = os.path.basename((file.filename or "未命名").replace("\\", "/"))[:255] or "未命名"
+    if display_name is not None:
+        disp = _clean_name(display_name)
+        if not disp:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="附件名不能为空（1~100 字符）")
+        disp_db: str | None = disp
+    else:
+        disp_db = _clean_name(os.path.splitext(original)[0]) or None
+
+    stem = str(uuid.uuid4())
+    fname = f"{stem}{ext}"
+    path = DOCUMENTS_DIR / fname
+    # 原样直存：一个字节都不动（不压缩 / 不重编码 / 不剥 EXIF）
+    path.write_bytes(data)
+
+    doc = models.ItemDocument(
+        id=stem,
+        item_id=item.id,
+        house_id=item.house_id,
+        filename=fname,
+        original_name=original,
+        display_name=disp_db,
+        mime=mime,
+        size=len(data),
+        uploaded_by=user.id,
+    )
+    try:
+        db.add(doc)
+        db.commit()
+        db.refresh(doc)
+    except Exception:
+        db.rollback()
+        path.unlink(missing_ok=True)
+        raise
+    return doc
+
+
+@router.get("/items/{item_id}/documents", response_model=list[schemas.DocumentOut])
+def list_documents(
+    item_id: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    item = _get_item_gated(db, user, item_id, "viewer")
+    return (
+        db.query(models.ItemDocument)
+        .filter(models.ItemDocument.item_id == item.id)
+        .order_by(models.ItemDocument.created_at.asc(), models.ItemDocument.id.asc())
+        .all()
+    )
+
+
+@router.get("/documents/{doc_id}")
+def download_document(
+    doc_id: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    doc = _get_doc_gated(db, user, doc_id, "viewer")
+    path = DOCUMENTS_DIR / doc.filename
+    if not path.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="附件文件不存在")
+    # Starlette 自动按 RFC 5987 编码中文 display_name，不要手写 Content-Disposition
+    return FileResponse(path, media_type=doc.mime, filename=doc.display_name or doc.original_name)
+
+
+@router.patch("/documents/{doc_id}", response_model=schemas.DocumentOut)
+def rename_document(
+    doc_id: str,
+    body: schemas.DocumentRenameIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    doc = _get_doc_gated(db, user, doc_id, "editor")
+    raw = body.display_name
+    if raw is None or not raw.strip():
+        doc.display_name = None  # 清除，回落 original_name
+    else:
+        name = _clean_name(raw)
+        if not name:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="附件名不能为空（1~100 字符）")
+        doc.display_name = name
+    db.commit()
+    db.refresh(doc)
+    return doc
+
+
+@router.delete("/documents/{doc_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_document(
+    doc_id: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    doc = _get_doc_gated(db, user, doc_id, "editor")
+    fname = doc.filename
+    db.delete(doc)
+    db.commit()  # 先库后盘，避免库删失败文件已没
+    (DOCUMENTS_DIR / fname).unlink(missing_ok=True)
+    return None

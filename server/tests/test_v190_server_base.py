@@ -184,7 +184,7 @@ def test_import_zip_rejects_total_over_limit(monkeypatch):
         headers=h,
     )
     assert r.status_code == 400, r.text
-    assert "400MB" in r.json()["detail"]
+    assert "800MB" in r.json()["detail"]  # v10 预算 400→800MB
 
 
 def test_import_zip_normal_still_works():

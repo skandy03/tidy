@@ -14,12 +14,14 @@ DATA_DIR = Path(os.environ.get("TIDY_DATA_DIR", str(Path(__file__).resolve().par
 IMAGES_DIR = DATA_DIR / "images"    # 原图 <uuid>.webp（兼容历史 .jpg）
 MEDIUM_DIR = DATA_DIR / "medium"    # 1080px webp 详情
 THUMBS_DIR = DATA_DIR / "thumbs"    # 200px webp 列表
+DOCUMENTS_DIR = DATA_DIR / "documents"  # v10 物品文档附件（原样直存）
 DB_PATH = DATA_DIR / "tidy.db"
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 IMAGES_DIR.mkdir(parents=True, exist_ok=True)
 MEDIUM_DIR.mkdir(parents=True, exist_ok=True)
 THUMBS_DIR.mkdir(parents=True, exist_ok=True)
+DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)
 
 DB_URL = f"sqlite:///{DB_PATH}"
 

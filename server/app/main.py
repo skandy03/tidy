@@ -41,6 +41,7 @@ from .routers import (
     books,
     categories,
     codes,
+    documents,
     export,
     houses,
     images,
@@ -105,6 +106,7 @@ app.include_router(attributes.router)
 app.include_router(attributes.bind_router)
 app.include_router(notifications.router)
 app.include_router(images.router)
+app.include_router(documents.router)
 app.include_router(export.router)
 app.include_router(books.router)
 app.include_router(maintenance.router)

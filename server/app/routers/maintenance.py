@@ -3,6 +3,7 @@
 三个端点都是同步 def —— FastAPI 会放进线程池，扫描/删除不阻塞事件循环。
 v6：owner-only（决策 4——运维端点不允许任何登录用户触发）。
 v1.9.7：新增 /image-gc/image 屋主只读预览端点（孤儿白名单双闸）。
+v10：orphans[].kind 现可能为 documents（仅列文件名/大小，不提供预览）。
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
