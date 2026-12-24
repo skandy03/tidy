@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_spacing.dart';
 
 /// ReorderableListView 拖拽代理（v1.9.10 A5 视觉统一）。
 ///
@@ -21,7 +22,7 @@ Widget reorderItemProxy(Widget child, int index, Animation<double> animation) {
         shadowColor: Colors.transparent,
         color: scheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           side: BorderSide(color: scheme.outline, width: 1),
         ),
         child: child,

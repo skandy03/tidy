@@ -78,6 +78,18 @@ class AppText {
     );
   }
 
+  /// v1.13.1 批次 1：统计数字等宽单入口（tabular figures）。
+  ///
+  /// 统计卡、金额、计数等数字统一走这里，滚动/刷新时不左右跳动；
+  /// 与其余 role 一致的取样式方式，只叠加 `fontFeatures`。
+  static TextStyle statNumber(
+    BuildContext context, {
+    TextStyle? base,
+  }) {
+    final style = base ?? Theme.of(context).textTheme.headlineMedium!;
+    return style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+  }
+
   /// 按 ExpiryInfo.colorToken 取色，供需要单独 TextStyle 的消费方使用。
   static Color expiryColor(BuildContext context, String colorToken) {
     final scheme = Theme.of(context).colorScheme;

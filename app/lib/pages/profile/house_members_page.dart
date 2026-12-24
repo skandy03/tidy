@@ -315,8 +315,8 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                   leading: memberAvatar(memberDisplayName(t), size: 40,
                       avatarFile: t['avatar_file']?.toString(),
                       userId: t['user_id']?.toString()),
-                  title: Text(memberDisplayName(t)),
-                  subtitle: Text(t['username']?.toString() ?? ''),
+                  title: Text(memberDisplayName(t), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(t['username']?.toString() ?? '', overflow: TextOverflow.ellipsis),
                   onTap: () => Navigator.pop(ctx, t),
                 )),
           ],
@@ -617,7 +617,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
               leading: memberAvatar(memberDisplayName(m), size: 44, owner: role == 'owner',
                   avatarFile: m['avatar_file']?.toString(),
                   userId: m['user_id']?.toString()),
-              title: Text(memberDisplayName(m)),
+              title: Text(memberDisplayName(m), maxLines: 1, overflow: TextOverflow.ellipsis),
               subtitle: Text(
                 '${joined != null ? DateFormat('yyyy-MM-dd 加入').format(joined) : ''}'
                 '${m['username']?.toString() ?? ''}',

@@ -123,7 +123,7 @@ class HouseManagerPage extends StatelessWidget {
                                 const SizedBox(height: 10),
                                 InkWell(
                                   onTap: () => _openMembersPage(context, currentHouse),
-                                  borderRadius: BorderRadius.circular(20),
+                                  borderRadius: BorderRadius.circular(AppRadius.pill),
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
                                     child: Row(
@@ -240,7 +240,7 @@ class HouseManagerPage extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppRadius.lg),
                 ),
                 child: Icon(
-                  isCurrent ? Icons.home : Icons.home_outlined,
+                  Icons.home_outlined,
                   size: 32,
                   color: isCurrent
                       ? Theme.of(context).colorScheme.primary
@@ -271,7 +271,7 @@ class HouseManagerPage extends StatelessWidget {
                       if (isCurrent)
                         InkWell(
                           onTap: () => _openMembersPage(context, house),
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 2),
                             child: _buildAvatarStack(context, house, size: 22),
@@ -431,12 +431,12 @@ class HouseManagerPage extends StatelessWidget {
                 color: isCurrent
                     ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.10) // alpha: 品牌色淡填充
                     : null,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               child: Row(
                 children: [
                   Icon(
-                    isCurrent ? Icons.check_circle : Icons.circle_outlined,
+                    isCurrent ? Icons.check_circle_outline : Icons.circle_outlined,
                     color: isCurrent ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline,
                     size: 20,
                   ),

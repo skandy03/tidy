@@ -154,7 +154,7 @@ mixin DetailCategoryFields on State<ItemDetailPage> {
                             height: 4,
                             decoration: BoxDecoration(
                               color: Theme.of(context).colorScheme.outlineVariant,
-                              borderRadius: BorderRadius.circular(2),
+                              borderRadius: BorderRadius.circular(AppRadius.xxs),
                             ),
                           ),
                         ),

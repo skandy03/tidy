@@ -8,6 +8,7 @@ import 'ai_provider_edit_page.dart';
 import 'family_ai_card.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_motion.dart';
 import '../../widgets/model_dropdown_item.dart';
 
 /// AI 设置页（v1.11.2 改动二 / 改动五：三段重排 + 候选链显式化 + 整体美化）。
@@ -315,7 +316,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
               return AnimatedBuilder(
                 animation: animation,
                 builder: (context, _) {
-                  final animValue = Curves.easeInOut.transform(animation.value);
+                  final animValue = AppMotion.curve(context).transform(animation.value);
                   final scheme = Theme.of(context).colorScheme;
                   return Transform.scale(
                     scale: 1.0 + animValue * 0.02,
@@ -359,7 +360,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                         color: provider.isEnabled && provider.apiKey.isNotEmpty
                             ? Theme.of(context).colorScheme.primaryContainer
                             : Theme.of(context).colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(AppRadius.xs),
                       ),
                       child: Text(
                         provider.isEnabled && provider.apiKey.isNotEmpty ? '已配置' : '未配置',
@@ -827,7 +828,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: scheme.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(AppRadius.xs),
       ),
       child: Text(
         isVision ? '识图' : '聊天',

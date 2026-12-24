@@ -20,6 +20,12 @@ class AppSpacing {
 class AppRadius {
   const AppRadius._();
 
+  /// 进度条端点、属性色条容器（v1.13.1 批次 1 补）。
+  static const double xxs = 2;
+
+  /// 小徽章、预览容器、内嵌块（v1.13.1 批次 1 补）。
+  static const double xs = 4;
+
   /// 缩略图、小徽章、内嵌块。
   static const double sm = 8;
 

@@ -199,7 +199,7 @@ class BackupGuidePage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
-            required ? Icons.check_circle : Icons.info_outline,
+            required ? Icons.check_circle_outline : Icons.info_outline,
             size: 18,
             color: required ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline,
           ),

@@ -328,7 +328,7 @@ class _QrLabelPageState extends State<QrLabelPage> {
                 decoration: BoxDecoration(
                   border: Border.all(
                       color: Theme.of(context).colorScheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(AppRadius.xs),
                 ),
                 child: RepaintBoundary(
                   key: _labelKey,

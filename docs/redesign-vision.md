@@ -1,10 +1,11 @@
 # 简物 Tidy · 视觉规范终稿
 
-> 面向：UI 工程师 / 设计复核｜初版基线：v1.3.9，随版本迭代修订至 v1.11.8｜Flutter 3 / Material 3
+> 面向：UI 工程师 / 设计复核｜初版基线：v1.3.9，随版本迭代修订至 v1.13.0（2026-12-24 token 全量点检）｜Flutter 3 / Material 3
 > 依据：项目早期 `tidy-UI设计评审报告` §1.5 / §1.6 / §4.1 / §4.1.1 / §4.2 的冻结契约（评审报告原件不在本仓库，本文件为契约的落地定义与后续修订记录）
-> 性质：**视觉定义文件**，不含工程实现代码。所有数值均可直接转为 token 常量；token 实现见 `app/lib/theme/app_theme.dart`、`app_spacing.dart`（含 `AppRadius`）、`app_colors.dart`、`app_text.dart`。
-> 状态：✅ 与冻结契约**零冲突**；§8「裁决事项」仅列建议性说明，无待改契约项。§9 为后续版本新增的色板豁免清单。
-> 名称：`redesign-vision` 为历史契约名，源自 v1.3.9 的重设计提案；本文件即**现行视觉规范**，契约已落地并随版本迭代至 v1.11.8，名称沿用不再变更。
+> 性质：**视觉定义文件**，不含工程实现代码。所有数值均可直接转为 token 常量；token 实现见 `app/lib/theme/app_theme.dart`、`app_spacing.dart`（含 `AppSpacing` / `AppRadius`）、`app_colors.dart`、`app_text.dart`、`data_palette.dart`，过期语义单一输出见 `app/lib/domain/expiry_semantics.dart`。
+> 状态：✅ 与冻结契约**零冲突**；§8「裁决事项」仅列建议性说明，无待改契约项。§9 为色板豁免清单，§10 为 v1.13.0 token 全量点检对照与实现偏差登记。
+> 名称：`redesign-vision` 为历史契约名，源自 v1.3.9 的重设计提案；本文件即**现行视觉规范**，契约已落地并随版本迭代至 v1.13.0，名称沿用不再变更。
+> 单一数据源：`tidy/docs/redesign-vision.md` 是唯一现行版；`ui_review/redesign-vision.md` 已归档，仅作历史对照。
 
 ---
 
@@ -15,7 +16,7 @@
 | P1 | **温润克制，不做开发者工具** | 主色鼠尾草绿 `#3B6E5A`；单屏 primary 实色填充面积 ≤15%；大面积只用 surface 层；页内彩色种类 ≤3（primary / warning / error） |
 | P2 | **一义一色， rarity 给危险** | `error` 仅用于不可逆操作与「已过期」；`warning` 仅用于「今日/即将过期」；中性色只陈述状态；**禁止 success / danger 第二套词汇** |
 | P3 | **层级靠色阶，不靠阴影** | 页面 ↔ 卡片用 `surface` / `surfaceContainerLow` 两级置换；阴影只留给弹层；`outlineVariant` 1dp 仅装饰，不作唯一分隔线索 |
-| P4 | **4pt 栅格 + 8 级字阶收口** | 所有间距 ∈ {4,8,12,16,24,32}；圆角 ∈ {8,12,16,999}；字号只取 §2.1 的 8 级 pin role（titleSmall 走门面）；中文行高 ≥1.45×；触控目标 ≥48dp |
+| P4 | **4pt 栅格 + 8 级字阶收口** | 所有间距 ∈ {4,8,12,16,24,32}；圆角 ∈ {2,4,8,12,16,999}（6 档 `AppRadius`，`xxs=2 / xs=4` 仅限极小装饰角，v1.13.1 批次 1 落地）；字号只取 §2.1 的 8 级 pin role（titleSmall 走门面）；中文行高 ≥1.45×；触控目标 ≥48dp |
 | P5 | **深色不是简单反色** | 深色页面底 `#121512`、卡 `#1E221E`、正文 `#E4E7E1`；UI 中**不得出现任何 `#FFFFFF` 背景块或 `grey[300/700]` 文字** |
 
 ---
@@ -27,8 +28,10 @@
 | 来源 | Token | 状态 |
 |---|---|---|
 | **新增（唯一新增字段）** | `AppColors.warning` — ThemeExtension 中**只有这一个颜色字段** | 🆕 |
-| **直接复用 Material 3 `ColorScheme`** | `primary / onPrimary / primaryContainer / onPrimaryContainer / surface / onSurface / surfaceContainerLow / onSurfaceVariant / outline / outlineVariant / error / onError / tertiary / tertiaryContainer` | ✅ 不另建常量 |
-| **新增但非颜色** | `AppSpacing` / `AppRadius` / `AppText`（8 级 pin role + 门面 + expiry） | 🆕 工具类 |
+| **直接复用 Material 3 `ColorScheme`** | `primary / onPrimary / primaryContainer / onPrimaryContainer / surface / onSurface / surfaceContainerLow / onSurfaceVariant / outline / outlineVariant / error / onError / tertiary / tertiaryContainer`（14 个 pin role，§1.2）；以及由 `fromSeed` 派生的 `surfaceContainerHighest` 等辅助 role（§1.2 注、§10） | ✅ 不另建常量 |
+| **新增但非颜色** | `AppSpacing`（7 项）/ `AppRadius`（4 档，批次 1 扩至 6 档）/ `AppText`（8 级 pin role + `titleSmall` 门面 + `expiry`；批次 1 补 `statNumber`）/ `AppMotion`（批次 1）/ `AppShape`（批次 2） | 🆕 工具类 |
+| **数据身份色板（非主题语义）** | `AppDataPalette`（11 组身份色表 + `functionIconTint = 0.12`，§9 第 3 类） | ✅ 深浅共用 pin HEX |
+| **语义单一输出** | `ExpiryLevel`（5 级）+ `ExpiryInfo { level, label, colorToken, semanticsLabel }`（§6） | ✅ 不输出 bgToken/fgToken |
 | **明令禁止** | `success`、`danger`、`warningContainer`、`green`、`orange` 自定义字段；页面内 `const Color(0x…)` / `Colors.white` / `withOpacity` 手写色 | ❌ |
 
 > 关键：色板刻意没有「成功绿」。`later` 用中性 `onSurfaceVariant`，不用绿；若新增 `success` 会把「>30 天=绿=安全」的错误语义固化进系统（评审 §4.1.1）。
@@ -56,8 +59,10 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 | `warning` 🔒🆕 | `#9A5B00` | `#FFB74D` | `--warning` | `today` / `soon` 过期文字、未配置提示点 |
 | `tertiary` | `#6A5E8C` | `#CFC4F5` | `--tertiary` | 低优先级辅助：**仅**「复制/拆分」图标与标签，不承载正文 |
 | `tertiaryContainer` | `#EFE1FF` | `#3B3160` | `--tertiary-container` | tertiary 的容器底（低频，非核心路径） |
+| `surfaceContainerHighest` | M3 seed 派生 | M3 seed 派生 | — | 输入框底（`inputDecorationTheme.fillColor`）、滑动动作底、内嵌块（16 处；**未 pin HEX**，见 §10 偏差登记） |
 
 🔒 = 必须 pin 死、不得由 seed 推导的三组之一。🆕 = ThemeExtension 新增字段。
+> 其余 M3 派生 role（不 pin HEX、不新增扩展字段，直接读 `colorScheme.*`）：`secondary` / `secondaryContainer` / `onSecondaryContainer` / `onTertiaryContainer` / `errorContainer` / `onErrorContainer` / `scrim`（共 21 处，详见 §10）。其中 `errorContainer / onErrorContainer` 的核心组件不依赖，若确需使用直接读 `colorScheme.errorContainer`，禁止手写 HEX。
 
 > **pin 策略说明（非改契约）**：`ColorScheme.fromSeed(#3B6E5A)` 生成的 `onSurfaceVariant` 不保证等于 `#5C615A/#A8ADA4`，三组 HEX 的 AA 结论是对具体数值实测的，必须 pin 死——`error / onSurfaceVariant` 由 `AppTheme` 写进 `ColorScheme.copyWith(...)`，`warning` 由 `AppColors` ThemeExtension 承载（见 `app/lib/theme/app_colors.dart`）。上表的 `tertiary / tertiaryContainer` 同样已按本表数值显式 pin（防止 seed 漂移，数值与冻结表一致，不构成契约变更）。
 
@@ -70,6 +75,7 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 | L2 内嵌块 / 占位块 | `surfaceContainerLow` `#F3F4EF` | `surface` `#121512` | 缩略图占位、进度轨道、卡片内次级格 |
 
 > 通过 L0/L1/L2 在深浅主题下的**对称置换**，只用手上已 pin 的两个中性 HEX 就能建立清晰层级，不需要 `Colors.black12` 或任何 `withOpacity`。
+> **现行实现补充**：`inputDecorationTheme.fillColor` 与 16 处内嵌块实际使用 `surfaceContainerHighest`（M3 派生，比 `surfaceContainerLow` 深一档）作为 L2 变体，属 §10 登记的偏差；新代码优先用上表 L2 口径，既有用法不强制回改。
 > 阴影：默认 **0**；仅 Dialog / FAB 允许 elevation 1–2，阴影色取 `onSurface` 低透明度（由 M3 提供），不得手写 `Colors.black12`。
 
 ### 1.4 对比度校核结论（WCAG 2.1，实测值）
@@ -109,7 +115,7 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 
 ## 2. 排版阶梯（中文场景）
 
-### 2.1 8 级 pin role + 门面 + 专用 expiry
+### 2.1 8 级 pin role + 门面 + 统计等宽 + 专用 expiry
 
 `AppText` 把 8 级 role 逐一具名（**不得只做 body/label/title 三函数**）；页面禁止裸写 `TextStyle(fontSize:)` / `Text(height:)`，`height` 只在 `AppTheme.textTheme` 里定义一次。下表 8 行即 `app/lib/theme/app_theme.dart` 中 pin 的全部 role；`titleSmall` 由 M3 派生（未在 pin 列表内），v1.11.7 起 `AppText.titleSmall` 提供具名门面供分组标题等弱一档场景使用。
 
@@ -123,9 +129,11 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 | `bodyMedium` | 14sp | 400 | 22 | 1.57 | 0 | 正文、过期文字、按钮文字、错误详情 |
 | `bodySmall` | 12sp | 400 | 18 | 1.50 | +0.1 | 次要信息、时间戳、数量、Chip/滑动按钮文字 |
 | `labelSmall` | 11sp | 500 | 16 | 1.45 | +0.3 | 徽章、角标（**不用于 Chip 与可点区域**） |
-| `AppText.expiry` | 14sp | 600 / 400 | 22 | 1.57 | 0 | 5 处过期文字统一；w600 仅 expired/today，其余 w400 |
+| `AppText.expiry` | 14sp | 600 / 400 | 22 | 1.57 | 0 | 5 处过期文字统一；w600 仅 expired/today，其余 w400；默认 `maxLines: 1` + `TextOverflow.ellipsis` + `Semantics(label: "过期状态：$text")`；色按 `ExpiryInfo.colorToken` 取 |
 | `AppText.titleSmall`（门面） | M3 派生 | — | — | — | — | 弱一档分组标题；读 `Theme.of(context).textTheme.titleSmall!`，无独立 pin 数值 |
+| `AppText.statNumber`（v1.13.1 批次 1） | 沿用消费档 | — | — | — | — | `FontFeature.tabularFigures()` 等宽数字单入口，统计卡 / 金额 / 计数专用；与 `house_members_page:477` 既有用法一致 |
 
+> `AppText` 现共 9 个具名 role 方法（8 级 pin + `titleSmall` 门面），另有 `expiry` Widget 与 `expiryColor` 工具函数；`statNumber` 落地后为第 10 个方法。
 ### 2.2 中文排印约束
 
 - 字体：系统字体栈即可（PingFang SC / Microsoft YaHei / Noto Sans CJK SC），**不打包字体**；把 `textTheme` 集中定义一次比换字体更重要。
@@ -150,22 +158,38 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 | `xxl` | 32 | 页面大区块分隔、空态上下留白 |
 | `gutter` | 16 | 列表左右 gutter（与 lg 同值，语义独立，便于统一调整） |
 
-> 禁止 327 处手写 `SizedBox(height:)` 继续新增；所有纵向节奏用上述 token 组合。
+> 禁止继续新增手写 `SizedBox(height:)`；所有纵向节奏用上述 token 组合。
+> 现行例外登记：`AppTheme.inputDecorationTheme.contentPadding` 的 `vertical: 14`（非 4pt 栅格），见 §10。
 
 ### 3.2 AppRadius
 
 | Token | 值 | 用途 |
 |---|---|---|
+| `xxs` | 2 | 进度条端点、属性色条容器（v1.13.1 批次 1 补） |
+| `xs` | 4 | 小徽章、预览容器、内嵌块（v1.13.1 批次 1 补） |
 | `sm` | 8 | 缩略图、小徽章、内嵌块 |
-| `md` | 12 | 输入框、小卡片、进度条端点 |
+| `md` | 12 | 输入框、小卡片、家庭选中行容器 |
 | `lg` | 16 | 物品卡、统计卡、对话框、弹层 |
-| `pill` | 999 | 搜索栏、Chip、状态徽章、数量步进器 |
+| `pill` | 999 | 搜索栏、Chip、状态徽章、数量步进器、头像堆叠 ripple |
 
+> 进度条端点 `batch_progress.dart:188` 已收敛至 `AppRadius.xxs`（v1.13.1 批次 1），§4.7 已同步。`ai_chat_page.dart:1493` 输入框 `24` 为组件局部形态例外，不进 token。
 ### 3.3 图标与描边
 
-- 图标统一 **outlined** 风格（当前 521 处 `Icons.*` 中仅 40 处 outlined）；尺寸阶梯 20 / 24 / 64dp。
+- 图标统一 **outlined** 风格（v1.13.1 批次 1 消除 `check_circle` / `error` / `home` 实心残留后，全库禁止新增 filled）；尺寸阶梯 20 / 24 / 64dp，徽章与内联图标允许 16 / 18dp（icon size token 化待裁决 §6 E-6）。
 - 描边 1dp `outlineVariant`；选中/错误强调 2dp `primary` / `error`。
 - 所有 `IconButton` 需 tooltip + SemanticsLabel，命中区 ≥48×48dp；视觉图标可 24dp，靠 padding 撑开命中区。
+
+### 3.4 形状族（v1.13.1 批次 2 规划）
+
+- 核心卡片与头图引入 `AppShape`（基于 Flutter 3.50.2 内置 `RoundedSuperellipseBorder`，超椭圆 n≈4，曲率连续过渡），**只换形状族、不改 `AppRadius` 数值**。
+- 渐进迁移范围：物品卡（网格/列表）、统计卡、首页/空间页共享卡及 14 处 `ClipRRect` 头图须同族切换避免角缝；其余 `Card` 保留 `RoundedRectangleBorder` 后续版本渐进迁移。
+- 选中态 morph：纸张档等非 pill 选中格做 `12 → pill` 半径形变（约 0.2s，走 `AppMotion.curve`），形状本身成为选中态第二线索；`AppFilterChip` 已是 pill 保持现状。
+
+### 3.5 动效（v1.13.1 批次 1 落地）
+
+- 全库微交互统一经 `AppMotion` 单弹簧入口：`SpringDescription(mass: 1, stiffness: 1400, damping: 64)`，阻尼比 ≈0.86，快速到位不过冲（M3 Expressive 观感）。
+- `MediaQuery.of(context).disableAnimations == true`（系统「减弱动态效果」）时回退 `Curves.linear` 直达终态；形状 morph 同此口径。
+- 只换曲线源，不改既有动效时长与目标值。
 
 ---
 
@@ -188,7 +212,7 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 | 按压态 | 用 M3 InkWell 自带 state layer，不自定义颜色 |
 | 禁止 | 白底、灰底文字、渐变、彩色左边条、超过 3 种颜色 |
 
-### 4.2 统计卡（首页"已过期 / 即将过期"两张）
+### 4.2 统计卡（首页"已过期 / 即将过期"两张；v1.13.1 批次 2 起由 §4.10 四格「今日待办」摘要替代）
 
 - **视觉要求：常驻可见**，不随显示模式隐藏（行为修复属 Phase 1 评审 P0；视觉侧按"应始终显示"定义）。
 - 双列等宽，radius `lg16`，底 `primaryContainer`，高 ≥96dp，内边距 `lg16`，卡间距 `lg16`。
@@ -210,9 +234,9 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 ### 4.4 搜索栏（深色不白条）
 
 - 底 L1：light `#FAFAF7` / dark `#1E221E`；**任何主题下都不得是 `#FFFFFF`**。
-- 高度 48dp，radius `pill999`，左右内边距 `lg16`；1dp `outline` 边框（深色 `#7E847B`，4.79:1）。
+- 高度目标 48dp（**现行实现 44dp**，见 §10 偏差登记），radius `pill999`，左右内边距 `lg16`；1dp `outline` 边框（深色 `#7E847B`，4.79:1）。
 - 前置搜索图标 20dp `onSurfaceVariant`；hint `onSurfaceVariant`；输入文字 `onSurface`；清除图标仅在有输入时出现。
-- 聚焦态：边框 2dp `primary`，底色不变；禁止聚焦时变白。
+- 聚焦态目标：边框 2dp `primary`，底色不变；禁止聚焦时变白（**现行实现关闭了 `inputDecorationTheme` 三件套且外层 Container 未随聚焦变色**，见 §10 偏差登记）。
 
 ### 4.5 空态
 
@@ -229,7 +253,7 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 
 ### 4.7 进度（批量 >3 件或预计 >1s）
 
-- 顶部线性进度：轨道高 4dp 底 L2，指示条 `primary`，端点 radius `sm8`。
+- 顶部线性进度：轨道高 4dp 底 L2，指示条 `primary`，端点 radius `xxs2`（v1.13.1 由裸 `2` 收敛至 `AppRadius.xxs`，与 `batch_progress.dart:188` 一致）。
 - 计数 `bodySmall` 12/18 `onSurfaceVariant`：「12 / 100 件」；取消按钮 TextButton `onSurfaceVariant`。
 - 不使用 SnackBar 承载进度，不遮挡列表； indeterminate 用同色条循环动画，完成即回收。
 
@@ -256,6 +280,20 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 - `extentRatio` 固定 **0.4（2 个）/ 0.2（1 个）**，消灭 16 处 0.25~0.55 的跳动。
 - 语义标签自解释（如「减少数量」「增加数量」「复制物品」「拆分物品」），**颜色不得是唯一编码**。
 - 补货收进详情页按钮，不再作为独立色块，消除「绿在普通态=+1、过期态=补货」的语义漂移。
+
+### 4.10 首屏「今日待办」四格摘要（v1.13.1 批次 2 规划）
+
+- 位置：首屏 `NestedScrollView` outer header，替换原 `HomeStatisticsBanner` 两张大卡 + 购物清单卡，放在搜索栏上方；价格模式「物品总价 / 日均成本」保留在摘要下方。统计页继续承担「回顾」职责（总价 / 日均成本 / 分布），不放待办。
+- 四格：已过期（`error`）/ 临期（`warning`）/ 待购（中性 `onSurfaceVariant`）/ 借出未还（中性 `onSurfaceVariant`，受 `enableLoans` 门控，关闭时收敛三格）；数字走 `AppText.statNumber`（tabular-nums）。
+- 数据源：`getExpiredItems` / `getExpiringItems` / `getLowStockItemsCount`（异步）/ `LoanProvider.activeCount`（异步，不阻塞首屏）；排除 `recycle` / `trash` 空间，切家后刷新。
+- 每格可点直达对应筛选页，带 `Semantics` 标签与 ≥48dp 命中区；四项全 0 折叠为单行「今天没有需要处理的物品」，避免加载态闪烁。
+
+### 4.11 录入渐进披露（v1.13.1 批次 2 规划）
+
+- 默认仅露「名称 * + 位置 * + 分类（默认值）+ 数量」与前置「套用模板」按钮；封面、二级分类、追踪模式、低库存提醒、价格、标签、备注收进默认折叠组「更多详情（选填，已填 N 项）」。
+- 只改呈现层级，不动字段、校验规则与提交 payload；必填仍仅名称 + 位置。
+- 联动：`_scrollToFirstError` 滚动前先自动展开折叠组；模板 / 扫码 / AI 预填命中选填字段时自动展开并更新「已填 N 项」；保留「展开全部」开关照顾老用户。
+- 无图兜底沿用 `ItemThumbnail` 与网格头图的「分类色 15% 淡底圆 + `CategoryIcon`」，**不引入插画资产**。
 
 ---
 
@@ -297,8 +335,11 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 - [ ] 主色由默认蓝 → `#3B6E5A`；浅/深各截 5 个主页面，肉眼无白块、无深灰字。
 - [ ] 三组 pin 色（error / warning / onSurfaceVariant）在 Light/Dark 均与本表 HEX 完全一致。
 - [ ] ThemeExtension 只有 `warning` 一个颜色字段；无 `success` / `danger`。
-- [ ] `AppText` 具名 8 级 pin role + `titleSmall` 门面 + `AppText.expiry`；页面无裸 `fontSize:` / `Text(height:)` 新增。
-- [ ] 间距/圆角全部来自 4pt 栅格与 4 档 radius；卡片无阴影。
+- [ ] `AppText` 具名 8 级 pin role + `titleSmall` 门面 + `AppText.expiry`（+ `AppText.statNumber`）；页面无裸 `fontSize:` / `Text(height:)` 新增。
+- [ ] 间距全部来自 4pt 栅格；圆角全部来自 6 档 `AppRadius`（`xxs=2 / xs=4` 仅限极小装饰角）；卡片无阴影。
+- [ ] 图标为 outlined 族（无新增 filled）；统计 / 金额数字走 `AppText.statNumber`。
+- [ ] 核心卡与头图走 `AppShape` 超椭圆同族；动效经 `AppMotion`，系统减弱动效时直达终态。
+- [ ] 身份色仅走 `AppDataPalette`；功能图标淡底 alpha 统一 `functionIconTint = 0.12`；折叠字段报错时自动展开。
 - [ ] 滑动按钮 ≥48dp / 文字 ≥12sp / 映射恒定 / error 不在可逆操作上。
 - [ ] 5 处过期文案与颜色一致；「无日期」显示「—」而非空白。
 - [ ] 危险确认列出受影响对象与数量；主按钮 error、取消为默认焦点。
@@ -323,13 +364,51 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 |---|---|---|---|
 | 1 | 相机 / 扫描覆盖层 | 相机取景、扫描框属系统级覆盖 UI，需高对比半透黑板保证取景可辨，非 App 主题 surface | 仅限扫描/相机页面覆盖层；不得外溢到普通页面 scrim |
 | 2 | 图片预览 scrim | 大图预览的背景压暗用 scrim（`onSurface` 低透明度），是模态遮罩而非背景色块 | 只用 scrim，不手写 `Colors.black54/black26`；不用于非模态场景 |
-| 3 | 数据身份色板（`AppDataPalette`） | 分类/属性/录入方式/成员头像/图表系列/功能图标是「类型身份」，深浅共用 pin HEX，类似图表分类色 | 不进 `AppColors` 扩展、不与语义色混用；语义语境（错误/警告/主操作）仍读 `colorScheme` |
+| 3 | 数据身份色板（`AppDataPalette`） | 11 组：`category`（11 类 + fallback）、`attributeType`（6 类 + fallback）、`modelType`（2）、`entryMode`（4）、`memberAvatar`（6）、`ownerBadge`、`functionIcon`（3）、`sectionIconGreen`、`functionIconTint`、`activityAction`（role 名分桶）、`chartSeries`（10）；表达「类型身份」，深浅共用 pin HEX，类似图表分类色 | 不进 `AppColors` 扩展、不与语义色混用；语义语境（错误/警告/主操作）仍读 `colorScheme`；`activityAction` 存 role 名而非 HEX，消费方解析到 `colorScheme.*` / `AppColors.warning` |
 | 4 | 印刷卡 / 标签导出 | 热敏标签、打印卡片面向物理印刷，需固定墨色与尺寸，不随 App 深浅主题变化 | 仅限导出/打印输出物；屏内预览卡仍走主题 token |
-| 5 | 功能图标身份色 | 分享/导入/提醒/备份等功能图标的强调色属身份色，同第 3 类 | 容器一律 `surfaceContainerLow` 承托，不 pin 淡底 HEX（深色下会成白块，违反 P5） |
+| 5 | 功能图标身份色 | 分享/导入/备份（`functionIcon`）、屋主星标（`ownerBadge`）、功能分区图标绿（`sectionIconGreen`）属身份色，同第 3 类 | 容器一律 `surfaceContainerLow` 承托，不 pin 淡底 HEX（深色下会成白块，违反 P5）；淡底统一 `color.withValues(alpha: AppDataPalette.functionIconTint)` = 0.12 |
 | 6 | 图片编辑浮层控件（v1.11.8 N-P3-5 新增） | 裁剪/旋转/删除/关闭等浮于任意亮度照片之上的控制钮圆底，需不透明深底（`Colors.black54`）保证图标可辨，主题 token 不适配 | 仅限图片预览/编辑浮层内的控件圆底；不得外溢到普通页面，不得新增 `black54` 用法 |
 
 > 判定口径：上述豁免只针对**颜色来源**；字号、间距、圆角、对比度等其它契约仍全部适用。
 
 ---
 
-*本文件为视觉设计产出；token 工程实现（`app/lib/theme/` 下的 `app_theme.dart` / `app_spacing.dart`（含 `AppRadius`）/ `app_colors.dart` / `app_text.dart`）已随版本落地，v1.11.7 补 `titleSmall` 门面、v1.11.8 补 §9 第 6 类豁免。*
+## 10. v1.13.0 token 全量点检对照与实现偏差登记（2026-12-24）
+
+> 对 `app/lib/theme/` 全部 5 个文件与 `app/lib/domain/expiry_semantics.dart` 逐项扫描，并与 §1–§7 逐位比对。
+> 结论：**所有已定义 pin 数值与规范逐位一致**，规范缺口集中在「未登记的 token / 派生 role」与「实现偏离契约」，登记如下。
+
+### 10.1 token 单一数据源清单
+
+| 文件 | 导出 token / 定义 | 引用文件数 | 规范章节 |
+|---|---|---|---|
+| `app_theme.dart` | `AppTheme.seed`、`lightPageBackground` / `darkPageBackground` / `pageBackground`、8 级 `textTheme`、14 个 pin `ColorScheme` role、`cardTheme`、`inputDecorationTheme` | 4 | §1.2 / §1.3 / §2.1 / §3.2 |
+| `app_colors.dart` | `AppColors` ThemeExtension（唯一字段 `warning`）、`of(context)` 兜底 light | 21 | §1.1 / §1.2 / §6 |
+| `app_spacing.dart` | `AppSpacing`（6 档 + `gutter`）、`AppRadius`（4 档，批次 1 扩 6 档） | 92 / 67 | §3.1 / §3.2 |
+| `app_text.dart` | 9 个 role 方法、`expiry` Widget、`expiryColor` | 89 | §2.1 / §6 |
+| `data_palette.dart` | `AppDataPalette` 11 组身份色与 `functionIconTint = 0.12` | 12 | §1.1 / §9 第 3、5 类 |
+| `expiry_semantics.dart` | `ExpiryLevel`（5 级）、`ExpiryInfo`、`isExpiredByCalendarDay` | — | §6 |
+
+### 10.2 已核验一致项（逐位比对，零差异）
+
+- 14 个 pin `ColorScheme` role + `AppColors.warning` 的 Light/Dark HEX（§1.2 表 15 行）与 `AppTheme.build` / `AppColors.light` / `AppColors.dark` 逐位一致。
+- 8 级 `textTheme`（字号 / 行高 / 字重 / 字距）与 §2.1 表逐位一致；中文行高比均 ≥1.45×。
+- `AppSpacing` 7 项、`AppRadius` 4 项与 §3.1 / §3.2 表一致。
+- `ExpiryLevel` 5 级与 `ExpiryInfo.colorToken` 三色收敛（`error / warning / onSurfaceVariant`）与 §6 一致。
+
+### 10.3 实现偏差登记（不视为契约变更，逐条收敛）
+
+| # | 偏差 | 现行实现 | 契约口径 / 处理 |
+|---|---|---|---|
+| 1 | `surfaceContainerHighest` 未在 §1.2 色板表登记 | `AppTheme.inputDecorationTheme.fillColor` + 15 处页面，共 16 处 | 本次已补入 §1.2 与 §1.3 注；M3 派生未 pin HEX，新代码优先用 L2 `surfaceContainerLow`，既有用法不强制回改 |
+| 2 | 其余 8 个 M3 派生 role 未登记 | `secondary` 4 / `errorContainer` 4 / `onTertiaryContainer` 4 / `onSecondaryContainer` 3 / `secondaryContainer` 2 / `onErrorContainer` 2 / `scrim` 2 | 本次在 §1.2 注登记，一律读 `colorScheme.*`、不 pin HEX、不新增扩展字段 |
+| 3 | 输入框 `contentPadding` 纵向 14dp 非 4pt 栅格 | `AppTheme.inputDecorationTheme.contentPadding = EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 14)` | §3.1 已登记为例外；后续如需统一改 12/16dp 须整页走查 |
+| 4 | 搜索栏高度与聚焦态不符 §4.4 | `search_filter.dart:61` 高 44dp、关闭 `inputDecorationTheme` 三件套、外层 Container 无聚焦态变化 | §4.4 已标「目标 48dp / 聚焦 2dp primary」与现行差异；不属本次美化范围 |
+| 5 | 进度条端点半径不符 §4.7 | `batch_progress.dart:188` 裸 `2`，§4.7 原写 `sm8` | v1.13.1 批次 1 已统一到 `AppRadius.xxs = 2` 并同步 §4.7 |
+| 6 | 42 处 `withValues(alpha:)` 派生淡底 | 0.08 / 0.10 / 0.12 / 0.14 / 0.15 / 0.2 / 0.3 / 0.4 / 0.5 / 0.92 等多值并存 | `data_palette.dart` 口径为「按逃逸处理、不开无条件豁免」；仅 `functionIconTint = 0.12` 为统一 token，其余不进 §9 豁免，逐批收敛 |
+| 7 | 非 theme 目录的 8 处裸 `Color(0x…)` | 相机覆盖层 1、头像描边 1、二维码标签卡 6 | 前两项属 §9 第 1 / 3 类豁免；二维码标签卡属 §9 第 4 类印刷卡豁免 |
+| 8 | `ui_review/redesign-preview.html` CSS 变量表未同步 | 仅 16 个变量，未含 `surfaceContainerHighest` 等派生 role | 归 `ui_review/` 归档物，不再随现行规范维护 |
+
+---
+
+*本文件为视觉设计产出；token 工程实现（`app/lib/theme/` 下的 `app_theme.dart` / `app_spacing.dart`（含 `AppSpacing` 与 `AppRadius`）/ `app_colors.dart` / `app_text.dart` / `data_palette.dart`）已随版本落地，v1.11.7 补 `titleSmall` 门面、v1.11.8 补 §9 第 6 类豁免、v1.13.0 补 §10 token 全量点检与偏差登记；v1.13.1 批次 1 已落地并移除「规划」标注；批次 2 项仍标注「规划」，落地后移除。*

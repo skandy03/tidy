@@ -185,7 +185,7 @@ class _BatchTopProgress extends StatelessWidget {
                             builder: (_, d, ___) {
                               final clamped = d.clamp(0, total);
                               return ClipRRect(
-                                borderRadius: BorderRadius.circular(2),
+                                borderRadius: BorderRadius.circular(AppRadius.xxs),
                                 child: LinearProgressIndicator(
                                   value: total > 0 ? clamped / total : null,
                                   minHeight: 4,

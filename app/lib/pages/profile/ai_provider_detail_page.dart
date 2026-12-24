@@ -11,6 +11,7 @@ import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/slidable_action_button.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_motion.dart';
 
 class AiProviderDetailPage extends StatefulWidget {
   final String providerId;
@@ -179,7 +180,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
           title: Row(
             children: [
               Icon(
-                success ? Icons.check_circle : Icons.error,
+                success ? Icons.check_circle_outline : Icons.error_outline,
                 color: success ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.error,
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -352,7 +353,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.tertiaryContainer,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(AppRadius.xs),
                   ),
                   child: Text(
                     entry.key,
@@ -667,7 +668,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                 return AnimatedBuilder(
                   animation: animation,
                   builder: (context, _) {
-                    final animValue = Curves.easeInOut.transform(animation.value);
+                    final animValue = AppMotion.curve(context).transform(animation.value);
                     final scheme = Theme.of(context).colorScheme;
                     return Transform.scale(
                       scale: 1.0 + animValue * 0.02,
@@ -764,7 +765,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                 color: model.type == 'vision'
                     ? Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.1) // alpha: 动态色淡填充
                     : Theme.of(context).colorScheme.primary.withValues(alpha: 0.1), // alpha: 动态色淡填充
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(AppRadius.xs),
               ),
               child: Text(
                 model.type == 'vision' ? '识图' : '聊天',

@@ -119,7 +119,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                       ListTile(
                         leading: Icon(
                           server.currentProfile?.key == p.key
-                              ? Icons.check_circle
+                              ? Icons.check_circle_outline
                               : Icons.dns_outlined,
                           color: server.currentProfile?.key == p.key
                               ? Theme.of(context).colorScheme.primary
@@ -509,7 +509,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -538,7 +538,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
         label,

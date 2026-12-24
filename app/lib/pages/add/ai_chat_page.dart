@@ -12,6 +12,7 @@ import 'package:path/path.dart' as p;
 import '../../providers/ai_provider.dart';
 import '../../providers/family_ai_provider.dart';
 import '../../providers/category_provider.dart';
+import '../../theme/app_motion.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/item_provider.dart';
@@ -69,7 +70,7 @@ class _AiChatPageState extends State<AiChatPage> {
         _scrollController.animateTo(
           _scrollController.position.maxScrollExtent,
           duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
+          curve: AppMotion.curve(context),
         );
       }
     });
@@ -1356,7 +1357,7 @@ class _AiChatPageState extends State<AiChatPage> {
           children: [
             Row(
               children: [
-                Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary, size: 20),
+                Icon(Icons.check_circle_outline, color: Theme.of(context).colorScheme.primary, size: 20),
                 const SizedBox(width: AppSpacing.sm),
                 Text(
                   '已识别物品信息，请选择操作',
@@ -1490,7 +1491,8 @@ class _AiChatPageState extends State<AiChatPage> {
                     decoration: InputDecoration(
                       hintText: hasImage ? '补充描述（可选）...' : '描述你的物品...',
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
+                        // 组件局部例外（v1.13.1 批次 1 D3=A）：输入框自身形态，不进 AppRadius token。
+                      borderRadius: BorderRadius.circular(24),
                         borderSide: BorderSide.none,
                       ),
                       filled: true,

@@ -474,7 +474,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
               child: Container(
                 decoration: BoxDecoration(
                   border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(AppRadius.xs),
                 ),
                 child: _paper == '58mm'
                     ? ThermalLabelCard(
