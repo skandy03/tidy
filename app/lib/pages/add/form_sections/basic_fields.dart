@@ -23,8 +23,6 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
   int _filledOptionalCount();
   // ==== 跨分节 / 宿主方法（analyzer 不追踪 part 间调用，ignore unused）====
   // ignore: unused_element
-  Widget _buildCoverSection();
-  // ignore: unused_element
   Widget _buildLowStockReminderSection();
   // ignore: unused_element
   Widget _buildNoteField();
@@ -41,8 +39,9 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
   // ignore: unused_element
   void showSpacePickerBottomSheet(SpaceProvider spaceProvider, String houseId);
   /// v1.13.1 批次 2（E-4 录入渐进披露）：默认只露核心 4 项
-  /// （名称 * + 位置 * + 分类（默认）+ 数量）；封面、二级分类、追踪模式、
+  /// （名称 * + 位置 * + 分类（默认）+ 数量）；二级分类、追踪模式、
   /// 低库存提醒、价格、标签、备注收进「更多详情（选填，已填 N 项）」。
+  /// v1.13.3：封面已提为独立卡（见 [cover_book] `_buildCoverCard`），不再计入折叠组。
   /// 不改字段顺序内的相对关系、不改校验规则、不改提交 payload。
   Widget _buildBasicInfoSection() {
     final filled = _filledOptionalCount();
@@ -73,8 +72,6 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
             _buildMoreDetailsToggle(context, filled),
             if (_moreDetailsExpanded) ...[
               const SizedBox(height: AppSpacing.md),
-              _buildCoverSection(),
-              const SizedBox(height: AppSpacing.lg),
               _buildSubcategorySelector(),
               const SizedBox(height: AppSpacing.lg),
               _buildTrackingModeSection(),

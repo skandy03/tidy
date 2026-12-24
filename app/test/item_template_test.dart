@@ -158,4 +158,41 @@ void main() {
     final list = await store.listTemplates();
     expect(list.map((e) => e['name']).toList(), ['C', 'D']);
   });
+
+  // v1.13.3：renameTemplate（重命名保序且其余字段不变）
+  test('renameTemplate 保序且其余字段不变', () async {
+    final store = ItemTemplateStore();
+    await store.saveTemplate({'name': 'A', 'price': 1, 'unit': '瓶'});
+    await store.saveTemplate({'name': 'B', 'price': 2, 'unit': '盒'});
+    // saveTemplate 是「最新在前」（list.insert(0, …)），故初始顺序为 [B, A]。
+    final ok = await store.renameTemplate('B', 'B2');
+    expect(ok, isTrue);
+    final list = await store.listTemplates();
+    expect(list.map((e) => e['name']).toList(), ['B2', 'A']); // 保序：仅改名项被改名
+    expect(list[0]['price'], 2); // 其余字段不变
+    expect(list[0]['unit'], '盒');
+  });
+
+  test('renameTemplate 与已有模板重名拒绝且原列表不变', () async {
+    final store = ItemTemplateStore();
+    await store.saveTemplate({'name': 'A', 'price': 1});
+    await store.saveTemplate({'name': 'B', 'price': 2});
+    final ok = await store.renameTemplate('B', 'A');
+    expect(ok, isFalse);
+    final list = await store.listTemplates();
+    expect(list.map((e) => e['name']).toList(), ['B', 'A']); // 拒绝后原列表（最新在前）不变
+  });
+
+  test('renameTemplate 空白名拒绝', () async {
+    final store = ItemTemplateStore();
+    await store.saveTemplate({'name': 'A', 'price': 1});
+    expect(await store.renameTemplate('A', '   '), isFalse);
+    expect(await store.renameTemplate('A', ''), isFalse);
+  });
+
+  test('renameTemplate 原模板不存在拒绝', () async {
+    final store = ItemTemplateStore();
+    await store.saveTemplate({'name': 'A', 'price': 1});
+    expect(await store.renameTemplate('NOPE', 'X'), isFalse);
+  });
 }

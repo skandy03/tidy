@@ -169,14 +169,15 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
   }
 
   Widget buildNoteField() {
+    // v1.13.3：hintText 有输入后消失，改用常驻浮动 labelText（与「维护周期」一致）；
+    // 去 prefixIcon 释放约 48dp 行宽并避免图标把输入框撑高。
     return TextFormField(
       controller: noteController,
       decoration: InputDecoration(
-        hintText: '备注',
+        labelText: '备注',
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
-        prefixIcon: const Icon(Icons.note_outlined),
       ),
       maxLines: 2,
     );

@@ -17,6 +17,7 @@ import '../../api/book_transport.dart';
 import '../../widgets/remote_image.dart';
 import '../../widgets/duplicate_check.dart';
 import '../../widgets/error_state_view.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 import 'package:http/http.dart' as http;
 import '../../services/ai_gateway.dart';
 import '../../services/ai_candidate_chain.dart';
@@ -186,11 +187,11 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
     }
   }
 
-  /// 折叠组内已填写的选填项数量（封面/二级分类/追踪模式/低库存提醒/价格/标签/备注）。
+  /// 折叠组内已填写的选填项数量（二级分类/追踪模式/低库存提醒/价格/标签/备注）。
+  /// v1.13.3：封面已提为独立卡（常态可见），不再计入折叠项。
   @override
   int _filledOptionalCount() {
     var n = 0;
-    if (_imagePath != null && _imagePath!.isNotEmpty) n++;
     if (_selectedSubcategoryId != null && _selectedSubcategoryId!.isNotEmpty) n++;
     if (_trackingMode != 'qty') n++;
     if (_lowStockThresholdController.text.trim().isNotEmpty) n++;
@@ -353,22 +354,76 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
       return;
     }
 
+    // v1.13.3：弹层内管理模板（重命名 / 删除），StatefulBuilder 局部刷新留在弹层继续套用。
+    var shown = List<Map<String, dynamic>>.from(templates);
     Map<String, dynamic>? picked = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: Text('选择模板', style: AppText.titleLarge(context)),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              for (final t in templates)
-                ListTile(
-                  title: Text(t['name'] as String? ?? '未命名'),
-                  subtitle: Text(_templateSummary(t)),
-                  onTap: () => Navigator.pop(dialogCtx, t),
-                ),
-            ],
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => AlertDialog(
+          title: Text('选择模板', style: AppText.titleLarge(context)),
+          content: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+            ),
+            child: SizedBox(
+              width: double.maxFinite,
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final t in shown)
+                    ListTile(
+                      title: Text(t['name'] as String? ?? '未命名'),
+                      subtitle: Text(_templateSummary(t)),
+                      onTap: () => Navigator.pop(dialogCtx, t),
+                      trailing: PopupMenuButton<String>(
+                        icon: const Icon(Icons.more_vert_outlined,
+                            size: AppIconSize.md),
+                        onSelected: (action) async {
+                          final name = t['name'] as String? ?? '';
+                          if (action == 'rename') {
+                            await _renameTemplate(dialogCtx, setDialogState,
+                                store, name, (fresh) => shown = fresh);
+                          } else if (action == 'delete') {
+                            final ok =
+                                await _confirmDeleteTemplate(dialogCtx, name);
+                            if (ok != true) return;
+                            await store.deleteTemplate(name);
+                            final fresh = await store.listTemplates();
+                            if (dialogCtx.mounted) {
+                              setDialogState(() => shown = fresh);
+                            }
+                            if (fresh.isEmpty && dialogCtx.mounted) {
+                              Navigator.pop(dialogCtx);
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content: Text(
+                                          '暂无模板，可先在物品详情页「另存为模板」')),
+                                );
+                              }
+                            }
+                          }
+                        },
+                        itemBuilder: (ctx) => [
+                          const PopupMenuItem(
+                            value: 'rename',
+                            child: Text('重命名'),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Text(
+                              '删除',
+                              style: TextStyle(
+                                  color:
+                                      Theme.of(dialogCtx).colorScheme.error),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -445,6 +500,64 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('已套用模板「${picked['name'] ?? ''}」，只填空字段')),
+    );
+  }
+
+  /// v1.13.3：重命名模板（弹层内，不关「选择模板」窗）。
+  Future<void> _renameTemplate(
+    BuildContext dialogCtx,
+    StateSetter setDialogState,
+    ItemTemplateStore store,
+    String oldName,
+    void Function(List<Map<String, dynamic>>) onFresh,
+  ) async {
+    final controller = TextEditingController(text: oldName);
+    controller.selection = TextSelection.collapsed(offset: oldName.length);
+    final newName = await showDialog<String>(
+      context: dialogCtx,
+      builder: (ctx) => AlertDialog(
+        title: const Text('重命名模板'),
+        content: TextFormField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: '模板名称'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (newName == null || !dialogCtx.mounted) return;
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty || trimmed == oldName) return;
+    final ok = await store.renameTemplate(oldName, trimmed);
+    if (!dialogCtx.mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(dialogCtx).showSnackBar(
+        const SnackBar(content: Text('已有同名模板')),
+      );
+      return;
+    }
+    final fresh = await store.listTemplates();
+    if (dialogCtx.mounted) setDialogState(() => onFresh(fresh));
+  }
+
+  /// v1.13.3：删除模板二次确认（复用既有危险确认组件）。
+  Future<bool?> _confirmDeleteTemplate(BuildContext dialogCtx, String name) {
+    return showActionConfirmDialog(
+      context: dialogCtx,
+      title: '删除模板',
+      message: '确定删除模板「$name」？不影响已录入物品',
+      confirmLabel: '删除',
+      danger: true,
     );
   }
 
@@ -612,6 +725,9 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
                   ),
                 ),
               ),
+              // v1.13.3：封面提到表单最上面（「套用模板」工具行之后、基本信息卡之前）。
+              _buildCoverCard(),
+              const SizedBox(height: AppSpacing.lg),
               _buildBasicInfoSection(),
               const SizedBox(height: AppSpacing.lg),
               _buildExtendedInfoSection(),

@@ -24,71 +24,169 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
   TextEditingController get _noteController;
   Map<String, String> get _customAttributes;
 
-  // ignore: unused_element — 被其它分节 mixin 调用
-  Widget _buildCoverSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('封面'),
-        const SizedBox(height: AppSpacing.sm),
-        Container(
-          width: 100,
-          height: 100,
-          decoration: BoxDecoration(
-            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          child: _localPickedFile != null
-              ? ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  child: Image.file(_localPickedFile!, fit: BoxFit.cover),
-                )
-              : _imagePath != null
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      child: RemoteImage(
-                        imageFile: _imagePath,
-                        tier: ImageTier.thumb,
-                        width: 100,
-                        height: 100,
-                      ),
-                    )
-                  : IconButton(
-                  icon: Icon(Icons.add_a_photo_outlined, size: 40, color: Theme.of(context).colorScheme.outline),
-                  onPressed: () => _showImagePicker(),
-                ),
+  // v1.13.3：封面提为独立卡（位于「基本信息」卡之前），结构同 basic_fields `_buildBasicInfoSection`。
+  // ignore: unused_element — 被 item_form_page 的 build() 调用
+  Widget _buildCoverCard() {
+    return Card(
+      shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('封面', style: AppText.titleMedium(context)),
+            const SizedBox(height: AppSpacing.sm),
+            _buildCoverSection(),
+          ],
         ),
-        if (_imagePath != null || _localPickedFile != null)
-          // v1.8.3 F：方向调整——点一次顺时针旋转 90°（字节级旋转后重新上传）
-          TextButton.icon(
-            onPressed: _isRotatingCover ? null : _rotateCover,
-            icon: _isRotatingCover
-                ? const SizedBox(
-                    width: 14, height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.rotate_right_outlined),
-            label: const Text('旋转 90°'),
-          ),
-        // v1.9.4 I11：封面裁剪（自由比例选区，本地图直裁/服务器图下载后重传）
-        if (_imagePath != null || _localPickedFile != null)
-          TextButton.icon(
-            onPressed: _isCroppingCover || _isRotatingCover ? null : _cropCover,
-            icon: _isCroppingCover
-                ? const SizedBox(
-                    width: 14, height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.crop_outlined),
-            label: const Text('裁剪'),
-          ),
-        if (_imagePath != null || _localPickedFile != null)
-          TextButton(
-            onPressed: () => setState(() {
-              _imagePath = null;
-              _localPickedFile = null;
-            }),
-            child: const Text('移除封面'),
-          ),
-      ],
+      ),
+    );
+  }
+
+  // v1.13.3：封面预览主体（不再自带「封面」标题，标题由 `_buildCoverCard` 提供）。
+  // ignore: unused_element — 被 `_buildCoverCard` 调用
+  Widget _buildCoverSection() {
+    final hasImage = _localPickedFile != null ||
+        (_imagePath != null && _imagePath!.isNotEmpty);
+    return InkWell(
+      onTap: hasImage ? _showCoverEditSheet : () => _showImagePicker(),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: Container(
+        width: 100,
+        height: 100,
+        decoration: BoxDecoration(
+          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: hasImage
+            ? Stack(
+                children: [
+                  Positioned.fill(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      child: _localPickedFile != null
+                          ? Image.file(_localPickedFile!, fit: BoxFit.cover)
+                          : RemoteImage(
+                              imageFile: _imagePath,
+                              tier: ImageTier.thumb,
+                              width: 100,
+                              height: 100,
+                            ),
+                    ),
+                  ),
+                  // v1.13.3：有图态改 I4 同款编辑角标（24×24 black38 + 14dp 白图标），
+                  // 点击进底部菜单，与详情页 / AI 识图页封面入口统一。
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Material(
+                      color: Colors.black38,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: _showCoverEditSheet,
+                        child: const SizedBox(
+                          width: AppSpacing.xl,
+                          height: 24,
+                          child: Icon(Icons.edit_outlined, size: 14, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.add_a_photo_outlined,
+                      size: AppIconSize.lg,
+                      color: Theme.of(context).colorScheme.outline),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    '添加封面',
+                    style: AppText.bodySmall(context)
+                        .copyWith(color: Theme.of(context).colorScheme.outline),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  /// v1.13.3：封面编辑底部菜单（四项），照搬详情页 `detail_sections/cover.dart` 结构；
+  /// 只能调本 mixin 的 `_cropCover` / `_rotateCover` / `_showImagePicker`，不可调详情页私有方法。
+  // ignore: unused_element — 被 `_buildCoverSection` 调用
+  void _showCoverEditSheet() {
+    final scheme = Theme.of(context).colorScheme;
+    final hasImage = _localPickedFile != null ||
+        (_imagePath != null && _imagePath!.isNotEmpty);
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Row(
+                children: [
+                  Icon(Icons.edit_outlined, size: AppIconSize.md, color: scheme.primary),
+                  const SizedBox(width: 10),
+                  Text('编辑封面', style: Theme.of(context).textTheme.titleMedium),
+                ],
+              ),
+            ),
+            ListTile(
+              leading: Icon(Icons.add_a_photo_outlined, color: scheme.primary),
+              title: const Text('更换图片'),
+              subtitle: Text(hasImage ? '从相机或相册重新选择' : '添加一张封面图片'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _showImagePicker();
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.crop_outlined, color: scheme.primary),
+              title: Text(_isCroppingCover ? '裁剪中…' : '裁剪封面'),
+              subtitle: const Text('选取需要的区域，自由比例'),
+              enabled: hasImage && !_isCroppingCover && !_isRotatingCover,
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _cropCover();
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.rotate_right_outlined, color: scheme.primary),
+              title: Text(_isRotatingCover ? '旋转中…' : '旋转 90°'),
+              subtitle: const Text('顺时针旋转九十度'),
+              enabled: hasImage && !_isRotatingCover && !_isCroppingCover,
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _rotateCover();
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.delete_outline, color: scheme.error),
+              title: Text(
+                '删除封面',
+                style: AppText.bodyLarge(context).copyWith(color: scheme.error),
+              ),
+              enabled: hasImage,
+              onTap: () {
+                Navigator.pop(sheetContext);
+                setState(() {
+                  _imagePath = null;
+                  _localPickedFile = null;
+                });
+              },
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+        ),
+      ),
     );
   }
 

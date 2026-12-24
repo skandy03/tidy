@@ -217,7 +217,7 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection> {
               ),
               const SizedBox(height: AppSpacing.sm),
               Align(
-                alignment: Alignment.centerRight,
+                alignment: Alignment.centerLeft,
                 child: FilledButton.tonal(
                   onPressed: _busy ? null : () => _save(),
                   child: const Text('保存设置'),

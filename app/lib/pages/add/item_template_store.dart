@@ -81,6 +81,21 @@ class ItemTemplateStore {
     await _write(prefs, list);
   }
 
+  /// 重命名模板：仅更新 name，保持列表顺序与其余字段不变。
+  /// 返回 false 表示新名为空、与已有模板重名或原模板不存在。
+  Future<bool> renameTemplate(String oldName, String newName) async {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty || trimmed == oldName) return false;
+    final prefs = await SharedPreferences.getInstance();
+    final list = await listTemplates();
+    final idx = list.indexWhere((t) => (t['name'] as String? ?? '') == oldName);
+    if (idx < 0) return false;
+    if (list.any((t) => (t['name'] as String? ?? '') == trimmed)) return false;
+    list[idx] = {...list[idx], 'name': trimmed};
+    await _write(prefs, list);
+    return true;
+  }
+
   /// 备份导出段（供 [SettingsBackupService] 使用）。
   Future<List<Map<String, dynamic>>> exportBackup() => listTemplates();
 

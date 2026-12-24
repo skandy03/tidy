@@ -213,59 +213,61 @@ class _AddTabState extends State<AddTab> {
       child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
-      child: Stack(
-        children: [
-          Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
-              color: Theme.of(context).colorScheme.surface,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
+          color: Theme.of(context).colorScheme.surface,
+        ),
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Row(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: AppDataPalette.functionIconTint), // alpha: 分类动态色淡填充
+                borderRadius: const BorderRadius.all(Radius.circular(16)),
+              ),
+              child: Icon(icon, size: 28, color: accentColor),
             ),
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Row(
-              children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: AppDataPalette.functionIconTint), // alpha: 分类动态色淡填充
-                    borderRadius: const BorderRadius.all(Radius.circular(16)),
-                  ),
-                  child: Icon(icon, size: 28, color: accentColor),
-                ),
-                const SizedBox(width: AppSpacing.lg),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(width: AppSpacing.lg),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // v1.13.3：来源角标移入标题行，与右侧箭头水平分离，不再绝对定位遮挡箭头；
+                  // 标题补 ellipsis，防小屏/系统大字时与角标挤压。
+                  Row(
                     children: [
-                      Text(
-                        title,
-                        style: AppText.titleMedium(context),
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.titleMedium(context),
+                        ),
                       ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        description,
-                        style: AppText.bodyMedium(context).copyWith(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant),
-                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      isConfigured
+                          ? _buildSourceBadge(sourceLabel)
+                          : _buildUnconfiguredBadge(),
                     ],
                   ),
-                ),
-                Icon(Icons.arrow_forward_ios_outlined,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant),
-              ],
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    description,
+                    style: AppText.bodyMedium(context).copyWith(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurfaceVariant),
+                  ),
+                ],
+              ),
             ),
-          ),
-          // v1.9.5 K5.1：配好显示来源短标（本机/家庭），未配才红点「未配置」
-          Positioned(
-            top: 12,
-            right: 14,
-            child: isConfigured
-                ? _buildSourceBadge(sourceLabel)
-                : _buildUnconfiguredBadge(),
-          ),
-        ],
+            Icon(Icons.arrow_forward_ios_outlined,
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ],
+        ),
       ),
       ),
     );
