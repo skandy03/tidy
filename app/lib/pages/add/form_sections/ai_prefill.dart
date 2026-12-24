@@ -16,6 +16,11 @@ mixin ItemAiPrefill on ItemFormCoverBook {
 
   void _sanitizeSubcategory();
   void _onSpaceChanged(models.Space space);
+  // ==== 折叠组联动（命中选填字段时自动展开）====
+  // ignore: unused_element
+  int _filledOptionalCount();
+  // ignore: unused_element
+  void _expandMoreDetails();
 
   // ignore: unused_element — 被其它分节 mixin 调用
   Future<void> _applyBarcodeResult(BarcodeScanResult result) async {
@@ -139,6 +144,7 @@ mixin ItemAiPrefill on ItemFormCoverBook {
 
     _sanitizeSubcategory();
     setState(() {});
+    if (_filledOptionalCount() > 0) _expandMoreDetails();
   }
 
   // ignore: unused_element — 被其它分节 mixin 调用
@@ -287,6 +293,7 @@ mixin ItemAiPrefill on ItemFormCoverBook {
 
     _sanitizeSubcategory();
     setState(() {});
+    if (_filledOptionalCount() > 0) _expandMoreDetails();
   }
 
   Future<void> _applyChatResult(VisionScanResult result) async {
@@ -494,5 +501,6 @@ mixin ItemAiPrefill on ItemFormCoverBook {
 
     _sanitizeSubcategory();
     setState(() {});
+    if (_filledOptionalCount() > 0) _expandMoreDetails();
   }
 }

@@ -86,6 +86,8 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
   String? _selectedCategoryId;
   String? _selectedSubcategoryId;
   String? _selectedSpaceId;
+  // v1.13.1 批次 2：选填折叠组默认收起；模板/预填/校验命中时自动展开。
+  bool _moreDetailsExpanded = false;
   List<String> _selectedTags = [];
   Map<String, String> _customAttributes = {};
 
@@ -178,6 +180,27 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
   void _clearFieldError(String key) {
     if (_fieldErrors.containsKey(key)) {
       setState(() => _fieldErrors.remove(key));
+    }
+  }
+
+  /// 折叠组内已填写的选填项数量（封面/二级分类/追踪模式/低库存提醒/价格/标签/备注）。
+  @override
+  int _filledOptionalCount() {
+    var n = 0;
+    if (_imagePath != null && _imagePath!.isNotEmpty) n++;
+    if (_selectedSubcategoryId != null && _selectedSubcategoryId!.isNotEmpty) n++;
+    if (_trackingMode != 'qty') n++;
+    if (_lowStockThresholdController.text.trim().isNotEmpty) n++;
+    if (_priceController.text.trim().isNotEmpty) n++;
+    if (_selectedTags.isNotEmpty) n++;
+    if (_noteController.text.trim().isNotEmpty) n++;
+    return n;
+  }
+
+  @override
+  void _expandMoreDetails() {
+    if (!_moreDetailsExpanded && mounted) {
+      setState(() => _moreDetailsExpanded = true);
     }
   }
 
@@ -360,6 +383,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
     final warranty = picked['warranty_months'];
     if (warranty is int && warranty > 0) extraNote.add('保修: ${warranty} 个月');
 
+    final optionalBefore = _filledOptionalCount();
     setState(() {
       if (_nameController.text.trim().isEmpty) {
         final n = picked['name'] as String?;
@@ -414,6 +438,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
       final tm = picked['tracking_mode'] as String?;
       if (tm == 'serial' || tm == 'qty') _trackingMode = tm!;
     });
+    if (_filledOptionalCount() > optionalBefore) _expandMoreDetails();
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('已套用模板「${picked['name'] ?? ''}」，只填空字段')),
@@ -532,12 +557,6 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
       appBar: AppBar(
         title: const Text('录入物品'),
         actions: [
-          // v1.11.9 改动 1：套用模板（只填空字段，不覆盖用户已输入）
-          IconButton(
-            icon: const Icon(Icons.bookmark_outlined),
-            tooltip: '套用模板',
-            onPressed: () => _applyTemplate(context),
-          ),
           IconButton(
             icon: const Icon(Icons.camera_alt_outlined),
             tooltip: 'AI识图',
@@ -578,6 +597,18 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
                 _buildCarryoverSpaceBanner(),
               if (_spaceCarryoverBanner && _selectedSpaceId != null)
                 const SizedBox(height: AppSpacing.lg),
+              // v1.13.1 批次 2：套用模板前置到表单顶部（只填空字段，不覆盖已输入）。
+              Align(
+                alignment: Alignment.centerRight,
+                child: Tooltip(
+                  message: '套用模板（只填空字段）',
+                  child: TextButton.icon(
+                    onPressed: () => _applyTemplate(context),
+                    icon: const Icon(Icons.bookmark_outlined, size: 18),
+                    label: const Text('套用模板'),
+                  ),
+                ),
+              ),
               _buildBasicInfoSection(),
               const SizedBox(height: AppSpacing.lg),
               _buildExtendedInfoSection(),

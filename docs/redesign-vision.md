@@ -179,7 +179,7 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 - 描边 1dp `outlineVariant`；选中/错误强调 2dp `primary` / `error`。
 - 所有 `IconButton` 需 tooltip + SemanticsLabel，命中区 ≥48×48dp；视觉图标可 24dp，靠 padding 撑开命中区。
 
-### 3.4 形状族（v1.13.1 批次 2 规划）
+### 3.4 形状族（v1.13.1 批次 2 落地）
 
 - 核心卡片与头图引入 `AppShape`（基于 Flutter 3.50.2 内置 `RoundedSuperellipseBorder`，超椭圆 n≈4，曲率连续过渡），**只换形状族、不改 `AppRadius` 数值**。
 - 渐进迁移范围：物品卡（网格/列表）、统计卡、首页/空间页共享卡及 14 处 `ClipRRect` 头图须同族切换避免角缝；其余 `Card` 保留 `RoundedRectangleBorder` 后续版本渐进迁移。
@@ -212,7 +212,7 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 | 按压态 | 用 M3 InkWell 自带 state layer，不自定义颜色 |
 | 禁止 | 白底、灰底文字、渐变、彩色左边条、超过 3 种颜色 |
 
-### 4.2 统计卡（首页"已过期 / 即将过期"两张；v1.13.1 批次 2 起由 §4.10 四格「今日待办」摘要替代）
+### 4.2 统计卡（原首页"已过期 / 即将过期"两张；v1.13.1 批次 2 已由 §4.10 四格「今日待办」摘要替代，价格模式统计卡仍沿用本节口径）
 
 - **视觉要求：常驻可见**，不随显示模式隐藏（行为修复属 Phase 1 评审 P0；视觉侧按"应始终显示"定义）。
 - 双列等宽，radius `lg16`，底 `primaryContainer`，高 ≥96dp，内边距 `lg16`，卡间距 `lg16`。
@@ -281,14 +281,14 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 - 语义标签自解释（如「减少数量」「增加数量」「复制物品」「拆分物品」），**颜色不得是唯一编码**。
 - 补货收进详情页按钮，不再作为独立色块，消除「绿在普通态=+1、过期态=补货」的语义漂移。
 
-### 4.10 首屏「今日待办」四格摘要（v1.13.1 批次 2 规划）
+### 4.10 首屏「今日待办」四格摘要（v1.13.1 批次 2 落地）
 
 - 位置：首屏 `NestedScrollView` outer header，替换原 `HomeStatisticsBanner` 两张大卡 + 购物清单卡，放在搜索栏上方；价格模式「物品总价 / 日均成本」保留在摘要下方。统计页继续承担「回顾」职责（总价 / 日均成本 / 分布），不放待办。
 - 四格：已过期（`error`）/ 临期（`warning`）/ 待购（中性 `onSurfaceVariant`）/ 借出未还（中性 `onSurfaceVariant`，受 `enableLoans` 门控，关闭时收敛三格）；数字走 `AppText.statNumber`（tabular-nums）。
-- 数据源：`getExpiredItems` / `getExpiringItems` / `getLowStockItemsCount`（异步）/ `LoanProvider.activeCount`（异步，不阻塞首屏）；排除 `recycle` / `trash` 空间，切家后刷新。
+- 数据源：`getExpiredItems` / `getExpiringItems` / `getLowStockItemsCount`（异步）/ `LoanProvider.activeCount`（随切家加载，非阻塞）；排除 `recycle` / `trash` 空间，切家后刷新。
 - 每格可点直达对应筛选页，带 `Semantics` 标签与 ≥48dp 命中区；四项全 0 折叠为单行「今天没有需要处理的物品」，避免加载态闪烁。
 
-### 4.11 录入渐进披露（v1.13.1 批次 2 规划）
+### 4.11 录入渐进披露（v1.13.1 批次 2 落地）
 
 - 默认仅露「名称 * + 位置 * + 分类（默认值）+ 数量」与前置「套用模板」按钮；封面、二级分类、追踪模式、低库存提醒、价格、标签、备注收进默认折叠组「更多详情（选填，已填 N 项）」。
 - 只改呈现层级，不动字段、校验规则与提交 payload；必填仍仅名称 + 位置。
@@ -411,4 +411,4 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 
 ---
 
-*本文件为视觉设计产出；token 工程实现（`app/lib/theme/` 下的 `app_theme.dart` / `app_spacing.dart`（含 `AppSpacing` 与 `AppRadius`）/ `app_colors.dart` / `app_text.dart` / `data_palette.dart`）已随版本落地，v1.11.7 补 `titleSmall` 门面、v1.11.8 补 §9 第 6 类豁免、v1.13.0 补 §10 token 全量点检与偏差登记；v1.13.1 批次 1 已落地并移除「规划」标注；批次 2 项仍标注「规划」，落地后移除。*
+*本文件为视觉设计产出；token 工程实现（`app/lib/theme/` 下的 `app_theme.dart` / `app_spacing.dart`（含 `AppSpacing` 与 `AppRadius`）/ `app_colors.dart` / `app_text.dart` / `data_palette.dart`）已随版本落地，v1.11.7 补 `titleSmall` 门面、v1.11.8 补 §9 第 6 类豁免、v1.13.0 补 §10 token 全量点检与偏差登记；v1.13.1 批次 1/2 均已落地并移除「规划」标注。*

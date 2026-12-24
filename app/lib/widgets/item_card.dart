@@ -10,6 +10,7 @@ import '../providers/loan_provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_text.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_shape.dart';
 import '../pages/item/item_detail_page.dart';
 import 'category_icon.dart';
 import 'item_thumbnail.dart';
@@ -152,6 +153,48 @@ Widget? loanStatusChip(BuildContext context, Item item) {
   );
 }
 
+/// 搜索态「所在空间路径」微标（v1.13.1 批次 2）：L2 底 + 文件夹小图标
+/// + AppText.labelSmall，点击直达空间；仅搜索态渲染，常态不占空间。
+Widget searchLocationBadge(
+  BuildContext context,
+  String path,
+  VoidCallback onTap,
+) {
+  final cs = Theme.of(context).colorScheme;
+  return Semantics(
+    button: true,
+    label: '所在位置：$path，点击直达空间',
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.xs),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(AppRadius.xs),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.folder_outlined, size: 12, color: cs.onSurfaceVariant),
+            const SizedBox(width: AppSpacing.xs),
+            Flexible(
+              child: Text(
+                path,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.labelSmall(context)
+                    .copyWith(color: cs.onSurfaceVariant),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 /// 列表卡缩略图（原双份实现逐行一致）。
 Widget itemCardImage(BuildContext context, Item item) {
   final hasImage = item.imagePath != null && item.imagePath!.isNotEmpty;
@@ -186,9 +229,16 @@ Widget itemListCard({
   required VoidCallback onToggleSelection,
   required VoidCallback onLongPress,
   required Future<void> Function() onDetailClosed,
+
+  /// 搜索态空间路径微标（仅 itemProvider.searchQuery 非空时传入）。
+  String? searchLocationPath,
+  VoidCallback? onLocationTap,
 }) {
   // 借出中角标（v1.11.0 C2）：一处求值，列表/网格三态共用。
   final loanChip = loanStatusChip(context, item);
+  final locationBadge = searchLocationPath != null && onLocationTap != null
+      ? searchLocationBadge(context, searchLocationPath, onLocationTap)
+      : null;
   if (itemCardDisplayMode(item, displayMode) == 'price' &&
       !isSelectionMode) {
     return _priceListCard(
@@ -199,6 +249,7 @@ Widget itemListCard({
       endActionPane: endActionPane,
       onLongPress: onLongPress,
       onDetailClosed: onDetailClosed,
+      locationBadge: locationBadge,
     );
   }
 
@@ -206,6 +257,7 @@ Widget itemListCard({
     return Card(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       color: isSelected ? Theme.of(context).colorScheme.primaryContainer : null,
+      shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
       child: ListTile(
         leading: Checkbox(
           value: isSelected,
@@ -219,11 +271,12 @@ Widget itemListCard({
         subtitle: Row(
           children: [
             Flexible(
-              child: Text(
-                subtitle,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.bodySmall(context),
-              ),
+              child: locationBadge ??
+                  Text(
+                    subtitle,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.bodySmall(context),
+                  ),
             ),
             if (loanChip != null) ...[
               const SizedBox(width: AppSpacing.sm),
@@ -257,6 +310,7 @@ Widget itemListCard({
       child: SlideSquish(
         child: Card(
           margin: EdgeInsets.zero,
+          shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
           child: ListTile(
             leading: itemCardImage(context, item),
           title: Text(
@@ -267,11 +321,12 @@ Widget itemListCard({
           subtitle: Row(
             children: [
               Flexible(
-                child: Text(
-                  subtitle,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.bodySmall(context),
-                ),
+                child: locationBadge ??
+                    Text(
+                      subtitle,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.bodySmall(context),
+                    ),
               ),
               if (loanChip != null) ...[
                 const SizedBox(width: AppSpacing.sm),
@@ -313,6 +368,7 @@ Widget _priceListCard({
   required ActionPane? endActionPane,
   required VoidCallback onLongPress,
   required Future<void> Function() onDetailClosed,
+  Widget? locationBadge,
 }) {
   final totalPrice = (item.price ?? 0) * item.quantity;
   final attributeProvider = context.read<AttributeProvider>();
@@ -353,6 +409,7 @@ Widget _priceListCard({
           child: SlideSquish(
             child: Card(
               margin: EdgeInsets.zero,
+              shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
               child: InkWell(
             onTap: () async {
               await Navigator.push(
@@ -364,7 +421,7 @@ Widget _priceListCard({
               await onDetailClosed();
             },
             onLongPress: onLongPress,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
+            customBorder: AppShape.card(BorderRadius.circular(AppRadius.lg)),
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Row(
@@ -390,6 +447,10 @@ Widget _priceListCard({
                                     Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             )),
+                        if (locationBadge != null) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          locationBadge,
+                        ],
                         if (loanChip != null) ...[
                           const SizedBox(height: AppSpacing.xs),
                           loanChip,
@@ -442,7 +503,12 @@ Widget itemGridCard({
   required VoidCallback onToggleSelection,
   required VoidCallback onLongPress,
   required Future<void> Function() onDetailClosed,
+  String? searchLocationPath,
+  VoidCallback? onLocationTap,
 }) {
+  final locationBadge = searchLocationPath != null && onLocationTap != null
+      ? searchLocationBadge(context, searchLocationPath, onLocationTap)
+      : null;
   if (itemCardDisplayMode(item, displayMode) == 'price') {
     final totalPrice = (item.price ?? 0) * item.quantity;
     return FutureBuilder<Map<String, dynamic>>(
@@ -485,6 +551,7 @@ Widget itemGridCard({
           onToggleSelection: onToggleSelection,
           onLongPress: onLongPress,
           onDetailClosed: onDetailClosed,
+          locationBadge: locationBadge,
         );
       },
     );
@@ -503,6 +570,7 @@ Widget itemGridCard({
     onToggleSelection: onToggleSelection,
     onLongPress: onLongPress,
     onDetailClosed: onDetailClosed,
+    locationBadge: locationBadge,
   );
 }
 
@@ -519,6 +587,7 @@ Widget _gridItemCardBody({
   required VoidCallback onToggleSelection,
   required VoidCallback onLongPress,
   required Future<void> Function() onDetailClosed,
+  Widget? locationBadge,
 }) {
   final hasImage = item.imagePath != null && item.imagePath!.isNotEmpty;
   final theme = Theme.of(context);
@@ -527,6 +596,7 @@ Widget _gridItemCardBody({
   final card = Card(
     margin: EdgeInsets.zero,
     color: isSelected ? theme.colorScheme.primaryContainer : null,
+    shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
     child: Stack(
       children: [
         InkWell(
@@ -544,7 +614,7 @@ Widget _gridItemCardBody({
           onLongPress: isSelectionMode
               ? null
               : onLongPress,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          customBorder: AppShape.card(BorderRadius.circular(AppRadius.lg)),
           child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -560,7 +630,8 @@ Widget _gridItemCardBody({
                     onTap: (isSelectionMode || !hasImage)
                         ? null
                         : () => showPhotoPreview(context, item.imagePath!),
-                    child: ClipRRect(
+                    // 头图与卡片同族超椭圆裁切，避免顶角角缝。
+                    child: ClipRSuperellipse(
                       borderRadius: const BorderRadius.vertical(
                           top: Radius.circular(AppRadius.lg)),
                       child: LayoutBuilder(
@@ -608,12 +679,28 @@ Widget _gridItemCardBody({
                         style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w500),
                       ),
                       const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        metaText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.bodySmall(context).copyWith(color: theme.colorScheme.onSurfaceVariant),
-                      ),
+                      if (locationBadge != null)
+                        Row(
+                          children: [
+                            Flexible(child: locationBadge),
+                            if (metaText.isNotEmpty) ...[
+                              const SizedBox(width: AppSpacing.xs),
+                              Text(
+                                metaText,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppText.bodySmall(context).copyWith(color: theme.colorScheme.onSurfaceVariant),
+                              ),
+                            ],
+                          ],
+                        )
+                      else
+                        Text(
+                          metaText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.bodySmall(context).copyWith(color: theme.colorScheme.onSurfaceVariant),
+                        ),
                       // v1.7.24 G5：无过期日期时连间隔一起省略，不留空隙。
                       if (priceText == null && expiryWidget != null) ...[
                         const SizedBox(height: AppSpacing.xs),
@@ -653,17 +740,22 @@ Widget _gridItemCardBody({
           Positioned(
             right: 8,
             top: 8,
+            // 选中态形状 morph：md12 → pill，形状也参与表达选中。
             child: IgnorePointer(
-              child: CircleAvatar(
-                radius: 12,
-                backgroundColor:
-                    isSelected ? theme.colorScheme.primary : Colors.transparent,
-                child: Icon(
-                  isSelected ? Icons.check : Icons.circle_outlined,
-                  size: 16,
-                  color: isSelected
-                      ? theme.colorScheme.onPrimary
-                      : theme.colorScheme.onSurfaceVariant,
+              child: AppShapeMorph(
+                selected: isSelected,
+                selectedColor: theme.colorScheme.primary,
+                unselectedColor: Colors.transparent,
+                child: SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: Icon(
+                    isSelected ? Icons.check : Icons.circle_outlined,
+                    size: 16,
+                    color: isSelected
+                        ? theme.colorScheme.onPrimary
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),

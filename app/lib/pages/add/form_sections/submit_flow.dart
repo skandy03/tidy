@@ -3,6 +3,9 @@
 part of '../item_form_page.dart';
 
 mixin ItemFormSubmitFlow on State<ItemFormPage> {
+  // ==== 跨分节（折叠组校验联动）====
+  // ignore: unused_element
+  void _expandMoreDetails();
   // ==== 宿主 State 私有字段（同库字段满足抽象声明）====
   String? get _baselineSignature;
   set _baselineSignature(String? v);
@@ -109,6 +112,8 @@ mixin ItemFormSubmitFlow on State<ItemFormPage> {
   }
 
   void _scrollToFirstError() {
+    // 校验报错前先展开选填折叠组，保证折叠组内错误（如后续扩展字段）可见。
+    if (_fieldErrors.isNotEmpty) _expandMoreDetails();
     const order = ['name', 'space', 'category', 'quantity'];
     final keys = {
       'name': _nameFieldKey,

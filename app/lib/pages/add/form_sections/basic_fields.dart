@@ -17,6 +17,10 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
   String? get _selectedSubcategoryId;
   set _selectedSubcategoryId(String? v);
   GlobalKey get _spaceFieldKey;
+  // ==== 宿主 State 私有字段（折叠分组状态，同库字段满足抽象声明）====
+  bool get _moreDetailsExpanded;
+  set _moreDetailsExpanded(bool v);
+  int _filledOptionalCount();
   // ==== 跨分节 / 宿主方法（analyzer 不追踪 part 间调用，ignore unused）====
   // ignore: unused_element
   Widget _buildCoverSection();
@@ -36,7 +40,12 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
   void _clearFieldError(String key);
   // ignore: unused_element
   void showSpacePickerBottomSheet(SpaceProvider spaceProvider, String houseId);
+  /// v1.13.1 批次 2（E-4 录入渐进披露）：默认只露核心 4 项
+  /// （名称 * + 位置 * + 分类（默认）+ 数量）；封面、二级分类、追踪模式、
+  /// 低库存提醒、价格、标签、备注收进「更多详情（选填，已填 N 项）」。
+  /// 不改字段顺序内的相对关系、不改校验规则、不改提交 payload。
   Widget _buildBasicInfoSection() {
+    final filled = _filledOptionalCount();
     return Card(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -52,8 +61,6 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
               style: AppText.titleMedium(context),
             ),
             const SizedBox(height: AppSpacing.lg),
-            _buildCoverSection(),
-            const SizedBox(height: AppSpacing.lg),
             _buildNameField(),
             // v1.11.3：扫码来源角标（如 来源 off / 来源 upcitemdb / 来源 apizero）。
             // 仅商品扫码命中带 source 时显示；书籍分支 / 未命中 / 异常保持隐藏。
@@ -63,20 +70,71 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
             const SizedBox(height: AppSpacing.lg),
             _buildCategorySelector(),
             const SizedBox(height: AppSpacing.lg),
-            _buildSubcategorySelector(),
-            const SizedBox(height: AppSpacing.lg),
             _buildQuantitySection(),
             const SizedBox(height: AppSpacing.lg),
-            _buildTrackingModeSection(),
-            const SizedBox(height: AppSpacing.lg),
-            _buildLowStockReminderSection(),
-            const SizedBox(height: AppSpacing.lg),
-            _buildPriceSection(),
-            const SizedBox(height: AppSpacing.lg),
-            _buildTagSection(),
-            const SizedBox(height: AppSpacing.lg),
-            _buildNoteField(),
+            _buildMoreDetailsToggle(context, filled),
+            if (_moreDetailsExpanded) ...[
+              const SizedBox(height: AppSpacing.md),
+              _buildCoverSection(),
+              const SizedBox(height: AppSpacing.lg),
+              _buildSubcategorySelector(),
+              const SizedBox(height: AppSpacing.lg),
+              _buildTrackingModeSection(),
+              const SizedBox(height: AppSpacing.lg),
+              _buildLowStockReminderSection(),
+              const SizedBox(height: AppSpacing.lg),
+              _buildPriceSection(),
+              const SizedBox(height: AppSpacing.lg),
+              _buildTagSection(),
+              const SizedBox(height: AppSpacing.lg),
+              _buildNoteField(),
+            ],
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMoreDetailsToggle(BuildContext context, int filled) {
+    final cs = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      expanded: _moreDetailsExpanded,
+      label: _moreDetailsExpanded
+          ? '收起更多详情'
+          : '更多详情（选填，已填 $filled 项），点击展开全部',
+      child: InkWell(
+        onTap: () =>
+            setState(() => _moreDetailsExpanded = !_moreDetailsExpanded),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+          child: Row(
+            children: [
+              Icon(
+                _moreDetailsExpanded
+                    ? Icons.expand_less_outlined
+                    : Icons.expand_more_outlined,
+                size: 20,
+                color: cs.onSurfaceVariant,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  '更多详情（选填，已填 $filled 项）',
+                  style: AppText.bodyMedium(context).copyWith(
+                        color: cs.onSurfaceVariant,
+                        fontWeight: FontWeight.w500,
+                      ),
+                ),
+              ),
+              Text(
+                _moreDetailsExpanded ? '收起' : '展开全部',
+                style: AppText.labelSmall(context)
+                    .copyWith(color: cs.primary),
+              ),
+            ],
+          ),
         ),
       ),
     );

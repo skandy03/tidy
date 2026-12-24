@@ -12,10 +12,12 @@ import '../../providers/tag_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/attribute_provider.dart';
+import '../../providers/loan_provider.dart';
 import '../../models/models.dart';
 import '../../domain/expiry_semantics.dart';
 import '../../utils/quantity_actions.dart';
 import '../item/item_detail_page.dart';
+import '../loan/loan_list_page.dart';
 import '../notification/notification_page.dart';
 import '../stats/total_value_items_page.dart';
 import '../qr/qr_print_center_page.dart';
@@ -32,11 +34,14 @@ import '../../widgets/filter_chip.dart';
 import 'shopping_list_page.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/app_shape.dart';
 import '../../utils/app_navigation.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/batch_feedback.dart';
 
 part 'home_sections/statistics_banner.dart';
+part 'home_sections/today_summary.dart';
 part 'home_sections/search_filter.dart';
 part 'home_sections/empty_states.dart';
 part 'home_sections/batch_actions.dart';
@@ -50,7 +55,7 @@ class HomeTab extends StatefulWidget {
   State<HomeTab> createState() => _HomeTabState();
 }
 
-class _HomeTabState extends State<HomeTab> with HomeStatisticsBanner, HomeSearchFilter, HomeEmptyStates, HomeSlideActions, HomeBatchActions, HomeHouseTopBar {
+class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatisticsBanner, HomeSearchFilter, HomeEmptyStates, HomeSlideActions, HomeBatchActions, HomeHouseTopBar {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   Timer? _searchDebounce;
@@ -81,11 +86,14 @@ class _HomeTabState extends State<HomeTab> with HomeStatisticsBanner, HomeSearch
 
   /// 连续输入时只在停顿 250ms 后过滤，避免每敲一个字符重建整列表+图片卡片。
   String _sortBy = 'createdAt';
+@override
   String _displayMode = 'default'; // default, expire, price
   String? _lastHouseId;
 
   // A 项：购物清单待购数（低库存计数按家庭缓存，避免每次重建 N+1）
+@override
   Future<int>? _shoppingCountFuture;
+@override
   String? _shoppingCountHouseId;
   int _lastSpaceCount = 0;
   bool _isSelectionMode = false;
@@ -237,7 +245,7 @@ class _HomeTabState extends State<HomeTab> with HomeStatisticsBanner, HomeSearch
                   child: NestedScrollView(
                     headerSliverBuilder: (context, innerBoxIsScrolled) => [
                       SliverToBoxAdapter(
-                        child: _buildStatisticsBanner(context, currentHouse.id),
+                        child: _buildTodaySummary(context, currentHouse.id),
                       ),
                     ],
                     body: Column(
@@ -589,12 +597,23 @@ class _HomeTabState extends State<HomeTab> with HomeStatisticsBanner, HomeSearch
     );
     final spacePath = _getSpacePath(space, spaceProvider);
     final isExpired = isExpiredByCalendarDay(i);
+    // v1.13.1 批次 2：以防抖后的 itemProvider.searchQuery 判定搜索态，
+    // 避免打字瞬间闪烁；搜索态用可点击空间路径微标替代重复的路径文本。
+    final searchingLocation =
+        itemProvider.searchQuery.trim().isNotEmpty && space.id.isNotEmpty;
     // G2：网格卡主体下沉到 widgets/item_card.dart（home/space 共用）
     return itemGridCard(
       context: context,
       item: i,
       displayMode: _displayMode,
-      metaText: '$spacePath  ×${i.quantity}',
+      metaText: searchingLocation ? '×${i.quantity}' : '$spacePath  ×${i.quantity}',
+      searchLocationPath: searchingLocation ? spacePath : null,
+      onLocationTap: searchingLocation
+          ? () {
+              _searchFocus.unfocus();
+              AppNavigation.goToSpace(space.id);
+            }
+          : null,
       defaultSubLines: const [],
       isSelectionMode: _isSelectionMode,
       isSelected: _selectedItemIds.contains(i.id),
@@ -626,6 +645,8 @@ class _HomeTabState extends State<HomeTab> with HomeStatisticsBanner, HomeSearch
     );
     final spacePath = _getSpacePath(space, spaceProvider);
     final isExpired = isExpiredByCalendarDay(i);
+    final searchingLocation =
+        itemProvider.searchQuery.trim().isNotEmpty && space.id.isNotEmpty;
     // G2：列表卡三态（选择/常规/价格）下沉到 widgets/item_card.dart
     return itemListCard(
       context: context,
@@ -634,7 +655,14 @@ class _HomeTabState extends State<HomeTab> with HomeStatisticsBanner, HomeSearch
       isSelectionMode: _isSelectionMode,
       isSelected: _selectedItemIds.contains(i.id),
       isExpired: isExpired,
-      subtitle: spacePath,
+      subtitle: searchingLocation ? '' : spacePath,
+      searchLocationPath: searchingLocation ? spacePath : null,
+      onLocationTap: searchingLocation
+          ? () {
+              _searchFocus.unfocus();
+              AppNavigation.goToSpace(space.id);
+            }
+          : null,
       startActionPane: _buildLeftSlideActions(context, i, itemProvider, spaceProvider, isExpired),
       endActionPane: _buildRightSlideActions(context, i, itemProvider, spaceProvider, isExpired),
       onToggleSelection: () => _toggleItemSelection(i.id),

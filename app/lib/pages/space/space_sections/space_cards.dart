@@ -60,12 +60,13 @@ mixin SpaceCards on State<SpaceTab> {
       child: Card(
         margin: EdgeInsets.zero,
         elevation: 0,
+        shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
         // R 角回归 cardTheme(AppRadius.lg=16)，与首页/列表卡对齐（点检 2026-12-10）
         child: Stack(
           children: [
             InkWell(
               onTap: () => _navigateToSpace(context, space),
-              borderRadius: BorderRadius.circular(AppRadius.lg),
+              customBorder: AppShape.card(BorderRadius.circular(AppRadius.lg)),
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.md),
                 child: Column(
@@ -272,9 +273,10 @@ mixin SpaceCards on State<SpaceTab> {
         child: Card(
           margin: EdgeInsets.zero,
         elevation: 0,
+        shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
         child: InkWell(
           onTap: () => _navigateToSpace(context, space),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          customBorder: AppShape.card(BorderRadius.circular(AppRadius.lg)),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: Row(
@@ -326,9 +328,10 @@ mixin SpaceCards on State<SpaceTab> {
       // P3：卡底回正语义色（默认 surfaceContainerLow 承托，颜色信号留给图标），
       // 不再手调 15% 透明度。
       elevation: 0,
+      shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
       child: InkWell(
         onTap: () => _navigateToSpace(context, space),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        customBorder: AppShape.card(BorderRadius.circular(AppRadius.lg)),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Row(

@@ -33,7 +33,7 @@ class ItemThumbnail extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget child;
     if (imagePath != null && imagePath!.isNotEmpty) {
-      child = ClipRRect(
+      child = ClipRSuperellipse(
         borderRadius: BorderRadius.circular(radius),
         child: RemoteImage(
           imageFile: imagePath,

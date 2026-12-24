@@ -3,153 +3,12 @@
 part of '../home_tab.dart';
 
 mixin HomeStatisticsBanner on State<HomeTab> {
-  // ==== 宿主 State 私有字段（同库字段满足抽象声明）====
-  String get _displayMode;
-  Future<int>? get _shoppingCountFuture;
-  set _shoppingCountFuture(Future<int>? v);
-  String? get _shoppingCountHouseId;
-  set _shoppingCountHouseId(String? v);
   // ==== 跨分节 / 宿主方法（ignore unused）====
   // ignore: unused_element, unused_element_parameter
   double _calculateUniformFontSize(List<String> values, double maxWidth, {double baseFontSize = 32});
   // ignore: unused_element
   double _quantizeToStatLadder(double size);
-  Widget _buildStatisticsBanner(BuildContext context, String houseId) {
-    return Consumer3<ItemProvider, SpaceProvider, SettingsProvider>(
-      builder: (context, itemProvider, spaceProvider, settingsProvider, _) {
-        final expiredItems = itemProvider.getExpiredItems(houseId);
-        final expiringItems =
-            itemProvider.getExpiringItems(houseId, settingsProvider.expiringThresholdDays);
-
-        // 过滤掉回收站和垃圾桶空间的物品
-        final excludedSpaceTypes = {'recycle', 'trash'};
-        final excludedSpaceIds = spaceProvider.spaces
-            .where((s) => excludedSpaceTypes.contains(s.type))
-            .map((s) => s.id)
-            .toSet();
-        final filteredExpiredItems = expiredItems.where((item) => !excludedSpaceIds.contains(item.spaceId)).toList();
-        final filteredExpiringItems = expiringItems.where((item) => !excludedSpaceIds.contains(item.spaceId)).toList();
-
-        final expiredCount = filteredExpiredItems.length;
-        final expiringCount = filteredExpiringItems.length;
-        final items = itemProvider.items;
-        final threshold = settingsProvider.expiringThresholdDays;
-    final expiredCard = _buildStatCard(
-      context,
-      label: '已过期',
-      value: '$expiredCount 件',
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => const ExpiredItemsPage(isExpiring: false),
-        ),
-      ),
-      semanticsLabel: '已过期 $expiredCount 件，点击查看列表',
-      valueIsError: true,
-    );
-    final expiringCard = _buildStatCard(
-      context,
-      label: '$threshold 天内过期',
-      value: '$expiringCount 件',
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => const ExpiredItemsPage(isExpiring: true),
-        ),
-      ),
-      semanticsLabel: '$threshold 天内过期 $expiringCount 件，点击查看列表',
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Row(
-            children: [
-              Expanded(child: expiredCard),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(child: expiringCard),
-            ],
-          ),
-        ),
-        _buildShoppingListCard(context),
-        if (_displayMode == 'price')
-          _buildPriceStatCards(context, items),
-      ],
-        );
-        },
-      );
-  }
-
-  Widget _buildShoppingListCard(BuildContext context) {
-    return Consumer2<HouseProvider, ItemProvider>(
-      builder: (context, houseProvider, itemProvider, _) {
-        final house = houseProvider.currentHouse;
-        if (house != null && _shoppingCountHouseId != house.id) {
-          _shoppingCountHouseId = house.id;
-          _shoppingCountFuture = null;
-        }
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Card(
-            margin: EdgeInsets.zero,
-            child: ListTile(
-              leading: Icon(
-                Icons.shopping_cart_outlined,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              title: const Text('购物清单'),
-              subtitle: const Text('低库存物品汇总，出门前勾一勾'),
-              trailing: house == null
-                  ? const Icon(Icons.chevron_right_outlined)
-                  : FutureBuilder<int>(
-                      future: _shoppingCountFuture ??=
-                          itemProvider.getLowStockItemsCount(house.id),
-                      builder: (context, snap) {
-                        final n = snap.data ?? 0;
-                        if (n <= 0) {
-                          return const Icon(Icons.chevron_right_outlined);
-                        }
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: AppSpacing.xs),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          ),
-                          child: Text(
-                            '$n 件待购',
-                            style: AppText.bodySmall(context).copyWith(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onPrimaryContainer,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-              onTap: house == null
-                  ? null
-                  : () async {
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const ShoppingListPage(),
-                        ),
-                      );
-                      // 返回后刷新待购数（可能有勾买入库）
-                      setState(() {
-                        _shoppingCountFuture = null;
-                      });
-                    },
-            ),
-          ),
-        );
-      },
-    );
-  }
-
+  // ignore: unused_element — 由 HomeTodaySummary 混合同库调用
   Widget _buildPriceStatCards(BuildContext context, List<dynamic> items) {
     final totalPrice = items.fold(0.0, (sum, item) => sum + (item.price ?? 0) * item.quantity);
     return FutureBuilder<double>(
@@ -283,14 +142,14 @@ mixin HomeStatisticsBanner on State<HomeTab> {
         constraints: const BoxConstraints(minHeight: 72),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          customBorder: AppShape.card(BorderRadius.circular(AppRadius.lg)),
           child: Container(
             // 真机反馈：统计卡与购物清单卡（ListTile 两行 72dp）等高；
             // 只压内边距不动字号，minHeight 72 收口。
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-            decoration: BoxDecoration(
+            decoration: ShapeDecoration(
               color: colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
+              shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

@@ -23,6 +23,7 @@ import '../../widgets/thermal_pairing_sheet.dart';
 import '../../services/thermal_printer_service.dart';
 import 'qr_label_page.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_shape.dart';
 
 /// 标签打印中心（v1.7.22 B3）：范围（全家庭/空间子树/多选）× 标签类型
 /// （空间/物品/全部）筛选，纸张四档排版，逐张绑码渲染出 PDF 打印。
@@ -703,25 +704,46 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
       runSpacing: 8,
       children: [
         Text('纸张', style: AppText.bodySmall(context)),
-        // v1.7.25 P2-2：纸张下拉补语义标签；v1.8.2 C：按钮语义 + 48dp 命中区
-        Semantics(
-          button: true,
-          label: '纸张规格，当前：$_paper',
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-            child: DropdownButton<String>(
-              value: _paper,
-              items: const [
-                DropdownMenuItem(value: 'A4', child: Text('A4（60×50 排 15 张）')),
-                DropdownMenuItem(value: '60x50', child: Text('60×50')),
-                DropdownMenuItem(value: '50x30', child: Text('50×30')),
-                DropdownMenuItem(value: '58mm', child: Text('58mm 热敏（直印）')),
-                DropdownMenuItem(value: 'custom', child: Text('自定义')),
-              ],
-              onChanged: (v) => setState(() => _paper = v ?? 'A4'),
+        // v1.13.1 批次 2：纸张档改形状 morph 选格（未选 md12 → 选中 pill，
+        // 0.2s 走 AppMotion.curve），形状成为选中态第二线索；语义标签沿用。
+        for (final entry in const <String, String>{
+          'A4': 'A4',
+          '60x50': '60×50',
+          '50x30': '50×30',
+          '58mm': '58mm 热敏',
+          'custom': '自定义',
+        }.entries)
+          Semantics(
+            button: true,
+            selected: _paper == entry.key,
+            label: '纸张规格：${entry.value}',
+            child: InkWell(
+              onTap: () => setState(() => _paper = entry.key),
+              customBorder: AppShape.card(
+                BorderRadius.circular(AppRadius.pill),
+              ),
+              child: AppShapeMorph(
+                selected: _paper == entry.key,
+                selectedColor: Theme.of(context).colorScheme.primaryContainer,
+                unselectedColor: Theme.of(context).colorScheme.surfaceContainerLow,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                  child: Text(
+                    entry.value,
+                    style: AppText.bodySmall(context).copyWith(
+                      color: _paper == entry.key
+                          ? Theme.of(context).colorScheme.onPrimaryContainer
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontWeight: _paper == entry.key
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
         if (_paper == '58mm') ...[
           const SizedBox(width: AppSpacing.md),
           TextButton.icon(
