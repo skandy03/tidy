@@ -214,21 +214,16 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                      child: Row(
-                        children: [
-                          for (final preset in const [7, 14, 30])
-                            Padding(
-                              padding: const EdgeInsets.only(right: AppSpacing.sm),
-                              child: ChoiceChip(
-                                label: Text('$preset 天'),
-                                selected:
-                                    settingsProvider.expiringThresholdDays == preset,
-                                onSelected: (_) => settingsProvider
-                                    .setExpiringThresholdDays(preset),
-                              ),
-                            ),
-                        ],
-                      ),
+                      child: _buildChoiceChipsGrid([
+                        for (final preset in const [7, 14, 30])
+                          ChoiceChip(
+                            label: Center(child: Text('$preset 天')),
+                            selected:
+                                settingsProvider.expiringThresholdDays == preset,
+                            onSelected: (_) => settingsProvider
+                                .setExpiringThresholdDays(preset),
+                          ),
+                      ]),
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -280,12 +275,11 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: Wrap(
-                        spacing: 8,
-                        children: _warningOffsetOptions.map((offset) {
+                      child: _buildChoiceChipsGrid(
+                        _warningOffsetOptions.map((offset) {
                           final isSelected = settingsProvider.expireWarningOffsets.contains(offset);
                           return ChoiceChip(
-                            label: Text(_getOffsetLabel(offset)),
+                            label: Center(child: Text(_getOffsetLabel(offset))),
                             selected: isSelected,
                             onSelected: (selected) {
                               final currentOffsets = List<int>.from(settingsProvider.expireWarningOffsets);
@@ -534,6 +528,20 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
     );
   }
 
+  // v1.13.3：两组 ChoiceChip 统一三列等宽网格（首块左边缘 + 列边界同时对齐）。
+  // 可用宽直接取 LayoutBuilder 约束（已扣除卡片外边距与本行 16dp 内边距）。
+  Widget _buildChoiceChipsGrid(List<Widget> chips) {
+    const gap = AppSpacing.sm; // 8
+    return LayoutBuilder(builder: (context, constraints) {
+      final cell = (constraints.maxWidth - 2 * gap) / 3;
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: chips.map((c) => SizedBox(width: cell, child: c)).toList(),
+      );
+    });
+  }
+
   /// 备份提醒：上次完整备份时间 + 间隔设置（迁自备份与恢复页，文案去 ZIP）。
   /// v1.9.3 G5：卡头圆底图标、上次备份单行化、说明精简、下拉 outlined 风。
   Widget _buildBackupReminderSection(BuildContext context) {
@@ -542,19 +550,24 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
       margin: EdgeInsets.zero,
       child: Column(
         children: [
+          // v1.13.3：说明并入卡头 subtitle（与标题/上次备份同列），删除独立 Padding。
           ListTile(
+            titleAlignment: ListTileTitleAlignment.top,
             leading: _tintedIcon(Icons.backup_outlined, AppDataPalette.functionIcon['share']!),
             title: Text('备份提醒', style: Theme.of(context).textTheme.titleMedium),
-            subtitle: Text(
-              '上次完整备份：${_lastBackupAt == null ? '从未' : DateFormat('yyyy-MM-dd HH:mm').format(_lastBackupAt!)}',
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: Text(
-              '提醒针对全量数据：JSON 导出计入，CSV 不算；本机设置体量小、可随时重配，不纳入此提醒。',
-              style: AppText.bodySmall(context)
-                  .copyWith(color: scheme.onSurfaceVariant),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '上次完整备份：${_lastBackupAt == null ? '从未' : DateFormat('yyyy-MM-dd HH:mm').format(_lastBackupAt!)}',
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  '提醒针对全量数据：JSON 导出计入，CSV 不算；本机设置体量小、可随时重配，不纳入此提醒。',
+                  style: AppText.bodySmall(context)
+                      .copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
             ),
           ),
           ListTile(

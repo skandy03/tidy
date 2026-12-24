@@ -536,6 +536,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
     return Padding(
       padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, top: AppSpacing.xs),
       child: Card(
+        margin: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

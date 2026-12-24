@@ -202,6 +202,7 @@ class _ProfileTabState extends State<ProfileTab> {
 
   Widget _buildUserCard(BuildContext context) {
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Row(
@@ -212,33 +213,13 @@ class _ProfileTabState extends State<ProfileTab> {
                 final hasAvatar =
                     avatarPath != null && avatarPath.isNotEmpty && File(avatarPath).existsSync();
                 // 点击头像更换 / 移除自定义图片
-                return GestureDetector(
-                  onTap: () => _changeAvatar(context),
-                  child: Stack(
-                    children: [
-                      _buildProfileAvatar(context, hasAvatar, avatarPath),
-                      // 右下角小相机角标，提示可点击更换
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          padding: const EdgeInsets.all(AppSpacing.xs),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Theme.of(context).colorScheme.surface,
-                              width: 2,
-                            ),
-                          ),
-                          child: Icon(
-                            Icons.photo_camera_outlined,
-                            size: 12,
-                            color: Theme.of(context).colorScheme.onPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
+                // v1.13.3：去掉右下角常驻小相机角标，保留点击更换头像与读屏语义。
+                return Semantics(
+                  button: true,
+                  label: '更换头像',
+                  child: GestureDetector(
+                    onTap: () => _changeAvatar(context),
+                    child: _buildProfileAvatar(context, hasAvatar, avatarPath),
                   ),
                 );
               },
@@ -464,6 +445,7 @@ class _ProfileTabState extends State<ProfileTab> {
 
   Widget _buildHouseManagement(BuildContext context) {
     return Card(
+      margin: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -563,6 +545,7 @@ class _ProfileTabState extends State<ProfileTab> {
           return const SizedBox.shrink();
         }
         return Card(
+          margin: EdgeInsets.zero,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -608,6 +591,7 @@ class _ProfileTabState extends State<ProfileTab> {
 
   Widget _buildItemManagement(BuildContext context) {
     return Card(
+      margin: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -661,6 +645,7 @@ class _ProfileTabState extends State<ProfileTab> {
 
   Widget _buildDataManagementSection(BuildContext context) {
     return Card(
+      margin: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -706,13 +691,15 @@ class _ProfileTabState extends State<ProfileTab> {
                 builder: (context, settingsProvider, _) {
                   return Column(
                     children: [
-                      // v1.11.3 F2：扫码设置拆两页——商品（主源/备源/国际四库/
-                      // UPCitemdb/缓存）与图书（ISBN 查书数据源）各自独立入口。
+                      // v1.11.3 F2：扫码设置拆两页——商品（主源/备源/国际四库/缓存）
+                      // 与图书（ISBN 查书数据源）各自独立入口。
+                      // v1.13.3：副标题删「· UPC」——UPCitemdb 自 v1.11.4 F1 起已是
+                      // 「国际源」子级兜底，不再单列；副标题在 360dp 窄屏单行显示。
                       _buildSettingTile(
                         context,
                         icon: Icons.qr_code_outlined,
                         title: '商品扫码设置',
-                        subtitle: '主源 · 备源 · 国际源 · UPC',
+                        subtitle: '主源 · 备源 · 国际源',
                         configured: settingsProvider.isBarcodeConfigured,
                         statusText: settingsProvider.isBarcodeConfigured
                             ? settingsProvider.barcodeApiProvider
@@ -870,6 +857,7 @@ class _ProfileTabState extends State<ProfileTab> {
 
   Widget _buildAboutSection(BuildContext context) {
     return Card(
+      margin: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

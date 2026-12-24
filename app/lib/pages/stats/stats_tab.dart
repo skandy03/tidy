@@ -157,7 +157,7 @@ class _StatsTabState extends State<StatsTab> {
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     _buildConsumptionCard(context),
-                    const SizedBox(height: AppSpacing.xl),
+                    const SizedBox(height: AppSpacing.lg),
                     _buildDimensionSelector(context),
                     const SizedBox(height: AppSpacing.lg),
                     _buildPieChart(context, items, spaceProvider, currentHouse.name),
@@ -337,6 +337,7 @@ class _StatsTabState extends State<StatsTab> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Card(
+            margin: EdgeInsets.zero,
             child: Padding(
               padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
               child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
@@ -358,6 +359,7 @@ class _StatsTabState extends State<StatsTab> {
             data.fold<int>(0, (m, d) => d.consumed > m ? d.consumed : m);
 
         return Card(
+          margin: EdgeInsets.zero,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
             child: Column(
@@ -437,6 +439,7 @@ class _StatsTabState extends State<StatsTab> {
 
   Widget _buildStatCard(BuildContext context, String title, String value,
       IconData icon, Color color) {    return Card(
+      margin: EdgeInsets.zero,
       // 真机反馈:指标区 6 卡占位过多挤压下方图表,收紧行内留白
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
@@ -479,6 +482,7 @@ class _StatsTabState extends State<StatsTab> {
             },
             borderRadius: BorderRadius.circular(AppRadius.lg),
             child: Card(
+              margin: EdgeInsets.zero,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
                 child: Column(
@@ -517,6 +521,7 @@ class _StatsTabState extends State<StatsTab> {
             },
             borderRadius: BorderRadius.circular(AppRadius.lg),
             child: Card(
+              margin: EdgeInsets.zero,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
                 child: Column(
@@ -584,6 +589,7 @@ class _StatsTabState extends State<StatsTab> {
   Widget _buildPieChart(BuildContext context, List<dynamic> items, SpaceProvider spaceProvider, String houseName) {
     if (items.isEmpty) {
       return Card(
+        margin: EdgeInsets.zero,
         child: Container(
           height: 300,
           padding: const EdgeInsets.all(AppSpacing.xxl),
@@ -608,6 +614,7 @@ class _StatsTabState extends State<StatsTab> {
 
     if (categoryData.isEmpty) {
       return Card(
+        margin: EdgeInsets.zero,
         child: Container(
           height: 300,
           padding: const EdgeInsets.all(AppSpacing.xxl),
@@ -625,6 +632,7 @@ class _StatsTabState extends State<StatsTab> {
     final total = categoryData.values.fold<int>(0, (sum, count) => sum + count);
 
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
@@ -785,6 +793,7 @@ class _StatsTabState extends State<StatsTab> {
 
     if (secondaryData.isEmpty) {
       return Card(
+        margin: EdgeInsets.zero,
         child: Container(
           height: 200,
           padding: const EdgeInsets.all(AppSpacing.xxl),
@@ -802,6 +811,7 @@ class _StatsTabState extends State<StatsTab> {
     final total = secondaryData.values.fold<int>(0, (sum, count) => sum + count);
 
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(

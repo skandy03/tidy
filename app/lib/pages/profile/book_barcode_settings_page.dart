@@ -64,6 +64,9 @@ class _BookBarcodeSettingsPageState extends State<BookBarcodeSettingsPage> {
             padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
               _buildBookSvcCard(settingsProvider),
+              const SizedBox(height: AppSpacing.lg),
+              // v1.13.3：测试拆卡置底（先配置、后自检），与商品扫码设置页顺序一致。
+              _buildBookTestCard(settingsProvider),
             ],
           );
         },
@@ -92,45 +95,8 @@ class _BookBarcodeSettingsPageState extends State<BookBarcodeSettingsPage> {
               '扫到图书 ISBN 时自动通过主服务器查询（需已登录）。',
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: _testIsbnController,
-              decoration: const InputDecoration(
-                hintText: '输入 ISBN（10 或 13 位）',
-                border: OutlineInputBorder(),
-              ),
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(13),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _isTestingBookSvc
-                    ? null
-                    : () => _testBookSvc(settingsProvider),
-                icon: _isTestingBookSvc
-                    ? const SizedBox(
-                        width: AppSpacing.lg,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.play_arrow_outlined),
-                label: Text(_isTestingBookSvc ? '测试中...' : '测试连接'),
-              ),
-            ),
-            if (_bookSvcTestResult != null) ...[
-              const SizedBox(height: AppSpacing.md),
-              _buildTestResultBanner(
-                _bookSvcTestResult!,
-                isSuccess: _bookSvcTestResult!.startsWith('已连接：') ||
-                    _bookSvcTestResult!.startsWith('本机兜底命中：'),
-                isWarning: _bookSvcTestResult!.startsWith('已连接'),
-              ),
-            ],
+            // v1.13.3：测试块移出本卡（见 `_buildBookTestCard`），此处改为
+            // 说明句与「本机免 Key 兜底」之间的分隔。
             const Divider(height: 24),
             // v1.12.2：仅免 Key 源的本机兜底（豆瓣 → OpenLibrary），不下发任何 Key。
             SwitchListTile(
@@ -205,6 +171,73 @@ class _BookBarcodeSettingsPageState extends State<BookBarcodeSettingsPage> {
                 label: const Text('保存数据源设置'),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // v1.13.3：图书扫码测试独立成卡并置于配置卡之下（配置 → 保存 → 自检）。
+  Widget _buildBookTestCard(SettingsProvider settingsProvider) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.science_outlined,
+                    size: AppIconSize.md, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: AppSpacing.sm),
+                Text('图书扫码测试',
+                    style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600)),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              '先保存数据源设置，再输入 ISBN 验证连通性',
+              style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: _testIsbnController,
+              decoration: const InputDecoration(
+                hintText: '输入 ISBN（10 或 13 位）',
+                border: OutlineInputBorder(),
+              ),
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(13),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _isTestingBookSvc
+                    ? null
+                    : () => _testBookSvc(settingsProvider),
+                icon: _isTestingBookSvc
+                    ? const SizedBox(
+                        width: AppSpacing.lg,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.play_arrow_outlined),
+                label: Text(_isTestingBookSvc ? '测试中...' : '测试连接'),
+              ),
+            ),
+            if (_bookSvcTestResult != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              _buildTestResultBanner(
+                _bookSvcTestResult!,
+                isSuccess: _bookSvcTestResult!.startsWith('已连接：') ||
+                    _bookSvcTestResult!.startsWith('本机兜底命中：'),
+                isWarning: _bookSvcTestResult!.startsWith('已连接'),
+              ),
+            ],
           ],
         ),
       ),
