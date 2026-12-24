@@ -1,4 +1,28 @@
 # 更新说明
+## v1.13.3
+
+UI 视觉细节与交互一致性收尾（真机走查 15 项缺陷收敛）：**纯客户端升级，服务端零改动、无数据库迁移（schema 仍 v11）**，NAS 无需 pull 镜像或重启，旧服务端配新 APK 完全兼容。
+
+此版本更新内容包括：
+
+1. **备注字段标识常驻与高度收敛**：录入页与详情页备注框 `hintText` 改 `labelText: '备注'`（输入后标签浮到左上角常驻，与「维护周期」「提醒标签」同规格），并移除 `prefixIcon`，初始高度回落约 48dp，长备注可少折一行。
+2. **录入方式页 AI 卡角标避让**：「AI 识图」「AI 聊天」两卡的「家庭 / 本机 / 未配置」角标移入标题行（标题 `maxLines:1 + ellipsis`），与 `>` 箭头水平分离，五卡箭头纵向对齐、标题不再换行溢出。
+3. **保存设置按钮左对齐**：详情页「保存设置」由 `Alignment.centerRight` 改 `centerLeft`，与借出卡内「借出」按钮同侧，整页视觉统一。
+4. **打印中心按钮层级收敛**：AppBar「打印」由带文字的 `FilledButton.icon` 收敛为 `IconButton`（`AppIconSize.lg` 图标与转圈 + `tooltip: '打印'`）。
+5. **模板重命名与删除**：新增 `ItemTemplateStore.renameTemplate`（trim 后空名 / 与已有模板重名 / 原模板不存在均拒绝返回 false，改名保序且其余字段不变）；弹层改 `StatefulBuilder` 局部刷新（`maxHeight 0.6×屏高`），重命名二次弹输入框、删除走 `showActionConfirmDialog(danger)`；新增 4 例单测。
+6. **封面提前与编辑角标**：录入页封面由折叠组提为独立卡（`AppShape.card(AppRadius.lg)` + 卡头「封面」），有图态右下角常驻 `edit_outlined` 角标，点击弹出「裁剪 / 旋转 / 重新选择 / 删除」四项菜单。
+7. **图书扫码测试拆卡置底**：测试块拆为独立卡（卡头圆底图标 + `titleMedium`），与配置卡之间补 `Divider(height: 24)`，两卡纵向平铺。
+8. **提醒设置 Chip 网格与备份说明对齐**：两组 Chip 各 3 列等宽（`(maxWidth-16)/3`，`Wrap(spacing:8, runSpacing:8)` + 文本居中）；「备份提醒」说明并入卡头 `subtitle` 并 `titleAlignment: top`，去掉独立 Padding。
+9. **商品扫码副标题收敛**：「主源 · 备源 · 国际源」删「· UPC」。
+10. **空间大图标模式补 gutter**：大图标模式两处裸 `SliverList(topItems)` 包 `SliverPadding(horizontal: AppSpacing.gutter)`，与默认视图 16dp 边距一致。
+11. **统计 / 我的 / 首页卡外缘收敛 16dp**：统计页 10 卡、我的页 6 卡、首页 1 卡补 `margin: EdgeInsets.zero`（外缘由页面 padding 承担），统计页 block 间距 `xl24 → lg16`。
+12. **「我的」页头像相机角标移除**：头像改 `Semantics(button: true, label: '更换头像')` + `GestureDetector` 直接渲染，去掉常驻相机角标，保留读屏与长按提示。
+13. **深色徽标去白描边**：成员头像徽标描边与家庭页头像堆叠外圈描边改 `AppColors.cardSurface(context)`（浅 `surface` / 深 `surfaceContainerLow`），深色态不再出现白色描边。
+14. **空态收敛（8 处）**：AI 设置提供商卡、服务器连接已保存地址弹层、分类编辑二级分类与属性两处、AI 聊天模型选择弹层、附件卡共 6 处单行「暂无」升级为 `EmptyStateView(compact: true, expand: false)`；空间页空态改 `EmptyStateView`（96dp 圆 + 64dp 图标，页面级居中）；打印中心 260×200 固定预览框内「暂无标签」按豁免保留单行样式不改。
+15. **按钮层级与零视觉变化 token 收敛**：「测试通知」页 3 按钮收敛为 2 个 `FilledButton` + 1 个 `OutlinedButton`（消除 M3 已淡出 `ElevatedButton`）；`EmptyStateView` / `ErrorStateView` 4 处三元间距与 2 个下拉项宽度 token 化（`AppSpacing.sm/md/xl`），数值零变化。
+
+> 兼容口径：纯客户端，服务端零改动、schema 仍 v11，NAS 无需升级；二维码白底与照片浮层白色图标按固定色豁免保持原样。
+
 ## v1.13.2
 
 真机视觉缺陷修复与 UI 规范偏差收敛：**纯客户端升级，服务端零改动、无数据库迁移（schema 仍 v11）**，NAS 无需 pull 镜像或重启，旧服务端配新 APK 完全兼容。
