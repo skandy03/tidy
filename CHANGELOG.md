@@ -1,4 +1,21 @@
 # 更新说明
+## v1.13.1
+
+视觉规范同步与体验升级（M3 Expressive 渐进收敛）：**纯客户端升级，服务端零改动、无数据库迁移（schema 仍 v11）**，NAS 无需 pull 镜像或重启，旧服务端配新 APK 完全兼容。
+
+此版本更新内容包括：
+
+1. **视觉规范同步**：`docs/redesign-vision.md` 补 §1.1 单一数据源、§1.2 `surfaceContainerHighest` 与 8 个 M3 派生 role、`AppDataPalette`、`ExpiryInfo`、形状族/动效/首屏摘要/录入渐进披露规则与 §10 token 全量点检（15 组 HEX / 8 级字阶 / 间距圆角逐位一致）；`ui_review/redesign-vision.md` 标记归档。
+2. **图标与圆角 token 收尾**：统一 9 处描边图标（`check_circle_outline` / `error_outline` / `home_outlined`）；`AppRadius` 扩 `xxs=2` / `xs=4`，17 处裸圆角收敛至 token（仅输入框 24dp 组件形态留例外注释）；成员页长名补 ellipsis。
+3. **统计数字等宽**：新增 `AppText.statNumber`（`FontFeature.tabularFigures()` 单入口），统计卡、金额与计数统一等宽对齐。
+4. **AppMotion 单弹簧入口**：`SpringDescription(mass:1, stiffness:1400, damping:64)`（阻尼比 ≈0.86）替换 3 处 `Curves`，系统「减弱动态效果」时回退 `Curves.linear`；新增 4 例单测。
+5. **搜索结果定位强化**：以防抖后的 `itemProvider.searchQuery` 判定搜索态，物品行/卡片追加可点击「所在空间路径」微标（L2 底 + 文件夹图标 + `labelSmall`），点击直达空间；非搜索态零变化。
+6. **核心卡超椭圆与选中态 morph**：引入 `AppShape`（`RoundedSuperellipseBorder`），核心物品卡、统计卡、空间卡与头图同族裁切避免角缝；网格多选徽标与打印中心纸张档落地 `md12 → pill` 形状形变（0.2s 走 `AppMotion.curve`）；新增 4 例单测。
+7. **首屏「今日待办」四格摘要**：替换原两张大统计卡 + 购物清单卡，2×2 紧凑四格（已过期 / 临期 / 待购 / 借出未还）数据源全部现成，借出模块关闭时收敛三格，四项全 0 折叠单行「今天没有需要处理的物品」；价格模式统计卡保留在摘要下方。
+8. **录入渐进披露**：默认仅露「名称 * + 位置 * + 分类（默认）+ 数量」与前置「套用模板」按钮，封面/二级分类/追踪模式/低库存提醒/价格/标签/备注收进「更多详情（选填，已填 N 项）」；模板/扫码/AI 预填命中选填项或校验报错时自动展开，不改字段、校验规则与提交 payload。
+
+> 兼容口径：纯客户端，服务端零改动、schema 仍 v11，NAS 无需升级；无图插画资产不做（沿用 `ItemThumbnail` 与网格头图的分类色淡底圆 + `CategoryIcon` 兜底）。已知限制沿用 v1.13.0 段。
+
 ## v1.13.0
 
 服务端并发与写锁加固 + 热敏 / 扫码健壮性收尾 + 文档与版本材料统一：**APK 与 NAS 必须同步升级，含 schema v10 → v11 数据库迁移**（旧库自动备份 `tidy.db.pre-v11-*.bak` 后迁移）。
