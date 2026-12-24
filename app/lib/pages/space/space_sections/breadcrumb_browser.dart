@@ -145,7 +145,7 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
           if (topItems.isNotEmpty)
             SliverList(delegate: SliverChildListDelegate(topItems)),
           SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
             sliver: SliverGrid(
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
@@ -179,27 +179,35 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
     // 列表模式：保留原 ReorderableList，并修正 onReorder 的槽位换算
     return CustomScrollView(
       slivers: [
+        // v1.13.2 批次 1：列表模式补 gutter16，与网格模式 / 物品列表 / 分类管理同轴。
+        // SliverPadding 一次只包一个 sliver，故 topItems 与 ReorderableList 各包一层。
         if (topItems.isNotEmpty)
-          SliverList(delegate: SliverChildListDelegate(topItems)),
-        SliverReorderableList(
-          itemBuilder: (context, index) {
-            final space = currentSpaces[index];
-            return ReorderableDelayedDragStartListener(
-              key: ValueKey(space.id),
-              index: index,
-              child: _buildReorderableSpaceCard(
-                  context, space, spaceProvider, houseId),
-            );
-          },
-          itemCount: currentSpaces.length,
-          onReorder: (oldIndex, newIndex) async {
-            await spaceProvider.reorderSpaces(
-              houseId,
-              currentSpace?.id,
-              oldIndex,
-              _normalizedInsertIndex(oldIndex, newIndex),
-            );
-          },
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+            sliver: SliverList(delegate: SliverChildListDelegate(topItems)),
+          ),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+          sliver: SliverReorderableList(
+            itemBuilder: (context, index) {
+              final space = currentSpaces[index];
+              return ReorderableDelayedDragStartListener(
+                key: ValueKey(space.id),
+                index: index,
+                child: _buildReorderableSpaceCard(
+                    context, space, spaceProvider, houseId),
+              );
+            },
+            itemCount: currentSpaces.length,
+            onReorder: (oldIndex, newIndex) async {
+              await spaceProvider.reorderSpaces(
+                houseId,
+                currentSpace?.id,
+                oldIndex,
+                _normalizedInsertIndex(oldIndex, newIndex),
+              );
+            },
+          ),
         ),
         if (hasItems)
           SliverList(

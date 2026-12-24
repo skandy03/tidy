@@ -344,7 +344,8 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
   SliverPadding _buildItemGridSliver(
       BuildContext context, List<Item> items, String? spaceType) {
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.gutter, 0, AppSpacing.gutter, AppSpacing.lg),
       sliver: SliverGrid(
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,

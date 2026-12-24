@@ -156,7 +156,7 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 | `lg` | 16 | 卡片内边距、页面左右安全边距 |
 | `xl` | 24 | 卡片之间间距、区块间距 |
 | `xxl` | 32 | 页面大区块分隔、空态上下留白 |
-| `gutter` | 16 | 列表左右 gutter（与 lg 同值，语义独立，便于统一调整） |
+| `gutter` | 16 | 列表左右 gutter（与 lg 同值，语义独立，便于统一调整）；空间 / 分类 / 物品卡片列表统一套 `gutter16`，仅通栏背景条（AppBar / 面包屑条 / 底部导航）允许 0 边距（v1.13.2 批次 1 补） |
 
 > 禁止继续新增手写 `SizedBox(height:)`；所有纵向节奏用上述 token 组合。
 > 现行例外登记：`AppTheme.inputDecorationTheme.contentPadding` 的 `vertical: 14`（非 4pt 栅格），见 §10。
@@ -286,7 +286,8 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 - 位置：首屏 `NestedScrollView` outer header，替换原 `HomeStatisticsBanner` 两张大卡 + 购物清单卡，放在搜索栏上方；价格模式「物品总价 / 日均成本」保留在摘要下方。统计页继续承担「回顾」职责（总价 / 日均成本 / 分布），不放待办。
 - 四格：已过期（`error`）/ 临期（`warning`）/ 待购（中性 `onSurfaceVariant`）/ 借出未还（中性 `onSurfaceVariant`，受 `enableLoans` 门控，关闭时收敛三格）；数字走 `AppText.statNumber`（tabular-nums）。
 - 数据源：`getExpiredItems` / `getExpiringItems` / `getLowStockItemsCount`（异步）/ `LoanProvider.activeCount`（随切家加载，非阻塞）；排除 `recycle` / `trash` 空间，切家后刷新。
-- 每格可点直达对应筛选页，带 `Semantics` 标签与 ≥48dp 命中区；四项全 0 折叠为单行「今天没有需要处理的物品」，避免加载态闪烁。
+- 每格可点直达对应筛选页，带 `Semantics` 标签与 ≥48dp 命中区；四项全 0 折叠为单行「今天没有需要处理的物品」，避免加载态闪烁（v1.13.2 批次 1 修复被覆盖的折叠分支）。
+- **L1 卡面底纹**：四格与全 0 单行、未选筛选 Chip 统一走 `AppColors.cardSurface(context)`（浅 `surface` `#FAFAF7` / 深 `surfaceContainerLow` `#1E221E`），两种主题下均比 L0 页面底亮一档；禁止用 `surfaceContainerLow` 直接承托 L1 卡面（浅色态与 L0 同色导致隐形）。
 
 ### 4.11 录入渐进披露（v1.13.1 批次 2 落地）
 

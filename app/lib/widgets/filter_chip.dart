@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text.dart';
 
@@ -10,7 +11,7 @@ import '../theme/app_text.dart';
 ///   到 32；首页当年容器 SizedBox(height:40) 未随 32→40 同步才是割裂根源）
 /// - 命中区 48dp（vertical 8 padding + HitTestBehavior.opaque，契约 §4.3/P4）
 /// - 10 水平内边距
-/// - 未选 surfaceContainerLow + outlineVariant 描边，选中 primaryContainer + primary
+/// - 未选 L1 卡面（AppColors.cardSurface）+ outlineVariant 描边，选中 primaryContainer + primary
 /// - bodySmall w500，无对钩（区别于 M3 ChoiceChip 默认样式）
 class AppFilterChip extends StatelessWidget {
   final String label;
@@ -45,7 +46,7 @@ class AppFilterChip extends StatelessWidget {
             decoration: BoxDecoration(
               color: selected
                   ? colorScheme.primaryContainer
-                  : colorScheme.surfaceContainerLow,
+                  : AppColors.cardSurface(context),
               borderRadius: BorderRadius.circular(AppRadius.pill),
               border: Border.all(
                 color: selected ? colorScheme.primary : colorScheme.outlineVariant,

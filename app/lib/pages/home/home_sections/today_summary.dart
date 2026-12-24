@@ -48,8 +48,8 @@ mixin HomeTodaySummary on State<HomeTab> {
           builder: (context, snapshot) {
             if (!snapshot.hasData) return const SizedBox.shrink();
             final pendingCount = snapshot.data ?? 0;
-            final cells = <_TodayCell>[
-              _TodayCell(
+            final cells = <TodaySummaryCell>[
+              TodaySummaryCell(
                 label: '已过期',
                 count: expiredCount,
                 color: cs.error,
@@ -60,7 +60,7 @@ mixin HomeTodaySummary on State<HomeTab> {
                   ),
                 ),
               ),
-              _TodayCell(
+              TodaySummaryCell(
                 label: '$threshold 天内过期',
                 count: expiringCount,
                 color: warning,
@@ -71,7 +71,7 @@ mixin HomeTodaySummary on State<HomeTab> {
                   ),
                 ),
               ),
-              _TodayCell(
+              TodaySummaryCell(
                 label: '待购',
                 count: pendingCount,
                 color: cs.onSurfaceVariant,
@@ -89,7 +89,7 @@ mixin HomeTodaySummary on State<HomeTab> {
                       },
               ),
               if (loanEnabled)
-                _TodayCell(
+                TodaySummaryCell(
                   label: '借出未还',
                   count: loanCount,
                   color: cs.onSurfaceVariant,
@@ -102,66 +102,10 @@ mixin HomeTodaySummary on State<HomeTab> {
                 ),
             ];
 
-            Widget summary;
-            if (cells.every((c) => c.count == 0)) {
-              summary = Padding(
-                padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg, AppSpacing.xs, AppSpacing.lg, AppSpacing.sm),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-                  decoration: ShapeDecoration(
-                    color: cs.surfaceContainerLow,
-                    shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.check_circle_outlined,
-                          size: 18, color: cs.primary),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          '今天没有需要处理的物品',
-                          style: AppText.bodySmall(context)
-                              .copyWith(color: cs.onSurfaceVariant),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }
-
-              summary = Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg, AppSpacing.xs, AppSpacing.lg, AppSpacing.sm),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(child: _buildTodayCell(context, cells[0])),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(child: _buildTodayCell(context, cells[1])),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Row(
-                    children: [
-                      Expanded(child: _buildTodayCell(context, cells[2])),
-                      if (cells.length > 3) ...[
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(child: _buildTodayCell(context, cells[3])),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            );
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                summary,
+                buildTodaySummaryView(context, cells, _buildTodayCell),
                 if (_displayMode == 'price')
                   _buildPriceStatCards(context, itemProvider.items),
               ],
@@ -172,7 +116,7 @@ mixin HomeTodaySummary on State<HomeTab> {
     );
   }
 
-  Widget _buildTodayCell(BuildContext context, _TodayCell cell) {
+  Widget _buildTodayCell(BuildContext context, TodaySummaryCell cell) {
     final cs = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
@@ -186,7 +130,7 @@ mixin HomeTodaySummary on State<HomeTab> {
             padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.md, vertical: AppSpacing.sm),
             decoration: ShapeDecoration(
-              color: cs.surfaceContainerLow,
+              color: AppColors.cardSurface(context),
               shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
             ),
             child: Row(
@@ -219,8 +163,71 @@ mixin HomeTodaySummary on State<HomeTab> {
   }
 }
 
-class _TodayCell {
-  const _TodayCell({
+/// 今日待办摘要呈现（全 0 折叠为单行，否则渲染四格 / 三格）。
+/// 抽为顶层纯函数便于单测直接覆盖折叠分支，避免 else 缺失回归。
+Widget buildTodaySummaryView(
+  BuildContext context,
+  List<TodaySummaryCell> cells,
+  Widget Function(BuildContext, TodaySummaryCell) cellBuilder,
+) {
+  final cs = Theme.of(context).colorScheme;
+  if (cells.every((c) => c.count == 0)) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg, AppSpacing.xs, AppSpacing.lg, AppSpacing.sm),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+        decoration: ShapeDecoration(
+          color: AppColors.cardSurface(context),
+          shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.check_circle_outlined, size: 18, color: cs.primary),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                '今天没有需要处理的物品',
+                style: AppText.bodySmall(context)
+                    .copyWith(color: cs.onSurfaceVariant),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg, AppSpacing.xs, AppSpacing.lg, AppSpacing.sm),
+    child: Column(
+      children: [
+        Row(
+          children: [
+            Expanded(child: cellBuilder(context, cells[0])),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(child: cellBuilder(context, cells[1])),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: [
+            Expanded(child: cellBuilder(context, cells[2])),
+            if (cells.length > 3) ...[
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(child: cellBuilder(context, cells[3])),
+            ],
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+class TodaySummaryCell {
+  const TodaySummaryCell({
     required this.label,
     required this.count,
     required this.color,

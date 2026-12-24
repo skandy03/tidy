@@ -29,6 +29,17 @@ class AppColors extends ThemeExtension<AppColors> {
     return Theme.of(context).extension<AppColors>() ?? light;
   }
 
+  /// L1 卡面底（§1.3）：light = surface (#FAFAF7)，dark = surfaceContainerLow
+  /// (#1E221E)，与 AppTheme.build 中 cardTheme.color 逐位一致。
+  /// 可点摘要卡 / 未选 Chip / 卡片统一走本入口，禁止直接拿
+  /// `surfaceContainerLow` 承托 L1 卡面（浅色态会与 L0 页面底同色而隐形）。
+  static Color cardSurface(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.brightness == Brightness.light
+        ? theme.colorScheme.surface
+        : theme.colorScheme.surfaceContainerLow;
+  }
+
   @override
   AppColors copyWith({Color? warning}) {
     return AppColors(warning: warning ?? this.warning);

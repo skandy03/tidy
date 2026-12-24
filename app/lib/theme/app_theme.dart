@@ -112,7 +112,8 @@ class AppTheme {
       scaffoldBackgroundColor: isLight ? scheme.surfaceContainerLow : scheme.surface,
       // L1 卡片层级（P1-a）：浅色页面底是 surfaceContainerLow，Card 默认色恰好
       // 同色 → 全靠 elevation1 阴影硬撑。统一 cardTheme 让 L1 回归契约：
-      // light 卡片 = surface（#FAFAF7）、dark 卡片 = surfaceContainerLow；
+      // light 卡片 = surface（#FAFAF7）、dark 卡片 = surfaceContainerLow，
+      // 与 AppColors.cardSurface(context) 逐位一致（L1 卡面唯一口径）；
       // 阴影一律 0，需要额外分界的页面用 side: outlineVariant 画边。
       cardTheme: CardThemeData(
         color: isLight ? scheme.surface : scheme.surfaceContainerLow,
