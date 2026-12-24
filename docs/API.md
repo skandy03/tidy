@@ -1,6 +1,6 @@
 # tidy REST API 参考
 
-适用版本：当前客户端 v1.11.8，服务端 schema **v9**（tag 与构建记录见 `docs/RELEASE_STATE.md`；`/api/health` 只返回 `{"status": "ok"}`，**不返回版本号**）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI）。
+适用版本：当前客户端 v1.13.0，服务端 schema **v11**（tag 与构建记录见 `docs/RELEASE_STATE.md`；`/api/health` 只返回 `{"status": "ok"}`，**不返回版本号**）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI）。
 
 > 镜像 tag 自 S0-B2 起不再固定为 `0.1.0`：正式发版由版本 tag 驱动，镜像 tag = 去掉 `v` 的发布版本号（如 `1.10.0`）；仅手动 dispatch 触发时回退到 `main.py` 的 `version` 字段。tag-first 流水线：版本 tag 经真容器冒烟通过后才提升为 `latest`。
 

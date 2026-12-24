@@ -71,7 +71,7 @@ services:
   - `TIDY_GC_ENABLED`：孤儿图片定时清理开关，**默认关闭**（`false`）。设为 `true` 后每 `TIDY_GC_INTERVAL_HOURS` 小时扫一次，只删 24 小时以上无引用文件；建议开启前先做一次完整备份（见下方「备份与恢复」节）。App「我的 → 图片清理」可随时手动预览/执行，无需开定时。
   - `TIDY_GC_INTERVAL_HOURS`：定时间隔，默认 24（最小 1）。
   - `TIDY_GC_GRACE_HOURS`：文件宽限期，默认 24（最小 1）。
-  - `AI_DAILY_QUOTA`：家庭 AI 每人每日默认调用上限，默认 100；0 = 不限。家庭可在 App 内单独覆盖（NULL 用此默认值、0 不限、>0 上限）。需 schema v9（v1.11.8+）。
+  - `AI_DAILY_QUOTA`：家庭 AI **每家庭每日**默认调用上限（全家共用一份配额），默认 100；0 = 不限。家庭可在 App 内单独覆盖（NULL 用此默认值、0 不限、>0 上限）。需 schema v9（v1.11.8+）；v1.13.0 起配额日界按家庭配置时区（`house_ai_config.tz_offset_minutes`，schema v11）计算，缺省跟随客户端请求偏移。
   - `BOOKSVC_DATA_DIR`：图书查询缓存与封面目录，默认落在 `TIDY_DATA_DIR/booksvc`（即持久卷下的 `booksvc/`），一般不用改；独立部署才需要单独指定。
   - `BOOKSVC_OFFLINE`：离线模式开关，默认 `0`；设为 `1`/`true` 时只查本地缓存、不请求外部图书 API。
   - `BOOKSVC_DAILY_LIMIT`：图书查询每日上限，默认 300；0 = 不限。也可由 App 请求头按家庭临时覆盖。
@@ -115,6 +115,7 @@ tidy.db                  # SQLite 主库（WAL 模式，伴生 .db-wal/.db-shm�
 tidy.db.pre-vN-*.bak     # 程序迁移前自动备份（保留最近 3 份）
 .secret_key              # JWT 密钥（丢了则全员需重新登录）
 images/ medium/ thumbs/  # 三档图片
+documents/               # 物品文档附件（v1.12.0+ 原样直存）
 booksvc/                 # 图书查询缓存与封面（v1.3.0+ 并入主服务）
 ```
 
@@ -159,7 +160,7 @@ docker exec tidy python -c "import sqlite3;s=sqlite3.connect('/app/data/tidy.db'
 
 **恢复**：解压回原目录 → `docker start tidy`。迁移到新 NAS = 拷贝整个目录 + 重新 `docker run`，无需任何额外步骤。
 
-**自动备份说明**：程序在每次数据库版本迁移（schema 升级）前自动生成 `tidy.db.pre-v<N>-<时间戳>.bak`，自动保留最近 3 份。这是迁移兜底，**不能替代**你自己的定期备份（它只在迁移时产生，不含图片）。**v1.11.8 升级会从 schema v8 迁到 v9**（新增 `ai_daily_usage` 表、`house_ai_config.ai_daily_quota` 列），升级前自动留一份 `tidy.db.pre-v9-*.bak`；更早的 v1.11.0 升级曾从 v7 迁到 v8（新增盘点 / 借出 6 张表、`items.tracking_mode`）。v1.12.0 升级会从 schema v9 迁到 v10（新增 `item_documents` / `house_barcode_config` 两表、`spaces.is_box/box_no` 两列），升级前自动留 `tidy.db.pre-v10-*.bak`。**`documents/` 目录随 `/app/data` 卷一起备份**（附件原样直存，不重编码）；`/api/export` 备份包为 **v4**（`TABLES` 17 张含 `item_documents`、zip 含 `documents/`、解压预算 800MB / 4000 条），**v1 / v2 / v3 旧备份仍长期可导入**；`house_ai_config` 与 `house_barcode_config` 含 Key，均不进导出包。商品扫码服务端双路代理需要容器出口可达国内扫码源与 Open Food Facts / UPCitemdb（无法出网时客户端仍可走本机线路）。
+**自动备份说明**：程序在每次数据库版本迁移（schema 升级）前自动生成 `tidy.db.pre-v<N>-<时间戳>.bak`，自动保留最近 3 份。这是迁移兜底，**不能替代**你自己的定期备份（它只在迁移时产生，不含图片）。**v1.11.8 升级会从 schema v8 迁到 v9**（新增 `ai_daily_usage` 表、`house_ai_config.ai_daily_quota` 列），升级前自动留一份 `tidy.db.pre-v9-*.bak`；更早的 v1.11.0 升级曾从 v7 迁到 v8（新增盘点 / 借出 6 张表、`items.tracking_mode`）。v1.12.0 升级会从 schema v9 迁到 v10（新增 `item_documents` / `house_barcode_config` 两表、`spaces.is_box/box_no` 两列），升级前自动留 `tidy.db.pre-v10-*.bak`。v1.13.0 升级会从 schema v10 迁到 v11（`house_ai_config.tz_offset_minutes` 列），升级前自动留 `tidy.db.pre-v11-*.bak`。**`documents/` 目录随 `/app/data` 卷一起备份**（附件原样直存，不重编码）；`/api/export` 备份包为 **v4**（`TABLES` 17 张含 `item_documents`、zip 含 `documents/`、解压预算 800MB / 4000 条），**v1 / v2 / v3 旧备份仍长期可导入**；`house_ai_config` 与 `house_barcode_config` 含 Key，均不进导出包。商品扫码服务端双路代理需要容器出口可达国内扫码源与 Open Food Facts / UPCitemdb（无法出网时客户端仍可走本机线路）。
 
 ## 镜像更新
 
@@ -233,7 +234,8 @@ sh scripts/deploy.sh upgrade   # 升级：先备份 → 拉新 → 重建 → �
 
 > **⚠️ v1.12.0+ / schema v10 前置**：文档附件 / 搬家箱 / 家庭公用扫码源需 schema v10（新增 `item_documents` / `house_barcode_config` 两表、`spaces.is_box/box_no` 两列），旧库升级自动跑 v9→v10 迁移并**备份 `tidy.db.pre-v10-*.bak`**；**APK 与服务端需同时升级**——旧服务端（≤v9）配新 APK 时上述新功能接口不可用（附件区静默隐藏、扫码自动回落本机线路），旧 App（v1.11.9）配新服务端时旧版全字段 PUT 不清搬家箱标记。
 
-> **当前版本 v1.12.0**：文档附件（原样直存 / 自定义名 / 20MB / 每件 3 个）+ 搬家箱（标记 / 箱号 / 标签 / 整树转移保留）+ 商品扫码服务端双路 + 纯客户端只读快照 + 周期维护，**服务端与 APK 需同时升级到 v1.12.0+，含 schema v9→v10 数据库迁移（旧库自动备份 `tidy.db.pre-v10-*.bak` 后迁移，无需手工处理）**；部署镜像用 `ghcr.io/skandy03/tidy:1.12.0`。备份升 v4（含 `documents/` 附件），v1 / v2 / v3 旧备份长期可导入；反代请放宽 `client_max_body_size 25m`。时间口径详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。更早版本升级路径见 [RELEASE_STATE.md](RELEASE_STATE.md)。
+> **当前版本 v1.13.0**：家庭 AI 配额可信日界时区（schema v11）+ 服务端并发 / 限流语义与 CI 注入修复 + 客户端安全与健壮性收尾，**服务端与 APK 需同时升级到 v1.13.0+，含 schema v10→v11 数据库迁移（旧库自动备份 `tidy.db.pre-v11-*.bak` 后迁移，无需手工处理）**；部署镜像用 `ghcr.io/skandy03/tidy:1.13.0`。备份仍为 v4（含 `documents/` 附件），v1 / v2 / v3 旧备份长期可导入；反代请放宽 `client_max_body_size 25m`。时间口径详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。更早版本升级路径见 [RELEASE_STATE.md](RELEASE_STATE.md)。
+> **历史版本 v1.12.0**：文档附件（原样直存 / 自定义名 / 20MB / 每件 3 个）+ 搬家箱（标记 / 箱号 / 标签 / 整树转移保留）+ 商品扫码服务端双路 + 纯客户端只读快照 + 周期维护，**服务端与 APK 需同时升级到 v1.12.0+，含 schema v9→v10 数据库迁移（旧库自动备份 `tidy.db.pre-v10-*.bak` 后迁移，无需手工处理）**；部署镜像用 `ghcr.io/skandy03/tidy:1.12.0`。备份升 v4（含 `documents/` 附件），v1 / v2 / v3 旧备份长期可导入；反代请放宽 `client_max_body_size 25m`。时间口径详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。更早版本升级路径见 [RELEASE_STATE.md](RELEASE_STATE.md)。
 
 > **历史版本 v1.11.8**：家庭 AI 日配额 + 盘点 / 删除写锁补强 + 延期下限时区化 + 客户端体验与视觉收尾，**服务端与 APK 需同时升级到 v1.11.8+，含 schema v8→v9 数据库迁移（旧库自动备份 `tidy.db.pre-v9-*.bak` 后迁移，无需手工处理）**；部署镜像用 `ghcr.io/skandy03/tidy:1.11.8`。旧 App（≥v1.8.4）仍可读取新服务端既有功能；备份升 v3（含盘点 / 借出 6 表），v1 / v2 旧备份长期可导入。时间口径详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。更早版本升级路径见 [RELEASE_STATE.md](RELEASE_STATE.md)。
 

@@ -1,6 +1,6 @@
 # tidy 数据库说明
 
-后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，当前 **schema v10，共 25 张表**：`users` + 10 张 NestBack Drift schema v17 业务表（houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications；AiProviders / AiModels 留在客户端不上服务端）+ 服务端陆续新增的 `quantity_logs`（v4 流水）、`house_memberships` / `house_invites` / `house_activity_logs`（v6 家庭协作）、`house_ai_config`（v7 家庭 AI 配置）、`inventory_sessions` / `inventory_assignments` / `inventory_checks`（v8 分工盘点）、`item_loans` / `loan_lines` / `loan_events`（v8 借出归还）、`ai_daily_usage`（v9 家庭 AI 日用量）、`item_documents`（v10 物品文档附件）、`house_barcode_config`（v10 家庭公用扫码源配置）。
+后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，当前 **schema v11，共 25 张表**：`users` + 10 张 NestBack Drift schema v17 业务表（houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications；AiProviders / AiModels 留在客户端不上服务端）+ 服务端陆续新增的 `quantity_logs`（v4 流水）、`house_memberships` / `house_invites` / `house_activity_logs`（v6 家庭协作）、`house_ai_config`（v7 家庭 AI 配置）、`inventory_sessions` / `inventory_assignments` / `inventory_checks`（v8 分工盘点）、`item_loans` / `loan_lines` / `loan_events`（v8 借出归还）、`ai_daily_usage`（v9 家庭 AI 日用量）、`item_documents`（v10 物品文档附件）、`house_barcode_config`（v10 家庭公用扫码源配置）。
 
 ## 连接与 PRAGMA 配置
 
@@ -224,6 +224,7 @@
 | house_id String(36) PK | 一户一行，外键引用 houses(id)，ON DELETE CASCADE |
 | config_json TEXT NOT NULL | JSON blob：providers（含 **api_key 原文**）/ models / 默认模型 |
 | ai_daily_quota Integer nullable | **v9 新增**：家庭每日 AI 调用上限；`NULL` = 用环境变量 `AI_DAILY_QUOTA`（默认 100）、`0` = 不限、`>0` = 上限；仅屋主可写 |
+| tz_offset_minutes Integer nullable | **v11 新增**：家庭 AI 配额可信日界时区偏移（分钟，`-840..840`；NULL=跟随客户端请求偏移）；仅屋主可写 |
 | updated_at datetime | 最后更新 |
 | updated_by String(36) | 最后更新者 |
 
@@ -386,7 +387,7 @@
 见 `server/app/migrations.py`，启动时（FastAPI lifespan）自动执行：
 
 1. `Base.metadata.create_all` —— 新库直接建全部表；旧库只补缺的表（create_all 幂等）。
-2. 读 `PRAGMA user_version` 与代码内 `SCHEMA_VERSION`（当前为 **10**）比较：
+2. 读 `PRAGMA user_version` 与代码内 `SCHEMA_VERSION`（当前为 **11**）比较：
    - 新库（user_version=0 且为空）：建表后直接写 `user_version = SCHEMA_VERSION`；
    - 旧库且版本落后：**先自动备份** `tidy.db.pre-vN-<时间戳>.bak`（保留最近 3 份，旧的删除），再按版本号顺序执行 `_migrations()` 中注册的迁移函数，最后写 user_version。已注册迁移：
      - v2：categories 加 `description` 列；
@@ -398,6 +399,7 @@
      - v8：`items` 加 `tracking_mode`（默认 `qty`，回填存量行），兜底建 `inventory_sessions` / `inventory_assignments` / `inventory_checks` / `item_loans` / `loan_lines` / `loan_events` 六表；
      - v9：兜底建 `ai_daily_usage` 表（`(house_id, day)` 唯一索引）与 `house_ai_config` 加 `ai_daily_quota` 列（`INTEGER NULL`：`NULL` = 用环境变量 `AI_DAILY_QUOTA` 默认 100、`0` = 不限、`>0` = 上限）。备份文件名 `tidy.db.pre-v9-<时间戳>.bak`。
      - v10：兜底建 `item_documents` 表、`house_barcode_config` 表，给 `spaces` 加 `is_box`（布尔默认 0，存量行回填 0）与 `box_no`（nullable）两列。备份文件名 `tidy.db.pre-v10-<时间戳>.bak`；导出格式同步升 **v4**（`TABLES` 17 张，含 `item_documents`，不含两张含 Key 表；zip 打包 `documents/`，解压预算 800MB / 4000 条）。
+     - v11：`house_ai_config` 加 `tz_offset_minutes` 列（`INTEGER NULL`：NULL=跟随客户端请求偏移，正值=UTC+，范围 -840..840）。备份文件名 `tidy.db.pre-v11-<时间戳>.bak`。
 3. 迁移日志以 `[migrate]` 前缀打印到 stdout，`docker logs tidy | grep migrate` 可查。
 
 ## 与 NestBack 客户端 schema 的差异
