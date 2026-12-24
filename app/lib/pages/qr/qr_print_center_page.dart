@@ -428,21 +428,18 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
           Semantics(
             button: true,
             label: _isPrinting ? '正在打印标签' : '打印标签',
-            // v1.8.2 G8：主操作统一 FilledButton.icon（对齐标签页），命中区 48dp
-            child: FilledButton.icon(
+            // v1.13.3：AppBar actions 统一 IconButton（48dp 命中 + 24dp 图标），
+            // 去掉深绿实心胶囊，标题「打印标签」回归视觉重心。
+            child: IconButton(
+              tooltip: _isPrinting ? '正在打印标签' : '打印',
               onPressed: _isPrinting ? null : _print,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                tapTargetSize: MaterialTapTargetSize.padded,
-              ),
               icon: _isPrinting
                   ? const SizedBox(
-                      width: AppSpacing.lg,
-                      height: 16,
+                      width: AppIconSize.lg,
+                      height: AppIconSize.lg,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.print_outlined, size: AppIconSize.sm),
-              label: Text(_isPrinting ? '生成中…' : '打印'),
+                  : const Icon(Icons.print_outlined, size: AppIconSize.lg),
             ),
           ),
         ],

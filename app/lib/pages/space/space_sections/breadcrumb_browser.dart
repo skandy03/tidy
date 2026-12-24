@@ -122,7 +122,11 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
         return CustomScrollView(
           slivers: [
             if (topItems.isNotEmpty)
-              SliverList(delegate: SliverChildListDelegate(topItems)),
+              // v1.13.3：大图标模式特殊空间卡补 gutter16（与网格卡、列表模式同轴）。
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+                sliver: SliverList(delegate: SliverChildListDelegate(topItems)),
+              ),
             if (hasItems) _buildItemsTitleSliver(context, currentSpaceItems.length),
             if (hasItems) _buildItemGridSliver(context, currentSpaceItems, currentSpace!.type),
           ],
@@ -143,7 +147,11 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
       return CustomScrollView(
         slivers: [
           if (topItems.isNotEmpty)
-            SliverList(delegate: SliverChildListDelegate(topItems)),
+            // v1.13.3：大图标模式特殊空间卡补 gutter16（与网格卡、列表模式同轴）。
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+              sliver: SliverList(delegate: SliverChildListDelegate(topItems)),
+            ),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
             sliver: SliverGrid(
@@ -232,18 +240,11 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
   }
 
   Widget _buildSpaceEmptyState(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.folder_open_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
-          const SizedBox(height: AppSpacing.lg),
-          Text('暂无空间', style: AppText.titleMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          const SizedBox(height: AppSpacing.sm),
-          Text('点击右下角"+"添加空间',
-              style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-        ],
-      ),
+    // v1.13.3：接入 EmptyStateView（页面级默认：96dp 圆 + 64dp 图标 + titleLarge）。
+    return EmptyStateView(
+      icon: Icons.folder_open_outlined,
+      title: '暂无空间',
+      message: '点击右下角"+"添加空间',
     );
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../api/api_client.dart';
 import '../theme/data_palette.dart';
+import '../theme/app_colors.dart';
 
 /// 成员头像与显示名工具（v1.8.3 C：成员管理页与家庭动态页共用）。
 
@@ -58,27 +59,31 @@ Widget memberAvatar(String name,
       ),
     );
   }
-  return Stack(
-    clipBehavior: Clip.none,
-    children: [
-      avatar,
-      if (owner)
-        Positioned(
-          right: -2,
-          top: -2,
-          child: Container(
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              color: AppDataPalette.ownerBadge,
-              shape: BoxShape.circle,
-              // 描边用底色同色系中性白（徽标很小，描边只为与头像分隔，非背景块）
-              border: Border.all(color: Colors.white, width: 1.5),
+  // v1.13.3：描边统一卡面色（浅 surface / 深 surfaceContainerLow），去深色突兀白圈；
+  // 顶层函数无 context，用 Builder 包一层获取（签名零变化，不影响 4 处调用方）。
+  return Builder(
+    builder: (context) => Stack(
+      clipBehavior: Clip.none,
+      children: [
+        avatar,
+        if (owner)
+          Positioned(
+            right: -2,
+            top: -2,
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                color: AppDataPalette.ownerBadge,
+                shape: BoxShape.circle,
+                // 描边与卡面同色，徽标与头像自然分隔，不再是突兀白圈
+                border: Border.all(color: AppColors.cardSurface(context), width: 1.5),
+              ),
+              child: Icon(Icons.shield_outlined,
+                  size: size * 0.3, color: Colors.white),
             ),
-            child: Icon(Icons.shield_outlined,
-                size: size * 0.3, color: Colors.white),
           ),
-        ),
-    ],
+      ],
+    ),
   );
 }
 

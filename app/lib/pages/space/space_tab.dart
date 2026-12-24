@@ -28,6 +28,7 @@ import '../../widgets/slidable_action_button.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/list_layout_toggle.dart';
 import '../../widgets/error_state_view.dart';
+import '../../widgets/empty_state_view.dart';
 import '../../widgets/batch_progress.dart';
 import '../../theme/app_text.dart';
 import '../../utils/app_navigation.dart';

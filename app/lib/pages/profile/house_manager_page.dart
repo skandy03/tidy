@@ -7,6 +7,7 @@ import '../../providers/category_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/tag_provider.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/member_avatar.dart';
 import '../../widgets/no_house_guide_view.dart';
@@ -335,7 +336,7 @@ class HouseManagerPage extends StatelessWidget {
           for (var i = 0; i < shown.length; i++)
             Positioned(
               left: i * (size - overlap),
-              child: _circleAvatar(shown[i], size, avatarFile: i < shownFiles.length ? shownFiles[i] : null),
+              child: _circleAvatar(context, shown[i], size, avatarFile: i < shownFiles.length ? shownFiles[i] : null),
             ),
           if (extra > 0)
             Positioned(
@@ -363,11 +364,15 @@ class HouseManagerPage extends StatelessWidget {
     );
   }
 
-  Widget _circleAvatar(String name, double size, {String? avatarFile}) {
+  Widget _circleAvatar(BuildContext context, String name, double size, {String? avatarFile}) {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1)),
+      // v1.13.3：堆叠头像外圈描边改卡面色（浅 surface / 深 surfaceContainerLow），去深色白圈。
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.cardSurface(context), width: 1),
+      ),
       child: ClipOval(child: memberAvatar(name, size: size, avatarFile: avatarFile)),
     );
   }
