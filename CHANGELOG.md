@@ -1,4 +1,19 @@
 # 更新说明
+## v1.13.2
+
+真机视觉缺陷修复与 UI 规范偏差收敛：**纯客户端升级，服务端零改动、无数据库迁移（schema 仍 v11）**，NAS 无需 pull 镜像或重启，旧服务端配新 APK 完全兼容。
+
+此版本更新内容包括：
+
+1. **P0 首页「今日待办」底纹与全 0 折叠修复**：新增 `AppColors.cardSurface(context)` 作为 L1 卡面唯一口径（浅 `surface` / 深 `surfaceContainerLow`），修复四格摘要与未选筛选 Chip 浅色态与 L0 页面底同色而隐形；修复「四项全 0 折叠单行」分支被无条件覆盖的问题。
+2. **P1 列表 gutter 与详情页双重 gutter 修复**：空间列表默认视图补 `SliverPadding(horizontal: AppSpacing.gutter)`，与同页物品列表 / 分类管理 / 首页对齐；物品详情页按已裁决方案 A 一次做到严格 `gutter16`（9 张 Card `margin.zero`）、全页无描边、内边距统一 `lg16`、标题图标 20dp，顺序调整为「展示类信息 → 借出/归还 → 保修状态 → 周期维护 → 数量流水（只读历史）→ 附件」。
+3. **使用+1 归位与头部附件数**：「使用+1」迁入「数量与价格」卡标题行（仅分类绑定「使用次数」属性时显示），数量流水回归纯只读；头部名片封面右侧仅在附件数 > 0 时显示「附件 N」胶囊，复用附件区加载计数、零额外请求，旧服务端隐藏与复制/拆分场景不显示。
+4. **搜索栏与输入框栅格收敛**：搜索栏 44dp → 48dp，聚焦态 2dp `primary` 边框且底色不变；`inputDecorationTheme.contentPadding` 与 4 处裸覆写统一到 `AppSpacing.md(12)`，输入框统一 48dp 命中档；扩展信息文本属性默认单行 `minLines:1 / maxLines:3`、条目间距 `md12`。
+5. **形状族与 token 全量收敛**：`AppTheme.cardTheme.shape` 迁至 `AppShape.card`，12 处 Card 自身显式 RRB 全部迁移（全库 Card 自身无 RRB 残留）；23 处业务淡底收敛至 `AppDataPalette.tintSubtle(0.10)` / `functionIconTint(0.12)` / `tintSoft(0.15)`，保留 15 处逐条登记的豁免与设计值；150 处 `Icon(..., size:)` 收敛至 `AppIconSize`（`xs16 / sm18 / md20 / lg24 / display64`）。
+6. **规范与单测**：`docs/redesign-vision.md` 同步 §3.1/§3.3/§3.4/§4.4/§4.10/§4.10.1/§9/§10.3，新增 `app_colors_card_surface_test.dart`、`data_palette_test.dart`、`app_icon_size_test.dart` 与 `app_shape_test.dart` 静态断言，守住 L1 卡面底、alpha 豁免清单、Icon 尺寸阶梯与 Card 形状族。
+
+> 兼容口径：纯客户端，服务端零改动、schema 仍 v11，NAS 无需升级；真机回归待人工按 APK 走查。
+
 ## v1.13.1
 
 视觉规范同步与体验升级（M3 Expressive 渐进收敛）：**纯客户端升级，服务端零改动、无数据库迁移（schema 仍 v11）**，NAS 无需 pull 镜像或重启，旧服务端配新 APK 完全兼容。
