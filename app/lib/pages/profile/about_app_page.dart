@@ -6,6 +6,7 @@ import '../../theme/app_text.dart';
 import '../../theme/data_palette.dart';
 import '../../utils/app_info.dart';
 import '../../services/update_service.dart';
+import '../../theme/app_icon_size.dart';
 
 class AboutAppPage extends StatefulWidget {
   const AboutAppPage({super.key});
@@ -175,7 +176,7 @@ class _AboutAppPageState extends State<AboutAppPage> {
         color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
-      child: Icon(icon, size: 20, color: color),
+      child: Icon(icon, size: AppIconSize.md, color: color),
     );
   }
 

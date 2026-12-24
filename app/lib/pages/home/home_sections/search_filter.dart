@@ -109,7 +109,7 @@ mixin HomeSearchFilter on State<HomeTab> {
                   left: AppSpacing.lg, right: AppSpacing.sm,
                   top: AppSpacing.md, bottom: AppSpacing.md),
               child: Icon(Icons.search_outlined,
-                  size: 20, color: colorScheme.onSurfaceVariant),
+                  size: AppIconSize.md, color: colorScheme.onSurfaceVariant),
             ),
             suffixIcon: _searchController.text.isNotEmpty
                 ? IconButton(
@@ -117,7 +117,7 @@ mixin HomeSearchFilter on State<HomeTab> {
                     constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                     padding: EdgeInsets.zero,
                     icon: Icon(Icons.clear_outlined,
-                        size: 20, color: colorScheme.onSurfaceVariant),
+                        size: AppIconSize.md, color: colorScheme.onSurfaceVariant),
                     onPressed: () {
                       _searchDebounce?.cancel();
                       _searchController.clear();

@@ -35,6 +35,7 @@ import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_icon_size.dart';
 part 'detail_sections/cover.dart';
 part 'detail_sections/quantity_log.dart';
 part 'detail_sections/move_actions.dart';
@@ -274,7 +275,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                 child: Row(
                   children: [
                     Icon(Icons.visibility_outlined,
-                        size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        size: AppIconSize.sm, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
@@ -431,7 +432,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                     );
                   }
                 },
-                icon: const Icon(Icons.arrow_outward_outlined, size: 18),
+                icon: const Icon(Icons.arrow_outward_outlined, size: AppIconSize.sm),
                 label: const Text('借出'),
               ),
             )
@@ -452,7 +453,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
             Row(
               children: [
                 Icon(Icons.swap_horiz_outlined,
-                    size: 20, color: theme.colorScheme.primary),
+                    size: AppIconSize.md, color: theme.colorScheme.primary),
                 const SizedBox(width: AppSpacing.sm),
                 Text('借出 / 归还', style: AppText.titleMedium(context)),
               ],
@@ -526,7 +527,7 @@ class _LoanRow extends StatelessWidget {
               backgroundColor: theme.colorScheme.tertiaryContainer,
               child: Icon(
                 Icons.person_outline,
-                size: 16,
+                size: AppIconSize.xs,
                 color: theme.colorScheme.onTertiaryContainer,
               ),
             ),

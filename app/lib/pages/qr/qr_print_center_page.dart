@@ -24,6 +24,7 @@ import '../../services/thermal_printer_service.dart';
 import 'qr_label_page.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_shape.dart';
+import '../../theme/app_icon_size.dart';
 
 /// 标签打印中心（v1.7.22 B3）：范围（全家庭/空间子树/多选）× 标签类型
 /// （空间/物品/全部）筛选，纸张四档排版，逐张绑码渲染出 PDF 打印。
@@ -440,7 +441,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.print_outlined, size: 18),
+                  : const Icon(Icons.print_outlined, size: AppIconSize.sm),
               label: Text(_isPrinting ? '生成中…' : '打印'),
             ),
           ),
@@ -751,7 +752,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
               await showThermalPairingSheet(context);
               if (mounted) setState(() {});
             },
-            icon: const Icon(Icons.bluetooth_outlined, size: 18),
+            icon: const Icon(Icons.bluetooth_outlined, size: AppIconSize.sm),
             label: Text(_pairedLabel),
           ),
         ],

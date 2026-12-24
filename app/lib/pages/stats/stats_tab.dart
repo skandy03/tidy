@@ -22,6 +22,7 @@ import './total_value_items_page.dart';
 import './declutter_page.dart';
 import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_icon_size.dart';
 
 class StatsTab extends StatefulWidget {
   const StatsTab({super.key});
@@ -186,7 +187,7 @@ class _StatsTabState extends State<StatsTab> {
         shape: BoxShape.circle,
       ),
       child: PopupMenuButton<String>(
-        icon: const Icon(Icons.home_outlined, size: 24),
+        icon: const Icon(Icons.home_outlined, size: AppIconSize.lg),
         padding: const EdgeInsets.all(AppSpacing.md),
         constraints: const BoxConstraints(),
         // v1.8.4 I 组：不再把当前家庭置顶——顺序 = 家庭管理页顺序
@@ -209,7 +210,7 @@ class _StatsTabState extends State<StatsTab> {
                   children: [
                     Icon(
                       Icons.home_outlined,
-                      size: 18,
+                      size: AppIconSize.sm,
                       color: selected
                           ? Theme.of(context).colorScheme.primary
                           : null,
@@ -418,7 +419,7 @@ class _StatsTabState extends State<StatsTab> {
                             color: color,
                             belowBarData: BarAreaData(
                               show: true,
-                              color: color.withValues(alpha: 0.12), // alpha: 数据色板淡填充
+                              color: color.withValues(alpha: AppDataPalette.functionIconTint), // alpha: 数据色板淡填充
                             ),
                           ),
                         ],
@@ -814,7 +815,7 @@ class _StatsTabState extends State<StatsTab> {
                 ),
                 const Spacer(),
                 IconButton(
-                  icon: const Icon(Icons.close_outlined, size: 20),
+                  icon: const Icon(Icons.close_outlined, size: AppIconSize.md),
                   onPressed: () {
                     setState(() {
                       _selectedPrimaryValue = null;

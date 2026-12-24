@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_text.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_icon_size.dart';
 
 /// 统一的空态展示：居中的中性卡片 + 说明 + 可选动作。
 ///
@@ -92,13 +93,13 @@ class EmptyStateView extends StatelessWidget {
               if (compact)
                 FilledButton.tonalIcon(
                   onPressed: onAction,
-                  icon: const Icon(Icons.arrow_forward_outlined, size: 18),
+                  icon: const Icon(Icons.arrow_forward_outlined, size: AppIconSize.sm),
                   label: Text(actionLabel!),
                 )
               else
                 FilledButton.icon(
                   onPressed: onAction,
-                  icon: const Icon(Icons.arrow_forward_outlined, size: 18),
+                  icon: const Icon(Icons.arrow_forward_outlined, size: AppIconSize.sm),
                   label: Text(actionLabel!),
                 ),
             ],

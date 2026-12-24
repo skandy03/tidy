@@ -46,6 +46,8 @@ import '../profile/ai_settings_page.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_shape.dart';
+import '../../../theme/data_palette.dart';
+import '../../theme/app_icon_size.dart';
 part 'form_sections/cover_book.dart';
 part 'form_sections/ai_prefill.dart';
 part 'form_sections/vision_flow.dart';
@@ -605,7 +607,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
                   message: '套用模板（只填空字段）',
                   child: TextButton.icon(
                     onPressed: () => _applyTemplate(context),
-                    icon: const Icon(Icons.bookmark_outlined, size: 18),
+                    icon: const Icon(Icons.bookmark_outlined, size: AppIconSize.sm),
                     label: const Text('套用模板'),
                   ),
                 ),

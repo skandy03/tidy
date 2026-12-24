@@ -4,6 +4,7 @@ import '../../models/models.dart';
 import '../../providers/ai_provider.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_icon_size.dart';
 
 class AiModelEditPage extends StatefulWidget {
   final String providerId;
@@ -115,7 +116,7 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
                           value: 'chat',
                           child: Row(
                             children: [
-                              Icon(Icons.chat_bubble_outline, size: 18),
+                              Icon(Icons.chat_bubble_outline, size: AppIconSize.sm),
                               SizedBox(width: AppSpacing.sm),
                               Text('聊天'),
                             ],
@@ -125,7 +126,7 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
                           value: 'vision',
                           child: Row(
                             children: [
-                              Icon(Icons.image_outlined, size: 18),
+                              Icon(Icons.image_outlined, size: AppIconSize.sm),
                               SizedBox(width: AppSpacing.sm),
                               Text('识图'),
                             ],
@@ -164,7 +165,7 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
           children: [
             Row(
               children: [
-                Icon(Icons.cloud_download_outlined, size: 20, color: Theme.of(context).colorScheme.primary),
+                Icon(Icons.cloud_download_outlined, size: AppIconSize.md, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: AppSpacing.sm),
                 Text(
                   '从 API 获取模型',
@@ -182,7 +183,7 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
               width: double.infinity,
               child: FilledButton.icon(
                 onPressed: () => _fetchAndShowModels(context),
-                icon: const Icon(Icons.download_outlined, size: 18),
+                icon: const Icon(Icons.download_outlined, size: AppIconSize.sm),
                 label: const Text('获取模型列表'),
               ),
             ),
@@ -280,7 +281,7 @@ class _AiModelEditPageState extends State<AiModelEditPage> {
                   TextField(
                     decoration: InputDecoration(
                       hintText: '搜索模型...',
-                      prefixIcon: const Icon(Icons.search_outlined, size: 20),
+                      prefixIcon: const Icon(Icons.search_outlined, size: AppIconSize.md),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppRadius.sm),
                       ),

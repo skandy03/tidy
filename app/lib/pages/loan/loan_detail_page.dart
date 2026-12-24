@@ -13,6 +13,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/error_state_view.dart';
+import '../../theme/app_icon_size.dart';
 
 /// v1.11.0 C2：借出详情页——主单信息 + 逐行归还（§2.2 A1）+ 事件流水 + 延期/取消。
 class LoanDetailPage extends StatefulWidget {
@@ -355,7 +356,7 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
           const SizedBox(height: AppSpacing.sm),
           ...detail.events.map((e) => ListTile(
                 dense: true,
-                leading: const Icon(Icons.history_outlined, size: 20),
+                leading: const Icon(Icons.history_outlined, size: AppIconSize.md),
                 title: Text(_eventLabel(e.eventType)),
                 subtitle: Text(
                     '${e.quantity} 件 · ${_timeStr(e.createdAt)}'),

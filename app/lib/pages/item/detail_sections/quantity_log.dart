@@ -93,7 +93,7 @@ mixin ItemDetailQuantityLog on State<ItemDetailPage> {
         if (snapshot.data != true) return const SizedBox.shrink();
         return TextButton.icon(
           onPressed: _incrementUsageCount,
-          icon: const Icon(Icons.touch_app_outlined, size: 18),
+          icon: const Icon(Icons.touch_app_outlined, size: AppIconSize.sm),
           label: const Text('使用+1'),
           style: TextButton.styleFrom(
             visualDensity: VisualDensity.compact,

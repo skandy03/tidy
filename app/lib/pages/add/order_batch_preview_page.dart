@@ -14,6 +14,7 @@ import '../../theme/app_text.dart';
 import '../../utils/app_navigation.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/duplicate_check.dart';
+import '../../theme/app_icon_size.dart';
 
 /// 批量预览确认页（v1.7.15 E5）：双通道汇合点。
 ///
@@ -470,7 +471,7 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
               onPressed: () => setState(() => _skip[i] = !_skip[i]),
               icon: Icon(
                 _skip[i] ? Icons.undo_outlined : Icons.remove_circle_outline,
-                size: 20,
+                size: AppIconSize.md,
                 color: dimmed ? scheme.onSurfaceVariant : scheme.outline,
               ),
             ),

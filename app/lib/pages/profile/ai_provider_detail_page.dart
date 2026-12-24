@@ -12,6 +12,8 @@ import '../../widgets/slidable_action_button.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_motion.dart';
+import '../../../theme/data_palette.dart';
+import '../../theme/app_icon_size.dart';
 
 class AiProviderDetailPage extends StatefulWidget {
   final String providerId;
@@ -215,7 +217,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
               children: [
                 Icon(
                   Icons.api_outlined,
-                  size: 20,
+                  size: AppIconSize.md,
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -270,12 +272,12 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: Icon(_obscureApiKey ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
+                      icon: Icon(_obscureApiKey ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: AppIconSize.md),
                       onPressed: () => setState(() => _obscureApiKey = !_obscureApiKey),
                     ),
                     if (_apiKeyController.text.isNotEmpty)
                       IconButton(
-                        icon: const Icon(Icons.clear_outlined, size: 20),
+                        icon: const Icon(Icons.clear_outlined, size: AppIconSize.md),
                         onPressed: () {
                           _apiKeyController.clear();
                           aiProvider.updateProviderApiKey(provider.id, '');
@@ -334,7 +336,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
             const Spacer(),
             TextButton.icon(
               onPressed: () => _addHeader(context, aiProvider, provider, headers),
-              icon: const Icon(Icons.add_outlined, size: 16),
+              icon: const Icon(Icons.add_outlined, size: AppIconSize.xs),
               label: Text('添加', style: AppText.bodySmall(context)),
             ),
           ],
@@ -369,13 +371,13 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  icon: const Icon(Icons.edit_outlined, size: AppIconSize.xs),
                   onPressed: () => _editHeader(context, aiProvider, provider, headers, entry.key),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close_outlined, size: 16),
+                  icon: const Icon(Icons.close_outlined, size: AppIconSize.xs),
                   onPressed: () {
                     final newHeaders = Map<String, String>.from(headers);
                     newHeaders.remove(entry.key);
@@ -501,7 +503,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
               children: [
                 Icon(
                   Icons.info_outline,
-                  size: 20,
+                  size: AppIconSize.md,
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -575,7 +577,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
           children: [
             Icon(
               Icons.open_in_new_outlined,
-              size: 18,
+              size: AppIconSize.sm,
               color: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -607,7 +609,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
               children: [
                 Icon(
                   Icons.model_training_outlined,
-                  size: 20,
+                  size: AppIconSize.md,
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -763,8 +765,8 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: model.type == 'vision'
-                    ? Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.1) // alpha: 动态色淡填充
-                    : Theme.of(context).colorScheme.primary.withValues(alpha: 0.1), // alpha: 动态色淡填充
+                    ? Theme.of(context).colorScheme.tertiary.withValues(alpha: AppDataPalette.tintSubtle) // alpha: 动态色淡填充
+                    : Theme.of(context).colorScheme.primary.withValues(alpha: AppDataPalette.tintSubtle), // alpha: 动态色淡填充
                 borderRadius: BorderRadius.circular(AppRadius.xs),
               ),
               child: Text(
@@ -780,7 +782,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
             ),
             ReorderableDragStartListener(
               index: index,
-              child: Icon(Icons.drag_handle_outlined, size: 18, color: Theme.of(context).colorScheme.outline),
+              child: Icon(Icons.drag_handle_outlined, size: AppIconSize.sm, color: Theme.of(context).colorScheme.outline),
             ),
           ],
         ),

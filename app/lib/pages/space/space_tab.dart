@@ -31,6 +31,7 @@ import '../../widgets/error_state_view.dart';
 import '../../widgets/batch_progress.dart';
 import '../../theme/app_text.dart';
 import '../../utils/app_navigation.dart';
+import '../../theme/app_icon_size.dart';
 
 part 'space_sections/batch_actions.dart';
 part 'space_sections/breadcrumb_browser.dart';
@@ -206,7 +207,7 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
             children: [
               if (_displayMode == entry.key)
                 Icon(Icons.check,
-                    size: 18, color: Theme.of(context).colorScheme.primary)
+                    size: AppIconSize.sm, color: Theme.of(context).colorScheme.primary)
               else
                 const SizedBox(width: 18),
               const SizedBox(width: AppSpacing.sm),

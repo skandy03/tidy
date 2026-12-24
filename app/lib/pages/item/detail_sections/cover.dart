@@ -222,7 +222,7 @@ mixin ItemDetailCover on State<ItemDetailPage> {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
               child: Row(
                 children: [
-                  Icon(Icons.edit_outlined, size: 20, color: scheme.primary),
+                  Icon(Icons.edit_outlined, size: AppIconSize.md, color: scheme.primary),
                   const SizedBox(width: 10),
                   Text('编辑封面', style: Theme.of(context).textTheme.titleMedium),
                 ],

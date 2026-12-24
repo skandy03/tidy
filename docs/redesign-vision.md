@@ -176,7 +176,7 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 > 进度条端点 `batch_progress.dart:188` 已收敛至 `AppRadius.xxs`（v1.13.1 批次 1），§4.7 已同步。`ai_chat_page.dart:1493` 输入框 `24` 为组件局部形态例外，不进 token。
 ### 3.3 图标与描边
 
-- 图标统一 **outlined** 风格（v1.13.1 批次 1 消除 `check_circle` / `error` / `home` 实心残留后，全库禁止新增 filled）；尺寸阶梯 20 / 24 / 64dp，徽章与内联图标允许 16 / 18dp（icon size token 化待裁决 §6 E-6）。
+- 图标统一 **outlined** 风格（v1.13.1 批次 1 消除 `check_circle` / `error` / `home` 实心残留后，全库禁止新增 filled）；尺寸阶梯 20 / 24 / 64dp，徽章与内联图标允许 16 / 18dp；v1.13.2 批次 3 已收敛至 `app/lib/theme/app_icon_size.dart` 的 `AppIconSize`（`xs=16 / sm=18 / md=20 / lg=24 / display=64`），`Icon(..., size:)` 禁止裸数字，非 Icon 参数（头像堆叠 / BoxConstraints 等）不受约束。
 - 描边 1dp `outlineVariant`；选中/错误强调 2dp `primary` / `error`。
 - 所有 `IconButton` 需 tooltip + SemanticsLabel，命中区 ≥48×48dp；视觉图标可 24dp，靠 padding 撑开命中区。
 
@@ -376,12 +376,14 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 |---|---|---|---|
 | 1 | 相机 / 扫描覆盖层 | 相机取景、扫描框属系统级覆盖 UI，需高对比半透黑板保证取景可辨，非 App 主题 surface | 仅限扫描/相机页面覆盖层；不得外溢到普通页面 scrim |
 | 2 | 图片预览 scrim | 大图预览的背景压暗用 scrim（`onSurface` 低透明度），是模态遮罩而非背景色块 | 只用 scrim，不手写 `Colors.black54/black26`；不用于非模态场景 |
-| 3 | 数据身份色板（`AppDataPalette`） | 11 组：`category`（11 类 + fallback）、`attributeType`（6 类 + fallback）、`modelType`（2）、`entryMode`（4）、`memberAvatar`（6）、`ownerBadge`、`functionIcon`（3）、`sectionIconGreen`、`functionIconTint`、`activityAction`（role 名分桶）、`chartSeries`（10）；表达「类型身份」，深浅共用 pin HEX，类似图表分类色 | 不进 `AppColors` 扩展、不与语义色混用；语义语境（错误/警告/主操作）仍读 `colorScheme`；`activityAction` 存 role 名而非 HEX，消费方解析到 `colorScheme.*` / `AppColors.warning` |
+| 3 | 数据身份色板（`AppDataPalette`） | 11 组：`category`（11 类 + fallback）、`attributeType`（6 类 + fallback）、`modelType`（2）、`entryMode`（4）、`memberAvatar`（6）、`ownerBadge`、`functionIcon`（3）、`sectionIconGreen`、`functionIconTint`、`tintSubtle`、`tintSoft`、`activityAction`（role 名分桶）、`chartSeries`（10）；表达「类型身份」，深浅共用 pin HEX，类似图表分类色 | 不进 `AppColors` 扩展、不与语义色混用；语义语境（错误/警告/主操作）仍读 `colorScheme`；`activityAction` 存 role 名而非 HEX，消费方解析到 `colorScheme.*` / `AppColors.warning` |
 | 4 | 印刷卡 / 标签导出 | 热敏标签、打印卡片面向物理印刷，需固定墨色与尺寸，不随 App 深浅主题变化 | 仅限导出/打印输出物；屏内预览卡仍走主题 token |
-| 5 | 功能图标身份色 | 分享/导入/备份（`functionIcon`）、屋主星标（`ownerBadge`）、功能分区图标绿（`sectionIconGreen`）属身份色，同第 3 类 | 容器一律 `surfaceContainerLow` 承托，不 pin 淡底 HEX（深色下会成白块，违反 P5）；淡底统一 `color.withValues(alpha: AppDataPalette.functionIconTint)` = 0.12 |
+| 5 | 功能图标身份色 | 分享/导入/备份（`functionIcon`）、屋主星标（`ownerBadge`）、功能分区图标绿（`sectionIconGreen`）属身份色，同第 3 类 | 容器一律 `surfaceContainerLow` 承托，不 pin 淡底 HEX（深色下会成白块，违反 P5）；淡底分桶统一走 `AppDataPalette.tintSubtle` = 0.10 / `functionIconTint` = 0.12 / `tintSoft` = 0.15（v1.13.2 批次 3） |
 | 6 | 图片编辑浮层控件（v1.11.8 N-P3-5 新增） | 裁剪/旋转/删除/关闭等浮于任意亮度照片之上的控制钮圆底，需不透明深底（`Colors.black54`）保证图标可辨，主题 token 不适配 | 仅限图片预览/编辑浮层内的控件圆底；不得外溢到普通页面，不得新增 `black54` 用法 |
 
 > 判定口径：上述豁免只针对**颜色来源**；字号、间距、圆角、对比度等其它契约仍全部适用。
+>
+> **v1.13.2 批次 3 `withValues(alpha:)` 登记**：全库 38 处中 23 处业务淡底已收敛至三档 `AppDataPalette` token；保留 15 处裸数字——第 1 类相机/扫描覆盖层 4 处（`barcode_scanner_page.dart:516/:578/:738/:823`）、扫码浮层 1 处（`invite_scanner_page.dart:67`）、设计灰底 1 处（`server_settings_page.dart:534`）、聊天气泡与徽标设计值 5 处（`ai_chat_page.dart:1264`、`ai_provider_detail_page.dart:568/:571`、`barcode_settings_page.dart:387/:390`），以及 4 处设计值（`space_cards.dart:340` 0.2、`family_ai_card.dart:724` 0.4、`inventory_check_page.dart:640` 与 `server_connection_page.dart:301` 0.5）；由 `test/data_palette_test.dart` 静态断言守住，不新增裸数字。
 
 ---
 
@@ -417,10 +419,10 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 | 3 | 输入框 `contentPadding` 纵向 14dp 非 4pt 栅格 | — | v1.13.2 批次 2 已收敛至 `AppSpacing.md(12)`，4 处裸覆写同步改 12；48dp 命中档不变，§3.1 例外登记已移除 |
 | 4 | 搜索栏高度与聚焦态不符 §4.4 | — | v1.13.2 批次 2 已收敛至 48dp + 聚焦 2dp `primary`（底色不变），§4.4 差异标注已移除 |
 | 5 | 进度条端点半径不符 §4.7 | `batch_progress.dart:188` 裸 `2`，§4.7 原写 `sm8` | v1.13.1 批次 1 已统一到 `AppRadius.xxs = 2` 并同步 §4.7 |
-| 6 | 42 处 `withValues(alpha:)` 派生淡底 | 0.08 / 0.10 / 0.12 / 0.14 / 0.15 / 0.2 / 0.3 / 0.4 / 0.5 / 0.92 等多值并存 | `data_palette.dart` 口径为「按逃逸处理、不开无条件豁免」；仅 `functionIconTint = 0.12` 为统一 token，其余不进 §9 豁免，逐批收敛 |
+| 6 | `withValues(alpha:)` 派生淡底 | — | v1.13.2 批次 3 已收敛 23 处至 `AppDataPalette.tintSubtle(0.10)` / `functionIconTint(0.12)` / `tintSoft(0.15)`；余 15 处逐条登记 §9 豁免与设计值，单测断言守住 |
 | 7 | 非 theme 目录的 8 处裸 `Color(0x…)` | 相机覆盖层 1、头像描边 1、二维码标签卡 6 | 前两项属 §9 第 1 / 3 类豁免；二维码标签卡属 §9 第 4 类印刷卡豁免 |
 | 8 | `ui_review/redesign-preview.html` CSS 变量表未同步 | 仅 16 个变量，未含 `surfaceContainerHighest` 等派生 role | 归 `ui_review/` 归档物，不再随现行规范维护 |
 
 ---
 
-*本文件为视觉设计产出；token 工程实现（`app/lib/theme/` 下的 `app_theme.dart` / `app_spacing.dart`（含 `AppSpacing` 与 `AppRadius`）/ `app_colors.dart` / `app_text.dart` / `data_palette.dart`）已随版本落地，v1.11.7 补 `titleSmall` 门面、v1.11.8 补 §9 第 6 类豁免、v1.13.0 补 §10 token 全量点检与偏差登记；v1.13.1 批次 1/2、v1.13.2 批次 1/2 均已落地并移除「规划」标注。*
+*本文件为视觉设计产出；token 工程实现（`app/lib/theme/` 下的 `app_theme.dart` / `app_spacing.dart`（含 `AppSpacing` 与 `AppRadius`）/ `app_colors.dart` / `app_text.dart` / `data_palette.dart`）已随版本落地，v1.11.7 补 `titleSmall` 门面、v1.11.8 补 §9 第 6 类豁免、v1.13.0 补 §10 token 全量点检与偏差登记；v1.13.1 批次 1/2、v1.13.2 批次 1/2/3 均已落地并移除「规划」标注。*

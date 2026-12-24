@@ -10,6 +10,8 @@ import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_motion.dart';
 import '../../widgets/model_dropdown_item.dart';
+import '../../../theme/data_palette.dart';
+import '../../theme/app_icon_size.dart';
 
 /// AI 设置页（v1.11.2 改动二 / 改动五：三段重排 + 候选链显式化 + 整体美化）。
 ///
@@ -114,7 +116,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
             borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           // v1.11.8 N-P3-1：图标 18→20（契约图标 {20,24,64}，18 是 off-grid）。
-          child: Icon(icon, size: 20, color: scheme.primary),
+          child: Icon(icon, size: AppIconSize.md, color: scheme.primary),
         ),
         const SizedBox(width: AppSpacing.md),
         Expanded(
@@ -601,7 +603,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                     ? null
                     : () => _addChainItem(context, aiProvider, family,
                         isChat: isChat, localOn: localOn, familyOn: familyOn),
-                icon: const Icon(Icons.add, size: 18),
+                icon: const Icon(Icons.add, size: AppIconSize.sm),
                 label: const Text('添加一项'),
               ),
             ],
@@ -747,7 +749,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                   if (index < next.length) next.removeAt(index);
                   save(next);
                 },
-                icon: const Icon(Icons.close, size: 18),
+                icon: const Icon(Icons.close, size: AppIconSize.sm),
                 tooltip: '删除此项',
               ),
             ],
@@ -827,7 +829,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: scheme.primary.withValues(alpha: 0.1),
+        color: scheme.primary.withValues(alpha: AppDataPalette.tintSubtle),
         borderRadius: BorderRadius.circular(AppRadius.xs),
       ),
       child: Text(

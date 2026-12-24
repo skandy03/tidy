@@ -61,7 +61,7 @@ mixin DetailSummarySections on State<ItemDetailPage> {
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Row(
           children: [
-            Icon(Icons.verified_user_outlined, size: 20, color: color),
+            Icon(Icons.verified_user_outlined, size: AppIconSize.md, color: color),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(

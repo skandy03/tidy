@@ -10,6 +10,8 @@ import 'image_gc_page.dart';
 import 'server_settings_page.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../../theme/data_palette.dart';
+import '../../theme/app_icon_size.dart';
 
 /// 服务器设置页（原「服务器与备份」瘦身，F 项 / v1.7.14）：
 /// - 只管连接：服务器信息展示、测试连接、退出登录
@@ -89,7 +91,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
               child: Row(
                 children: [
                   Icon(Icons.bookmarks_outlined,
-                      size: 20, color: Theme.of(context).colorScheme.primary),
+                      size: AppIconSize.md, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 10),
                   // v1.11.8 N-P3-6：textTheme 绕过改 AppText.titleMedium。
                   Text('已保存的服务器',
@@ -97,7 +99,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                   const Spacer(),
                   TextButton.icon(
                     onPressed: () => _addServerProfile(sheetContext, server),
-                    icon: const Icon(Icons.add, size: 16),
+                    icon: const Icon(Icons.add, size: AppIconSize.xs),
                     label: const Text('新增'),
                   ),
                 ],
@@ -283,7 +285,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                                     height: 16,
                                     child: CircularProgressIndicator(strokeWidth: 2),
                                   )
-                                : const Icon(Icons.wifi_tethering, size: 18),
+                                : const Icon(Icons.wifi_tethering, size: AppIconSize.sm),
                             label: const Text('测试连接'),
                           ),
                           // v1.7.18 P7：退出登录后（未配置态）出现「重新登录」明路，
@@ -302,19 +304,19 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                                 ),
                               ),
                               onPressed: _logout,
-                              icon: const Icon(Icons.logout_outlined, size: 18),
+                              icon: const Icon(Icons.logout_outlined, size: AppIconSize.sm),
                               label: const Text('退出登录'),
                             )
                           else
                             FilledButton.icon(
                               onPressed: _relogin,
-                              icon: const Icon(Icons.login_outlined, size: 18),
+                              icon: const Icon(Icons.login_outlined, size: AppIconSize.sm),
                               label: const Text('重新登录'),
                             ),
                           // v1.9.4 I10：多服务器地址管理入口
                           OutlinedButton.icon(
                             onPressed: () => _manageServerProfiles(server),
-                            icon: const Icon(Icons.bookmarks_outlined, size: 18),
+                            icon: const Icon(Icons.bookmarks_outlined, size: AppIconSize.sm),
                             label: const Text('管理地址'),
                           ),
                         ],
@@ -473,7 +475,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
             color: cs.surfaceContainerLow,
             shape: BoxShape.circle,
           ),
-          child: Icon(icon, size: 20, color: cs.primary),
+          child: Icon(icon, size: AppIconSize.md, color: cs.primary),
         ),
         const SizedBox(width: AppSpacing.md),
         Expanded(
@@ -508,7 +510,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
+        color: color.withValues(alpha: AppDataPalette.tintSubtle),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
@@ -557,7 +559,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
         color: Theme.of(context).colorScheme.surfaceContainerLow,
         shape: BoxShape.circle,
       ),
-      child: Icon(icon, size: 20, color: color),
+      child: Icon(icon, size: AppIconSize.md, color: color),
     );
   }
 
@@ -572,7 +574,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Icon(icon, size: 18, color: Theme.of(context).colorScheme.outline),
+          child: Icon(icon, size: AppIconSize.sm, color: Theme.of(context).colorScheme.outline),
         ),
         const SizedBox(width: 10),
         Expanded(

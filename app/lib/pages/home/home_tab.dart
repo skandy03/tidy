@@ -39,6 +39,7 @@ import '../../theme/app_shape.dart';
 import '../../utils/app_navigation.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/batch_feedback.dart';
+import '../../theme/app_icon_size.dart';
 
 part 'home_sections/statistics_banner.dart';
 part 'home_sections/today_summary.dart';
@@ -227,7 +228,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
                                 value: 'print_labels',
                                 child: Row(
                                   children: [
-                                    Icon(Icons.print_outlined, size: 18),
+                                    Icon(Icons.print_outlined, size: AppIconSize.sm),
                                     SizedBox(width: AppSpacing.sm),
                                     Text('打印选中标签'),
                                   ],
@@ -348,7 +349,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
           child: Row(
             children: [
               if (_displayMode == entry.key)
-                Icon(Icons.check, size: 18, color: Theme.of(context).colorScheme.primary)
+                Icon(Icons.check, size: AppIconSize.sm, color: Theme.of(context).colorScheme.primary)
               else
                 const SizedBox(width: 18),
               const SizedBox(width: AppSpacing.sm),
@@ -383,7 +384,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
           child: Row(
             children: [
               if (_sortBy == entry.key)
-                Icon(Icons.check, size: 18, color: Theme.of(context).colorScheme.primary)
+                Icon(Icons.check, size: AppIconSize.sm, color: Theme.of(context).colorScheme.primary)
               else
                 const SizedBox(width: 18),
               const SizedBox(width: AppSpacing.sm),

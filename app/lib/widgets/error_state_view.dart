@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_text.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_shape.dart';
+import '../theme/app_icon_size.dart';
 
 /// 公共归类逻辑：网络/超时→固定文案，含中文→原样，纯英文技术串→[fallback]。
 /// 原始串始终 debugPrint 留排查线索。
@@ -129,7 +130,7 @@ class ErrorStateView extends StatelessWidget {
                 color: colorScheme.surface,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 24, color: colorScheme.error),
+              child: Icon(icon, size: AppIconSize.lg, color: colorScheme.error),
             ),
             SizedBox(height: compact ? AppSpacing.sm : AppSpacing.md),
             Text(
@@ -161,7 +162,7 @@ class ErrorStateView extends StatelessWidget {
                   if (onRetry != null)
                     FilledButton.icon(
                       onPressed: onRetry,
-                      icon: const Icon(Icons.refresh_outlined, size: 18),
+                      icon: const Icon(Icons.refresh_outlined, size: AppIconSize.sm),
                       label: Text(retryLabel),
                     ),
                   if (secondaryLabel != null && onSecondary != null)

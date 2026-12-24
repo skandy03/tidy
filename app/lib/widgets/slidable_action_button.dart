@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_text.dart';
+import '../theme/app_icon_size.dart';
 
 /// 紧凑滑动按钮。
 ///
@@ -62,7 +63,7 @@ class SlidableActionButton extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (icon != null) ...[
-                      Icon(icon, color: effectiveForeground, size: 20),
+                      Icon(icon, color: effectiveForeground, size: AppIconSize.md),
                       const SizedBox(height: 2),
                     ],
                     if (label != null)

@@ -15,6 +15,7 @@ import '../../theme/app_spacing.dart';
 import '../../utils/app_navigation.dart';
 import '../qr/qr_print_center_page.dart';
 import 'space_edit_page.dart';
+import '../../theme/app_icon_size.dart';
 
 class SpaceHierarchyPage extends StatefulWidget {
   const SpaceHierarchyPage({super.key});
@@ -366,7 +367,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
               onPressed: () => Navigator.pop(dialogContext, h),
               child: Row(
                 children: [
-                  const Icon(Icons.home_outlined, size: 20),
+                  const Icon(Icons.home_outlined, size: AppIconSize.md),
                   const SizedBox(width: AppSpacing.sm),
                   Text(h.name),
                 ],

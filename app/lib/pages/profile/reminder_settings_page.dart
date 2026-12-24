@@ -11,6 +11,7 @@ import '../../utils/alarm_settings.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/data_palette.dart';
+import '../../theme/app_icon_size.dart';
 
 class ReminderSettingsPage extends StatefulWidget {
   const ReminderSettingsPage({super.key});
@@ -71,7 +72,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
         color: Theme.of(context).colorScheme.surfaceContainerLow,
         shape: BoxShape.circle,
       ),
-      child: Icon(icon, size: 20, color: color),
+      child: Icon(icon, size: AppIconSize.md, color: color),
     );
   }
 

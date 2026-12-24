@@ -185,7 +185,7 @@ Widget buildTodaySummaryView(
         ),
         child: Row(
           children: [
-            Icon(Icons.check_circle_outlined, size: 18, color: cs.primary),
+            Icon(Icons.check_circle_outlined, size: AppIconSize.sm, color: cs.primary),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(

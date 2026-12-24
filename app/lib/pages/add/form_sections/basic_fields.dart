@@ -113,7 +113,7 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
                 _moreDetailsExpanded
                     ? Icons.expand_less_outlined
                     : Icons.expand_more_outlined,
-                size: 20,
+                size: AppIconSize.md,
                 color: cs.onSurfaceVariant,
               ),
               const SizedBox(width: AppSpacing.xs),
@@ -291,7 +291,7 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
                       });
                     }
                   },
-                  icon: const Icon(Icons.add_outlined, size: 16),
+                  icon: const Icon(Icons.add_outlined, size: AppIconSize.xs),
                   label: const Text('添加'),
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
@@ -446,7 +446,7 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.place_outlined, size: 20),
+                    const Icon(Icons.place_outlined, size: AppIconSize.md),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(

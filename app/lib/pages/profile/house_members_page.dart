@@ -14,6 +14,7 @@ import '../../utils/server_time.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/member_avatar.dart';
 import '../../widgets/owner_transfer_confirm_dialog.dart';
+import '../../theme/app_icon_size.dart';
 
 /// v6 家庭成员管理页（计划 5.3）：
 /// - 成员列表（全员可见；owner 可改角色/移除）
@@ -503,7 +504,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                icon: const Icon(Icons.copy_outlined, size: 18),
+                icon: const Icon(Icons.copy_outlined, size: AppIconSize.sm),
                 label: const Text('复制口令'),
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: code));
@@ -518,7 +519,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
             Expanded(
               child: OutlinedButton.icon(
                 icon: Icon(Icons.block_outlined,
-                    size: 18, color: Theme.of(ctx).colorScheme.error),
+                    size: AppIconSize.sm, color: Theme.of(ctx).colorScheme.error),
                 label: Text('撤销此码',
                     style: AppText.bodyMedium(ctx).copyWith(color: Theme.of(ctx).colorScheme.error, fontWeight: FontWeight.w500)),
                 onPressed: () async {
@@ -549,9 +550,9 @@ class _HouseMembersPageState extends State<HouseMembersPage>
         bottom: TabBar(
           controller: _tabController,
           tabs: [
-            const Tab(text: '成员', icon: Icon(Icons.people_outline, size: 20)),
+            const Tab(text: '成员', icon: Icon(Icons.people_outline, size: AppIconSize.md)),
             if (isOwner)
-              const Tab(text: '邀请', icon: Icon(Icons.mark_email_unread_outlined, size: 20)),
+              const Tab(text: '邀请', icon: Icon(Icons.mark_email_unread_outlined, size: AppIconSize.md)),
           ],
         ),
       ),

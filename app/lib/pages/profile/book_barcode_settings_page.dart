@@ -11,6 +11,8 @@ import '../../services/book_local_fallback.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
+import '../../../theme/data_palette.dart';
+import '../../theme/app_icon_size.dart';
 
 /// v1.11.3 F2：图书扫码设置页（自原「扫码设置」页拆出，独立成页）。
 /// 扫到图书 ISBN 时自动通过主服务器查询（需已登录）；含数据源开关/Key/日上限。
@@ -79,7 +81,7 @@ class _BookBarcodeSettingsPageState extends State<BookBarcodeSettingsPage> {
             Row(
               children: [
                 Icon(Icons.menu_book_outlined,
-                    size: 20, color: Theme.of(context).colorScheme.primary),
+                    size: AppIconSize.md, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: AppSpacing.sm),
                 Text('图书数据源配置',
                     style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w600)),
@@ -310,7 +312,7 @@ class _BookBarcodeSettingsPageState extends State<BookBarcodeSettingsPage> {
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: color.withValues(alpha: AppDataPalette.tintSubtle),
         borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Row(
@@ -322,7 +324,7 @@ class _BookBarcodeSettingsPageState extends State<BookBarcodeSettingsPage> {
                 : isWarning
                     ? Icons.info_outlined
                     : Icons.error_outline,
-            size: 20,
+            size: AppIconSize.md,
             color: color,
           ),
           const SizedBox(width: AppSpacing.sm),

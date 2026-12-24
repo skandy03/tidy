@@ -13,6 +13,8 @@ import '../../widgets/no_house_guide_view.dart';
 import 'house_members_page.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_shape.dart';
+import '../../../theme/data_palette.dart';
+import '../../theme/app_icon_size.dart';
 
 /// v6 家庭管理页改造（计划 5.2）：
 /// - 当前家庭卡片副标题「N 位成员 · 我是屋主」+ 成员头像堆叠（数据来自 HouseOut）
@@ -132,7 +134,7 @@ class HouseManagerPage extends StatelessWidget {
                                         const SizedBox(width: 6),
                                         Icon(
                                           Icons.chevron_right_outlined,
-                                          size: 16,
+                                          size: AppIconSize.xs,
                                           color: Theme.of(context).colorScheme.outline,
                                         ),
                                       ],
@@ -286,7 +288,7 @@ class HouseManagerPage extends StatelessWidget {
               if (isOwner)
                 IconButton(
                   onPressed: () => _showEditHouseDialog(context, houseProvider, house),
-                  icon: Icon(Icons.edit_outlined, size: 20, color: Theme.of(context).colorScheme.outline),
+                  icon: Icon(Icons.edit_outlined, size: AppIconSize.md, color: Theme.of(context).colorScheme.outline),
                   tooltip: '编辑',
                 ),
               if (isOwner)
@@ -296,7 +298,7 @@ class HouseManagerPage extends StatelessWidget {
                       : () => _showDeleteConfirmDialog(context, houseProvider, house),
                   icon: Icon(
                     Icons.delete_outline,
-                    size: 20,
+                    size: AppIconSize.md,
                     color: isCurrent ? Theme.of(context).colorScheme.outlineVariant : Theme.of(context).colorScheme.error,
                   ),
                   tooltip: isCurrent ? '无法删除当前家庭' : '删除',
@@ -429,7 +431,7 @@ class HouseManagerPage extends StatelessWidget {
               decoration: BoxDecoration(
                 // 已选中家庭加深底色
                 color: isCurrent
-                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.10) // alpha: 品牌色淡填充
+                    ? Theme.of(context).colorScheme.primary.withValues(alpha: AppDataPalette.tintSubtle) // alpha: 品牌色淡填充
                     : null,
                 borderRadius: BorderRadius.circular(AppRadius.md),
               ),

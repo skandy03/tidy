@@ -12,6 +12,7 @@ import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/app_section_title.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_icon_size.dart';
 
 /// 购物清单聚合页（A 项 / v1.7.14）：
 /// 把低库存物品汇成一张可勾选的出门清单，按分类分组。
@@ -415,7 +416,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
             if (_checkedOnly.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.sm),
               OutlinedButton.icon(
-                icon: const Icon(Icons.restore_outlined, size: 18),
+                icon: const Icon(Icons.restore_outlined, size: AppIconSize.sm),
                 label: Text('查看/恢复已勾选（${_checkedOnly.length}）'),
                 onPressed: () => _showCheckedOnlySheet(context),
               ),
@@ -462,7 +463,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            icon: const Icon(Icons.remove_circle_outline, size: 20),
+            icon: const Icon(Icons.remove_circle_outline, size: AppIconSize.md),
             onPressed: () {
               setState(() {
                 final cur = _buyCountFor(item, threshold);
@@ -475,7 +476,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
             child: Center(child: Text('$buyCount', style: AppText.titleMedium(context))),
           ),
           IconButton(
-            icon: const Icon(Icons.add_circle_outline, size: 20),
+            icon: const Icon(Icons.add_circle_outline, size: AppIconSize.md),
             onPressed: () {
               setState(() {
                 _buyCounts[item.id] = buyCount + 1;
@@ -491,7 +492,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     final name = (entry['name'] ?? '').toString();
     final qty = entry['qty'] ?? 1;
     return ListTile(
-      leading: const Icon(Icons.label_outline, size: 20),
+      leading: const Icon(Icons.label_outline, size: AppIconSize.md),
       title: Text(name),
       subtitle: Text('待购 ×$qty'),
       trailing: IconButton(

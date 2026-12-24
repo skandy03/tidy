@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'category_icon.dart';
 import 'remote_image.dart';
+import '../../theme/data_palette.dart';
 
 /// 物品缩略图 / 大图公共组件。
 /// 有图走 RemoteImage（带鉴权头与统一缓存），无图回退分类图标。
@@ -48,7 +49,7 @@ class ItemThumbnail extends StatelessWidget {
       final iconData = fallback ?? categoryIconData(category);
       final iconColor = color ?? categoryColor(category);
       child = CircleAvatar(
-        backgroundColor: iconColor.withValues(alpha: 0.15), // alpha: 动态色淡填充
+        backgroundColor: iconColor.withValues(alpha: AppDataPalette.tintSoft), // alpha: 动态色淡填充
         radius: size / 2,
         child: CategoryIcon(
           category: category,

@@ -391,7 +391,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
 
   Widget _buildBookNotFoundHint() {
     return Card(
-      color: AppColors.of(context).warning.withValues(alpha: 0.12), // alpha: 动态警示色淡填充
+      color: AppColors.of(context).warning.withValues(alpha: AppDataPalette.functionIconTint), // alpha: 动态警示色淡填充
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(

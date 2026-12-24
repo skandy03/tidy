@@ -29,7 +29,7 @@ mixin HomeHouseTopBar on State<HomeTab> {
             IconButton(
               icon: Icon(
                 unreadCount > 0 ? Icons.notifications_outlined : Icons.notifications_none_outlined,
-                size: 24,
+                size: AppIconSize.lg,
               ),
               // U5：onPressed 接跳转（读屏可达），外层 GestureDetector 只保留
               // 视觉容器职责；tooltip 兼做语义标签，未读数并入语义描述。
@@ -84,7 +84,7 @@ mixin HomeHouseTopBar on State<HomeTab> {
         shape: BoxShape.circle,
       ),
       child: PopupMenuButton<String>(
-        icon: const Icon(Icons.home_outlined, size: 24),
+        icon: const Icon(Icons.home_outlined, size: AppIconSize.lg),
         padding: const EdgeInsets.all(AppSpacing.md),
         constraints: const BoxConstraints(),
         // v1.8.4 I 组：不再把当前家庭置顶——顺序 = 家庭管理页顺序
@@ -107,7 +107,7 @@ mixin HomeHouseTopBar on State<HomeTab> {
                 children: [
                   Icon(
                     Icons.home_outlined,
-                    size: 18,
+                    size: AppIconSize.sm,
                     color: selected
                         ? Theme.of(context).colorScheme.primary
                         : null,

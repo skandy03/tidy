@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../providers/ai_provider.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_icon_size.dart';
 
 class AiProviderEditPage extends StatefulWidget {
   const AiProviderEditPage({super.key});
@@ -109,7 +110,7 @@ class _AiProviderEditPageState extends State<AiProviderEditPage> {
                         hintText: '可选，稍后配置',
                         border: OutlineInputBorder(),
                         suffixIcon: IconButton(
-                          icon: Icon(_obscureApiKey ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
+                          icon: Icon(_obscureApiKey ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: AppIconSize.md),
                           onPressed: () => setState(() => _obscureApiKey = !_obscureApiKey),
                         ),
                       ),

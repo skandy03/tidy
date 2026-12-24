@@ -10,6 +10,8 @@ import '../../services/ai_gateway.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/two_line_dropdown_item.dart';
+import '../../../theme/data_palette.dart';
+import '../../theme/app_icon_size.dart';
 
 /// 家庭公用 AI 卡（v1.9.0 D 组）：Key 只存服务端、永不下发。
 /// 屋主可编辑（Base URL / Key / 模型列表 / 默认模型 / 测试连接），成员只读。
@@ -719,7 +721,7 @@ class FamilyAiCardState extends State<FamilyAiCard> {
           shape: const StadiumBorder(),
           // v1.11.8 N-P3-7：同步按钮原用 tertiary 越界（契约 §1.2 tertiary 仅
           // 复制/拆分图标与标签），改 primary 主操作语义。
-          backgroundColor: scheme.primary.withValues(alpha: 0.1),
+          backgroundColor: scheme.primary.withValues(alpha: AppDataPalette.tintSubtle),
           foregroundColor: scheme.primary,
           side: BorderSide(color: scheme.primary.withValues(alpha: 0.4)),
         ),
@@ -739,7 +741,7 @@ class FamilyAiCardState extends State<FamilyAiCard> {
         color: Theme.of(context).colorScheme.surfaceContainerLow,
         shape: BoxShape.circle,
       ),
-      child: Icon(icon, size: 20, color: color),
+      child: Icon(icon, size: AppIconSize.md, color: color),
     );
   }
 
@@ -784,7 +786,7 @@ class FamilyAiCardState extends State<FamilyAiCard> {
       children: [
         Row(
           children: [
-            const Icon(Icons.check_circle_outline, size: 18),
+            const Icon(Icons.check_circle_outline, size: AppIconSize.sm),
             const SizedBox(width: AppSpacing.sm),
             Text(_hasKey
                 ? '已配置（${_providerInfos.length} 个提供商 · ${_models.length} 个模型）'

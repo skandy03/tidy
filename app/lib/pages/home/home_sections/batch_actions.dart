@@ -373,7 +373,7 @@ mixin HomeBatchActions on State<HomeTab> {
               onPressed: () => Navigator.pop(dialogContext, h),
               child: Row(
                 children: [
-                  const Icon(Icons.home_outlined, size: 20),
+                  const Icon(Icons.home_outlined, size: AppIconSize.md),
                   const SizedBox(width: AppSpacing.sm),
                   Text(h.name),
                 ],

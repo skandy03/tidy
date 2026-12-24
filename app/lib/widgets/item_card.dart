@@ -16,6 +16,8 @@ import 'category_icon.dart';
 import 'item_thumbnail.dart';
 import 'photo_preview.dart';
 import 'remote_image.dart';
+import '../../theme/data_palette.dart';
+import '../theme/app_icon_size.dart';
 
 /// G2 物品卡统一：home_tab / space_tab 双份实现去重（~1000 行 → 本文件单份）。
 ///
@@ -644,7 +646,7 @@ Widget _gridItemCardBody({
                                 child: CircleAvatar(
                                   radius: 32,
                                   backgroundColor:
-                                      iconColor.withValues(alpha: 0.15), // alpha: 动态色淡填充
+                                      iconColor.withValues(alpha: AppDataPalette.tintSoft), // alpha: 动态色淡填充
                                   child: CategoryIcon(
                                     category: item.category,
                                     color: iconColor,
@@ -751,7 +753,7 @@ Widget _gridItemCardBody({
                   height: 24,
                   child: Icon(
                     isSelected ? Icons.check : Icons.circle_outlined,
-                    size: 16,
+                    size: AppIconSize.xs,
                     color: isSelected
                         ? theme.colorScheme.onPrimary
                         : theme.colorScheme.onSurfaceVariant,

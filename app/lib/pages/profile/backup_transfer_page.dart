@@ -25,6 +25,7 @@ import 'backup_guide_page.dart';
 import '../../widgets/app_section_title.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/data_palette.dart';
+import '../../theme/app_icon_size.dart';
 
 /// 备份与恢复（v1.7.20 P7：页内分「服务器数据 / 物品数据 / 本机设置」三块）：
 /// - 服务器数据：服务器备份指引（数据库+图片打包）
@@ -108,7 +109,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         color: Theme.of(context).colorScheme.surfaceContainerLow,
         shape: BoxShape.circle,
       ),
-      child: Icon(icon, size: 20, color: color),
+      child: Icon(icon, size: AppIconSize.md, color: color),
     );
   }
 
@@ -250,7 +251,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.upload_file_outlined, size: 18),
+                        : const Icon(Icons.upload_file_outlined, size: AppIconSize.sm),
                     label: const Text('导出设置'),
                   ),
                 ),
@@ -265,7 +266,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.download_outlined, size: 18),
+                        : const Icon(Icons.download_outlined, size: AppIconSize.sm),
                     label: const Text('恢复设置'),
                   ),
                 ),

@@ -24,6 +24,7 @@ import '../../widgets/duplicate_check.dart';
 import 'entry_mode.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_icon_size.dart';
 
 class AiChatPage extends StatefulWidget {
   const AiChatPage({super.key});
@@ -1220,7 +1221,7 @@ class _AiChatPageState extends State<AiChatPage> {
         actions: [
           TextButton.icon(
             onPressed: _showModelPicker,
-            icon: Icon(Icons.auto_awesome, size: 18, color: Theme.of(context).colorScheme.primary),
+            icon: Icon(Icons.auto_awesome, size: AppIconSize.sm, color: Theme.of(context).colorScheme.primary),
             label: Text(
               modelLabel,
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.primary),
@@ -1267,7 +1268,7 @@ class _AiChatPageState extends State<AiChatPage> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.info_outline, size: 18, color: Theme.of(context).colorScheme.primary),
+            Icon(Icons.info_outline, size: AppIconSize.sm, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
@@ -1371,7 +1372,7 @@ class _AiChatPageState extends State<AiChatPage> {
                 Expanded(
                   child: FilledButton.icon(
                     onPressed: _confirmAndSave,
-                    icon: const Icon(Icons.check, size: 18),
+                    icon: const Icon(Icons.check, size: AppIconSize.sm),
                     label: const Text('确认'),
                     style: FilledButton.styleFrom(
                       visualDensity: VisualDensity.compact,
@@ -1383,7 +1384,7 @@ class _AiChatPageState extends State<AiChatPage> {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: _navigateToForm,
-                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    icon: const Icon(Icons.edit_outlined, size: AppIconSize.sm),
                     label: const Text('修改'),
                     style: OutlinedButton.styleFrom(
                       visualDensity: VisualDensity.compact,
@@ -1395,7 +1396,7 @@ class _AiChatPageState extends State<AiChatPage> {
                 Expanded(
                   child: TextButton.icon(
                     onPressed: _discardResult,
-                    icon: const Icon(Icons.close_outlined, size: 18),
+                    icon: const Icon(Icons.close_outlined, size: AppIconSize.sm),
                     label: const Text('放弃'),
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
@@ -1516,7 +1517,7 @@ class _AiChatPageState extends State<AiChatPage> {
                   ),
                   child: IconButton(
                     onPressed: _isProcessing ? null : _sendMessage,
-                    icon: Icon(Icons.send_outlined, size: 20, color: Theme.of(context).colorScheme.onPrimary),
+                    icon: Icon(Icons.send_outlined, size: AppIconSize.md, color: Theme.of(context).colorScheme.onPrimary),
                     padding: EdgeInsets.zero,
                   ),
                 ),

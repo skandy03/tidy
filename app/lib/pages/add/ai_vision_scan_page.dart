@@ -23,6 +23,7 @@ import '../profile/ai_settings_page.dart';
 import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_icon_size.dart';
 
 class AiVisionScanPage extends StatefulWidget {
   /// 连续录入提示：上一件保存成功后返回本页时传入
@@ -75,7 +76,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
       child: Row(
         children: [
           Icon(Icons.check_circle_outline,
-              color: scheme.onPrimaryContainer, size: 18),
+              color: scheme.onPrimaryContainer, size: AppIconSize.sm),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
@@ -150,7 +151,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
           children: [
             Row(
               children: [
-                Icon(Icons.auto_awesome, size: 18, color: Theme.of(context).colorScheme.primary),
+                Icon(Icons.auto_awesome, size: AppIconSize.sm, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: AppSpacing.sm),
                 Text(
                   '默认识图模型',
@@ -242,7 +243,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
                   child: const SizedBox(
                     width: 40,
                     height: 40,
-                    child: Icon(Icons.edit_outlined, size: 20, color: Colors.white),
+                    child: Icon(Icons.edit_outlined, size: AppIconSize.md, color: Colors.white),
                   ),
                 ),
               ),
@@ -350,7 +351,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
           children: [
             Row(
               children: [
-                Icon(Icons.lightbulb_outline, size: 18, color: AppColors.of(context).warning),
+                Icon(Icons.lightbulb_outline, size: AppIconSize.sm, color: AppColors.of(context).warning),
                 const SizedBox(width: AppSpacing.sm),
                 Text(
                   '使用提示',
@@ -391,7 +392,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
               child: Row(
                 children: [
                   Icon(Icons.edit_outlined,
-                      size: 20, color: Theme.of(sheetContext).colorScheme.primary),
+                      size: AppIconSize.md, color: Theme.of(sheetContext).colorScheme.primary),
                   const SizedBox(width: AppSpacing.sm),
                   Text('编辑图片', style: AppText.titleLarge(sheetContext)),
                 ],

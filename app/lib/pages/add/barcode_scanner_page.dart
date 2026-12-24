@@ -23,6 +23,7 @@ import '../../api/books_api.dart';
 import '../../api/book_transport.dart';
 import '../../config/book_config.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_icon_size.dart';
 
 /// 扫码模式（v1.7.22 C1）：查物（原商品查价/深链直达）与移库。
 enum ScannerMode { lookup, move }
@@ -520,7 +521,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(Icons.check_circle_outline,
-                  color: Colors.white, size: 18),
+                  color: Colors.white, size: AppIconSize.sm),
               const SizedBox(width: AppSpacing.sm),
               Flexible(
                 child: Text(

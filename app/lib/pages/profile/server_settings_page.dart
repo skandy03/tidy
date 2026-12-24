@@ -7,6 +7,7 @@ import '../../providers/server_settings_provider.dart';
 import '../../theme/app_text.dart';
 import 'invite_scanner_page.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_icon_size.dart';
 
 /// 服务器配置页：首次启动引导 + 401 跳转。
 ///
@@ -218,12 +219,12 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.dns_outlined, size: 16,
+                    Icon(Icons.dns_outlined, size: AppIconSize.xs,
                         color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(child: Text(p.label, overflow: TextOverflow.ellipsis)),
                     if (provider.currentProfile?.key == p.key)
-                      const Icon(Icons.check, size: 16),
+                      const Icon(Icons.check, size: AppIconSize.xs),
                   ],
                 ),
                 Text(
@@ -375,7 +376,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
                       onPressed: _saveCurrentServer,
-                      icon: const Icon(Icons.bookmark_add_outlined, size: 16),
+                      icon: const Icon(Icons.bookmark_add_outlined, size: AppIconSize.xs),
                       label: const Text('保存此地址'),
                     ),
                   ),
@@ -390,14 +391,14 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                                 height: 16,
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
-                            : const Icon(Icons.network_check_outlined, size: 18),
+                            : const Icon(Icons.network_check_outlined, size: AppIconSize.sm),
                         label: Text(_isTesting ? '测试中…' : '测试连接'),
                       ),
                       if (isJoin) ...[
                         const SizedBox(width: AppSpacing.md),
                         FilledButton.tonalIcon(
                           onPressed: _scanInviteCode,
-                          icon: const Icon(Icons.qr_code_scanner_outlined, size: 18),
+                          icon: const Icon(Icons.qr_code_scanner_outlined, size: AppIconSize.sm),
                           label: const Text('扫码'),
                         ),
                       ],
@@ -412,7 +413,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                           _testResult!.ok
                               ? Icons.check_circle_outline
                               : Icons.error_outline,
-                          size: 16,
+                          size: AppIconSize.xs,
                           color: _testResult!.ok
                               ? Theme.of(context).colorScheme.primary
                               : Theme.of(context).colorScheme.error,
@@ -537,7 +538,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline, size: 18, color: cs.primary),
+          Icon(Icons.info_outline, size: AppIconSize.sm, color: cs.primary),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
@@ -561,12 +562,12 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
           segments: [
             const ButtonSegment(
               value: _EntryMode.login,
-              icon: Icon(Icons.login_outlined, size: 18),
+              icon: Icon(Icons.login_outlined, size: AppIconSize.sm),
               label: Text('登录'),
             ),
             const ButtonSegment(
               value: _EntryMode.join,
-              icon: Icon(Icons.family_restroom_outlined, size: 18),
+              icon: Icon(Icons.family_restroom_outlined, size: AppIconSize.sm),
               label: Text('邀请加入'),
             ),
             ButtonSegment(
@@ -577,7 +578,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.rocket_launch_outlined, size: 18),
+                  : const Icon(Icons.rocket_launch_outlined, size: AppIconSize.sm),
               label: const Text('初始化'),
             ),
           ],

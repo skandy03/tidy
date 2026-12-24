@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_icon_size.dart';
 
 /// 服务器备份指引：告诉用户完整备份应该备份什么、怎么备份、怎么恢复。
 /// 内容来自 docs/DEPLOY.md「备份与恢复」章节，纯静态展示，无网络请求。
@@ -143,7 +144,7 @@ class BackupGuidePage extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: Theme.of(context).colorScheme.onPrimaryContainer),
+          Icon(icon, size: AppIconSize.sm, color: Theme.of(context).colorScheme.onPrimaryContainer),
           const SizedBox(width: AppSpacing.sm),
           Text(
             '$label：',
@@ -200,7 +201,7 @@ class BackupGuidePage extends StatelessWidget {
         children: [
           Icon(
             required ? Icons.check_circle_outline : Icons.info_outline,
-            size: 18,
+            size: AppIconSize.sm,
             color: required ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline,
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -462,7 +463,7 @@ class _CodeBlock extends StatelessWidget {
             top: 0,
             right: 0,
             child: IconButton(
-              icon: Icon(Icons.copy_outlined, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              icon: Icon(Icons.copy_outlined, size: AppIconSize.sm, color: Theme.of(context).colorScheme.onSurfaceVariant),
               tooltip: '复制命令',
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: command));

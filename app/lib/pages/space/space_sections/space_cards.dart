@@ -195,7 +195,7 @@ mixin SpaceCards on State<SpaceTab> {
         onTap: () {}, // 吞掉轻点，避免误触发整卡进入子空间
         child: const Padding(
           padding: EdgeInsets.all(AppSpacing.xs),
-          child: Icon(Icons.drag_handle_outlined, size: 24),
+          child: Icon(Icons.drag_handle_outlined, size: AppIconSize.lg),
         ),
       ),
     );
@@ -339,7 +339,7 @@ mixin SpaceCards on State<SpaceTab> {
               CircleAvatar(
                 backgroundColor: color.withValues(alpha: 0.2), // alpha: 动态色淡填充
                 radius: 20,
-                child: Icon(icon, color: color, size: 24),
+                child: Icon(icon, color: color, size: AppIconSize.lg),
               ),
               const SizedBox(width: AppSpacing.lg),
               Expanded(

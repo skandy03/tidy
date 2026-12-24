@@ -4,6 +4,7 @@ import '../providers/house_provider.dart';
 import '../providers/space_provider.dart';
 import '../theme/app_text.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_icon_size.dart';
 
 /// 可复用的空间目标选择器。
 ///
@@ -422,7 +423,7 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
                       '待整理',
                       style: AppText.bodyLarge(context).copyWith(fontWeight: isPendingSelected ? FontWeight.w600 : FontWeight.normal),
                     ),
-                    trailing: Icon(Icons.inbox_outlined, size: 18, color: Theme.of(context).colorScheme.outline),
+                    trailing: Icon(Icons.inbox_outlined, size: AppIconSize.sm, color: Theme.of(context).colorScheme.outline),
                     onTap: _selectPendingSpace,
                   ),
                 ..._buildSpaceTreeItems(null, 0),

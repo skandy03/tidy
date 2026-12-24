@@ -12,6 +12,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_text.dart';
 import 'danger_confirm_dialog.dart';
 import 'error_state_view.dart';
+import '../theme/app_icon_size.dart';
 
 /// v1.12.0 物品文档附件区（原样直存，不压缩、不重编码）。
 ///
@@ -250,7 +251,7 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
           children: [
             Row(
               children: [
-                Icon(Icons.attach_file_outlined, size: 20, color: cs.primary),
+                Icon(Icons.attach_file_outlined, size: AppIconSize.md, color: cs.primary),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text('附件（${_docs.length}/3）', style: AppText.titleMedium(context)),
@@ -258,7 +259,7 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
                 if (widget.canEdit && !_busy)
                   TextButton.icon(
                     onPressed: _pickAndUpload,
-                    icon: const Icon(Icons.add, size: 18),
+                    icon: const Icon(Icons.add, size: AppIconSize.sm),
                     label: const Text('添加'),
                   ),
               ],
@@ -303,7 +304,7 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
                           ],
                         )
                       : IconButton(
-                          icon: const Icon(Icons.open_in_new_outlined, size: 20),
+                          icon: const Icon(Icons.open_in_new_outlined, size: AppIconSize.md),
                           tooltip: '查看',
                           onPressed: () => _view(doc),
                         ),

@@ -16,6 +16,7 @@ import '../profile/ai_settings_page.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
+import '../../../theme/data_palette.dart';
 
 class AddTab extends StatefulWidget {
   const AddTab({super.key});
@@ -226,7 +227,7 @@ class _AddTabState extends State<AddTab> {
                   width: 56,
                   height: 56,
                   decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.12), // alpha: 分类动态色淡填充
+                    color: accentColor.withValues(alpha: AppDataPalette.functionIconTint), // alpha: 分类动态色淡填充
                     borderRadius: const BorderRadius.all(Radius.circular(16)),
                   ),
                   child: Icon(icon, size: 28, color: accentColor),
@@ -276,7 +277,7 @@ class _AddTabState extends State<AddTab> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
+        color: color.withValues(alpha: AppDataPalette.tintSoft),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
@@ -300,7 +301,7 @@ class _AddTabState extends State<AddTab> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 3),
       decoration: BoxDecoration(
-        color: warning.withValues(alpha: 0.14), // alpha: 动态警示色淡填充
+        color: warning.withValues(alpha: AppDataPalette.tintSoft), // alpha: 动态警示色淡填充
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
@@ -346,7 +347,7 @@ class _AddTabState extends State<AddTab> {
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: 0.12), // alpha: 动态色淡填充
+                color: iconColor.withValues(alpha: AppDataPalette.functionIconTint), // alpha: 动态色淡填充
                 borderRadius: const BorderRadius.all(Radius.circular(16)),
               ),
               child: Icon(icon, size: 28, color: iconColor),

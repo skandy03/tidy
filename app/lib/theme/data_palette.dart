@@ -94,6 +94,15 @@ class AppDataPalette {
   /// 不开无条件豁免——不在此统一。
   static const double functionIconTint = 0.12;
 
+  /// 淡底分桶（v1.13.2 批次 3）：把散落的 0.08 / 0.10 / 0.12 / 0.14 / 0.15
+  /// 收敛为三个语义档，不新增 ThemeExtension 颜色字段、不改任何 pin HEX：
+  /// - [tintSubtle] = 0.10：极轻淡底（原 0.08 / 0.10 / 0.1）
+  /// - [functionIconTint] = 0.12：功能图标 / 状态徽标淡底
+  /// - [tintSoft] = 0.15：常规身份色淡底（原 0.14 / 0.15）
+  /// 豁免与设计值见 redesign-vision.md §9 / §10.3 #6。
+  static const double tintSubtle = 0.10;
+  static const double tintSoft = 0.15;
+
   /// 家庭动态「动作类型」语义分桶（v1.9.10 A2）。
   ///
   /// 与上面几张身份色表不同：动作是**语义**（新增/修改/移动/删除/同步），

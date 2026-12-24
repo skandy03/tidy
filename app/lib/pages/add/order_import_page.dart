@@ -21,6 +21,7 @@ import '../../theme/app_text.dart';
 import '../profile/ai_settings_page.dart';
 import 'order_batch_preview_page.dart';
 import 'order_csv_mapping_page.dart';
+import '../../theme/app_icon_size.dart';
 
 /// 订单导入主页（v1.7.15 E2）：双通道入口 + 使用指引。
 ///
@@ -84,7 +85,7 @@ class _OrderImportPageState extends State<OrderImportPage> {
             Center(
               child: TextButton.icon(
                 onPressed: _showGuideSheet,
-                icon: const Icon(Icons.help_outline, size: 18),
+                icon: const Icon(Icons.help_outline, size: AppIconSize.sm),
                 label: const Text('使用指引'),
               ),
             ),
@@ -149,7 +150,7 @@ class _OrderImportPageState extends State<OrderImportPage> {
             ),
             Icon(
               Icons.arrow_forward_ios_outlined,
-              size: 18,
+              size: AppIconSize.sm,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ],

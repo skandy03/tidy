@@ -56,7 +56,7 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
               final space = entry.value;
               return Row(
                 children: [
-                  Icon(Icons.chevron_right_outlined, size: 16, color: Theme.of(context).colorScheme.outline),
+                  Icon(Icons.chevron_right_outlined, size: AppIconSize.xs, color: Theme.of(context).colorScheme.outline),
                   InkWell(
                     onTap: () async {
                       final spaceProvider = context.read<SpaceProvider>();

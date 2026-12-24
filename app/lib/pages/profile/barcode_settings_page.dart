@@ -11,6 +11,8 @@ import '../../theme/app_text.dart';
 import '../../widgets/app_section_title.dart';
 import '../../widgets/family_barcode_card.dart';
 import '../../theme/app_spacing.dart';
+import '../../../theme/data_palette.dart';
+import '../../theme/app_icon_size.dart';
 
 class BarcodeSettingsPage extends StatefulWidget {
   const BarcodeSettingsPage({super.key});
@@ -323,7 +325,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             color: scheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
-          child: Icon(icon, size: 20, color: iconColor ?? scheme.primary),
+          child: Icon(icon, size: AppIconSize.md, color: iconColor ?? scheme.primary),
         ),
         const SizedBox(width: AppSpacing.md),
         Expanded(
@@ -394,7 +396,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
           children: [
             Icon(
               Icons.open_in_new_outlined,
-              size: 18,
+              size: AppIconSize.sm,
               color: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -590,12 +592,12 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: Icon(_obscureApiKey ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
+                      icon: Icon(_obscureApiKey ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: AppIconSize.md),
                       onPressed: () => setState(() => _obscureApiKey = !_obscureApiKey),
                     ),
                     if (_apiKeyController.text.isNotEmpty)
                       IconButton(
-                        icon: const Icon(Icons.clear_outlined, size: 20),
+                        icon: const Icon(Icons.clear_outlined, size: AppIconSize.md),
                         onPressed: () {
                           _apiKeyController.clear();
                           settingsProvider.setBarcodeApiKey(_targetProvider(settingsProvider), '');
@@ -651,10 +653,10 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               decoration: InputDecoration(
                 hintText: '输入 App ID',
                 border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.badge_outlined, size: 20),
+                prefixIcon: const Icon(Icons.badge_outlined, size: AppIconSize.md),
                 suffixIcon: _rollapiAppIdController.text.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.clear_outlined, size: 20),
+                        icon: const Icon(Icons.clear_outlined, size: AppIconSize.md),
                         onPressed: () {
                           _rollapiAppIdController.clear();
                           settingsProvider.setBarcodeApiKey(_targetProvider(settingsProvider), _getRollapiCombinedKey());
@@ -675,17 +677,17 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
               decoration: InputDecoration(
                 hintText: '输入 App Secret',
                 border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.lock_outlined, size: 20),
+                prefixIcon: const Icon(Icons.lock_outlined, size: AppIconSize.md),
                 suffixIcon: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: Icon(_obscureAppSecret ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
+                      icon: Icon(_obscureAppSecret ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: AppIconSize.md),
                       onPressed: () => setState(() => _obscureAppSecret = !_obscureAppSecret),
                     ),
                     if (_rollapiAppSecretController.text.isNotEmpty)
                       IconButton(
-                        icon: const Icon(Icons.clear_outlined, size: 20),
+                        icon: const Icon(Icons.clear_outlined, size: AppIconSize.md),
                         onPressed: () {
                           _rollapiAppSecretController.clear();
                           settingsProvider.setBarcodeApiKey(_targetProvider(settingsProvider), _getRollapiCombinedKey());
@@ -728,7 +730,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1), // alpha: 动态色淡填充
+        color: color.withValues(alpha: AppDataPalette.tintSubtle), // alpha: 动态色淡填充
         borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Row(
@@ -740,7 +742,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 : isWarning
                     ? Icons.info_outlined
                     : Icons.error_outline,
-            size: 20,
+            size: AppIconSize.md,
             color: color,
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -832,7 +834,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     return ActionChip(
       avatar: Icon(
         Icons.qr_code_scanner,
-        size: 16,
+        size: AppIconSize.xs,
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
       label: Text(label),
@@ -900,12 +902,12 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
       padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md, vertical: AppSpacing.sm),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08), // alpha: 动态色淡填充
+        color: color.withValues(alpha: AppDataPalette.tintSubtle), // alpha: 动态色淡填充
         borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: color),
+          Icon(icon, size: AppIconSize.sm, color: color),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Column(
@@ -931,7 +933,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.sm, vertical: 2),
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12), // alpha: 状态徽标底
+              color: color.withValues(alpha: AppDataPalette.functionIconTint), // alpha: 状态徽标底
               borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
             child: Text(

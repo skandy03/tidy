@@ -12,6 +12,8 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/error_state_view.dart';
+import '../../../theme/data_palette.dart';
+import '../../theme/app_icon_size.dart';
 
 /// v1.11.0 C2：盘点勾选页（§3.2.1 三条确认路径）。
 ///
@@ -539,9 +541,9 @@ class _InventoryCheckPageState extends State<InventoryCheckPage> {
         style: OutlinedButton.styleFrom(
           foregroundColor: color,
           side: BorderSide(color: selected ? activeColor : Theme.of(context).colorScheme.outlineVariant),
-          backgroundColor: selected ? activeColor.withValues(alpha: 0.10) : null,
+          backgroundColor: selected ? activeColor.withValues(alpha: AppDataPalette.tintSubtle) : null,
         ),
-        icon: Icon(icon, size: 18),
+        icon: Icon(icon, size: AppIconSize.sm),
         label: Text(label, style: AppText.bodySmall(context)),
       ),
     );

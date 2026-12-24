@@ -9,6 +9,7 @@ import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_icon_size.dart';
 
 class CategoryEditPage extends StatefulWidget {
   final models.Category category;
@@ -376,9 +377,9 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
         AppDataPalette.attributeType[type] ?? AppDataPalette.attributeTypeFallback;
 
     return CircleAvatar(
-      backgroundColor: iconColor.withValues(alpha: 0.15), // alpha: 动态色淡填充
+      backgroundColor: iconColor.withValues(alpha: AppDataPalette.tintSoft), // alpha: 动态色淡填充
       radius: 20,
-      child: Icon(iconData, color: iconColor, size: 20),
+      child: Icon(iconData, color: iconColor, size: AppIconSize.md),
     );
   }
 

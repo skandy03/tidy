@@ -154,7 +154,7 @@ mixin ItemFormSubmitFlow on State<ItemFormPage> {
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
           child: Row(
             children: [
-              Icon(Icons.error_outline, size: 20, color: scheme.onErrorContainer),
+              Icon(Icons.error_outline, size: AppIconSize.md, color: scheme.onErrorContainer),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
@@ -162,7 +162,7 @@ mixin ItemFormSubmitFlow on State<ItemFormPage> {
                   style: AppText.bodyMedium(context).copyWith(color: scheme.onErrorContainer, fontWeight: FontWeight.w500),
                 ),
               ),
-              Icon(Icons.arrow_upward_outlined, size: 18, color: scheme.onErrorContainer),
+              Icon(Icons.arrow_upward_outlined, size: AppIconSize.sm, color: scheme.onErrorContainer),
             ],
           ),
         ),

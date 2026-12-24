@@ -42,7 +42,7 @@ mixin DetailLocationFields on State<ItemDetailPage> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.place_outlined, size: 20),
+                    const Icon(Icons.place_outlined, size: AppIconSize.md),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(

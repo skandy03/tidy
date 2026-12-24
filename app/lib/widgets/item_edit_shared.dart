@@ -12,6 +12,7 @@ import '../providers/tag_provider.dart';
 import '../theme/app_text.dart';
 import 'error_state_view.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_icon_size.dart';
 
 /// G3 表单↔详情共享区块：标签/备注/价格/扩展属性（含字段编辑器级联）/
 /// 位置选择弹层——item_form_page 与 item_detail_page 的双份实现收口。
@@ -84,7 +85,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                 const Spacer(),
                 TextButton.icon(
                   onPressed: () => showAddTagDialog(tagProvider, currentHouse),
-                  icon: const Icon(Icons.add_outlined, size: 16),
+                  icon: const Icon(Icons.add_outlined, size: AppIconSize.xs),
                   label: const Text('添加'),
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
@@ -302,7 +303,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         IconButton(
-                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          icon: const Icon(Icons.edit_outlined, size: AppIconSize.sm),
                           tooltip: '编辑分类',
                           onPressed: () {
                             final categoryProvider = context.read<CategoryProvider>();
@@ -446,7 +447,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
             const SizedBox(height: AppSpacing.xs),
             TextButton.icon(
               onPressed: () => showAddAttributeOptionDialog(attribute),
-              icon: const Icon(Icons.add_outlined, size: 16),
+              icon: const Icon(Icons.add_outlined, size: AppIconSize.xs),
               label: const Text('添加选项'),
               style: TextButton.styleFrom(
                 visualDensity: VisualDensity.compact,
@@ -488,7 +489,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
             const SizedBox(height: AppSpacing.xs),
             TextButton.icon(
               onPressed: () => showAddAttributeOptionDialog(attribute),
-              icon: const Icon(Icons.add_outlined, size: 16),
+              icon: const Icon(Icons.add_outlined, size: AppIconSize.xs),
               label: const Text('添加选项'),
               style: TextButton.styleFrom(
                 visualDensity: VisualDensity.compact,
@@ -696,7 +697,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                       child: Row(
                         children: [
                           Icon(Icons.home_outlined,
-                              size: 16,
+                              size: AppIconSize.xs,
                               color:
                                   Theme.of(sheetContext).colorScheme.outline),
                           const SizedBox(width: AppSpacing.xs),
@@ -735,7 +736,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                               style: AppText.bodyLarge(sheetContext).copyWith(fontWeight: selectedSpaceId == pendingSpace.id ? FontWeight.w600 : FontWeight.normal),
                             ),
                             trailing: Icon(Icons.inbox_outlined,
-                                size: 18,
+                                size: AppIconSize.sm,
                                 color:
                                     Theme.of(context).colorScheme.outline),
                             onTap: () async {
@@ -839,7 +840,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
               style: AppText.bodyLarge(sheetContext).copyWith(fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal),
             ),
             trailing: subChildren.isNotEmpty
-                ? Icon(Icons.folder_outlined, size: 18, color: Theme.of(sheetContext).colorScheme.outline)
+                ? Icon(Icons.folder_outlined, size: AppIconSize.sm, color: Theme.of(sheetContext).colorScheme.outline)
                 : null,
             onTap: () async {
               // H1：浏览其他家庭时不直接落位，置入底部确认条等用户确认

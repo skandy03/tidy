@@ -39,6 +39,7 @@ import 'backup_transfer_page.dart';
 import 'server_connection_page.dart';
 import 'ai_settings_page.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_icon_size.dart';
 
 /// 头像操作来源（null = 用户关闭弹层，不视为移除）
 enum _AvatarAction { camera, gallery, remove }
@@ -768,7 +769,7 @@ class _ProfileTabState extends State<ProfileTab> {
         color: Theme.of(context).colorScheme.surfaceContainerLow,
         shape: BoxShape.circle,
       ),
-      child: Icon(icon, size: 20, color: color),
+      child: Icon(icon, size: AppIconSize.md, color: color),
     );
   }
 

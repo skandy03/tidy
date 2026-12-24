@@ -107,7 +107,7 @@ mixin DetailCategoryFields on State<ItemDetailPage> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.label_outline, size: 20),
+                    const Icon(Icons.label_outline, size: AppIconSize.md),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
@@ -211,7 +211,7 @@ mixin DetailCategoryFields on State<ItemDetailPage> {
                                             sheetSetState(() {});
                                           }
                                         },
-                                        icon: const Icon(Icons.add_outlined, size: 16),
+                                        icon: const Icon(Icons.add_outlined, size: AppIconSize.xs),
                                         label: const Text('添加'),
                                         style: TextButton.styleFrom(
                                           visualDensity: VisualDensity.compact,

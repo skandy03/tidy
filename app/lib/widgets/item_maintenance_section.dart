@@ -7,6 +7,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_text.dart';
 import '../utils/maintenance_cycle.dart';
 import 'error_state_view.dart';
+import '../theme/app_icon_size.dart';
 
 /// v1.12.0 D2：详情页「周期维护」独立区（不设置 / 每周 / 每月 / 每季 / 每年）。
 ///
@@ -139,7 +140,7 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection> {
           children: [
             Row(
               children: [
-                const Icon(Icons.autorenew_outlined, size: 20),
+                const Icon(Icons.autorenew_outlined, size: AppIconSize.md),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(displayTitle, style: AppText.titleMedium(context)),
@@ -198,7 +199,7 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection> {
                   const SizedBox(width: AppSpacing.sm),
                   OutlinedButton.icon(
                     onPressed: (_busy || _interval.isEmpty) ? null : () => _save(markDoneToday: todayYmd()),
-                    icon: const Icon(Icons.check_circle_outline, size: 18),
+                    icon: const Icon(Icons.check_circle_outline, size: AppIconSize.sm),
                     label: const Text('已完成'),
                   ),
                 ],

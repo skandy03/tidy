@@ -9,6 +9,7 @@ import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/filter_chip.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/remote_image.dart';
+import '../../theme/app_icon_size.dart';
 
 /// 孤儿图片清理：先预览（不删），确认后才执行；24h 宽限期由服务端强制。
 /// v1.9.7：全量列出 + 搜索/类型筛选 + 真缩略图 + 点开看大图（owner-only 端点）。
@@ -138,7 +139,7 @@ class _ImageGcPageState extends State<ImageGcPage> {
                 color: Theme.of(context).colorScheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
-              child: Icon(Icons.description_outlined, size: 20),
+              child: Icon(Icons.description_outlined, size: AppIconSize.md),
             )
           : RemoteImage(
               imageFile: name,
@@ -151,7 +152,7 @@ class _ImageGcPageState extends State<ImageGcPage> {
                 width: 48,
                 height: 48,
                 color: Theme.of(context).colorScheme.surfaceContainerLow,
-                child: Icon(Icons.image_outlined, size: 18),
+                child: Icon(Icons.image_outlined, size: AppIconSize.sm),
               ),
             ),
       title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -230,7 +231,7 @@ class _ImageGcPageState extends State<ImageGcPage> {
                   child: TextField(
                     decoration: InputDecoration(
                       hintText: '搜索文件名…',
-                      prefixIcon: const Icon(Icons.search_outlined, size: 20),
+                      prefixIcon: const Icon(Icons.search_outlined, size: AppIconSize.md),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(AppRadius.md),
                       ),
