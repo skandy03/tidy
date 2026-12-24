@@ -85,6 +85,7 @@ mixin ItemDetailQuantityLog on State<ItemDetailPage> {
 
   /// 仅当物品分类绑定了「使用次数」属性时显示按钮。
   /// v1.13.2：调用点迁至数量与价格卡标题行（本方法仍留本 mixin，同库可直接调用）。
+  // ignore: unused_element
   Widget _buildUsageIncrementButton() {
     return FutureBuilder<bool>(
       future: _hasUsageCountAttribute(),
