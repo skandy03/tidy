@@ -23,6 +23,7 @@ import '../../theme/app_text.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../theme/app_spacing.dart';
 import '../../services/asset_report_service.dart';
+import '../../theme/app_shape.dart';
 
 class TotalValueItemsPage extends StatefulWidget {
   const TotalValueItemsPage({super.key});
@@ -401,7 +402,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
       return Card(
         margin: const EdgeInsets.only(bottom: AppSpacing.md),
         color: isSelected ? Theme.of(context).colorScheme.primaryContainer : null,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+        shape: AppShape.card(BorderRadius.circular(AppRadius.md)),
         child: ListTile(
           leading: Checkbox(
             value: isSelected,

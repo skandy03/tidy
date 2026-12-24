@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 import 'app_spacing.dart';
+import 'app_shape.dart';
 
 /// 全库唯一主题工厂：加载页 / 连接失败页 / 配置页 / 主应用四处 MaterialApp
 /// 共用，保证 ThemeExtension（warning）在整棵树里都能取到。
@@ -119,9 +120,7 @@ class AppTheme {
         color: isLight ? scheme.surface : scheme.surfaceContainerLow,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
-        ),
+        shape: AppShape.card(BorderRadius.all(Radius.circular(AppRadius.lg))),
       ),
       textTheme: base.textTheme.merge(textTheme),
       // #152-① 输入框降噪：全库统一「浅灰填色底 + 无描边」，聚焦/报错才出细边。
@@ -130,7 +129,7 @@ class AppTheme {
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
         fillColor: scheme.surfaceContainerHighest,
-        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.md),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
           borderSide: BorderSide.none,

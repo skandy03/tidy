@@ -159,7 +159,8 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 | `gutter` | 16 | 列表左右 gutter（与 lg 同值，语义独立，便于统一调整）；空间 / 分类 / 物品卡片列表统一套 `gutter16`，仅通栏背景条（AppBar / 面包屑条 / 底部导航）允许 0 边距（v1.13.2 批次 1 补） |
 
 > 禁止继续新增手写 `SizedBox(height:)`；所有纵向节奏用上述 token 组合。
-> 现行例外登记：`AppTheme.inputDecorationTheme.contentPadding` 的 `vertical: 14`（非 4pt 栅格），见 §10。
+> v1.13.2 批次 2：`AppTheme.inputDecorationTheme.contentPadding` 纵向由裸 `14` 收敛至 `AppSpacing.md(12)`；4 处页面裸覆写（10 / 15）同步收敛，输入框统一 48dp 命中档（§4.4）。
+> 扩展信息（自定义属性）文本框默认单行 `minLines: 1 / maxLines: 3`，条目间距 `md12`（v1.13.2 批次 2，详见 §4.10）。
 
 ### 3.2 AppRadius
 
@@ -182,7 +183,8 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 ### 3.4 形状族（v1.13.1 批次 2 落地）
 
 - 核心卡片与头图引入 `AppShape`（基于 Flutter 3.50.2 内置 `RoundedSuperellipseBorder`，超椭圆 n≈4，曲率连续过渡），**只换形状族、不改 `AppRadius` 数值**。
-- 渐进迁移范围：物品卡（网格/列表）、统计卡、首页/空间页共享卡及 14 处 `ClipRRect` 头图须同族切换避免角缝；其余 `Card` 保留 `RoundedRectangleBorder` 后续版本渐进迁移。
+- 迁移已完成（v1.13.2 批次 2）：`AppTheme.cardTheme.shape` 切 `AppShape.card(BorderRadius.all(Radius.circular(AppRadius.lg)))`，覆盖全库 110 处继承 `cardTheme` 的 `Card`；12 处 `Card` 自身显式 `RoundedRectangleBorder` 已全部迁至 `AppShape.card`（详情页 5 处、其他页 7 处），全库 `Card` 自身无显式 RRB 残留。
+- 物品卡（网格/列表）、统计卡、首页/空间页共享卡及 14 处 `ClipRRect` 头图同族切换避免角缝；另 24 行 RRB 属 Dialog / InputBorder / Button / ListTile / 卡内子容器，不在 `Card` 形状族迁移范围。
 - 选中态 morph：纸张档等非 pill 选中格做 `12 → pill` 半径形变（约 0.2s，走 `AppMotion.curve`），形状本身成为选中态第二线索；`AppFilterChip` 已是 pill 保持现状。
 
 ### 3.5 动效（v1.13.1 批次 1 落地）
@@ -234,9 +236,9 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 ### 4.4 搜索栏（深色不白条）
 
 - 底 L1：light `#FAFAF7` / dark `#1E221E`；**任何主题下都不得是 `#FFFFFF`**。
-- 高度目标 48dp（**现行实现 44dp**，见 §10 偏差登记），radius `pill999`，左右内边距 `lg16`；1dp `outline` 边框（深色 `#7E847B`，4.79:1）。
+- 高度 48dp（v1.13.2 批次 2 由 44dp 收敛，§10.3 #4 已闭环），radius `pill999`，左右内边距 `lg16`；1dp `outline` 边框（深色 `#7E847B`，4.79:1）。
 - 前置搜索图标 20dp `onSurfaceVariant`；hint `onSurfaceVariant`；输入文字 `onSurface`；清除图标仅在有输入时出现。
-- 聚焦态目标：边框 2dp `primary`，底色不变；禁止聚焦时变白（**现行实现关闭了 `inputDecorationTheme` 三件套且外层 Container 未随聚焦变色**，见 §10 偏差登记）。
+- 聚焦态：外层 Container 边框切 2dp `primary`，底色不变；禁止聚焦时变白（v1.13.2 批次 2 已落地，`InputDecoration` 三件套关闭保持不变，避免双层边框）。
 
 ### 4.5 空态
 
@@ -288,6 +290,15 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 - 数据源：`getExpiredItems` / `getExpiringItems` / `getLowStockItemsCount`（异步）/ `LoanProvider.activeCount`（随切家加载，非阻塞）；排除 `recycle` / `trash` 空间，切家后刷新。
 - 每格可点直达对应筛选页，带 `Semantics` 标签与 ≥48dp 命中区；四项全 0 折叠为单行「今天没有需要处理的物品」，避免加载态闪烁（v1.13.2 批次 1 修复被覆盖的折叠分支）。
 - **L1 卡面底纹**：四格与全 0 单行、未选筛选 Chip 统一走 `AppColors.cardSurface(context)`（浅 `surface` `#FAFAF7` / 深 `surfaceContainerLow` `#1E221E`），两种主题下均比 L0 页面底亮一档；禁止用 `surfaceContainerLow` 直接承托 L1 卡面（浅色态与 L0 同色导致隐形）。
+
+### 4.10.1 物品详情页 Card 与区块口径（v1.13.2 批次 2 落地，方案 A）
+
+- **严格 `gutter16`**：详情页 9 张 Card 全部 `margin: EdgeInsets.zero`，仅吃外层 `ListView` 的 16dp padding；与首页物品卡 / 空间列表 / 分类管理同轴，禁止同页混排不同缩进。
+- **全页无描边**：继承 `cardTheme` 的 L0/L1 色阶分层（§1.3「层级靠色阶，不靠阴影/描边」）；「数量流水」「保修状态」两处 `side: BorderSide(outlineVariant)` 已移除，禁止同页混排描边；形状族统一 `AppShape.card`。
+- **内边距统一 `AppSpacing.lg`（16）**：借出/归还、周期维护由 `md12` 收敛至 `lg16`；标题图标统一 `size: 20` + `AppText.titleMedium`，数量流水保持无图标。
+- **区块顺序**：展示类信息 → 借出/归还 → 保修状态 → 周期维护 → 数量流水（只读历史）→ 附件；「使用+1」归属「数量与价格」卡标题行，仅当分类绑定「使用次数」属性时显示，不挂数量流水卡。
+- **扩展信息**：文本属性默认单行 `minLines: 1 / maxLines: 3`，条目间距 `md12`，输入框统一 48dp 命中档。
+- **头部附件数**：头部名片封面右侧摘要区，仅当附件数 > 0 时显示 `附件 N` 胶囊（复用 `_summaryChip` 与附件区加载计数，不另发请求）；无附件 / 旧服务端隐藏 / 复制拆分场景不显示、不留空位。
 
 ### 4.11 录入渐进披露（v1.13.1 批次 2 落地）
 
@@ -403,8 +414,8 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 |---|---|---|---|
 | 1 | `surfaceContainerHighest` 未在 §1.2 色板表登记 | `AppTheme.inputDecorationTheme.fillColor` + 15 处页面，共 16 处 | 本次已补入 §1.2 与 §1.3 注；M3 派生未 pin HEX，新代码优先用 L2 `surfaceContainerLow`，既有用法不强制回改 |
 | 2 | 其余 8 个 M3 派生 role 未登记 | `secondary` 4 / `errorContainer` 4 / `onTertiaryContainer` 4 / `onSecondaryContainer` 3 / `secondaryContainer` 2 / `onErrorContainer` 2 / `scrim` 2 | 本次在 §1.2 注登记，一律读 `colorScheme.*`、不 pin HEX、不新增扩展字段 |
-| 3 | 输入框 `contentPadding` 纵向 14dp 非 4pt 栅格 | `AppTheme.inputDecorationTheme.contentPadding = EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 14)` | §3.1 已登记为例外；后续如需统一改 12/16dp 须整页走查 |
-| 4 | 搜索栏高度与聚焦态不符 §4.4 | `search_filter.dart:61` 高 44dp、关闭 `inputDecorationTheme` 三件套、外层 Container 无聚焦态变化 | §4.4 已标「目标 48dp / 聚焦 2dp primary」与现行差异；不属本次美化范围 |
+| 3 | 输入框 `contentPadding` 纵向 14dp 非 4pt 栅格 | — | v1.13.2 批次 2 已收敛至 `AppSpacing.md(12)`，4 处裸覆写同步改 12；48dp 命中档不变，§3.1 例外登记已移除 |
+| 4 | 搜索栏高度与聚焦态不符 §4.4 | — | v1.13.2 批次 2 已收敛至 48dp + 聚焦 2dp `primary`（底色不变），§4.4 差异标注已移除 |
 | 5 | 进度条端点半径不符 §4.7 | `batch_progress.dart:188` 裸 `2`，§4.7 原写 `sm8` | v1.13.1 批次 1 已统一到 `AppRadius.xxs = 2` 并同步 §4.7 |
 | 6 | 42 处 `withValues(alpha:)` 派生淡底 | 0.08 / 0.10 / 0.12 / 0.14 / 0.15 / 0.2 / 0.3 / 0.4 / 0.5 / 0.92 等多值并存 | `data_palette.dart` 口径为「按逃逸处理、不开无条件豁免」；仅 `functionIconTint = 0.12` 为统一 token，其余不进 §9 豁免，逐批收敛 |
 | 7 | 非 theme 目录的 8 处裸 `Color(0x…)` | 相机覆盖层 1、头像描边 1、二维码标签卡 6 | 前两项属 §9 第 1 / 3 类豁免；二维码标签卡属 §9 第 4 类印刷卡豁免 |
@@ -412,4 +423,4 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 
 ---
 
-*本文件为视觉设计产出；token 工程实现（`app/lib/theme/` 下的 `app_theme.dart` / `app_spacing.dart`（含 `AppSpacing` 与 `AppRadius`）/ `app_colors.dart` / `app_text.dart` / `data_palette.dart`）已随版本落地，v1.11.7 补 `titleSmall` 门面、v1.11.8 补 §9 第 6 类豁免、v1.13.0 补 §10 token 全量点检与偏差登记；v1.13.1 批次 1/2 均已落地并移除「规划」标注。*
+*本文件为视觉设计产出；token 工程实现（`app/lib/theme/` 下的 `app_theme.dart` / `app_spacing.dart`（含 `AppSpacing` 与 `AppRadius`）/ `app_colors.dart` / `app_text.dart` / `data_palette.dart`）已随版本落地，v1.11.7 补 `titleSmall` 门面、v1.11.8 补 §9 第 6 类豁免、v1.13.0 补 §10 token 全量点检与偏差登记；v1.13.1 批次 1/2、v1.13.2 批次 1/2 均已落地并移除「规划」标注。*

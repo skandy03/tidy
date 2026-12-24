@@ -273,6 +273,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
             }
             if (!snapshot.hasData) {
               return const Card(
+                margin: EdgeInsets.zero,
                 child: Padding(
                   padding: EdgeInsets.all(AppSpacing.lg),
                   child: Center(child: CircularProgressIndicator()),
@@ -287,9 +288,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
             }
 
             return Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-              ),
+              margin: EdgeInsets.zero,
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
@@ -349,7 +348,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
 
     return Padding(
       key: attributeFieldHasKey ? ValueKey('attr_${attribute.id}_$currentValue') : null,
-      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -529,8 +528,9 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
           ),
           keyboardType: TextInputType.multiline,
           textInputAction: TextInputAction.newline,
-          minLines: 2,
-          maxLines: null,
+          // v1.13.2 批次 2：默认单行紧凑，长文本可自动增高至 3 行
+          minLines: 1,
+          maxLines: 3,
           onChanged: (value) => customAttributes[attribute.id] = value,
         );
       default:

@@ -12,6 +12,7 @@ import '../../widgets/member_avatar.dart';
 import '../../widgets/no_house_guide_view.dart';
 import 'house_members_page.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_shape.dart';
 
 /// v6 家庭管理页改造（计划 5.2）：
 /// - 当前家庭卡片副标题「N 位成员 · 我是屋主」+ 成员头像堆叠（数据来自 HouseOut）
@@ -61,9 +62,7 @@ class HouseManagerPage extends StatelessWidget {
           ),
         ),
         Card(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-          ),
+          shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
           child: currentHouse == null
               ? Padding(
                   padding: const EdgeInsets.all(AppSpacing.xl),
@@ -216,8 +215,9 @@ class HouseManagerPage extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+      // v1.13.2：保留当前家庭的 1.5dp primary 描边，仅切形状族（§4.1 可选分界）。
+      shape: AppShape.card(
+        BorderRadius.circular(AppRadius.md),
         side: isCurrent
             ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)
             : BorderSide.none,

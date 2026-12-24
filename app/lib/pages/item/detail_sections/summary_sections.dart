@@ -11,6 +11,7 @@ mixin DetailSummarySections on State<ItemDetailPage> {
   String? get _selectedSpaceId;
   String? get _selectedSubcategoryId;
   List<String> get _selectedTags;
+  int? get _documentCount;
   // ==== 跨分节 / 宿主方法（with 装配时由实现满足）====
   Widget _buildCategoryRow();
   Widget _buildCoverThumb();
@@ -22,6 +23,8 @@ mixin DetailSummarySections on State<ItemDetailPage> {
   Widget _buildQuantitySection();
   Widget _buildTrackingModeSection();
   Widget _buildTagSection();
+  // ignore: unused_element
+  Widget _buildUsageIncrementButton();
   void _showQrLabel(BuildContext context) {
     Navigator.push(
       context,
@@ -53,18 +56,12 @@ mixin DetailSummarySections on State<ItemDetailPage> {
         : Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        side: BorderSide(
-          color: Theme.of(context).colorScheme.outlineVariant,
-        ),
-      ),
-      elevation: 0,
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Row(
           children: [
-            Icon(Icons.verified_user_outlined, color: color),
+            Icon(Icons.verified_user_outlined, size: 20, color: color),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(
@@ -91,17 +88,24 @@ mixin DetailSummarySections on State<ItemDetailPage> {
     );
   }
 
-  Widget _sectionCard(String title, List<Widget> children) {
+  Widget _sectionCard(String title, List<Widget> children, {Widget? trailing}) {
     return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: AppText.titleMedium(context)),
+            if (trailing == null)
+              Text(title, style: AppText.titleMedium(context))
+            else
+              Row(
+                children: [
+                  Text(title, style: AppText.titleMedium(context)),
+                  const Spacer(),
+                  trailing,
+                ],
+              ),
             const SizedBox(height: AppSpacing.lg),
             ...children,
           ],
@@ -112,9 +116,7 @@ mixin DetailSummarySections on State<ItemDetailPage> {
 
   Widget _buildHeaderCard() {
     return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Row(
@@ -194,6 +196,11 @@ mixin DetailSummarySections on State<ItemDetailPage> {
             _summaryChip(Icons.place_outlined, spacePath),
             const SizedBox(height: 6),
             _summaryChip(Icons.label_outline, chipCategoryText ?? '未选分类'),
+            // v1.13.2 批次 2：有附件才显示，复用附件区加载回调，零额外请求
+            if (_documentCount != null && _documentCount! > 0) ...[
+              const SizedBox(height: 6),
+              _summaryChip(Icons.attach_file_outlined, '附件 $_documentCount'),
+            ],
             // G2a-1 标签 pills：非空才渲染
             if (_selectedTags.isNotEmpty) ...[
               const SizedBox(height: 6),
@@ -355,7 +362,7 @@ mixin DetailSummarySections on State<ItemDetailPage> {
       _buildLowStockReminderSection(),
       const SizedBox(height: AppSpacing.lg),
       _buildPriceSection(),
-    ]);
+    ], trailing: _buildUsageIncrementButton());
   }
 
   Widget _buildNoteTagCard() {

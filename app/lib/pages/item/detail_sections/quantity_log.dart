@@ -8,27 +8,14 @@ mixin ItemDetailQuantityLog on State<ItemDetailPage> {
 
   Widget _buildQuantityLogSection() {
     return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        side: BorderSide(
-          color: Theme.of(context).colorScheme.outlineVariant,
-        ),
-      ),
-      elevation: 0,
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Text('数量流水', style: Theme.of(context).textTheme.titleMedium),
-                const Spacer(),
-                // 「使用+1」下沉详情页（U1）：待耗价值页滑动动作统一后，
-                // 使用次数记录入口收敛到这里，仅对绑定了「使用次数」属性的物品显示。
-                _buildUsageIncrementButton(),
-              ],
-            ),
+            // v1.13.2：数量流水为纯只读历史；「使用+1」已归属数量与价格卡。
+            Text('数量流水', style: AppText.titleMedium(context)),
             const SizedBox(height: AppSpacing.xs),
             Text(
               '记录每次数量增减，便于回顾消耗速度',
@@ -97,6 +84,7 @@ mixin ItemDetailQuantityLog on State<ItemDetailPage> {
   }
 
   /// 仅当物品分类绑定了「使用次数」属性时显示按钮。
+  /// v1.13.2：调用点迁至数量与价格卡标题行（本方法仍留本 mixin，同库可直接调用）。
   Widget _buildUsageIncrementButton() {
     return FutureBuilder<bool>(
       future: _hasUsageCountAttribute(),

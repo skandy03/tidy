@@ -22,10 +22,15 @@ class ItemDocumentsSection extends StatefulWidget {
   final String itemId;
   final bool canEdit;
 
+  /// v1.13.2：附件数变化回调（成功 = docs.length；404/405 旧服务端 = 0；
+  /// 其余加载失败不回调，避免抖动把头部胶囊闪没）。
+  final ValueChanged<int>? onCountChanged;
+
   const ItemDocumentsSection({
     super.key,
     required this.itemId,
     required this.canEdit,
+    this.onCountChanged,
   });
 
   @override
@@ -56,6 +61,7 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
         _loading = false;
         _hidden = false;
       });
+      widget.onCountChanged?.call(docs.length);
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.statusCode == 404 || e.statusCode == 405) {
@@ -63,6 +69,7 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
           _hidden = true;
           _loading = false;
         });
+        widget.onCountChanged?.call(0);
         return;
       }
       setState(() => _loading = false);
@@ -235,6 +242,7 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
     if (_hidden) return const SizedBox.shrink();
     final cs = Theme.of(context).colorScheme;
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(

@@ -20,6 +20,7 @@ import '../../widgets/batch_progress.dart';
 import '../../domain/expiry_semantics.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_shape.dart';
 
 class ExpiredItemsPage extends StatefulWidget {
   final bool isExpiring;
@@ -301,7 +302,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
       return Card(
         margin: const EdgeInsets.only(bottom: AppSpacing.md),
         color: isSelected ? Theme.of(context).colorScheme.primaryContainer : null,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+        shape: AppShape.card(BorderRadius.circular(AppRadius.md)),
         child: ListTile(
           leading: Checkbox(
             value: isSelected,
@@ -332,7 +333,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
 
     return Card(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+      shape: AppShape.card(BorderRadius.circular(AppRadius.md)),
       child: Slidable(
         groupTag: 'tidy_expired_items',
         endActionPane: _buildEndSlideActions(context, item, itemProvider, spaceProvider),

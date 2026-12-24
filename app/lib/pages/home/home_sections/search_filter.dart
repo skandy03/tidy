@@ -71,9 +71,9 @@ mixin HomeSearchFilter on State<HomeTab> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           child: Container(
-            // v1.7.24 G1：显式固定 44dp 框高——F9 收矮后文字区 40dp 而 M3
-            // prefixIcon 默认 minHeight 48 会把图标区撑高，hint 视觉偏上。
-            height: 44,
+            // v1.13.2 批次 2：48dp 命中档（§4.4 / §10.3 #4）；显式固定框高
+            // 避免 M3 prefixIcon 默认 minHeight 48 把图标区撑高、hint 视觉偏上。
+            height: 48,
             // §4.4：搜索框底色按亮度取 L1 层级（浅色页面底是 surfaceContainerLow，
             // 同色会隐形；深色页面底是 surface，需用 surfaceContainerLow 提亮）
             decoration: BoxDecoration(
@@ -81,7 +81,11 @@ mixin HomeSearchFilter on State<HomeTab> {
                   ? colorScheme.surface
                   : colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(AppRadius.pill),
-              border: Border.all(color: colorScheme.outline, width: 1),
+              // v1.13.2 批次 2：聚焦时仅外框切 2dp primary，底色不变（禁止变白）。
+              border: Border.all(
+                color: _searchFocus.hasFocus ? colorScheme.primary : colorScheme.outline,
+                width: _searchFocus.hasFocus ? 2 : 1,
+              ),
             ),
             child: TextField(
               controller: _searchController,
@@ -101,13 +105,15 @@ mixin HomeSearchFilter on State<HomeTab> {
             focusedBorder: InputBorder.none,
             prefixIcon: Padding(
               // v1.7.24 G1：原 only(left/right) 无 vertical，图标贴顶。
-              padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.sm, top: 10, bottom: 10),
+              padding: const EdgeInsets.only(
+                  left: AppSpacing.lg, right: AppSpacing.sm,
+                  top: AppSpacing.md, bottom: AppSpacing.md),
               child: Icon(Icons.search_outlined,
                   size: 20, color: colorScheme.onSurfaceVariant),
             ),
             suffixIcon: _searchController.text.isNotEmpty
                 ? IconButton(
-                    // v1.7.24 G1：默认 48dp 点击区同样会把 44dp 框撑高。
+                    // v1.7.24 G1：默认 48dp 点击区同样会把搜索框撑高。
                     constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                     padding: EdgeInsets.zero,
                     icon: Icon(Icons.clear_outlined,
@@ -120,9 +126,9 @@ mixin HomeSearchFilter on State<HomeTab> {
                   )
                 : null,
             border: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: AppSpacing.sm),
-            // v1.7.24 G1：图标区不再吃 M3 默认 minWidth/minHeight 48，
-            // 与文字区同高（44 - 上下各 10 = 24 图标行）才垂直居中。
+            contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.md, horizontal: AppSpacing.sm),
+            // v1.13.2：图标区不再吃 M3 默认 minWidth/minHeight 48，
+            // 与文字区同高（48 - 上下各 12 = 24 图标行）才垂直居中。
             prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
             isDense: true,
           ),

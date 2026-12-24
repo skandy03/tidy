@@ -84,6 +84,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
   List<String> _selectedTags = [];
   Map<String, String> _customAttributes = {};
 
+  // v1.13.2 批次 2：附件区加载回调计数（null = 未加载；仅在 >0 时头部显示胶囊）
+  int? _documentCount;
+
   // ==== G3 共享区块（widgets/item_edit_shared.dart）宿主实现 ====
   @override
   TextEditingController get noteController => _noteController;
@@ -302,19 +305,29 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
               const SizedBox(height: AppSpacing.lg),
             ],
             if (!widget.isCopy && !widget.isSplit) ...[
+              // v1.13.2 批次 2（方案 A）：静态配置（保修 → 周期维护）→
+              // 动态历史（数量流水，纯只读）→ 资料（附件）；「使用+1」已迁至数量与价格卡。
               ...[
                 if (_buildWarrantyCard() != null) ...[
                   _buildWarrantyCard()!,
                   const SizedBox(height: AppSpacing.lg),
                 ],
+                // v1.12.0 D2：周期维护 / 电池提醒独立区（动态属性，不随物品保存提交）
+                ItemMaintenanceSection(item: widget.item, canEdit: canEdit),
+                const SizedBox(height: AppSpacing.lg),
                 _buildQuantityLogSection(),
                 const SizedBox(height: AppSpacing.lg),
               ],
-              // v1.12.0 D2：周期维护 / 电池提醒独立区（动态属性，不随物品保存提交）
-              ItemMaintenanceSection(item: widget.item, canEdit: canEdit),
-              const SizedBox(height: AppSpacing.lg),
               // v1.12.0 改动 1：文档附件独立增删，不随物品保存提交
-              ItemDocumentsSection(itemId: widget.item.id, canEdit: canEdit),
+              ItemDocumentsSection(
+                itemId: widget.item.id,
+                canEdit: canEdit,
+                onCountChanged: (n) {
+                  if (mounted && n != _documentCount) {
+                    setState(() => _documentCount = n);
+                  }
+                },
+              ),
               const SizedBox(height: AppSpacing.lg),
             ],
             if (!widget.isCopy && !widget.isSplit && canEdit) ...[
@@ -432,14 +445,14 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Icon(Icons.swap_horiz_outlined,
-                    size: 18, color: theme.colorScheme.primary),
+                    size: 20, color: theme.colorScheme.primary),
                 const SizedBox(width: AppSpacing.sm),
                 Text('借出 / 归还', style: AppText.titleMedium(context)),
               ],

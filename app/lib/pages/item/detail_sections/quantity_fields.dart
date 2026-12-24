@@ -160,7 +160,7 @@ mixin DetailQuantityFields on State<ItemDetailPage> {
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 15),
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.md),
       ),
       hint: Text(_unitController.text.isNotEmpty ? _unitController.text : '单位'),
       items: [

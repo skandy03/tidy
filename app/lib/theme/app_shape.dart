@@ -11,8 +11,12 @@ import 'app_spacing.dart';
 /// 卡片与头图须同族切换以避免角缝；其余 `Card` 按既有 `cardTheme` 渐进迁移。
 abstract final class AppShape {
   /// 核心卡形状：与 `AppRadius` 数值一致的超椭圆角。
-  static RoundedSuperellipseBorder card(BorderRadiusGeometry radius) =>
-      RoundedSuperellipseBorder(borderRadius: radius);
+  /// [side] 仅用于页面级可选分界（如家庭选中行、错误态），默认无描边。
+  static RoundedSuperellipseBorder card(
+    BorderRadiusGeometry radius, {
+    BorderSide side = BorderSide.none,
+  }) =>
+      RoundedSuperellipseBorder(borderRadius: radius, side: side);
 
   /// 胶囊形状（徽章 / 选中态终态）。
   static RoundedSuperellipseBorder get pill =>

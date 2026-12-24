@@ -47,9 +47,7 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
   Widget _buildBasicInfoSection() {
     final filled = _filledOptionalCount();
     return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
+      shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(

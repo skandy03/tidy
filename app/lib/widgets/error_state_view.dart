@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_text.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_shape.dart';
 
 /// 公共归类逻辑：网络/超时→固定文案，含中文→原样，纯英文技术串→[fallback]。
 /// 原始串始终 debugPrint 留排查线索。
@@ -110,8 +111,8 @@ class ErrorStateView extends StatelessWidget {
       color: colorScheme.surfaceContainerLow,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+      shape: AppShape.card(
+        BorderRadius.circular(AppRadius.lg),
         side: BorderSide(color: colorScheme.outlineVariant),
       ),
       child: Padding(

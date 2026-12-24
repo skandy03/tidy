@@ -1497,7 +1497,7 @@ class _AiChatPageState extends State<AiChatPage> {
                       ),
                       filled: true,
                       fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 10),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
                     ),
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => _sendMessage(),
