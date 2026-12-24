@@ -180,14 +180,14 @@ class ErrorStateView extends StatelessWidget {
 
     if (!expand) {
       return Padding(
-        padding: EdgeInsets.symmetric(vertical: compact ? 8 : 12),
+        padding: EdgeInsets.symmetric(vertical: compact ? AppSpacing.sm : AppSpacing.md),
         child: card,
       );
     }
 
     return Center(
       child: SingleChildScrollView(
-        padding: EdgeInsets.all(compact ? 12 : 24),
+        padding: EdgeInsets.all(compact ? AppSpacing.md : AppSpacing.xl),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: card,

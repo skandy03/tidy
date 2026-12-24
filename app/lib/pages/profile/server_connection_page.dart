@@ -6,6 +6,7 @@ import '../../models/models.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/danger_confirm_dialog.dart';
+import '../../widgets/empty_state_view.dart';
 import 'image_gc_page.dart';
 import 'server_settings_page.dart';
 import '../../theme/app_text.dart';
@@ -106,11 +107,11 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
               ),
             ),
             if (server.profiles.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                child: Text('暂无已保存地址',
-                    style: AppText.bodyMedium(context).copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              EmptyStateView(
+                expand: false,
+                compact: true,
+                icon: Icons.bookmarks_outlined,
+                title: '暂无已保存地址',
               )
             else
               Flexible(

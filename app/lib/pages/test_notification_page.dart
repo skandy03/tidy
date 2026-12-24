@@ -20,7 +20,7 @@ class TestNotificationPage extends StatelessWidget {
             style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: AppSpacing.lg),
-          ElevatedButton(
+          FilledButton(
             onPressed: () async {
               await NotificationService().testNotification();
               ScaffoldMessenger.of(context).showSnackBar(
@@ -30,7 +30,7 @@ class TestNotificationPage extends StatelessWidget {
             child: const Text('发送即时测试通知'),
           ),
           const SizedBox(height: AppSpacing.sm),
-          ElevatedButton(
+          FilledButton(
             onPressed: () async {
               await NotificationService().testScheduledNotification();
               ScaffoldMessenger.of(context).showSnackBar(
@@ -40,7 +40,7 @@ class TestNotificationPage extends StatelessWidget {
             child: const Text('发送5秒后定时测试通知'),
           ),
           const SizedBox(height: AppSpacing.sm),
-          ElevatedButton(
+          OutlinedButton(
             onPressed: () async {
               await NotificationService().cancelAllNotifications();
               ScaffoldMessenger.of(context).showSnackBar(

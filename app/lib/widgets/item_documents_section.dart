@@ -11,6 +11,7 @@ import '../models/models.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text.dart';
 import 'danger_confirm_dialog.dart';
+import 'empty_state_view.dart';
 import 'error_state_view.dart';
 import '../theme/app_icon_size.dart';
 
@@ -270,10 +271,12 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
                 child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
               )
             else if (_docs.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                child: Text('暂无附件（支持 JPG/PNG/WebP/PDF，单文件 ≤20MB，原样保存）',
-                    style: AppText.bodySmall(context).copyWith(color: cs.onSurfaceVariant)),
+              EmptyStateView(
+                expand: false,
+                compact: true,
+                icon: Icons.attach_file_outlined,
+                title: '暂无附件',
+                message: '支持 JPG/PNG/WebP/PDF，单文件 ≤20MB，原样保存',
               )
             else ...[
               const SizedBox(height: AppSpacing.xs),

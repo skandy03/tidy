@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_text.dart';
+import '../theme/app_spacing.dart';
 
 /// 单行模型下拉选项（v1.11.6 批次一 · 改动 1）。
 ///
@@ -52,7 +53,7 @@ class ModelDropdownItem extends StatelessWidget {
             ),
           ),
           if (trailing != null) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             trailing!,
           ],
         ],

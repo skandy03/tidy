@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_text.dart';
+import '../theme/app_spacing.dart';
 
 /// 两行下拉选项（v1.11.4 §八）。
 ///
@@ -64,7 +65,7 @@ class TwoLineDropdownItem extends StatelessWidget {
           ),
         ),
         if (trailing != null) ...[
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           trailing!,
         ],
       ],

@@ -9,6 +9,7 @@ import 'family_ai_card.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_motion.dart';
+import '../../widgets/empty_state_view.dart';
 import '../../widgets/model_dropdown_item.dart';
 import '../../../theme/data_palette.dart';
 import '../../theme/app_icon_size.dart';
@@ -300,9 +301,11 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
         Text('大模型提供商', style: AppText.titleSmall(context)),
         const SizedBox(height: AppSpacing.sm),
         if (providers.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Text('暂无提供商', style: AppText.bodyMedium(context)),
+          EmptyStateView(
+            expand: false,
+            compact: true,
+            icon: Icons.smart_toy_outlined,
+            title: '暂无提供商',
           )
         else
           ReorderableListView.builder(

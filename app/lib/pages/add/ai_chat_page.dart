@@ -21,6 +21,7 @@ import '../../models/models.dart' as models;
 import 'ai_vision_scan_page.dart';
 import 'item_form_page.dart';
 import '../../widgets/duplicate_check.dart';
+import '../../widgets/empty_state_view.dart';
 import 'entry_mode.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
@@ -1157,9 +1158,12 @@ class _AiChatPageState extends State<AiChatPage> {
             ),
             const Divider(height: 1),
             if (chatModels.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(AppSpacing.xl),
-                child: Text('暂无可用聊天模型，请先在"我的 → AI设置"中配置'),
+              const EmptyStateView(
+                expand: false,
+                compact: true,
+                icon: Icons.smart_toy_outlined,
+                title: '暂无可用聊天模型',
+                message: '请先在"我的 → AI设置"中配置',
               )
             else
               ConstrainedBox(

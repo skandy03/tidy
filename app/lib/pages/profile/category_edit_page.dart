@@ -6,6 +6,7 @@ import '../../providers/attribute_provider.dart';
 import '../../theme/data_palette.dart';
 import '../../models/models.dart' as models;
 import '../../widgets/danger_confirm_dialog.dart';
+import '../../widgets/empty_state_view.dart';
 import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
@@ -217,16 +218,12 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                             builder: (context, provider, child) {
                               final subcategories = provider.getSubcategoriesForCategory(widget.category.id);
                               if (subcategories.isEmpty) {
-                                return Center(
-                                  child: Column(
-                                    children: [
-                                      Icon(Icons.category_outlined,
-                                          size: 48, color: Theme.of(context).colorScheme.outline),
-                                      const SizedBox(height: AppSpacing.sm),
-                                      Text('暂无二级分类，点击上方添加按钮创建',
-                                          style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                                    ],
-                                  ),
+                                return EmptyStateView(
+                                  expand: false,
+                                  compact: true,
+                                  icon: Icons.category_outlined,
+                                  title: '暂无二级分类',
+                                  message: '点击上方添加按钮创建',
                                 );
                               }
 
@@ -303,16 +300,12 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
 
                               final allAttributes = snapshot.data!;
                               if (allAttributes.isEmpty) {
-                                return Center(
-                                  child: Column(
-                                    children: [
-                                      Icon(Icons.settings_applications_outlined,
-                                          size: 48, color: Theme.of(context).colorScheme.outline),
-                                      const SizedBox(height: AppSpacing.sm),
-                                      Text('暂无属性，请先添加属性',
-                                          style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                                    ],
-                                  ),
+                                return EmptyStateView(
+                                  expand: false,
+                                  compact: true,
+                                  icon: Icons.settings_applications_outlined,
+                                  title: '暂无属性',
+                                  message: '请先添加属性',
                                 );
                               }
 
