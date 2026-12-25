@@ -112,17 +112,26 @@ mixin HomeSearchFilter on State<HomeTab> {
                   size: AppIconSize.md, color: colorScheme.onSurfaceVariant),
             ),
             suffixIcon: _searchController.text.isNotEmpty
-                ? IconButton(
-                    // v1.7.24 G1：默认 48dp 点击区同样会把搜索框撑高。
-                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                    padding: EdgeInsets.zero,
-                    icon: Icon(Icons.clear_outlined,
-                        size: AppIconSize.md, color: colorScheme.onSurfaceVariant),
-                    onPressed: () {
-                      _searchDebounce?.cancel();
-                      _searchController.clear();
-                      itemProvider.setSearchQuery('');
-                    },
+                ? OverflowBox(
+                    // v1.13.5 方案 B：OverflowBox 扩 48×48 命中区，
+                    // 保 24dp 视觉高度（redesign-vision.md:239 闭环），
+                    // 不参与父布局高度计算，仅扩触控目标。
+                    maxWidth: 48,
+                    maxHeight: 48,
+                    alignment: Alignment.center,
+                    child: IconButton(
+                      constraints: const BoxConstraints(
+                          minWidth: 24, minHeight: 24),
+                      padding: EdgeInsets.zero,
+                      icon: Icon(Icons.clear_outlined,
+                          size: AppIconSize.md,
+                          color: colorScheme.onSurfaceVariant),
+                      onPressed: () {
+                        _searchDebounce?.cancel();
+                        _searchController.clear();
+                        itemProvider.setSearchQuery('');
+                      },
+                    ),
                   )
                 : null,
             border: InputBorder.none,
