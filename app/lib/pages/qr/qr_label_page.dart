@@ -126,6 +126,7 @@ class _QrLabelPageState extends State<QrLabelPage> {
   bool _isSharing = false;
   bool _isPrinting = false;
   bool _binding = false;
+  bool _thermalExpanded = false; // v1.13.5：折叠次要入口
   late String _payload;
   String? _shortCode;
 
@@ -292,17 +293,6 @@ class _QrLabelPageState extends State<QrLabelPage> {
             onPressed: _printLabel,
           ),
           IconButton(
-            icon: _isPrinting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.print),
-            tooltip: '直印热敏（58mm）',
-            onPressed: _isPrinting ? null : _printThermal,
-          ),
-          IconButton(
             icon: _isSharing
                 ? const SizedBox(
                     width: 18,
@@ -402,6 +392,8 @@ class _QrLabelPageState extends State<QrLabelPage> {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
+            _buildThermalFold(),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               _shortCode == null
                   ? '打印后贴在实物或收纳箱外侧，App 内扫码即可直达'
@@ -413,6 +405,53 @@ class _QrLabelPageState extends State<QrLabelPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildThermalFold() {
+    return Semantics(
+      button: true,
+      expanded: _thermalExpanded,
+      label: '标签机直印（尚未真机验证）',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            leading: const Icon(Icons.chevron_right_outlined),
+            title: Text('标签机直印（尚未真机验证）',
+                style: Theme.of(context).textTheme.bodySmall),
+            trailing: Icon(_thermalExpanded
+                ? Icons.expand_more_outlined
+                : Icons.chevron_right_outlined),
+            onTap: () => setState(() => _thermalExpanded = !_thermalExpanded),
+          ),
+          if (_thermalExpanded) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: Text(
+                '尚未完成真机联调，失败请改用系统打印',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Center(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                ),
+                onPressed: _isPrinting ? null : _printThermal,
+                icon: const Icon(Icons.print),
+                label: const Text('直印热敏（58mm）'),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

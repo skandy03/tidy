@@ -4,6 +4,8 @@ import 'package:permission_handler/permission_handler.dart';
 import '../services/thermal_printer_service.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_icon_size.dart';
 import 'error_state_view.dart';
 
 /// 58mm 热敏打印机配对面板：扫描（含运行时权限）、配对、自检打印、清除记忆。
@@ -101,10 +103,21 @@ class _ThermalPairingSheetState extends State<_ThermalPairingSheet> {
         children: [
           Text('58mm 热敏打印机', style: AppText.titleMedium(context)),
           const SizedBox(height: AppSpacing.xs),
+          Row(
+            spacing: AppSpacing.xs,
+            children: [
+              const Icon(Icons.warning_amber_outlined, size: AppIconSize.xs),
+              Text('尚未完成真机验证',
+                  style: AppText.bodySmall(context).copyWith(
+                    color: AppColors.of(context).warning,
+                  )),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             paired != null && paired.isNotEmpty
                 ? '已配对：${paired.length >= 4 ? paired.substring(paired.length - 4) : paired}'
-                : '未配对打印机；配对信息只保存在本机',
+                : '未配对打印机；配对信息只保存在本机，失败时请改用系统打印',
             style: AppText.bodySmall(context),
           ),
           const SizedBox(height: AppSpacing.md),

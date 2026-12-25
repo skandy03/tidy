@@ -25,6 +25,7 @@ import 'qr_label_page.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_shape.dart';
 import '../../theme/app_icon_size.dart';
+import '../../theme/app_colors.dart';
 
 /// 标签打印中心（v1.7.22 B3）：范围（全家庭/空间子树/多选）× 标签类型
 /// （空间/物品/全部）筛选，纸张四档排版，逐张绑码渲染出 PDF 打印。
@@ -64,13 +65,14 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
   _TagType _tagType = _TagType.all;
   String? _subtreeRootId; // 空间子树档选中的根空间
   final Set<String> _multiSelected = {}; // s:/i: 前缀
-  String _paper = 'A4'; // A4 / 60x50 / 50x30 / custom
+  String _paper = 'A4'; // A4 / 60x50 / 50x30 / 58mm / custom
   final _customWController = TextEditingController(text: '60');
   final _customHController = TextEditingController(text: '50');
   final GlobalKey _previewKey = GlobalKey();
   final GlobalKey _thermalPreviewKey = GlobalKey(); // v1.12.2 热敏 1-bit 截图载体
   _LabelSpec? _previewSpec; // 预览/生成期间当前渲染的标签
   bool _isPrinting = false;
+  bool _thermalExpanded = false; // v1.13.5：58mm 折叠区展开态
 
   @override
   void initState() {
@@ -463,6 +465,8 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
             if (_range == _RangeMode.multi) _buildMultiList(),
             const SizedBox(height: AppSpacing.lg),
             _buildPaperRow(),
+            const SizedBox(height: AppSpacing.sm),
+            _buildThermalFold(),
             const SizedBox(height: AppSpacing.lg),
             Text('已选 $count 张', style: AppText.bodySmall(context)),
             const SizedBox(height: AppSpacing.lg),
@@ -696,19 +700,22 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
 
   Widget _buildPaperRow() {
     // v1.7.26 P3-V15：改 Wrap，窄屏时自定义宽高输入自动换行不溢出
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 12,
-      runSpacing: 8,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('纸张', style: AppText.bodySmall(context)),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            Text('纸张', style: AppText.bodySmall(context)),
         // v1.13.1 批次 2：纸张档改形状 morph 选格（未选 md12 → 选中 pill，
         // 0.2s 走 AppMotion.curve），形状成为选中态第二线索；语义标签沿用。
         for (final entry in const <String, String>{
           'A4': 'A4',
           '60x50': '60×50',
           '50x30': '50×30',
-          '58mm': '58mm 热敏',
           'custom': '自定义',
         }.entries)
           Semantics(
@@ -742,17 +749,6 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
               ),
             ),
           ),
-        if (_paper == '58mm') ...[
-          const SizedBox(width: AppSpacing.md),
-          TextButton.icon(
-            onPressed: () async {
-              await showThermalPairingSheet(context);
-              if (mounted) setState(() {});
-            },
-            icon: const Icon(Icons.bluetooth_outlined, size: AppIconSize.sm),
-            label: Text(_pairedLabel),
-          ),
-        ],
         if (_paper == 'custom') ...[
           const SizedBox(width: AppSpacing.md),
           SizedBox(
@@ -773,7 +769,74 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
             ),
           ),
         ],
+        if (_paper == '58mm') ...[
+          const SizedBox(height: AppSpacing.sm),
+          TextButton.icon(
+            onPressed: () async {
+              await showThermalPairingSheet(context);
+              if (mounted) setState(() {});
+            },
+            icon: const Icon(Icons.bluetooth_outlined, size: AppIconSize.sm),
+            label: Text(_pairedLabel),
+          ),
+        ],
+          ],
+        ),
       ],
+    );
+  }
+
+  Widget _buildThermalFold() {
+    return Semantics(
+      button: true,
+      expanded: _thermalExpanded,
+      label: '标签机直印（尚未真机验证）',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            leading: const Icon(Icons.chevron_right_outlined),
+            title: Text('标签机直印（尚未真机验证）',
+                style: AppText.bodySmall(context)),
+            trailing: Icon(_thermalExpanded
+                ? Icons.expand_more_outlined
+                : Icons.chevron_right_outlined),
+            onTap: () => setState(() => _thermalExpanded = !_thermalExpanded),
+          ),
+          if (_thermalExpanded) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: Text(
+                '58mm BLE 尚未完成真机联调，失败时请改用系统打印；配对信息只保存在本机',
+                style: AppText.bodySmall(context).copyWith(
+                  color: AppColors.of(context).warning,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            TextButton.icon(
+              onPressed: () async {
+                await showThermalPairingSheet(context);
+                if (mounted) setState(() {});
+              },
+              icon: const Icon(Icons.bluetooth_outlined, size: AppIconSize.sm),
+              label: Text(_pairedLabel),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            SwitchListTile(
+              title: const Text('启用 58mm 热敏直印'),
+              value: _paper == '58mm',
+              onChanged: (v) => setState(() {
+                _paper = v ? '58mm' : 'A4';
+                _thermalExpanded = true;
+              }),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
