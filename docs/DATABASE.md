@@ -224,7 +224,7 @@
 | house_id String(36) PK | 一户一行，外键引用 houses(id)，ON DELETE CASCADE |
 | config_json TEXT NOT NULL | JSON blob：providers（含 **api_key 原文**）/ models / 默认模型 |
 | ai_daily_quota Integer nullable | **v9 新增**：家庭每日 AI 调用上限；`NULL` = 用环境变量 `AI_DAILY_QUOTA`（默认 100）、`0` = 不限、`>0` = 上限；仅屋主可写 |
-| tz_offset_minutes Integer nullable | **v11 新增**：家庭 AI 配额可信日界时区偏移（分钟，`-840..840`；NULL=跟随客户端请求偏移）；仅屋主可写 |
+| tz_offset_minutes Integer nullable | **v11 新增**：家庭 AI 配额可信日界时区偏移（分钟，`-840..840`；NULL=跟随客户端请求偏移）；屋主写 / 成员只读，`reset_family_tz_offset=true` 清回 NULL |
 | updated_at datetime | 最后更新 |
 | updated_by String(36) | 最后更新者 |
 
@@ -332,10 +332,10 @@
 | 字段 | 说明 |
 | --- | --- |
 | house_id String(36) | FK → houses.id，ON DELETE CASCADE；与 day 组成联合唯一索引 |
-| day String(10) | `YYYY-MM-DD`：客户端本地自然日（v1.12.1，按 `tz_offset_minutes` 折算；缺省/旧客户端为 UTC 自然日） |
-| used Integer 默认 0 | 当日已计费调用数（按上游 HTTP 200 计，软失败也计） |
+| day String(10) | `YYYY-MM-DD`：家庭可信时区自然日（v1.13.0，schema v11；家庭未配置时回落客户端 `tz_offset_minutes`，缺省/旧客户端为 UTC 自然日） |
+| used Integer 默认 0 | 当日转发前原子预占的调用数（上游失败 / 解析失败扣回） |
 
-唯一索引 `(house_id, day)`。读写口径：`POST /api/ai/proxy` 按上游 HTTP 200 计数、超上限返回 429；上限读 `house_ai_config.ai_daily_quota`。`GET /api/houses/{id}/ai-config` 回传 `ai_daily_used`（当日已用）。本表仅供配额判定，不进导出包。
+唯一索引 `(house_id, day)`。读写口径：`POST /api/ai/proxy` 转发前条件 UPSERT 原子预占（`used < limit` 才 +1），失败 `_release_quota` 扣回，429 由预占 rowcount=0 触发并带 `X-Tidy-Rate-Reason: quota` 头；上限读 `house_ai_config.ai_daily_quota`。`GET /api/houses/{id}/ai-config` 回传 `ai_daily_used`（当日已用）。本表仅供配额判定，不进导出包。
 
 ### 24. item_documents（物品文档附件，v10 新增）
 
@@ -377,10 +377,14 @@
 | loan_lines.loan_id → item_loans.id | CASCADE | 删借出主单级联删明细行（DB 级） |
 | loan_events.loan_id → item_loans.id | CASCADE | 删借出主单级联删事件流水（DB 级） |
 | ai_daily_usage.house_id → houses.id | CASCADE | 删家庭级联删当日用量（DB 级） |
-| item_documents.item_id → items.id | CASCADE | 删物品级联删附件元数据行（DB 级）；磁盘文件由路由层清理 |
 | house_barcode_config.house_id → houses.id | CASCADE | 删家庭级联删扫码源配置（DB 级） |
+| house_memberships.house_id → houses.id | CASCADE | 删家庭级联删成员关系（DB 级） |
+| house_memberships.user_id → users.id | CASCADE | 删用户级联删成员关系（DB 级） |
+| house_invites.house_id → houses.id | CASCADE | 删家庭级联删邀请码（DB 级） |
+| house_activity_logs.house_id → houses.id | CASCADE | 删家庭级联删动态日志（DB 级） |
+| house_ai_config.house_id → houses.id | CASCADE | 删家庭级联删 AI 配置（DB 级） |
 
-其余关联（items↔house/space、categories↔subcategories、绑定表等）**没有数据库级外键**，一致性全部由路由层代码维护（先查后改、批量置 null、级联 delete 语句等）。`PRAGMA foreign_keys=ON` 只影响上述十条真实外键。
+其余关联（items↔house/space、categories↔subcategories、绑定表等）**没有数据库级外键**，一致性全部由路由层代码维护（先查后改、批量置 null、级联 delete 语句等）。`PRAGMA foreign_keys=ON` 只影响上述十四条真实外键（`item_documents.item_id` 不建 DB 级 FK，由路由层维护）。
 
 ## 迁移机制
 

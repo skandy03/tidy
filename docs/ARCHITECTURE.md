@@ -1,6 +1,6 @@
 # tidy 架构总览
 
-tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 + 图片三档目录 + 图书缓存）全部存在用户自己的服务器上，手机只保留可控上限的缓存。客户端改造自开源项目 NestBack（数据从本地 Drift/SQLite 改为 REST API 访问远端）。当前客户端版本 v1.12.2；服务端 schema v10（v1.12.0 含 schema v9→v10 迁移，新增 `item_documents` / `house_barcode_config` 两表与 `spaces.is_box/box_no` 两列，旧库自动备份 `tidy.db.pre-v10-*.bak` 后迁移；v1.11.8 曾做 v8→v9 迁移，v1.11.0 曾做 v7→v8 迁移）。
+tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 + 图片三档目录 + 图书缓存）全部存在用户自己的服务器上，手机只保留可控上限的缓存。客户端改造自开源项目 NestBack（数据从本地 Drift/SQLite 改为 REST API 访问远端）。当前客户端版本 v1.13.6；服务端 schema v11（v1.13.0 含 schema v10→v11 迁移，新增 `house_ai_config.tz_offset_minutes` 家庭可信配额日界；v1.12.0 含 schema v9→v10 迁移，新增 `item_documents` / `house_barcode_config` 两表与 `spaces.is_box/box_no` 两列，旧库自动备份 `tidy.db.pre-v10-*.bak` 后迁移；v1.11.8 曾做 v8→v9 迁移，v1.11.0 曾做 v7→v8 迁移）。客户端 / 服务端版本与 schema 对应见 `docs/RELEASE_STATE.md`。
 
 ## 分层架构
 
@@ -17,7 +17,7 @@ tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 
 ┌──────────────────────────────────────────────────┐
 │  FastAPI server (server/app/)  Docker, uvicorn 1 worker, 端口 8000
 │                                                  │
-│  main.py ── CORS 全开(局域网取舍) ── lifespan     │
+│  main.py ── CORS 白名单(环境变量) ── lifespan      │
 │     │                                            │
 │  routers/（auth/houses/spaces/items/stats/       │
 │  categories/tags/attributes/notifications/       │  ← 校验、权限、业务语义
@@ -28,7 +28,7 @@ tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 
 │     │                                            │
 │  deps.py（get_db 会话 / get_current_user JWT）   │
 │     │                                            │
-│  models.py（SQLAlchemy 2.0 ORM，25 张表/schema v10）│
+│  models.py（SQLAlchemy 2.0 ORM，25 张表/schema v11）│
 │  migrations.py（create_all + user_version 迁移） │
 │  auth.py（bcrypt + PyJWT HS256）                 │
 │  images_utils.py（文件名安全 / 三档清理）         │
@@ -37,7 +37,7 @@ tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 
             ▼
 ┌──────────────────────┐   ┌────────────────────────────────┐
 │  SQLite tidy.db      │   │  文件系统（同一 /app/data 卷）  │
-│  25 张表 (v10)       │   │  images/<uuid>.webp 原图      │
+│  25 张表 (v11)       │   │  images/<uuid>.webp 原图      │
 └──────────────────────┘   │  medium/<uuid>_m.webp 1080px   │
                            │  thumbs/<uuid>_t.webp 200px    │
                            │  documents/<uuid>.<ext> 附件    │

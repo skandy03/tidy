@@ -1,10 +1,10 @@
 # 简物 Tidy · 视觉规范终稿
 
-> 面向：UI 工程师 / 设计复核｜初版基线：v1.3.9，随版本迭代修订至 v1.13.0（2026-12-24 token 全量点检）｜Flutter 3 / Material 3
+> 面向：UI 工程师 / 设计复核｜初版基线：v1.3.9，随版本迭代修订至 v1.13.6（2026-12-24 token 全量点检）｜Flutter 3 / Material 3
 > 依据：项目早期 `tidy-UI设计评审报告` §1.5 / §1.6 / §4.1 / §4.1.1 / §4.2 的冻结契约（评审报告原件不在本仓库，本文件为契约的落地定义与后续修订记录）
 > 性质：**视觉定义文件**，不含工程实现代码。所有数值均可直接转为 token 常量；token 实现见 `app/lib/theme/app_theme.dart`、`app_spacing.dart`（含 `AppSpacing` / `AppRadius`）、`app_colors.dart`、`app_text.dart`、`data_palette.dart`，过期语义单一输出见 `app/lib/domain/expiry_semantics.dart`。
 > 状态：✅ 与冻结契约**零冲突**；§8「裁决事项」仅列建议性说明，无待改契约项。§9 为色板豁免清单，§10 为 v1.13.0 token 全量点检对照与实现偏差登记。
-> 名称：`redesign-vision` 为历史契约名，源自 v1.3.9 的重设计提案；本文件即**现行视觉规范**，契约已落地并随版本迭代至 v1.13.0，名称沿用不再变更。
+> 名称：`redesign-vision` 为历史契约名，源自 v1.3.9 的重设计提案；本文件即**现行视觉规范**，契约已落地并随版本迭代至 v1.13.6，名称沿用不再变更。
 > 单一数据源：`tidy/docs/redesign-vision.md` 是唯一现行版；`ui_review/redesign-vision.md` 已归档，仅作历史对照。
 
 ---
@@ -383,7 +383,7 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 
 > 判定口径：上述豁免只针对**颜色来源**；字号、间距、圆角、对比度等其它契约仍全部适用。
 >
-> **v1.13.2 批次 3 `withValues(alpha:)` 登记**：全库 38 处中 23 处业务淡底已收敛至三档 `AppDataPalette` token；保留 15 处裸数字——第 1 类相机/扫描覆盖层 4 处（`barcode_scanner_page.dart:516/:578/:738/:823`）、扫码浮层 1 处（`invite_scanner_page.dart:67`）、设计灰底 1 处（`server_settings_page.dart:534`）、聊天气泡与徽标设计值 5 处（`ai_chat_page.dart:1264`、`ai_provider_detail_page.dart:568/:571`、`barcode_settings_page.dart:387/:390`），以及 4 处设计值（`space_cards.dart:340` 0.2、`family_ai_card.dart:724` 0.4、`inventory_check_page.dart:640` 与 `server_connection_page.dart:301` 0.5）；由 `test/data_palette_test.dart` 静态断言守住，不新增裸数字。
+> **v1.13.2 批次 3 `withValues(alpha:)` 登记**：全库 38 处中 23 处业务淡底已收敛至三档 `AppDataPalette` token；保留 15 处裸数字——第 1 类相机/扫描覆盖层 4 处（`barcode_scanner_page.dart:516/:578/:738/:823`）、扫码浮层 1 处（`invite_scanner_page.dart:67`）、设计灰底 1 处（`server_settings_page.dart:534`）、聊天气泡与徽标设计值 5 处（`ai_chat_page.dart:1264`、`ai_provider_detail_page.dart:568/:571`、`barcode_settings_page.dart:387/:390`），以及 4 处设计值（`space_cards.dart:340` 0.2、`family_ai_card.dart:724` 0.4、`inventory_check_page.dart:640` 与 `server_connection_page.dart:439` 0.5）；由 `test/data_palette_test.dart` 静态断言守住，不新增裸数字。
 
 ---
 

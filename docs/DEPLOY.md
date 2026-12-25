@@ -71,7 +71,8 @@ services:
   - `TIDY_GC_ENABLED`：孤儿图片定时清理开关，**默认关闭**（`false`）。设为 `true` 后每 `TIDY_GC_INTERVAL_HOURS` 小时扫一次，只删 24 小时以上无引用文件；建议开启前先做一次完整备份（见下方「备份与恢复」节）。App「我的 → 图片清理」可随时手动预览/执行，无需开定时。
   - `TIDY_GC_INTERVAL_HOURS`：定时间隔，默认 24（最小 1）。
   - `TIDY_GC_GRACE_HOURS`：文件宽限期，默认 24（最小 1）。
-  - `AI_DAILY_QUOTA`：家庭 AI **每家庭每日**默认调用上限（全家共用一份配额），默认 100；0 = 不限。家庭可在 App 内单独覆盖（NULL 用此默认值、0 不限、>0 上限）。需 schema v9（v1.11.8+）；v1.13.0 起配额日界按家庭配置时区（`house_ai_config.tz_offset_minutes`，schema v11）计算，缺省跟随客户端请求偏移。
+  - `TIDY_CORS_ORIGINS`：浏览器跨域来源白名单（逗号分隔，如 `https://tidy.example.com`）；未配置时 `allow_origins=["*"]` 且 `allow_credentials=False`，配置后仅放行所列来源并开启 credentials。Flutter App 直连不是浏览器，无 CORS 预检，默认配置对 App 零影响。
+  - `AI_DAILY_QUOTA`：家庭 AI **每家庭每日**默认调用上限（全家共用一份配额），默认 100；0 = 不限。家庭可在 App 内单独覆盖（NULL 用此默认值、0 不限、>0 上限）。需 schema v9（v1.11.8+）；v1.13.0 起配额日界按家庭配置时区（`house_ai_config.tz_offset_minutes`，schema v11）计算，缺省跟随客户端请求偏移；转发前 `_reserve_quota` 原子预占、上游失败或解析失败 `_release_quota` 扣回，429 由预占 rowcount=0 触发。
   - `BOOKSVC_DATA_DIR`：图书查询缓存与封面目录，默认落在 `TIDY_DATA_DIR/booksvc`（即持久卷下的 `booksvc/`），一般不用改；独立部署才需要单独指定。
   - `BOOKSVC_OFFLINE`：离线模式开关，默认 `0`；设为 `1`/`true` 时只查本地缓存、不请求外部图书 API。
   - `BOOKSVC_DAILY_LIMIT`：图书查询每日上限，默认 300；0 = 不限。也可由 App 请求头按家庭临时覆盖。
@@ -173,7 +174,7 @@ docker compose up -d   # compose 用户
 
 数据在卷里，删容器不丢数据。新版本若包含数据库结构变更，启动日志会看到 `[migrate]` 记录（迁移前自动 .bak）。
 
-**镜像版本 tag（S0-B2 起）**：正式发版的镜像除 `latest` 外还带**真实版本 tag（不带 `v`，如 `ghcr.io/skandy03/tidy:1.9.12`）**，可按需回退到指定版本——`docker pull ghcr.io/skandy03/tidy:1.9.11` 后改 compose 的 `image:` 指向该 tag 即可。旧版全部是 `0.1.0`、`latest` 互相覆盖，无法精准回滚；新机制修掉了这一点。tag-first 流水线：先推版本 tag → 真容器冒烟通过后才把同一 manifest 提升为 `latest`；手动 dispatch 触发的构建仍用 `main.py` 的 `version` 兜底。
+**镜像版本 tag（S0-B2 起）**：正式发版的镜像除 `latest` 外还带**真实版本 tag（不带 `v`，如 `ghcr.io/skandy03/tidy:1.13.5`）**，可按需回退到指定版本——`docker pull ghcr.io/skandy03/tidy:1.13.0` 后改 compose 的 `image:` 指向该 tag 即可。旧版全部是 `0.1.0`、`latest` 互相覆盖，无法精准回滚；新机制修掉了这一点。tag-first 流水线：先推版本 tag → 真容器冒烟通过后才把同一 manifest 提升为 `latest`；手动 dispatch 触发的构建仍用 `main.py` 的 `version` 兜底。
 
 ### GHCR 镜像拉取说明
 
@@ -206,7 +207,7 @@ tidy 仓库已设为 Public；GHCR 包可见性**独立于仓库**单独设置�
    docker compose up -d   # 或原 docker run 命令重建
    ```
 
-3. **版本回退**：GHCR 保留历史 tag（如 `ghcr.io/skandy03/tidy:1.9.11`，**不带 `v`**），latest 出问题时可 pin 到上一个可用版本。
+3. **版本回退**：GHCR 保留历史 tag（如 `ghcr.io/skandy03/tidy:1.13.0`，**不带 `v`**），latest 出问题时可 pin 到上一个可用版本。
 
 ## 常用运维速查（scripts/deploy.sh）
 
@@ -234,7 +235,8 @@ sh scripts/deploy.sh upgrade   # 升级：先备份 → 拉新 → 重建 → �
 
 > **⚠️ v1.12.0+ / schema v10 前置**：文档附件 / 搬家箱 / 家庭公用扫码源需 schema v10（新增 `item_documents` / `house_barcode_config` 两表、`spaces.is_box/box_no` 两列），旧库升级自动跑 v9→v10 迁移并**备份 `tidy.db.pre-v10-*.bak`**；**APK 与服务端需同时升级**——旧服务端（≤v9）配新 APK 时上述新功能接口不可用（附件区静默隐藏、扫码自动回落本机线路），旧 App（v1.11.9）配新服务端时旧版全字段 PUT 不清搬家箱标记。
 
-> **当前版本 v1.13.0**：家庭 AI 配额可信日界时区（schema v11）+ 服务端并发 / 限流语义与 CI 注入修复 + 客户端安全与健壮性收尾，**服务端与 APK 需同时升级到 v1.13.0+，含 schema v10→v11 数据库迁移（旧库自动备份 `tidy.db.pre-v11-*.bak` 后迁移，无需手工处理）**；部署镜像用 `ghcr.io/skandy03/tidy:1.13.0`。备份仍为 v4（含 `documents/` 附件），v1 / v2 / v3 旧备份长期可导入；反代请放宽 `client_max_body_size 25m`。时间口径详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。更早版本升级路径见 [RELEASE_STATE.md](RELEASE_STATE.md)。
+> **当前版本 v1.13.6**：登录失败限流与 CORS 白名单（`TIDY_CORS_ORIGINS`）、自助改密与撤销全部会话、家庭动态 owner-only 删除、AI 429 结构化头（`X-Tidy-Rate-Reason: quota`），**服务端与 APK 需同步升级；无数据库迁移（schema 仍 v11）**，部署镜像用 `ghcr.io/skandy03/tidy:1.13.6`。v1.13.1~v1.13.5 为纯客户端版，服务端仍 v1.13.0 / schema v11，可单独更新 APK。
+> **历史版本 v1.13.0**：家庭 AI 配额可信日界时区（schema v11）+ 服务端并发 / 限流语义与 CI 注入修复 + 客户端安全与健壮性收尾，**服务端与 APK 需同时升级到 v1.13.0+，含 schema v10→v11 数据库迁移（旧库自动备份 `tidy.db.pre-v11-*.bak` 后迁移，无需手工处理）**；部署镜像用 `ghcr.io/skandy03/tidy:1.13.0`。备份仍为 v4（含 `documents/` 附件），v1 / v2 / v3 旧备份长期可导入；反代请放宽 `client_max_body_size 25m`。时间口径详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。更早版本升级路径见 [RELEASE_STATE.md](RELEASE_STATE.md)。
 > **历史版本 v1.12.0**：文档附件（原样直存 / 自定义名 / 20MB / 每件 3 个）+ 搬家箱（标记 / 箱号 / 标签 / 整树转移保留）+ 商品扫码服务端双路 + 纯客户端只读快照 + 周期维护，**服务端与 APK 需同时升级到 v1.12.0+，含 schema v9→v10 数据库迁移（旧库自动备份 `tidy.db.pre-v10-*.bak` 后迁移，无需手工处理）**；部署镜像用 `ghcr.io/skandy03/tidy:1.12.0`。备份升 v4（含 `documents/` 附件），v1 / v2 / v3 旧备份长期可导入；反代请放宽 `client_max_body_size 25m`。时间口径详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。更早版本升级路径见 [RELEASE_STATE.md](RELEASE_STATE.md)。
 
 > **历史版本 v1.11.8**：家庭 AI 日配额 + 盘点 / 删除写锁补强 + 延期下限时区化 + 客户端体验与视觉收尾，**服务端与 APK 需同时升级到 v1.11.8+，含 schema v8→v9 数据库迁移（旧库自动备份 `tidy.db.pre-v9-*.bak` 后迁移，无需手工处理）**；部署镜像用 `ghcr.io/skandy03/tidy:1.11.8`。旧 App（≥v1.8.4）仍可读取新服务端既有功能；备份升 v3（含盘点 / 借出 6 表），v1 / v2 旧备份长期可导入。时间口径详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。更早版本升级路径见 [RELEASE_STATE.md](RELEASE_STATE.md)。

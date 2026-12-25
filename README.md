@@ -128,7 +128,7 @@ tidy 仓库已设为 Public。GHCR 包可见性**独立于仓库**单独设置�
 
 ## 远程访问（安全建议）
 
-**不要把 8630 端口直接暴露到公网**：JWT 走 HTTP 明文传输，且无防爆破限流。推荐：
+**不要把 8630 端口直接暴露到公网**：JWT 走 HTTP 明文传输；登录与邀请码校验已有进程内失败限流，但公网明文仍须避免。推荐：
 
 - **Tailscale**（最简单）：NAS 与手机都装 Tailscale，App 里服务器地址填 Tailscale IP（`http://100.x.x.x:8630`），全链路 WireGuard 加密，零配置证书
 - 或 NAS 反向代理（Nginx Proxy Manager / 群晖反向代理）上 HTTPS 证书，App 地址填 `https://` 域名

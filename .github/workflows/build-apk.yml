@@ -6,7 +6,7 @@
 # - push 到 main → pytest + analyze + test 门禁（2026-12-12 额度治理：push 不再
 #   构建 debug APK——日常迭代没人装 debug 包，分析单测已够拦编译/逻辑错；
 #   Actions 分钟额度吃紧，每次 push 省 5-8 分钟）
-# - 手动触发选 release → 仅 arm64-v8a + 混淆（自用安装包，fat APK 约 38MB；
+# - 手动触发选 release → 仅 arm64-v8a，不混淆（自用安装包，fat APK 约 38MB；
 #   禁用 --split-per-abi：split APK 在 Redmi K80/HyperOS2 上卡死启动图）
 #   手动触发选 debug = 补一个试验包的逃生门，保留不动
 #

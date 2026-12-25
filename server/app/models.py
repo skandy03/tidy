@@ -361,8 +361,8 @@ class HouseBarcodeConfig(Base):
 class AiDailyUsage(Base):
     """家庭 AI 每日用量（v9，v1.11.8 D2）：按 (house_id, 客户端本地自然日) 记一次调用成功。
 
-    used 每次上游 HTTP 200 +1（软失败 parseOk=false 已实际计费，故也计入——与
-    B2「可能重复计费」说明口径自洽）；上限读 house_ai_config.ai_daily_quota。
+    used v1.13.0 起由转发前条件 UPSERT 原子预占（limit>0 且 used<limit 才 +1），
+    上游失败或解析失败由 _release_quota 扣回；上限读 house_ai_config.ai_daily_quota。
     配额按客户端本地自然日（v1.12.1，tz_offset_minutes 缺省 0 = UTC 日，跨日自动清零）；不进 export 导出包，备份只在数据库层。
     """
 
