@@ -97,6 +97,8 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
 @override
   String? _shoppingCountHouseId;
   int _lastSpaceCount = 0;
+  // v1.13.4：空间 id:name 签名（与 _lastSpaceCount 同源 spaceProvider.spaces），重命名空间时触发路径缓存刷新
+  String _lastSpaceSignature = '';
   bool _isSelectionMode = false;
   final Set<String> _selectedItemIds = {};
 
@@ -122,6 +124,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _searchFocus.removeListener(_onSearchUiChanged);
     _searchFocus.dispose();
     _searchController.removeListener(_onSearchUiChanged);
     _searchController.dispose();
@@ -157,9 +160,14 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
           builder: (context, spaceProvider, itemProvider, _) {
             // 当家庭变化或空间数据变化时，设置特殊空间ID
             // 必须在 post-frame 回调中执行，避免在 build 期间调用 notifyListeners
-            if (_lastHouseId != currentHouse.id || _lastSpaceCount != spaceProvider.spaces.length) {
+            final signature =
+                spaceProvider.spaces.map((s) => '${s.id}:${s.name}').join('|');
+            if (_lastHouseId != currentHouse.id ||
+                _lastSpaceCount != spaceProvider.spaces.length ||
+                _lastSpaceSignature != signature) {
               _lastHouseId = currentHouse.id;
               _lastSpaceCount = spaceProvider.spaces.length;
+              _lastSpaceSignature = signature;
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (mounted) {
                   _setSpecialSpaceIds(spaceProvider, itemProvider, currentHouse.id);
@@ -254,7 +262,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
                       children: <Widget>[
                         if (!_isSelectionMode)
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: <Widget>[
@@ -277,7 +285,6 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
                         _buildSearchBar(context),
                         const SizedBox(height: AppSpacing.sm),
                         _buildCategoryFilter(context),
-                        const SizedBox(height: AppSpacing.sm),
                         _buildTagFilter(context),
                         _buildSortAndPropertyBar(context),
                         Expanded(
@@ -351,7 +358,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
               if (_displayMode == entry.key)
                 Icon(Icons.check, size: AppIconSize.sm, color: Theme.of(context).colorScheme.primary)
               else
-                const SizedBox(width: 18),
+                const SizedBox(width: AppIconSize.sm),
               const SizedBox(width: AppSpacing.sm),
               Text(entry.value),
             ],
@@ -386,7 +393,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
               if (_sortBy == entry.key)
                 Icon(Icons.check, size: AppIconSize.sm, color: Theme.of(context).colorScheme.primary)
               else
-                const SizedBox(width: 18),
+                const SizedBox(width: AppIconSize.sm),
               const SizedBox(width: AppSpacing.sm),
               Text(entry.value),
             ],
@@ -457,7 +464,8 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
     final items = itemProvider.items;
     // v1.7.19 S1：搜索词非空时空间也进结果（按名称匹配），
     // 命中则在物品列表上方出「空间」分组卡；两组独立计数互不挤占。
-    final query = _searchController.text.trim().toLowerCase();
+    // v1.13.4：与物品过滤同源——取 250ms 防抖后写入 ItemProvider 的 searchQuery
+    final query = itemProvider.searchQuery.trim().toLowerCase();
     final spaceMatches =
         query.isEmpty ? <Space>[] : _matchingSpaces(query, spaceProvider);
     if (items.isEmpty && spaceMatches.isEmpty) {
@@ -471,8 +479,8 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
           padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, bottom: AppSpacing.lg, top: AppSpacing.xs),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
+            crossAxisSpacing: AppSpacing.md,
+            mainAxisSpacing: AppSpacing.md,
             // 0.78：卡片高度贴近内容，价格下方不再留大片空白（原 0.68 偏矮导致底部空洞）
             childAspectRatio: 0.78,
           ),
@@ -492,9 +500,15 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
       );
     }
     if (spaceMatches.isEmpty) return listWidget;
+    // v1.13.4：空间结果限高 28% 屏高防挤爆，内部可滚动，下方物品列表始终可见
     return Column(
       children: [
-        _buildSpaceResults(context, spaceMatches),
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.28,
+          ),
+          child: SingleChildScrollView(child: _buildSpaceResults(context, spaceMatches)),
+        ),
         Expanded(child: listWidget),
       ],
     );
@@ -541,7 +555,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.xs),
               child: Text(
                 '空间 ${matches.length}',
                 style: AppText.bodySmall(context).copyWith(
@@ -563,7 +577,9 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
                         color: colorScheme.onSurfaceVariant),
                     title: Text(space.name),
                     subtitle:
-                        path != space.name ? Text(path, maxLines: 1) : null,
+                        path != space.name
+                            ? Text(path, maxLines: 1, overflow: TextOverflow.ellipsis)
+                            : null,
                     trailing: const Icon(Icons.chevron_right_outlined),
                     onTap: () {
                       _searchFocus.unfocus();

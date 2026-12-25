@@ -499,9 +499,10 @@ class _BootFlowState extends State<_BootFlow> {
     if (_app != null) {
       // 阶段三：主应用（NestBackApp 内部有唯一的 MaterialApp，
       // Provider 全部挂在这棵 MaterialApp 之上，弹窗也在树内）
-      // key 保证配置完成后重建 provider 树
+      // v1.13.4：稳定 ObjectKey(_app)，仅在 _app 实例变化时重建 provider 树，
+      // 避免无关 build 卸载整棵 NestBackApp 丢导航栈与页面状态
       return KeyedSubtree(
-        key: ValueKey(DateTime.now().microsecondsSinceEpoch),
+        key: ObjectKey(_app),
         child: _app!,
       );
     }
