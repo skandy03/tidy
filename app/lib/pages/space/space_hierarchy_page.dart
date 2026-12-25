@@ -225,6 +225,8 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
           valueListenable: _hoverTargetId,
           builder: (context, hoverId, _) {
             final isDropTarget = hoverId == space.id;
+            // v1.13.4：「更多」按钮锚点，_showMoreMenu 按它定位弹层
+            final moreKey = GlobalKey();
             return Container(
           margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
           decoration: isDropTarget 
@@ -256,27 +258,35 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                 padding: const EdgeInsets.all(AppSpacing.md),
                 child: Row(
                   children: [
-                    // v1.9.0 L7：收紧左侧视觉留白 48→40dp（命中区仍 48dp，§4.3 契约不破）。
+                    // v1.13.4：视觉占位 40→32dp，OverflowBox 保 48×48 命中（§4.3/P4 契约不破）；
                     // 叶子卡保留同宽占位，保证有/无子空间的文字左缘对齐。
                     SizedBox(
-                      width: 40,
+                      width: 32,
                       height: 48,
                       child: hasChildren
                           ? Align(
                               alignment: Alignment.centerLeft,
-                              child: IconButton(
-                                icon: Icon(
-                                  _isExpanded(space.id)
-                                      ? Icons.expand_more_outlined
-                                      : Icons.chevron_right_outlined,
-                                  size: 18,
+                              child: OverflowBox(
+                                minWidth: 48,
+                                maxWidth: 48,
+                                minHeight: 48,
+                                maxHeight: 48,
+                                alignment: Alignment.centerLeft,
+                                child: IconButton(
+                                  alignment: Alignment.centerLeft,
+                                  icon: Icon(
+                                    _isExpanded(space.id)
+                                        ? Icons.expand_more_outlined
+                                        : Icons.chevron_right_outlined,
+                                    size: 18,
+                                  ),
+                                  tooltip: _isExpanded(space.id)
+                                      ? '收起 ${space.name} 的子空间'
+                                      : '展开 ${space.name} 的子空间',
+                                  onPressed: () => _toggleExpand(space.id),
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                                 ),
-                                tooltip: _isExpanded(space.id)
-                                    ? '收起 ${space.name} 的子空间'
-                                    : '展开 ${space.name} 的子空间',
-                                onPressed: () => _toggleExpand(space.id),
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                               ),
                             )
                           : null,
@@ -299,40 +309,20 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                         ],
                       ),
                     ),
-                    // v1.12.0 D：搬家箱标记 / 箱号 / 箱内清单 / 箱号标签
-                    IconRoundButton(
-                      icon: Icons.inventory_2_outlined,
-                      tooltip: space.isBox
-                          ? '搬家箱「${space.boxNo ?? space.name}」'
-                          : '标记「${space.name}」为搬家箱',
-                      onPressed: () => _showBoxMenu(context, space),
-                    ),
-                    // v1.7.26 P2-6：拖拽的读屏/键盘等价入口
+                    // v1.13.4：行尾收敛为「移动」+「更多」2 个圆按钮
+                    // （IconRoundButton 36dp 视觉 / 36dp 命中）；搬家箱 / 快照导出 /
+                    // 跨家庭转移收进 _showMoreMenu，标题区 141→217dp。
                     IconRoundButton(
                       icon: Icons.move_down_outlined,
                       tooltip: '移动「${space.name}」',
                       onPressed: () => _showMoveMenu(context, space),
                     ),
-                    // v1.12.0 改动 2：单空间（含子树）只读快照，全员可用
+                    const SizedBox(width: AppSpacing.xs),
                     IconRoundButton(
-                      icon: Icons.ios_share_outlined,
-                      tooltip: '导出「${space.name}」快照',
-                      onPressed: () => _shareSpaceSnapshot(context, space),
-                    ),
-                    // H2 空间跨家庭转移入口（多家庭时显示）
-                    Builder(
-                      builder: (rowContext) {
-                        final houseCount =
-                            Provider.of<HouseProvider>(rowContext, listen: false)
-                                .houses
-                                .length;
-                        if (houseCount <= 1) return const SizedBox.shrink();
-                        return IconRoundButton(
-                          icon: Icons.drive_file_move_outlined,
-                          tooltip: '移到其他家庭',
-                          onPressed: () => _showMoveHouseDialog(context, space),
-                        );
-                      },
+                      key: moreKey,
+                      icon: Icons.more_vert_outlined,
+                      tooltip: '「${space.name}」更多操作',
+                      onPressed: () => _showMoreMenu(context, space, moreKey),
                     ),
                   ],
                 ),
@@ -344,6 +334,49 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
         );
       },
     );
+  }
+
+  /// v1.13.4：行尾「更多」菜单——搬家箱 / 快照导出 / 跨家庭转移（仅多家庭时显示）。
+  /// 以「更多」按钮的 GlobalKey 定位弹层，不依赖 Builder 的隐式行位置。
+  Future<void> _showMoreMenu(
+      BuildContext context, Space space, GlobalKey moreKey) async {
+    final box = moreKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached) return;
+    final houseCount =
+        Provider.of<HouseProvider>(context, listen: false).houses.length;
+    final selection = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(
+        box.localToGlobal(Offset.zero) & box.size,
+        Offset.zero & MediaQuery.sizeOf(context),
+      ),
+      items: [
+        PopupMenuItem<String>(
+          value: 'box',
+          child: Text(space.isBox
+              ? '搬家箱「${space.boxNo ?? space.name}」'
+              : '标记为搬家箱'),
+        ),
+        PopupMenuItem<String>(
+          value: 'snapshot',
+          child: Text('导出「${space.name}」快照'),
+        ),
+        if (houseCount > 1)
+          const PopupMenuItem<String>(
+            value: 'move_house',
+            child: Text('移到其他家庭'),
+          ),
+      ],
+    );
+    if (selection == null || !context.mounted) return;
+    switch (selection) {
+      case 'box':
+        await _showBoxMenu(context, space);
+      case 'snapshot':
+        await _shareSpaceSnapshot(context, space);
+      case 'move_house':
+        await _showMoveHouseDialog(context, space);
+    }
   }
 
   /// H2 空间（含子树）跨家庭转移：先选目标家庭，再确认代价（子空间数/物品数），

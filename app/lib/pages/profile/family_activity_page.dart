@@ -15,6 +15,8 @@ import '../../theme/app_text.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/data_palette.dart';
 import '../../utils/server_time.dart';
+import '../../theme/app_icon_size.dart';
+import '../../widgets/empty_state_view.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/filter_chip.dart';
 import '../../widgets/member_avatar.dart';
@@ -213,30 +215,27 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
           ),
         );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xs),
+      // v1.13.4：左右 16dp 与页面基准同轴；底部去 4dp，首卡顶距 chip 视觉 8+8=16dp
+      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // A 组：按成员筛选行（有成员索引才显示；退出成员查不到 → 不进行）
           if (_memberNames.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-              child: scrollRow([
+            scrollRow([
+              AppFilterChip(
+                label: '全员',
+                selected: _memberFilterUserId == null,
+                onTap: () => setState(() => _memberFilterUserId = null),
+              ),
+              for (final entry in _memberNames.entries)
                 AppFilterChip(
-                  label: '全员',
-                  selected: _memberFilterUserId == null,
-                  onTap: () => setState(() => _memberFilterUserId = null),
+                  label: entry.value,
+                  selected: _memberFilterUserId == entry.key,
+                  onTap: () =>
+                      setState(() => _memberFilterUserId = entry.key),
                 ),
-                for (final entry in _memberNames.entries)
-                  AppFilterChip(
-                    label: entry.value,
-                    selected: _memberFilterUserId == entry.key,
-                    onTap: () =>
-                        setState(() => _memberFilterUserId = entry.key),
-                  ),
-              ]),
-            ),
+            ]),
           scrollRow([
             for (final f in _actionFilters)
               AppFilterChip(
@@ -245,7 +244,6 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
                 onTap: () => setState(() => _actionFilter = f),
               ),
           ]),
-          const SizedBox(height: AppSpacing.xs),
           scrollRow([
             for (final f in _dateFilters)
               AppFilterChip(
@@ -259,17 +257,42 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
     );
   }
 
-  Widget _dateHeader(String label) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.xs),
-      child: Text(
-        label,
-        style: AppText.bodySmall(context).copyWith(
-          color: Theme.of(context).colorScheme.outline,
-          fontWeight: FontWeight.w600,
+  /// v1.13.4：日期卡卡头——标签 + 「N 条」胶囊 + 全宽细线。
+  Widget _dayCardHeader(String label, int count) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.sm),
+          child: Row(
+            children: [
+              Text(
+                label,
+                style: AppText.titleSmall(context)
+                    .copyWith(fontWeight: FontWeight.w600),
+              ),
+              const Spacer(),
+              if (count > 1)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Text(
+                    '$count 条',
+                    style: AppText.bodySmall(context)
+                        .copyWith(color: scheme.onSecondaryContainer),
+                  ),
+                ),
+            ],
+          ),
         ),
-      ),
+        Divider(height: 1, thickness: 0.6, color: scheme.outlineVariant),
+      ],
     );
   }
 
@@ -568,69 +591,209 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
   }
 
   Widget _errorView() {
-    return Center(
+    // v1.13.4：收敛 ErrorStateView（页面级默认 expand）
+    return ErrorStateView(
+      message: '加载家庭动态失败',
+      detail: _error,
+      onRetry: _loadAll,
+      icon: Icons.error_outline,
+    );
+  }
+
+  /// v1.13.4：近期动态概览统计卡（纯内存，基于当前筛选，不新增 API）。
+  Widget _overviewCard(
+      List<Map<String, dynamic>> filtered, ColorScheme scheme) {
+    // 今日动态：本地日历日口径，与 _dateFilter == '今天' 完全同源；
+    // 四类动作计数与 _actionLabel 一致（含 is_undo，与列表筛选口径一致）。
+    final now = DateTime.now();
+    var todayCount = 0;
+    final actionCounts = <String, int>{
+      'item_add': 0,
+      'item_update': 0,
+      'item_move': 0,
+      'item_trash': 0,
+    };
+    for (final log in filtered) {
+      final t = parseServerTime(log['created_at']?.toString());
+      if (t != null &&
+          t.year == now.year &&
+          t.month == now.month &&
+          t.day == now.day) {
+        todayCount++;
+      }
+      final action = log['action']?.toString() ?? '';
+      if (actionCounts.containsKey(action)) {
+        actionCounts[action] = actionCounts[action]! + 1;
+      }
+    }
+    Widget bigMetric(IconData icon, String label, int value) {
+      return Expanded(
+        child: Row(
+          children: [
+            Icon(icon, size: AppIconSize.sm, color: scheme.primary),
+            const SizedBox(width: AppSpacing.sm),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: AppText.bodySmall(context)
+                        .copyWith(color: scheme.onSurfaceVariant)),
+                Text(
+                  '$value',
+                  style: AppText.statNumber(
+                    context,
+                    base: Theme.of(context).textTheme.titleLarge,
+                  ).copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: scheme.primary,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget smallMetric(String action, String label) {
+      final (icon, color) = _actionBadge(action, scheme);
+      return Expanded(
+        child: Row(
+          children: [
+            Icon(icon, size: AppIconSize.xs, color: color),
+            const SizedBox(width: AppSpacing.xs),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.bodySmall(context)),
+                  Text(
+                    '${actionCounts[action] ?? 0}',
+                    style: AppText.statNumber(
+                        context, base: AppText.bodyLarge(context)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Card(
+      margin: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.gutter, vertical: AppSpacing.sm),
+      clipBehavior: Clip.antiAlias,
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
-          const SizedBox(height: AppSpacing.md),
-          Text(_error ?? '', style: AppText.bodySmall(context)),
-          const SizedBox(height: AppSpacing.md),
-          FilledButton(onPressed: _loadAll, child: const Text('重试')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.sm),
+            child: Row(
+              children: [
+                Text(
+                  '近期动态概览',
+                  style: AppText.titleSmall(context)
+                      .copyWith(fontWeight: FontWeight.w600),
+                ),
+                const Spacer(),
+                Text('按当前筛选',
+                    style: AppText.bodySmall(context)
+                        .copyWith(color: scheme.outline)),
+              ],
+            ),
+          ),
+          Divider(height: 1, thickness: 0.6, color: scheme.outlineVariant),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.lg),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    bigMetric(
+                        Icons.timeline_outlined, '动态总数', filtered.length),
+                    const SizedBox(width: AppSpacing.md),
+                    bigMetric(Icons.today_outlined, '今日动态', todayCount),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    smallMetric('item_add', '添加'),
+                    const SizedBox(width: AppSpacing.sm),
+                    smallMetric('item_update', '编辑'),
+                    const SizedBox(width: AppSpacing.sm),
+                    smallMetric('item_move', '移动'),
+                    const SizedBox(width: AppSpacing.sm),
+                    smallMetric('item_trash', '删除'),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 
   Widget _activityBody() {
-    if (_activity.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.history_outlined, size: 48, color: Theme.of(context).colorScheme.outline),
-            const SizedBox(height: AppSpacing.md),
-            const Text('还没有家庭动态'),
-            const SizedBox(height: AppSpacing.xs),
-            Text('家人添加/编辑/移动物品都会记录在这里', style: AppText.bodySmall(context)),
-          ],
-        ),
-      );
-    }
-    // v1.8.4 B 组：筛选 + 日期分节头 + 条目，扁平成行交给 ListView
+    // v1.13.4：取消 _activity.isEmpty 提前 return——概览卡在全空时仍渲染，
+    // 两类空态统一收进下方 ListView（expand:false, compact:true）。
     final filtered = _filteredActivity;
     // 筛选后内容不足一屏且还有更多时，自动补一页（触发滚动事件才有加载是盲区）
     if (filtered.length < 10 && _hasMoreActivity && !_activityLoadingMore) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadMoreActivity());
     }
-    final rows = <Widget>[];
-    String? lastHeader;
     // v1.9.2 F5：相邻同键动态先聚合，再按组渲染（分页加载与聚合共存不重不漏）
     final groups = _aggregate(filtered);
+    // v1.13.4 改法 B：按日期标签二次分组（Dart Map 保序），一日一卡
+    final dayGroups = <String, List<List<Map<String, dynamic>>>>{};
     for (final g in groups) {
       final t = parseServerTime(g.last['created_at']?.toString());
-      final header = t == null ? '未知时间' : _dateLabel(t);
-      if (header != lastHeader) {
-        rows.add(_dateHeader(header));
-        lastHeader = header;
-      }
-      rows.add(_activityTile(g));
-      // v1.9.2 F4：条目间细 divider（对齐头像缩进，末尾去除）
-      rows.add(Divider(
-        height: 1,
-        thickness: 0.6,
-        indent: 56,
-        endIndent: 16,
-        color: Theme.of(context).colorScheme.outlineVariant,
-      ));
+      final label = t == null ? '未知时间' : _dateLabel(t);
+      dayGroups.putIfAbsent(label, () => []).add(g);
     }
-    if (rows.isNotEmpty && rows.last is Divider) rows.removeLast();
+    final scheme = Theme.of(context).colorScheme;
+    final rows = <Widget>[];
+    dayGroups.forEach((label, dayList) {
+      // 原始日志条数（与「共 N 次」聚合口径区分）
+      final dayCount = dayList.fold<int>(0, (sum, g) => sum + g.length);
+      rows.add(Card(
+        margin: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.gutter, vertical: AppSpacing.sm),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _dayCardHeader(label, dayCount),
+            for (var i = 0; i < dayList.length; i++) ...[
+              _activityTile(dayList[i]),
+              // v1.9.2 F4：条目间细 divider（对齐头像缩进，末尾去除）
+              if (i < dayList.length - 1)
+                Divider(
+                  height: 1,
+                  thickness: 0.6,
+                  indent: 56,
+                  endIndent: AppSpacing.lg,
+                  color: scheme.outlineVariant,
+                ),
+            ],
+          ],
+        ),
+      ));
+    });
     // v1.9.3 G1a：显式左对齐——Column 默认 center 会把不满宽的筛选条整体居中，
     // 左右各多出 ~34dp（真机截图逐像素闭环定位），导致筛选区左缘明显大于时间线。
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _filterBar(),
+        _overviewCard(filtered, scheme),
         Expanded(
           child: NotificationListener<ScrollNotification>(
             onNotification: (n) {
@@ -641,26 +804,50 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
             },
             child: RefreshIndicator(
               onRefresh: _loadAll,
-              child: rows.isEmpty
+              child: _activity.isEmpty
                   ? ListView(
-                      children: const [
-                        SizedBox(height: 120),
-                        Center(child: Text('当前筛选条件下没有动态')),
+                      children: [
+                        const SizedBox(height: 120),
+                        Center(
+                          child: EmptyStateView(
+                            expand: false,
+                            compact: true,
+                            icon: Icons.history_outlined,
+                            title: '还没有家庭动态',
+                            message: '家人添加/编辑/移动物品都会记录在这里',
+                          ),
+                        ),
                       ],
                     )
-                  : ListView.builder(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                itemCount: rows.length + (_hasMoreActivity ? 1 : 0),
-                itemBuilder: (context, i) {
-                  if (i >= rows.length) {
-                    return const Padding(
-                      padding: EdgeInsets.all(AppSpacing.lg),
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  }
-                  return rows[i];
-                },
-              ),
+                  : rows.isEmpty
+                      ? ListView(
+                          children: [
+                            const SizedBox(height: 120),
+                            Center(
+                              child: EmptyStateView(
+                                expand: false,
+                                compact: true,
+                                icon: Icons.filter_alt_off_outlined,
+                                title: '当前筛选条件下没有动态',
+                              ),
+                            ),
+                          ],
+                        )
+                      : ListView.builder(
+                          padding: EdgeInsets.zero,
+                          itemCount:
+                              rows.length + (_hasMoreActivity ? 1 : 0),
+                          itemBuilder: (context, i) {
+                            if (i >= rows.length) {
+                              return const Padding(
+                                padding: EdgeInsets.all(AppSpacing.lg),
+                                child: Center(
+                                    child: CircularProgressIndicator()),
+                              );
+                            }
+                            return rows[i];
+                          },
+                        ),
             ),
           ),
         ),
