@@ -11,6 +11,27 @@ from .booksvc import runtime
 from .database import SessionLocal
 from .image_gc import scan_orphans
 from .migrations import run_migrations
+from .routers import (
+    ai,
+    attributes,
+    auth,
+    barcode,
+    books,
+    categories,
+    codes,
+    documents,
+    export,
+    houses,
+    images,
+    inventory,
+    items,
+    loans,
+    maintenance,
+    notifications,
+    spaces,
+    stats,
+    tags,
+)
 
 log = logging.getLogger("tidy.gc")
 
@@ -34,28 +55,6 @@ async def _periodic_image_gc() -> None:
                 )
         except Exception:
             log.exception("image GC failed")
-from .routers import (
-    ai,
-    attributes,
-    auth,
-    barcode,
-    books,
-    categories,
-    codes,
-    documents,
-    export,
-    houses,
-    images,
-    inventory,
-    items,
-    loans,
-    maintenance,
-    notifications,
-    spaces,
-    stats,
-    tags,
-)
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -81,14 +80,19 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="tidy server",
     description="tidy — 基于 NestBack 的家庭收纳管理，数据全在 NAS。",
-    version="0.1.0",
+    version="1.13.6",
     lifespan=lifespan,
 )
 
+# v1.13.6：CORS 来源白名单（导入时绑定）；默认保留 * 兜底但不与 credentials 同开。
+allowed_origins = [
+    o.strip() for o in os.environ.get("TIDY_CORS_ORIGINS", "").split(",") if o.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # 自托管局域网场景；外网部署建议反代收紧
-    allow_credentials=True,
+    allow_origins=allowed_origins or ["*"],  # 配置白名单时仅放行所列来源；未配置保留 * 兜底
+    allow_credentials=bool(allowed_origins),
     allow_methods=["*"],
     allow_headers=["*"],
 )

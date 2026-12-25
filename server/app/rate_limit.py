@@ -7,6 +7,8 @@
 import threading
 import time
 
+from fastapi import Request
+
 
 class FailureLimiter:
     """连续失败 N 次锁 M 秒；成功校验可显式 clear。"""
@@ -65,3 +67,16 @@ class FailureLimiter:
 
 # 全局实例：邀请码校验限速（/api/auth/join 与 /api/houses/join 共用）
 invite_limiter = FailureLimiter(max_failures=5, lock_seconds=300)
+
+# v1.13.6：登录失败限速（/api/auth/login，5 次锁 5 分钟，与 invite_limiter 同假设：单 worker）
+login_limiter = FailureLimiter(max_failures=5, lock_seconds=300)
+
+
+def client_ip(request: Request) -> str:
+    """取请求来源 IP：优先 X-Forwarded-For 首段，回退 request.client.host。"""
+    xff = request.headers.get("x-forwarded-for")
+    if xff:
+        first = xff.split(",", 1)[0].strip()
+        if first:
+            return first
+    return request.client.host if request.client else "unknown"

@@ -16,9 +16,9 @@ from sqlalchemy.orm import Session
 
 from .. import auth, models, schemas
 from ..database import IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR
-from ..deps import get_current_user, get_db
+from ..deps import bump_token_version, get_current_user, get_db
 from ..images_utils import is_safe_filename
-from ..rate_limit import invite_limiter
+from ..rate_limit import client_ip, invite_limiter, login_limiter
 from ..services.invites import claim_invite, clear_failures, validate_invite, _check_not_locked
 from ..timeutil import utc_now_naive
 
@@ -72,11 +72,52 @@ def register(body: schemas.RegisterIn, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=schemas.TokenOut)
-def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+def login(
+    request: Request,
+    form: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_db),
+):
+    # v1.13.6：按 IP 失败限流，5 次锁 5 分钟；文案与 401 语义均不变（不泄露账号存在性）
+    ip = client_ip(request)
+    if login_limiter.remaining_lock(ip) > 0:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="尝试次数过多，请 5 分钟后再试",
+        )
     user = db.query(models.User).filter(models.User.username == form.username).first()
     if not user or not auth.verify_password(form.password, user.hashed_password):
+        login_limiter.record_failure(ip)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误")
+    login_limiter.clear(ip)
     return schemas.TokenOut(access_token=auth.create_access_token(user.id, user.token_version))
+
+
+@router.put("/password")
+def change_password(
+    body: schemas.PasswordChangeIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """v1.13.6：自助改密。复用 token_version 撤销全部旧 token，不签发新 token。"""
+    if not auth.verify_password(body.old_password, user.hashed_password):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="原密码错误")
+    if body.new_password == body.old_password:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="新密码不能与原密码相同")
+    user.hashed_password = auth.hash_password(body.new_password)
+    bump_token_version(db, user.id)
+    db.commit()
+    return {"changed": True}
+
+
+@router.post("/revoke-all")
+def revoke_all_sessions(
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """v1.13.6：撤销当前用户全部会话（bump token_version，旧 token 全端点 401）。"""
+    bump_token_version(db, user.id)
+    db.commit()
+    return {"revoked": True}
 
 
 @router.get("/me", response_model=schemas.UserOut)

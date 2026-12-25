@@ -592,3 +592,35 @@ def house_activity(
     if before is not None:
         q = q.filter(models.HouseActivityLog.id < before)
     return q.order_by(models.HouseActivityLog.id.desc()).limit(limit).all()
+
+
+@router.delete("/{house_id}/activity")
+def delete_house_activity(
+    house_id: str,
+    body: schemas.ActivityDeleteIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """v1.13.6：屋主删除家庭动态（仅删日志行，不改 schema、不写新动态）。"""
+    m = get_membership(db, user, house_id)  # 非成员 404（不透露家庭存在性）
+    if m.role != "owner":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="只有屋主可以删除家庭动态",
+        )
+    q = db.query(models.HouseActivityLog).filter(
+        models.HouseActivityLog.house_id == house_id
+    )
+    if body.all:
+        deleted = q.delete(synchronize_session=False)
+    elif body.ids:
+        deleted = q.filter(models.HouseActivityLog.id.in_(body.ids)).delete(
+            synchronize_session=False
+        )
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="请指定要删除的动态或选择全部",
+        )
+    db.commit()
+    return {"deleted": deleted}

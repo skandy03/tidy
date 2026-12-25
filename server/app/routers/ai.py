@@ -405,6 +405,7 @@ def ai_proxy(
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail=f"今日家庭 AI 用量已达上限（{used}/{limit}），请明日 0 点后重试",
+                headers={"X-Tidy-Rate-Reason": "quota"},
             )
 
     base = (provider.get("api_base_url") or "").rstrip("/")

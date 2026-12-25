@@ -37,6 +37,12 @@ class TokenOut(BaseModel):
     token_type: str = "bearer"
 
 
+class PasswordChangeIn(BaseModel):
+    """v1.13.6：自助改密请求体。"""
+    old_password: str
+    new_password: str
+
+
 class AvatarIn(BaseModel):
     """v7：头像引用已上传图片的原图文件名（<uuid>.webp）。"""
     original: str
@@ -131,6 +137,12 @@ class InviteOut(ORMModel):
     used_by: Optional[str] = None
     revoked: bool
     created_at: InstantDT
+
+
+class ActivityDeleteIn(BaseModel):
+    """v1.13.6：家庭动态 owner-only 删除请求体（ids 或 all=true 二选一）。"""
+    ids: list[int] | None = None
+    all: bool = False
 
 
 class ActivityLogOut(ORMModel):
