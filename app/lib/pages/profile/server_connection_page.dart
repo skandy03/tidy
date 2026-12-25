@@ -7,9 +7,12 @@ import '../../providers/server_settings_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/empty_state_view.dart';
+import '../../widgets/error_state_view.dart';
 import 'image_gc_page.dart';
 import 'server_settings_page.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_colors.dart';
+import '../../utils/server_url_guard.dart';
 import '../../theme/app_spacing.dart';
 import '../../../theme/data_palette.dart';
 import '../../theme/app_icon_size.dart';
@@ -218,6 +221,30 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                   labelText: '地址', hintText: 'http://192.168.1.10:8630'),
               keyboardType: TextInputType.url,
             ),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: urlCtrl,
+              builder: (ctx2, value, _) {
+                final warning = publicHttpWarning(value.text);
+                if (warning == null) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.xs),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.warning_amber_outlined,
+                          size: AppIconSize.xs,
+                          color: AppColors.of(ctx2).warning),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(warning,
+                            style: AppText.bodySmall(ctx2)
+                                .copyWith(color: AppColors.of(ctx2).warning)),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ],
         ),
         actions: [
@@ -253,6 +280,89 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
       ),
     );
     if (ok == true) await server.renameProfile(profile, ctrl.text);
+  }
+
+  /// v1.13.6 第 2 项：改密弹窗，成功后清本地凭证并触发根状态机回登录页。
+  Future<void> _changePassword() async {
+    final oldCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('修改密码'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: oldCtrl, obscureText: true,
+                decoration: const InputDecoration(labelText: '原密码')),
+            const SizedBox(height: AppSpacing.sm),
+            TextField(controller: newCtrl, obscureText: true,
+                decoration: const InputDecoration(labelText: '新密码')),
+            const SizedBox(height: AppSpacing.sm),
+            TextField(controller: confirmCtrl, obscureText: true,
+                decoration: const InputDecoration(labelText: '确认新密码')),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('取消')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('保存')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (newCtrl.text != confirmCtrl.text) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('两次输入的新密码不一致')));
+      }
+      return;
+    }
+    try {
+      await ApiClient.instance.put('/api/auth/password', {
+        'old_password': oldCtrl.text,
+        'new_password': newCtrl.text,
+      });
+      await _clearAuthAndRelogin();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyErrorDetail(e.toString()))),
+        );
+      }
+    }
+  }
+
+  Future<void> _revokeAllDevices() async {
+    final ok = await showActionConfirmDialog(
+      context: context,
+      title: '退出所有设备？',
+      message: '将撤销本账号在所有设备上的登录状态（包括当前设备），需要重新登录。',
+      confirmLabel: '退出所有设备',
+      danger: true,
+    );
+    if (ok != true) return;
+    try {
+      await ApiClient.instance.post('/api/auth/revoke-all', {});
+      await _clearAuthAndRelogin();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyErrorDetail(e.toString()))),
+        );
+      }
+    }
+  }
+
+  /// 禁 pushNamedAndRemoveUntil（main.dart:780-786 真机卡死教训）；
+  /// 经 onUnauthorized 触发根 _AuthGate 回到 ServerSettingsPage。
+  Future<void> _clearAuthAndRelogin() async {
+    await ApiClient.instance.clearToken();
+    ApiClient.instance.onUnauthorized.value++;
   }
 
   @override
@@ -349,6 +459,47 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                       ),
                     ],
                   ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              // v1.13.6 第 2 项：账号安全（改密 / 撤销全部会话）。
+              Card(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(AppSpacing.lg,
+                          AppSpacing.lg, AppSpacing.lg, AppSpacing.md),
+                      child: _cardHeader(
+                        icon: Icons.shield_outlined,
+                        title: '账号安全',
+                        subtitle: '修改密码与设备会话',
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    if (server.isConfigured) ...[
+                      ListTile(
+                        leading: _tintedIcon(Icons.key_outlined,
+                            Theme.of(context).colorScheme.primary),
+                        title: const Text('修改密码'),
+                        subtitle: const Text('修改后其他设备的登录将失效'),
+                        trailing: const Icon(Icons.chevron_right_outlined),
+                        onTap: _changePassword,
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: _tintedIcon(Icons.logout_outlined,
+                            Theme.of(context).colorScheme.error),
+                        title: const Text('退出所有设备'),
+                        subtitle: const Text('撤销本账号全部设备的登录状态'),
+                        trailing: const Icon(Icons.chevron_right_outlined),
+                        onTap: _revokeAllDevices,
+                      ),
+                    ] else
+                      const Padding(
+                        padding: EdgeInsets.all(AppSpacing.lg),
+                        child: Text('连接服务器后可管理密码与设备会话'),
+                      ),
+                  ],
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),

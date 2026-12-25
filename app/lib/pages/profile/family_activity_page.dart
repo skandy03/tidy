@@ -16,6 +16,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/data_palette.dart';
 import '../../utils/server_time.dart';
 import '../../theme/app_icon_size.dart';
+import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/filter_chip.dart';
@@ -58,6 +59,9 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
   String _dateFilter = '全部';
   // A 组：按成员筛选（null = 全员；与行为/日期筛选叠加，AND 语义）
   String? _memberFilterUserId;
+  // v1.13.6 第 3 项：屋主多选删除（原始日志 id 与服务端一一对应）
+  final Set<int> _selectedIds = {};
+  bool _selectMode = false;
 
   @override
   void initState() {
@@ -567,7 +571,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
             ),
           Text(timeText,
               style: AppText.bodySmall(context).copyWith(color: scheme.outline)),
-          if (canUndo)
+          if (canUndo && !_selectMode)
             TextButton(
               onPressed: () => _undo(log),
               child: const Text('撤销'),
@@ -578,15 +582,180 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
     );
   }
 
+  // ---------- v1.13.6 第 3 项：屋主删除多条 / 全部 ----------
+
+  Future<void> _deleteActivity({List<int>? ids, bool all = false}) async {
+    final count = ids?.length ?? 0;
+    final confirmed = await showActionConfirmDialog(
+      context: context,
+      title: all ? '清空全部家庭动态' : '删除选中的 $count 条动态',
+      message: all
+          ? '将清空本家庭全部动态记录（不限于当前列表）。仅删除动态记录，不影响物品数据。'
+          : '仅删除动态记录，不影响物品数据。',
+      confirmLabel: '删除',
+      danger: true,
+      dangerNote: '仅删除动态记录，不影响物品数据',
+    );
+    if (confirmed != true) return;
+    try {
+      final deleted = await _familyApi.deleteActivity(
+        widget.houseId, ids: ids, all: all,
+      );
+      if (!mounted) return;
+      setState(() {
+        _selectedIds.clear();
+        _selectMode = false;
+      });
+      await _loadAll();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已删除 $deleted 条动态')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyErrorDetail(e.toString()))),
+      );
+    }
+  }
+
+  /// 选择模式：跳过 _aggregate 的 5 分钟合并，逐条原始日志渲染。
+  Widget _selectionBody() {
+    final byDay = <String, List<Map<String, dynamic>>>{};
+    for (final log in _filteredActivity) {
+      final t = parseServerTime(log['created_at']?.toString());
+      final label = t == null ? '未知时间' : _dateLabel(t);
+      byDay.putIfAbsent(label, () => []).add(log);
+    }
+    final scheme = Theme.of(context).colorScheme;
+    return ListView(
+      children: [
+        for (final entry in byDay.entries) ...[
+          Card(
+            margin: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.gutter, vertical: AppSpacing.sm),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _dayCardHeader(entry.key, entry.value.length),
+                for (final log in entry.value)
+                  Builder(builder: (_) {
+                    final id = (log['id'] as num?)?.toInt();
+                    if (id == null) return const SizedBox.shrink();
+                    final created =
+                        parseServerTime(log['created_at']?.toString());
+                    final timeText = created == null
+                        ? ''
+                        : DateFormat('HH:mm').format(created);
+                    final uid = log['user_id']?.toString() ?? '';
+                    final name =
+                        _memberNames[uid] ?? memberDisplayName(log);
+                    return ListTile(
+                      dense: true,
+                      leading: Checkbox(
+                        value: _selectedIds.contains(id),
+                        onChanged: (checked) => setState(() {
+                          if (checked == true) _selectedIds.add(id);
+                          else _selectedIds.remove(id);
+                        }),
+                      ),
+                      title: _summaryView(log['summary']?.toString() ?? ''),
+                      subtitle: Text(
+                        '$name · $timeText',
+                        style: AppText.bodySmall(context)
+                            .copyWith(color: scheme.outline),
+                      ),
+                      onTap: () => setState(() {
+                        if (_selectedIds.contains(id)) _selectedIds.remove(id);
+                        else _selectedIds.add(id);
+                      }),
+                    );
+                  }),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _selectionBar() {
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          border: Border(top: BorderSide(color: scheme.outlineVariant)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text('已选 ${_selectedIds.length} 条',
+                  style: AppText.bodyMedium(context)),
+            ),
+            TextButton(
+              onPressed: () => setState(() {
+                _selectMode = false;
+                _selectedIds.clear();
+              }),
+              child: const Text('取消'),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: scheme.error,
+                foregroundColor: scheme.onError,
+              ),
+              onPressed: _selectedIds.isEmpty
+                  ? null
+                  : () => _deleteActivity(ids: _selectedIds.toList()),
+              child: const Text('删除'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // ---------- build ----------
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('家庭动态 · ${widget.houseName}')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : (_error != null ? _errorView() : _activityBody()),
+      appBar: AppBar(
+        title: Text(_selectMode
+            ? '已选 ${_selectedIds.length} 条'
+            : '家庭动态 · ${widget.houseName}'),
+        actions: [
+          if (context.read<HouseProvider>().isOwner)
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert_outlined),
+              onSelected: (action) {
+                if (action == 'select') {
+                  setState(() {
+                    _selectMode = true;
+                    _selectedIds.clear();
+                  });
+                } else if (action == 'clear_all') {
+                  _deleteActivity(all: true);
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'select', child: Text('选择多条')),
+                PopupMenuItem(value: 'clear_all', child: Text('清空全部动态')),
+              ],
+            ),
+        ],
+      ),
+      body: _selectMode
+          ? _selectionBody()
+          : (_loading
+              ? const Center(child: CircularProgressIndicator())
+              : (_error != null ? _errorView() : _activityBody())),
+      bottomNavigationBar: _selectMode ? _selectionBar() : null,
     );
   }
 

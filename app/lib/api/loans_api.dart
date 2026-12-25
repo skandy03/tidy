@@ -44,6 +44,7 @@ class LoansApi {
       if (status != null && status.isNotEmpty) 'status': status,
       if (mine) 'mine': 'true',
       if (overdue) 'overdue': 'true',
+      'tz_offset_minutes': '${DateTime.now().timeZoneOffset.inMinutes}',
     };
     final data = await client.get('/api/houses/$houseId/loans', query);
     return (data as List)
@@ -88,6 +89,7 @@ class LoansApi {
     final data = await client.post('/api/houses/$houseId/loans/$loanId/extend', {
       'due_date': dueDate,
       if (note != null && note.isNotEmpty) 'note': note,
+      'tz_offset_minutes': DateTime.now().timeZoneOffset.inMinutes,
     });
     return ItemLoan.fromJson(Map<String, dynamic>.from(data));
   }

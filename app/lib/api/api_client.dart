@@ -10,7 +10,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 class ApiException implements Exception {
   final int statusCode;
   final String message;
-  ApiException(this.statusCode, this.message);
+  /// v1.13.6：保留响应头（如 X-Tidy-Rate-Reason），供 AI 网关识别配额 429。
+  final Map<String, String> headers;
+  ApiException(this.statusCode, this.message, [this.headers = const {}]);
 
   @override
   String toString() => message.isEmpty ? '请求失败（$statusCode）' : message;
@@ -136,7 +138,7 @@ class ApiClient {
       final detail = (body is Map && body['detail'] is String)
           ? body['detail'] as String
           : '登录已过期，请重新配置服务器';
-      throw ApiException(401, detail);
+      throw ApiException(401, detail, response.headers);
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final body = _decodeBody(response);
@@ -149,7 +151,7 @@ class ApiClient {
       } else {
         detail = '请求失败（${response.statusCode}）';
       }
-      throw ApiException(response.statusCode, detail);
+      throw ApiException(response.statusCode, detail, response.headers);
     }
     return _decodeBody(response);
   }
@@ -304,6 +306,15 @@ class ApiClient {
   Future<dynamic> delete(String path, [Map<String, String>? query]) async {
     final r = await _guard(_client.delete(_uri(path, query), headers: _headers()));
     return _check(r);
+  }
+
+  /// v1.13.6：带 JSON body 的 DELETE（家庭动态 owner-only 删除）。
+  Future<dynamic> deleteWithBody(String path, Map<String, dynamic> body) async {
+    final request = http.Request('DELETE', _uri(path))
+      ..headers.addAll(_headers(extra: {'Content-Type': 'application/json'}))
+      ..body = jsonEncode(body);
+    final streamed = await _guard(_client.send(request));
+    return _check(await http.Response.fromStream(streamed));
   }
 
   /// multipart 上传，字段名 [fileField]（服务器图片上传固定为 file）。

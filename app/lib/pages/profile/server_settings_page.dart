@@ -5,6 +5,8 @@ import '../../api/api_client.dart';
 import '../../models/models.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_colors.dart';
+import '../../utils/server_url_guard.dart';
 import 'invite_scanner_page.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_icon_size.dart';
@@ -369,6 +371,31 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                       // 地址改了，上一次的测试结论就失效了
                       if (_testResult != null) setState(() => _testResult = null);
                       _probeInitialized();
+                    },
+                  ),
+                  // v1.13.6 第 1 项：仅提示，不阻断保存（局域网/Tailscale 明文是产品前提）
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _serverUrlController,
+                    builder: (ctx, value, _) {
+                      final warning = publicHttpWarning(value.text);
+                      if (warning == null) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.warning_amber_outlined,
+                                size: AppIconSize.xs,
+                                color: AppColors.of(ctx).warning),
+                            const SizedBox(width: AppSpacing.xs),
+                            Expanded(
+                              child: Text(warning,
+                                  style: AppText.bodySmall(ctx).copyWith(
+                                      color: AppColors.of(ctx).warning)),
+                            ),
+                          ],
+                        ),
+                      );
                     },
                   ),
                   // v1.9.4 I10：保存此地址（别名可编辑），与登录凭证按地址隔离

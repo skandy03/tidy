@@ -93,4 +93,14 @@ class FamilyApi {
     final data = await client.get('/api/houses/$houseId/activity', query);
     return (data as List).map((e) => Map<String, dynamic>.from(e)).toList();
   }
+
+  /// v1.13.6：屋主删除家庭动态（指定 ids 或 all=true 全清），返回删除条数。
+  Future<int> deleteActivity(String houseId,
+      {List<int>? ids, bool all = false}) async {
+    final data = await client.deleteWithBody(
+      '/api/houses/$houseId/activity',
+      {'ids': ids, 'all': all},
+    );
+    return (data as Map)['deleted'] as int? ?? 0;
+  }
 }

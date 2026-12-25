@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../api/api_client.dart';
@@ -63,10 +64,15 @@ class AiGateway {
         });
       } on ApiException catch (e) {
         // 转成调用方可解析的 error 结构，避免 Key 泄漏（服务端已脱敏）
+        final respHeaders = <String, String>{
+          'content-type': 'application/json; charset=utf-8',
+        };
+        final reason = e.headers['x-tidy-rate-reason'];
+        if (reason != null) respHeaders['x-tidy-rate-reason'] = reason;
         return http.Response(
           jsonEncode({'error': {'message': e.message}}),
           e.statusCode,
-          headers: {'content-type': 'application/json; charset=utf-8'},
+          headers: respHeaders,
         );
       } catch (_) {
         return http.Response(
@@ -149,7 +155,7 @@ class AiGateway {
         // v1.11.8 D2：家庭 AI 日配额超限也是 429——配额是家庭级闸，换候选一样
         // 超限，立即停并透传服务端文案（原来会被误当上游限流换 1 档，浪费一次
         // 上游调用且用户看不到「今日已达上限」）。
-        if (_isQuotaExceeded(r)) return r;
+        if (isQuotaExceeded(r)) return r;
         // 429 限流：只允许因限流回落 1 次（决策 2 / §4.3）。
         if (used429Fallback) return r; // 已经因 429 换过 1 档，再 429 → 立即停
         used429Fallback = true;
@@ -195,9 +201,12 @@ class AiGateway {
     }
   }
 
-  /// v1.11.8 D2：判断 429 是否来自家庭日配额闸（服务端 detail 含「已达上限」），
-  /// 区别于上游限流 429（那种才应走回落逻辑）。
-  static bool _isQuotaExceeded(http.Response r) {
+  /// v1.13.6：优先认服务端结构化头 X-Tidy-Rate-Reason: quota；
+  /// 旧服务端无头时沿用中文文案兜底，区别于上游限流 429。
+  @visibleForTesting
+  static bool isQuotaExceeded(http.Response r) {
+    if (r.statusCode != 429) return false;
+    if (r.headers['x-tidy-rate-reason'] == 'quota') return true;
     final body = r.body;
     return body.contains('已达上限') || body.contains('今日家庭 AI 用量');
   }
