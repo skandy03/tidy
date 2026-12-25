@@ -1,4 +1,20 @@
 # 更新说明
+## v1.13.6
+
+安全入口治理、自助改密与会话撤销、家庭动态管理员删除、AI 429 结构化信号、借出逾期本地日界与全量文档债清理：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11）**，NAS 需 pull 新镜像并重启；旧服务端配新 APK 时 v1.13.6 新接口返回 404，请同批升级。
+
+此版本更新内容包括：
+
+1. **登录失败限流 + CORS 白名单 + 公网 HTTP 风险提示**：`/api/auth/login` 按 IP（优先 `X-Forwarded-For` 首段）连续失败 5 次锁 5 分钟，401 文案不变、成功登录清零；服务端 CORS 改由 `TIDY_CORS_ORIGINS` 配置来源白名单，默认 `*` 不再与 `allow_credentials=True` 同开；客户端添加/编辑服务器地址对公网 `http://` 显示非阻断风险提示，局域网 / Tailscale / IPv6 ULA 与任何 `https://` 不提示。
+2. **自助改密与撤销全部会话**：新增受保护 `PUT /api/auth/password` 与 `POST /api/auth/revoke-all`，复用既有 `token_version` 令旧 token 全端点即时 401；「系统设置」新增「账号安全」卡，改密或「退出所有设备」成功后清本地凭证并经根状态机回登录页（不走 `pushNamedAndRemoveUntil`）。
+3. **家庭动态管理员删除多条 / 全部**：新增 owner-only `DELETE /api/houses/{id}/activity`（`ids` 或 `all=true`，强制 `house_id` 过滤，普通成员 403、非成员 404）；屋主动态页新增「选择多条 / 清空全部动态」入口，选择模式逐条原始日志勾选、二次确认后仅删动态记录，不影响物品数据、不产生新动态日志。
+4. **家庭 AI 429 结构化信号**：配额 429 新增响应头 `X-Tidy-Rate-Reason: quota`，经 `ApiException.headers` → `AiGateway.postCompletion` 透传至 `isQuotaExceeded`，客户端优先认头、旧服务端无头时沿用中文文案兜底；失败熔断 429 不带头。
+5. **借出逾期本地日界参数补齐**：`LoansApi.list()` 的 query 与 `LoansApi.extend()` 的 body 补传 `tz_offset_minutes = DateTime.now().timeZoneOffset.inMinutes`，东八区到期日次日 00:00 即判逾期，不再晚 8 小时；`due_date` 仍为墙上日期，服务端零改动。
+6. **工程一致性与 README 安全文案**：`FastAPI.version` 同步为 `1.13.6`、路由 import 移回文件顶部；`ARCHITECTURE.md` 版本/schema/CORS 与 README 安全段同步。
+7. **docs 全量文档债清理**：用户指南 / 家庭共享 / 部署 / API / 数据库 / 时区评估 / 视觉规范按 v1.13.6 实盘收敛，订正 AI 配额原子预占与家庭可信时区语义、外键汇总 14 条、热敏折叠入口、镜像回退示例与两处代码注释。
+
+> 兼容口径：服务端 + 客户端双端升级，无数据库迁移、schema 仍 v11；NAS 需 `docker pull ghcr.io/skandy03/tidy:1.13.6` 并重启，服务端与 APK 版本号须一致。
+
 ## v1.13.5
 
 热敏入口收敛、孤儿图片提醒、录入习惯排序与搜索触控目标批次：**纯客户端升级，服务端零改动、无数据库迁移（schema 仍 v11）**，NAS 无需 pull 镜像或重启，旧服务端配新 APK 完全兼容。
