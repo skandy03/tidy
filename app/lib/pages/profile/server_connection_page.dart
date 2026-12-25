@@ -13,6 +13,9 @@ import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../../theme/data_palette.dart';
 import '../../theme/app_icon_size.dart';
+import '../../api/api_client.dart';
+import '../../api/maintenance_api.dart';
+import '../../providers/house_provider.dart';
 
 /// 服务器设置页（原「服务器与备份」瘦身，F 项 / v1.7.14）：
 /// - 只管连接：服务器信息展示、测试连接、退出登录
@@ -27,6 +30,28 @@ class ServerConnectionPage extends StatefulWidget {
 
 class _ServerConnectionPageState extends State<ServerConnectionPage> {
   bool _isTesting = false;
+  Map<String, dynamic>? _gcSummary;
+  bool _gcChecked = false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_gcChecked) _probeImageGc();
+  }
+  Future<void> _probeImageGc() async {
+    if (!context.read<HouseProvider>().isOwner) return;
+    try {
+      final api = MaintenanceApi(ApiClient.instance);
+      final report = await api.previewImageGc();
+      if (!mounted) return;
+      setState(() { _gcSummary = report; _gcChecked = true; });
+    } catch (_) { if (!mounted) return; setState(() => _gcChecked = true); }
+  }
+  static String _formatBytes(Object? value) {
+    final bytes = (value is num) ? value.toInt() : 0;
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / 1024 / 1024).toStringAsFixed(1)} MB';
+  }
 
   Future<void> _testConnection() async {
     setState(() => _isTesting = true);
@@ -388,19 +413,26 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                       },
                     ),
                     const Divider(height: 1),
-                    ListTile(
-                      leading: _tintedIcon(
-                          Icons.cleaning_services_outlined,
-                          Theme.of(context).colorScheme.primary),
-                      title: const Text('图片清理'),
-                      // v1.9.2 F7：语义明确——清的是服务器孤儿图，不含 App 本地缓存
-                      subtitle: const Text('预览并清理服务器上无引用的孤儿图片'),
-                      trailing: const Icon(Icons.chevron_right_outlined),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const ImageGcPage()),
+                    if (context.watch<HouseProvider>().isOwner) ...[
+                      ListTile(
+                        leading: _tintedIcon(
+                            Icons.cleaning_services_outlined,
+                            Theme.of(context).colorScheme.primary),
+                        title: const Text('图片清理'),
+                        subtitle: _gcChecked && _gcSummary != null &&
+                                (_gcSummary!['orphan_count'] as num?)?.toInt() != 0
+                            ? Text('${_gcSummary!['orphan_count']} 个无引用文件，共 ${_formatBytes(_gcSummary!['orphan_bytes'])}')
+                            : const Text('预览并清理服务器上无引用的孤儿图片'),
+                        trailing: const Icon(Icons.chevron_right_outlined),
+                        onTap: () async {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const ImageGcPage()),
+                          );
+                          _probeImageGc();
+                        },
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),

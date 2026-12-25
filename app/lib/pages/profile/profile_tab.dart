@@ -660,7 +660,9 @@ class _ProfileTabState extends State<ProfileTab> {
                 leading: _tintedIcon(Icons.dns_outlined,
                     Theme.of(context).colorScheme.onSurfaceVariant),
                 title: const Text('系统设置'),
-                subtitle: const Text('服务器连接 · 省流量 · 图片清理'),
+                subtitle: context.watch<HouseProvider>().isOwner
+                    ? const Text('服务器连接 · 省流量 · 图片清理')
+                    : const Text('服务器连接 · 省流量'),
                 trailing: const Icon(Icons.chevron_right_outlined),
                 onTap: () => _showServerConnection(context),
               ),
