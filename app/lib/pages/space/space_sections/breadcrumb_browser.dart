@@ -39,7 +39,8 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
                 }
               },
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
+                // v1.13.4：去水平 4dp，home 图标与「物品 (N)」标题、卡片统一 16dp 同轴
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                 child: Row(
                   children: [
                     Icon(Icons.home_outlined, size: 22, color: Theme.of(context).colorScheme.primary),
@@ -48,6 +49,7 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
                       houseName,
                       style: AppText.titleMedium(context).copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
                     ),
+                    const SizedBox(width: AppSpacing.xs), // 保留原右侧 4dp 点击热区
                   ],
                 ),
               ),
@@ -218,12 +220,16 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
           ),
         ),
         if (hasItems)
-          SliverList(
-            delegate: SliverChildListDelegate([
-              _buildItemsTitle(context, currentSpaceItems.length),
-              ...currentSpaceItems.map((item) =>
-                  _buildItemCard(context, item, currentSpace!.type)),
-            ]),
+          // v1.13.4：列表模式物品段补 gutter16（标题 + 卡片与空间卡同轴）
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                _buildItemsTitle(context, currentSpaceItems.length),
+                ...currentSpaceItems.map((item) =>
+                    _buildItemCard(context, item, currentSpace!.type)),
+              ]),
+            ),
           ),
         SliverToBoxAdapter(
           child: Padding(
@@ -249,13 +255,18 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
   }
 
   Widget _buildItemsTitle(BuildContext context, int count) {
+    // v1.13.4：去水平 16dp（由调用方统一提供），列表/网格两视图与卡片 16dp 同轴
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Text('物品 ($count)', style: Theme.of(context).textTheme.titleMedium),
     );
   }
 
   Widget _buildItemsTitleSliver(BuildContext context, int count) {
-    return SliverToBoxAdapter(child: _buildItemsTitle(context, count));
+    // v1.13.4：网格视图两处调用（顶层 / 子空间）统一外包 gutter16
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+      sliver: SliverToBoxAdapter(child: _buildItemsTitle(context, count)),
+    );
   }
 }

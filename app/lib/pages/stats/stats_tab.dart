@@ -157,9 +157,9 @@ class _StatsTabState extends State<StatsTab> {
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     _buildConsumptionCard(context),
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: AppSpacing.sm),
                     _buildDimensionSelector(context),
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: AppSpacing.sm),
                     _buildPieChart(context, items, spaceProvider, currentHouse.name),
                     if (_selectedPrimaryValue != null) ...[
                       const SizedBox(height: AppSpacing.lg),
@@ -175,7 +175,7 @@ class _StatsTabState extends State<StatsTab> {
     );
   }
 
-  /// 右上角家庭切换（与首页右上角小房子一致，当前家庭置顶）
+  /// 右上角家庭切换（与首页右上角小房子一致，不再置顶——顺序 = 家庭管理页顺序）
   Widget _buildHouseSelector(BuildContext context, HouseProvider houseProvider,
       dynamic currentHouse, ItemProvider itemProvider, SpaceProvider spaceProvider) {
     return Container(
@@ -190,38 +190,38 @@ class _StatsTabState extends State<StatsTab> {
         icon: const Icon(Icons.home_outlined, size: AppIconSize.lg),
         padding: const EdgeInsets.all(AppSpacing.md),
         constraints: const BoxConstraints(),
-        // v1.8.4 I 组：不再把当前家庭置顶——顺序 = 家庭管理页顺序
-        //（服务端创建顺序 + 本地拖动排序），选中态只用高亮表达
+        // v1.13.4：顺序 = 家庭管理页顺序；选中态统一为右侧对勾
         itemBuilder: (context) {
           return houseProvider.houses.map((house) {
             final selected = house.id == currentHouse.id;
             return PopupMenuItem<String>(
               value: house.id,
-              child: Container(
-                // 已选中家庭加深底色
-                decoration: BoxDecoration(
-                  color: selected
-                      ? Theme.of(context).colorScheme.surfaceContainerLow
-                      : null,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 2),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.home_outlined,
-                      size: AppIconSize.sm,
-                      color: selected
-                          ? Theme.of(context).colorScheme.primary
-                          : null,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Text(
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.home_outlined,
+                    size: AppIconSize.sm,
+                    color: selected
+                        ? Theme.of(context).colorScheme.primary
+                        : null,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
                       house.name,
-                      style: AppText.bodyMedium(context).copyWith(fontWeight: selected ? FontWeight.w600 : null),
+                      style: AppText.bodyMedium(context).copyWith(
+                        fontWeight: selected ? FontWeight.w600 : null,
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ],
-                ),
+                  ),
+                  if (selected)
+                    Icon(
+                      Icons.check,
+                      size: AppIconSize.sm,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                ],
               ),
             );
           }).toList();
