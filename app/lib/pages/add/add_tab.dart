@@ -8,6 +8,7 @@ import 'ai_chat_page.dart';
 import 'order_import_page.dart';
 import 'entry_mode.dart';
 import 'entry_defaults_store.dart';
+import '../../services/prefs_store.dart';
 import '../home_page.dart';
 import '../../providers/ai_provider.dart';
 import '../../providers/house_provider.dart';
@@ -28,11 +29,15 @@ class AddTab extends StatefulWidget {
 class _AddTabState extends State<AddTab> {
   bool _isLoading = true;
   String? _error;
+  String? _lastEntryMode; // v1.13.5：上次选择的录入方式（置顶）
 
   @override
   void initState() {
     super.initState();
     _ensureDataLoaded();
+    PrefsStore().getLastEntryMode().then((mode) {
+      if (mounted) setState(() => _lastEntryMode = mode);
+    });
   }
 
   Future<void> _ensureDataLoaded() async {
@@ -137,53 +142,9 @@ class _AddTabState extends State<AddTab> {
               const SizedBox(height: AppSpacing.xl - AppSpacing.xs),
               Expanded(
                 child: ListView(
-                  children: [
-                    _buildAIInputCard(
-                      Icons.camera_alt_outlined,
-                      'AI识图录入',
-                      '拍照或从相册选图，AI自动识别物品信息',
-                      Theme.of(context).colorScheme.tertiary,
-                      () => _navigateToAiVision(context),
-                      isConfigured: visionConfigured,
-                      sourceLabel: visionSource,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    _buildAIInputCard(
-                      Icons.message_outlined,
-                      'AI聊天录入',
-                      '用自然语言描述，AI帮你整理录入',
-                      Theme.of(context).colorScheme.tertiary,
-                      () => _navigateToAiChat(context),
-                      isConfigured: chatConfigured,
-                      sourceLabel: chatSource,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    _buildInputCard(
-                      Icons.qr_code_scanner_outlined,
-                      '扫码录入',
-                      // U11：入口文案补齐标签直达能力，与扫码页实际功能一致。
-                      // E1：收紧后描述单行化，原文超一行，精简文案。
-                      '扫商品条码自动填充，扫标签直达物品或空间',
-                      Theme.of(context).colorScheme.primary,
-                      () => _navigateToScanner(context),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    _buildInputCard(
-                      Icons.receipt_long_outlined,
-                      '订单导入',
-                      '订单截图或导出文件，批量提取物品草稿',
-                      Theme.of(context).colorScheme.tertiary,
-                      () => _navigateToOrderImport(context),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    _buildInputCard(
-                      Icons.edit_note_outlined,
-                      '手动录入',
-                      '手动填写名称、分类、位置等信息',
-                      Theme.of(context).colorScheme.onSurfaceVariant,
-                      () => _navigateToItemForm(context),
-                    ),
-                  ],
+                  children: _buildEntryCards(
+                    context, visionConfigured, chatConfigured, visionSource, chatSource,
+                  ),
                 ),
               ),
             ],
@@ -191,6 +152,79 @@ class _AddTabState extends State<AddTab> {
         ),
       ),
     );
+  }
+
+  /// v1.13.5：按习惯排序 + 未配置 AI 降级
+  /// 命中 _lastEntryMode 的卡置顶；未配置 AI 卡排到已配置卡之后。
+  List<Widget> _buildEntryCards(
+    BuildContext context,
+    bool visionConfigured, bool chatConfigured,
+    String visionSource, String chatSource,
+  ) {
+    final cs = Theme.of(context).colorScheme;
+    final md = const SizedBox(height: AppSpacing.md);
+
+    // 五张卡（带标识）
+    final cards = <Map<String, dynamic>>[
+      {'id': 'vision',
+       'widget': _buildAIInputCard(
+           Icons.camera_alt_outlined, 'AI识图录入',
+           '拍照或从相册选图，AI自动识别物品信息', cs.tertiary,
+           () => _navigateToAiVision(context),
+           isConfigured: visionConfigured, sourceLabel: visionSource)},
+      {'id': 'chat',
+       'widget': _buildAIInputCard(
+           Icons.message_outlined, 'AI聊天录入',
+           '用自然语言描述，AI帮你整理录入', cs.tertiary,
+           () => _navigateToAiChat(context),
+           isConfigured: chatConfigured, sourceLabel: chatSource)},
+      {'id': 'barcode',
+       'widget': _buildInputCard(
+           Icons.qr_code_scanner_outlined, '扫码录入',
+           '扫商品条码自动填充，扫标签直达物品或空间', cs.primary,
+           () => _navigateToScanner(context))},
+      {'id': 'order',
+       'widget': _buildInputCard(
+           Icons.receipt_long_outlined, '订单导入',
+           '订单截图或导出文件，批量提取物品草稿', cs.tertiary,
+           () => _navigateToOrderImport(context))},
+      {'id': 'manual',
+       'widget': _buildInputCard(
+           Icons.edit_note_outlined, '手动录入',
+           '手动填写名称、分类、位置等信息', cs.onSurfaceVariant,
+           () => _navigateToItemForm(context))},
+    ];
+
+    // 未配置 AI 降级：vision/chat 未配置时排到已配置卡之后
+    final aiUnconfigured = <Map<String, dynamic>>[];
+    final configured = <Map<String, dynamic>>[];
+    for (final c in cards) {
+      final isAi = c['id'] == 'vision' || c['id'] == 'chat';
+      final isCfg = !isAi || (c['id'] == 'vision' ? visionConfigured : chatConfigured);
+      if (isAi && !isCfg) {
+        aiUnconfigured.add(c);
+      } else {
+        configured.add(c);
+      }
+    }
+    final ordered = [...configured, ...aiUnconfigured];
+
+    // 置顶：命中 _lastEntryMode 的卡移到首位
+    if (_lastEntryMode != null) {
+      final idx = ordered.indexWhere((c) => c['id'] == _lastEntryMode);
+      if (idx > 0) {
+        final top = ordered.removeAt(idx);
+        ordered.insert(0, top);
+      }
+    }
+
+    // 拼接为 Widget 列表（卡片间 md 间隔）
+    final widgets = <Widget>[];
+    for (int i = 0; i < ordered.length; i++) {
+      widgets.add(ordered[i]['widget'] as Widget);
+      if (i < ordered.length - 1) widgets.add(md);
+    }
+    return widgets;
   }
 
   /// AI 卡与普通卡同一表面规格（surfaceContainerLow 底 + 身份色图标块），
@@ -383,6 +417,8 @@ class _AddTabState extends State<AddTab> {
   /// AI 识图卡同样的 tertiary 身份色，无需前置模型配置拦截——
   /// 配置检查放在通道内（E3/E4）而不是入口上。
   void _navigateToOrderImport(BuildContext context) {
+    PrefsStore().setLastEntryMode('order');
+    setState(() => _lastEntryMode = 'order');
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -393,6 +429,8 @@ class _AddTabState extends State<AddTab> {
 
   Future<void> _navigateToItemForm(BuildContext context) async {
     EntryDefaultsStore.instance.beginBatch();
+    PrefsStore().setLastEntryMode('manual');
+    setState(() => _lastEntryMode = 'manual');
     await Navigator.push<ContinueSignal>(
       context,
       MaterialPageRoute(
@@ -412,6 +450,8 @@ class _AddTabState extends State<AddTab> {
     // 非图书条码的商品 API 门禁由扫码页内部处理。
     // 每次进入扫码录入即新的一批：清掉上一批的沿用值，避免串批。
     EntryDefaultsStore.instance.beginBatch();
+    PrefsStore().setLastEntryMode('barcode');
+    setState(() => _lastEntryMode = 'barcode');
     // 连续录入保存提示（P1-6）：SnackBar 会浮在相机取景上，
     // 改为在下一轮相机页顶部展示页内提示条（2.5s 自动消失）。
     String? savedHint;
@@ -469,6 +509,8 @@ class _AddTabState extends State<AddTab> {
     }
 
     EntryDefaultsStore.instance.beginBatch();
+    PrefsStore().setLastEntryMode('vision');
+    setState(() => _lastEntryMode = 'vision');
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -504,6 +546,8 @@ class _AddTabState extends State<AddTab> {
     }
 
     EntryDefaultsStore.instance.beginBatch();
+    PrefsStore().setLastEntryMode('chat');
+    setState(() => _lastEntryMode = 'chat');
     Navigator.push(
       context,
       MaterialPageRoute(

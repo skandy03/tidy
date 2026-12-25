@@ -20,6 +20,8 @@ class PrefsStore {
   static const String keyThermalDensity = 'thermal_density';
   // v1.13.0 F：记住上次选中的可写特征 UUID（同机复现，不再盲取第一个）
   static const String keyThermalFeatureUuid = 'thermal_feature_uuid';
+  // v1.13.5：记住上次选择的录入方式（'vision'/'chat'/'barcode'/'order'/'manual'）
+  static const String keyLastEntryMode = 'lastEntryMode';
 
   Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
 
@@ -196,5 +198,17 @@ class PrefsStore {
   Future<void> setThermalDensity(int threshold) async {
     final prefs = await _prefs();
     await prefs.setInt(keyThermalDensity, threshold);
+  }
+
+  // ---------- v1.13.5：录入方式偏好 ----------
+
+  Future<String?> getLastEntryMode() async {
+    final prefs = await _prefs();
+    return prefs.getString(keyLastEntryMode);
+  }
+
+  Future<void> setLastEntryMode(String mode) async {
+    final prefs = await _prefs();
+    await prefs.setString(keyLastEntryMode, mode);
   }
 }
