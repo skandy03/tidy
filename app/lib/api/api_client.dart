@@ -112,8 +112,12 @@ class ApiClient {
     return Uri.parse('$base$p').replace(queryParameters: query);
   }
 
+  // v1.13.8 第 6 项：客户端版本头，供服务端识别低版本客户端
+  static const String clientVersion = '1.13.8';
+
   Map<String, String> _headers({Map<String, String>? extra}) {
     final h = <String, String>{
+      'X-Tidy-Client-Version': clientVersion,
       if (_token.isNotEmpty) 'Authorization': 'Bearer $_token',
       ...?extra,
     };

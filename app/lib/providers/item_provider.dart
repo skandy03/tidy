@@ -393,7 +393,9 @@ class ItemProvider extends ChangeNotifier {
     try {
       await _itemsApi.updateCas(item.id, updated, expectedUpdatedAt);
     } on ApiException catch (e) {
-      if (e.statusCode == 409) {
+      if (e.statusCode == 409 &&
+          (e.message.contains('已被他人修改') || e.message.contains('已被其他成员修改'))) {
+        // §7.2-10：仅 CAS 冲突抛类型化异常；数据库繁忙等 409 保持普通 ApiException
         throw ItemConflictException(e.message);
       }
       rethrow;

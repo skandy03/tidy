@@ -33,8 +33,9 @@ class HouseProvider extends ChangeNotifier {
 
   /// v6 家庭共享：当前家庭的我的角色（viewer 只读 UI 依据，5.4 矩阵）
   String? get myRole => _currentHouse?.myRole;
-  bool get canEdit => _currentHouse?.canEdit ?? true;
-  bool get isOwner => _currentHouse?.isOwner ?? true;
+  // v1.13.8 第 6 项：无家庭/无角色时权限默认 fail-closed
+  bool get canEdit => _currentHouse?.canEdit ?? false;
+  bool get isOwner => _currentHouse?.isOwner ?? false;
 
   Future<void> init() async {
     _isLoading = true;

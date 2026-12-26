@@ -33,8 +33,10 @@ def _backup(db_path: str, target_version: int) -> str | None:
     finally:
         src.close()
     # 只保留最近 _BACKUP_KEEP 份
+    # v1.13.8 §7.2-3：按 mtime 排序，避免字典序下 pre-v9 > pre-v11 删错
     baks = sorted(
         (f for f in os.listdir(os.path.dirname(db_path)) if f.startswith("tidy.db.pre-")),
+        key=lambda f: os.path.getmtime(os.path.join(os.path.dirname(db_path), f)),
         reverse=True,
     )
     for old in baks[_BACKUP_KEEP:]:
@@ -517,7 +519,15 @@ def run_migrations() -> list[str]:
     conn = sqlite3.connect(DB_PATH)
     try:
         current = conn.execute("PRAGMA user_version").fetchone()[0]
-        if current < SCHEMA_VERSION and current > 0:  # 已有数据的旧库才备份
+        if current > SCHEMA_VERSION:
+            raise RuntimeError(
+                f"数据库版本 v{current} 高于服务端支持的 v{SCHEMA_VERSION}，请升级服务端后再启动"
+            )
+        tables = {
+            r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+        }
+        # v1.13.8 第 4 项：版本过高拒绝启动；user_version=0 但已有表也先备份
+        if (0 < current < SCHEMA_VERSION) or (current == 0 and tables):
             bak = _backup(DB_PATH, SCHEMA_VERSION)
             if bak:
                 logs.append(f"[migrate] backup -> {bak}")
@@ -526,19 +536,29 @@ def run_migrations() -> list[str]:
 
     Base.metadata.create_all(bind=engine)
 
-    conn = sqlite3.connect(DB_PATH)
+    # T404：版本步骤 + PRAGMA user_version 置于单个 BEGIN IMMEDIATE 事务，失败整体回滚
+    conn = sqlite3.connect(DB_PATH, isolation_level=None)
     try:
         current = conn.execute("PRAGMA user_version").fetchone()[0]
+        if current > SCHEMA_VERSION:
+            raise RuntimeError(
+                f"数据库版本 v{current} 高于服务端支持的 v{SCHEMA_VERSION}，请升级服务端后再启动"
+            )
         if current < SCHEMA_VERSION:
             steps = _migrations()
-            for version in sorted(steps):
-                if current < version <= SCHEMA_VERSION:
-                    for fn in steps[version]:
-                        fn(conn)
-                        logs.append(f"[migrate] applied v{version}: {fn.__name__}")
-            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
-            conn.commit()
-            logs.append(f"[migrate] schema_version -> {SCHEMA_VERSION}")
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                for version in sorted(steps):
+                    if current < version <= SCHEMA_VERSION:
+                        for fn in steps[version]:
+                            fn(conn)
+                            logs.append(f"[migrate] applied v{version}: {fn.__name__}")
+                conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+                conn.commit()
+                logs.append(f"[migrate] schema_version -> {SCHEMA_VERSION}")
+            except Exception:
+                conn.rollback()
+                raise
         else:
             logs.append(f"[migrate] up to date (v{current})")
     finally:

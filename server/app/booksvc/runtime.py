@@ -37,6 +37,8 @@ async def init() -> None:
     covers.ensure_dir()
     await store.init_schema()
     _client = httpx.AsyncClient(
+        # v1.13.8 §7.2-5：忽略环境代理，防 NO_PROXY 含括号 IPv6 拖垮 lifespan
+        trust_env=False,
         follow_redirects=True,
         limits=httpx.Limits(max_connections=20),
         headers={"User-Agent": "TidyBookSvc/0.1 (mailto:tidy@localhost)"},

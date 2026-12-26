@@ -2,15 +2,21 @@
 import asyncio
 import logging
 import os
+import sqlite3
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .booksvc import runtime
 from .database import SessionLocal
 from .image_gc import scan_orphans
-from .migrations import run_migrations
+from .migrations import SCHEMA_VERSION, run_migrations
 from .routers import (
     ai,
     attributes,
@@ -77,12 +83,58 @@ async def lifespan(app: FastAPI):
         await runtime.shutdown()
 
 
+# v1.13.8 第 4 项：/docs 默认关闭，仅显式设置 TIDY_DOCS_ENABLED=1 时开放
+_docs_enabled = os.environ.get("TIDY_DOCS_ENABLED", "false").strip().lower() in ("1", "true", "yes")
 app = FastAPI(
     title="tidy server",
     description="tidy — 基于 NestBack 的家庭收纳管理，数据全在 NAS。",
-    version="1.13.7",
+    version="1.13.8",
     lifespan=lifespan,
+    docs_url="/docs" if _docs_enabled else None,
+    redoc_url="/redoc" if _docs_enabled else None,
+    openapi_url="/openapi.json" if _docs_enabled else None,
 )
+
+# v1.13.8 第 6 项：6.7× 压缩收益（最小 1KB 起压）
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+@app.middleware("http")
+async def _security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+@app.exception_handler(RequestValidationError)
+async def _validation_exception_handler(request, exc: RequestValidationError):
+    # v1.13.8 第 4 项：422 只回 loc+msg，剥掉 input（防密码/API Key 回显）
+    return JSONResponse(
+        status_code=422,
+        content={"detail": [
+            {"loc": list(e.get("loc", [])), "msg": e.get("msg", "参数错误")}
+            for e in exc.errors()
+        ]},
+    )
+
+@app.exception_handler(StarletteHTTPException)
+async def _http_exception_handler(request, exc: StarletteHTTPException):
+    headers = dict(exc.headers or {})
+    if exc.status_code == 429 and "Retry-After" not in headers:
+        headers["Retry-After"] = "300"
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail}, headers=headers)
+
+@app.exception_handler(Exception)
+async def _unhandled_exception_handler(request, exc: Exception):
+    # v1.13.8 §7.2-9：锁库/只读目录/派生图失败不再裸奔 500
+    msg = str(exc).lower()
+    if isinstance(exc, (sqlite3.OperationalError, OperationalError)) or "database is locked" in msg:
+        return JSONResponse(status_code=409, content={"detail": "数据库繁忙，请稍后重试"})
+    if "read-only" in msg or "readonly" in msg or "permission denied" in msg:
+        return JSONResponse(status_code=503, content={"detail": "存储目录不可写，请检查挂载权限"})
+    log.exception("unhandled error")
+    return JSONResponse(status_code=500, content={"detail": "服务器内部错误，请查看服务端日志"})
 
 # v1.13.6：CORS 来源白名单（导入时绑定）；默认保留 * 兜底但不与 credentials 同开。
 allowed_origins = [
@@ -120,6 +172,12 @@ app.include_router(inventory.router)
 app.include_router(loans.router)
 
 
-@app.get("/api/health", tags=["meta"])
+@app.api_route("/api/health", methods=["GET", "HEAD"], tags=["meta"])
 def health():
-    return {"status": "ok"}
+    # v1.13.8 第 6 项：health 带服务端版本与 schema，HEAD 型监控也支持
+    return {
+        "status": "ok",
+        "version": app.version,
+        "schema_version": SCHEMA_VERSION,
+        "min_client_version": "1.13.6",
+    }
