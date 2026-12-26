@@ -552,6 +552,23 @@ class NotificationService {
   static const int dailySummaryNotificationId = 860001;
   static const String _keyLastSummaryBody = 'daily_summary_last_body';
 
+  /// v1.13.9 第 8 项：调度时区版本号。v1.13.8 把汇总时区从 UTC 改成 Asia/Shanghai 后，
+  /// 存量用户的 body 与「已排程」标记都没变，unchanged 短路导致永远不重排、仍按旧时区响。
+  /// 版本号不一致时无视 unchanged 强制 cancel + 重排，并写回版本号（一次性迁移）。
+  static const String _keySummaryTzVersion = 'daily_summary_tz_version';
+  static const String _summaryTzVersion = 'Asia/Shanghai';
+
+  /// 纯函数：每日汇总是否需要（重新）调度。抽出以便单测覆盖版本号迁移与短路优化。
+  static bool shouldRescheduleDailySummary({
+    required String? storedBody,
+    required String? storedTzVersion,
+    required String body,
+    required bool alreadyScheduled,
+  }) =>
+      storedTzVersion != _summaryTzVersion ||
+      storedBody != body ||
+      !alreadyScheduled;
+
   /// 每日重复调度：每天 [hour]:[minute] 弹一条汇总。
   /// 用 matchDateTimeComponents.time 让插件每天重复；重排前取消旧 id。
   /// 注意：通知文案在调度时刻固定（本地通知的固有限制），计数为「上次打开
@@ -574,9 +591,14 @@ class NotificationService {
       }
 
       final prefs = await SharedPreferences.getInstance();
-      final unchanged = prefs.getString(_keyLastSummaryBody) == body &&
-          await _isDailySummaryScheduled();
-      if (unchanged) return; // 内容与调度都没变，不重排（减少无谓 alarm 重建）
+      // v1.13.9 第 8 项：时区版本号不一致（存量用户首次升级）时无视 unchanged 强制重排
+      final needsSchedule = shouldRescheduleDailySummary(
+        storedBody: prefs.getString(_keyLastSummaryBody),
+        storedTzVersion: prefs.getString(_keySummaryTzVersion),
+        body: body,
+        alreadyScheduled: await _isDailySummaryScheduled(),
+      );
+      if (!needsSchedule) return; // 内容与调度都没变，不重排（减少无谓 alarm 重建）
 
       await _notificationsPlugin.cancel(dailySummaryNotificationId);
 
@@ -615,6 +637,7 @@ class NotificationService {
       );
 
       await prefs.setString(_keyLastSummaryBody, body);
+      await prefs.setString(_keySummaryTzVersion, _summaryTzVersion);
     } catch (_) {
       // 失败不阻塞主流程
     }
@@ -625,6 +648,7 @@ class NotificationService {
       await _notificationsPlugin.cancel(dailySummaryNotificationId);
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_keyLastSummaryBody);
+      await prefs.remove(_keySummaryTzVersion);
     } catch (_) {
       // 失败不阻塞主流程
     }
