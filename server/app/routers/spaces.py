@@ -275,6 +275,37 @@ def move_space_house(
         for row in db.query(models.Item.id).filter(models.Item.space_id.in_(subtree)).all()
     ]
 
+    # v1.13.7 第 4 项：T402 跨家庭转移业务边界——有未归还借单或未完成盘点时拒绝转移，
+    # 避免「物品已属目标家庭、借单/盘点仍属源家庭」的归属分裂（第一阶段保守策略）。
+    if item_ids:
+        active_loan = (
+            db.query(models.ItemLoan.id)
+            .filter(
+                models.ItemLoan.status == "active",
+                models.ItemLoan.item_id.in_(item_ids),
+            )
+            .first()
+        )
+        if active_loan:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="子树内物品存在未归还借单，请先归还或取消借单后再转移家庭",
+            )
+    active_inv = (
+        db.query(models.InventorySession.id)
+        .filter(
+            models.InventorySession.house_id == source_house_id,
+            models.InventorySession.status == "active",
+            models.InventorySession.space_id.in_(subtree),
+        )
+        .first()
+    )
+    if active_inv:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="源家庭存在未完成的盘点任务，请先关闭盘点后再转移家庭",
+        )
+
     def _clear_codes(conflicts: dict[str, str], model) -> int:
         if not conflicts:
             return 0
