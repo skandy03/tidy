@@ -73,7 +73,7 @@ jobs:
       #   - release dispatch：app/pubspec.yaml 的版本还必须与 release_tag 一致。
       - name: Version consistency gate
         env:
-          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag && format('v{0}', inputs.release_tag) || '' }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || '' }}
         run: |
           set -euo pipefail
           PUB=$(grep -E '^version:' app/pubspec.yaml | head -1 | awk '{print $2}' | cut -d '+' -f 1)
