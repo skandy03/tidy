@@ -1,4 +1,23 @@
 # 更新说明
+## v1.13.7
+
+可信代理与限流加固及密码策略统一、删家庭附件生命周期、上传安全加固、跨家庭转移边界、盘点裁决统一、借还通知与延期提醒、普通编辑 CAS、家庭切换代次保护与版本一致性门禁：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11）**，NAS 需 pull 新镜像并重启；旧服务端配新 APK 时部分新口径（可信代理 IP、账号维度限流、CAS 冲突提示、盘点裁决）不生效，请同批升级。
+
+此版本更新内容包括：
+
+1. **可信代理 IP 识别与限流加固**：`client_ip()` 默认忽略 `X-Forwarded-For` 直连取对端地址；仅当 `TIDY_TRUST_PROXY` 开启且来源在 `TIDY_TRUSTED_PROXIES`（默认 `127.0.0.1,::1`）白名单内时，才解析 XFF 并从右往左取首个非可信地址（伪造头无法绕过限流）。`FailureLimiter` 增过期清理与容量上限；新增账号维度登录限流（同一账号跨 IP 连续失败 5 次锁 5 分钟，429 文案一致不泄露账号存在性）；`invites.py` 与 `auth.py` 占码失败统一复用 `client_ip`。
+2. **三入口密码策略统一**：注册 / 邀请码注册 / 自助改密统一为「≥6 字符、≤72 UTF-8 字节（bcrypt 上限）」，超限 400 中文文案；`PasswordChangeIn` 与客户端改密弹窗同步长度校验。
+3. **删家庭级联清理附件与默认家庭作用域收窄**：`DELETE /api/houses/{id}` 同事务删本户 `item_documents` 记录，commit 后清磁盘附件文件（此前永久孤儿）；`create_house` / `update_house` 的 `is_default` 重置收窄为「仅当前用户所属家庭」，默认家庭读取按成员过滤。
+4. **图片与附件上传安全及原子发布**：上传分块读取、超 10MB 立即 413；解码设 `TIDY_MAX_IMAGE_PIXELS`（默认 40MP），解压炸弹 400；图片三档先写临时文件再整体发布，失败清理残留；附件改为「写 `.tmp` → commit 成功 → `os.replace`」，失败回滚并清临时文件；PDF 附件下载强制 `Content-Disposition: attachment`，图片附件保持 inline 预览。
+5. **跨家庭空间转移业务边界**：子树内存在 active 借单、或源家庭存在 active 盘点任务时 409 拒绝转移（不批量改写借单/事件/通知归属）；短码冲突时先解绑源端再绑定目标端。
+6. **盘点裁决统一与批量查询**：列表进度、差异报告统一取 `checked_at` 最新的一次确认（`_effective_checks`）；`list_sessions` / `session_diff` 批量预取分派、确认、物品与活跃借单，消除按件 N+1；`create_session` / `close_session` 走写事务，关闭为条件更新 `WHERE status='active'`（并发仅单次成功，其余 400 任务已关闭）。
+7. **借还通知精确清理、延期提醒同步与借出列表预取**：`_clear_loan_notifications` 增加「同借用人与物品无其它 active 借单」守卫；`extend_loan` 同事务内先标旧通知已读、再按新到期日写新提醒；`list_loans` 批量预取物品名。
+8. **普通编辑统一 CAS 与 409 草稿保留**：`ItemProvider.updateItem` 走 `updateCas`（带 `expected_updated_at`），服务端 409 抛 `ItemConflictException`，详情页提示「该物品已被其他成员修改，请刷新后重新编辑」并保留表单草稿，不再静默覆盖。
+9. **家庭切换异步竞态防护**：6 个家庭作用域 Provider（物品 / 空间 / 借出 / 盘点 / 家庭 AI / 家庭扫码源）增 `_generation` 与 `_loadedHouseId`，`await` 后比对代次，旧家庭迟到的响应直接丢弃（A→B→C 乱序返回仅保留 C 数据）。
+10. **版本一致性门禁与文档收口**：`scripts/release.py` 新增 `_check_version_consistency`（pubspec / FastAPI / README / CHANGELOG / docs 当前版本口径，不一致拒绝发版）；`build-apk.yml` 的 `backend-tests` 门禁增版本一致性步骤并补全 `paths`（`README.md` / `CHANGELOG.md` / `docs/**` / `scripts/release.py`）；README 版本双轨卡与当前 APK 行、API / DEPLOY / ARCHITECTURE / FAMILY_SHARING / USER_GUIDE 六份文档同步 v1.13.7（里程碑条目按口径不新增）。
+
+> 兼容口径：服务端 + 客户端双端升级，无数据库迁移、schema 仍 v11；NAS 需 `docker pull ghcr.io/skandy03/tidy:1.13.7` 并重启（正式部署推荐固定版本 tag），服务端与 APK 版本号须一致。
+
 ## v1.13.6
 
 安全入口治理、自助改密与会话撤销、家庭动态管理员删除、AI 429 结构化信号、借出逾期本地日界与全量文档债清理：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11）**，NAS 需 pull 新镜像并重启；旧服务端配新 APK 时 v1.13.6 新接口返回 404，请同批升级。

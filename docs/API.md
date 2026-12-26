@@ -1,6 +1,6 @@
 # tidy REST API 参考
 
-适用版本：当前客户端 v1.13.6，服务端 schema **v11**（tag 与构建记录见 `docs/RELEASE_STATE.md`；`/api/health` 只返回 `{"status": "ok"}`，**不返回版本号**）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI）。
+适用版本：当前客户端 v1.13.7，服务端 schema **v11**（tag 与构建记录见 `docs/RELEASE_STATE.md`；`/api/health` 只返回 `{"status": "ok"}`，**不返回版本号**）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI）。
 
 > 镜像 tag 自 S0-B2 起不再固定为 `0.1.0`：正式发版由版本 tag 驱动，镜像 tag = 去掉 `v` 的发布版本号（如 `1.10.0`）；仅手动 dispatch 触发时回退到 `main.py` 的 `version` 字段。tag-first 流水线：版本 tag 经真容器冒烟通过后才提升为 `latest`。
 
@@ -69,7 +69,8 @@ Authorization: Bearer <access_token>
 username=admin&password=secret123
 ```
 
-- 用户名或密码错误：`401 {"detail": "用户名或密码错误"}`；v1.13.6 起按 IP（优先 `X-Forwarded-For` 首段）连续失败 5 次锁 5 分钟，锁定期内一律 `429 {"detail": "尝试次数过多，请 5 分钟后再试"}`（含正确密码），成功登录清零计数；不同 IP 互不影响。
+- 用户名或密码错误：`401 {"detail": "用户名或密码错误"}`；v1.13.6 起按 IP 维度连续失败 5 次锁 5 分钟，锁定期内一律 `429 {"detail": "尝试次数过多，请 5 分钟后再试"}`（含正确密码），成功登录清零计数；**v1.13.7 起账号维度同样限流**（同一账号跨 IP 连续失败 5 次锁 5 分钟，防换 IP 撞库）。
+- **客户端 IP 口径（v1.13.7 起可信代理）**：默认完全忽略 `X-Forwarded-For`，直接取连接 IP；仅当环境变量 `TIDY_TRUST_PROXY` 开启（`1/true/yes`）且连接来源在 `TIDY_TRUSTED_PROXIES`（默认 `127.0.0.1,::1`）白名单内时，才解析 `X-Forwarded-For` 并从右往左取首个不在白名单内的地址作为客户端 IP（反代直传的伪造头无法绕过限流）。未配置反代时保持默认即可。
 - 成功：`{"access_token": "...", "token_type": "bearer"}`
 
 **POST /api/auth/join**（`application/json`，无需登录）
@@ -277,7 +278,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 
 **POST .../sessions** 请求体：`{"space_id", "title", "assignee_user_ids": ["…"], "due_date"?: "YYYY-MM-DD", "note"?}`。`assignee_user_ids` 至少 1 人（「自领」= 把自己 id 放进来）；每个被分派人各建一行 `inventory_assignments`，`expected_item_ids` 是**创建分派那一刻的快照**。
 
-**POST .../check** 请求体：`{"item_id", "result": "present|missing|skipped", "note"?}`。客户端先 `GET /api/resolve-code/{code}` 解析出物品 id，再带 `item_id` 进来；同一 `(assignment_id, item_id)` 重复确认覆盖为最后一次结果。
+**POST .../check** 请求体：`{"item_id", "result": "present|missing|skipped", "note"?}`。客户端先 `GET /api/resolve-code/{code}` 解析出物品 id，再带 `item_id` 进来；同一 `(assignment_id, item_id)` 重复确认覆盖为最后一次结果；**v1.13.7 起裁决统一取 `checked_at` 最新的一次**（列表进度、差异报告与 `_effective_checks` 同口径；并发关闭任务仅单次成功，其余 `400 任务已关闭`）。
 
 **响应要点**：
 
@@ -285,6 +286,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 - `InventoryAssignmentDetailOut` = `{assignment, items}`；`items[]` 每项 `{item_id, name, quantity, unit, result, on_loan, borrower_name, deleted, checked_note}`——`on_loan=true`（借出中）建议 `skipped`、不占 `found_count`；`deleted=true`（快照物品已物理删除）仍保留为失效行。
 - `InventorySessionDiffOut` = `{session, first_inventory, previous_session, rows, summary}`；`previous_session` 是**同空间最近 closed** 的会话 `{id, title, closed_at}`，`first_inventory=true` 时为空。
 - 借出中物品计入 `skipped_count`，不占 `found_count`；盘点**不写 `quantity_logs`**。
+- 列表 `progress` 与 `diff` 一次批量预取（不按件 N+1）；借出列表通过一次 `IN` 查询预取物品名。
 
 ## loans（借出归还，v1.11.0 / schema v8）
 
@@ -323,6 +325,8 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 - 魔数白名单：JPEG（`image/jpeg`）、PNG（`image/png`）、WebP（`image/webp`）、PDF（`application/pdf`）；非法类型 `400`。
 - 配额：单文件 ≤ **20MB**（`413`），每件物品最多 **3 个**（`400`）。
 - 删除口径：软删进回收站、删除所在空间均**不动附件**；仅 `DELETE /api/items/{id}?permanent=true` 同时清 `item_documents` 行与磁盘文件；跨家庭移动/整树转移同步 `item_documents.house_id`。
+- **v1.13.7 下载头**：`GET /api/documents/{doc_id}` 对 PDF 强制 `Content-Disposition: attachment`（直接下载，不在页面内打开），图片附件保持 `inline` 预览；上传改为「先写 `.tmp` → `db.commit()` 成功后 `os.replace`」，失败回滚并清理临时文件（不留残件）。
+- **v1.13.7 删家庭**：`DELETE /api/houses/{id}` 级联清理该家庭全部 `item_documents` 行与磁盘附件文件（此前只删库不删盘）。
 - `DocumentOut` 不暴露内部 `filename`（仅 `id / item_id / original_name / display_name / mime / size / uploaded_by / created_at`）。
 
 ## barcode（家庭公用扫码源与双路代理，v1.12.0 / schema v10）
@@ -402,6 +406,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 | DELETE | `/api/notifications/{notification_id}` | 删除单条 |
 
 `item_id` 为纯字符串引用（无外键，对齐原设计）。`type` 除默认 `expire` 外，**v1.11.0 新增 `loan_due`（借出到期提醒）**——由借出创建时预写，归还 / 取消 / 延期后服务端把该借用人未读的 `loan_due` 标记已读，避免陈旧提醒。
+- **v1.13.7 清理守卫**：仅当该物品/借用人在当前家庭**没有其它 active 借单**时才清理旧 `loan_due` 通知（多笔 active 并存时保留）；延期成功后服务端按新到期日重写该借用人的未读 `loan_due`（先清旧再写新，`item_id` 关联）。
 
 ## images（图片）
 
@@ -417,11 +422,16 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 **POST /api/images/upload** 特殊行为：
 
 - 大小上限 **10MB**，超限 `413 图片超过 10MB`；空文件 `400`。
+- **v1.13.7 像素上限**：解码前设 `Image.MAX_IMAGE_PIXELS`（环境变量 `TIDY_MAX_IMAGE_PIXELS`，默认 `40000000` = 40MP），解压炸弹返回 `400 图片像素过高，请压缩后再上传`；派生图或原图写入失败时清理残留，不留半套文件。
 - 服务端 Pillow 处理：`exif_transpose` 方向兜底（防 90° 裂图）→ 转 RGB → 默认原图存 WebP q88；再以 LANCZOS 缩放生成 medium 1080px WebP q75 与 thumbs 200px WebP q70。**默认重编码剥离 EXIF/GPS 隐私**；`preserve_exif=true` 且源为 JPEG/PNG/WEBP 时原图档写原始字节（非这四类仍回落 WebP），**medium/thumbs 始终剥离**。历史 `.jpg` 原图保留兼容：派生图缺失时按 stem 查找新旧后缀并从原图懒生成。
 - 无法识别的图片 → `400 无法识别的图片文件`。
 - 响应：`{"original": "<uuid>.webp（开启保留且源为 jpg/png 时为 <uuid>.jpg/.png）", "medium": "<uuid>_m.webp", "thumb": "<uuid>_t.webp"}`
 
 读取端点**带鉴权**（Flutter 端 CachedNetworkImage 通过 `httpHeaders` 传 Bearer）。文件名含 `/`、`\`、`..` 等 → `400 非法文件名`；文件不存在 → `404 图片不存在`。
+
+## houses（家庭）
+
+- **v1.13.7 默认家庭作用域收窄**：屋主删除家庭（`DELETE /api/houses/{id}`）时，被删家庭若有物品文档附件，同时清理 `item_documents` 行与磁盘文件；删家庭只影响家庭成员关系与该家庭自身数据，不再波及其它家庭（默认家庭作用域仅命中自有家庭）。
 
 ## export / import（全量导出导入）
 
