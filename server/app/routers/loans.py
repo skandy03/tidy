@@ -87,8 +87,9 @@ def _borrower_display_name(db: Session, user_id: str, house_id: str) -> str:
     return user.nickname or user.username
 
 
-def _loan_dict(db: Session, loan: models.ItemLoan) -> dict:
-    item = db.get(models.Item, loan.item_id)
+def _loan_dict(db: Session, loan: models.ItemLoan, item_by_id: dict | None = None) -> dict:
+    # v1.13.7：可选批量索引，列表查询避免逐条 db.get（消除 N+1）
+    item = item_by_id.get(loan.item_id) if item_by_id is not None else db.get(models.Item, loan.item_id)
     return {
         "id": loan.id,
         "house_id": loan.house_id,
@@ -108,8 +109,25 @@ def _loan_dict(db: Session, loan: models.ItemLoan) -> dict:
 
 
 def _clear_loan_notifications(db: Session, loan: models.ItemLoan) -> None:
-    """归还/取消后清理陈旧提醒（借用人未读的 loan_due 标记已读）。"""
+    """归还/取消后清理陈旧提醒（借用人未读的 loan_due 标记已读）。
+
+    v1.13.7：若该借用人对本物品仍有其它 active 借单，**不清理**——
+    AppNotification 无 loan_id 列，早退可避免误清另一笔未归还借单的提醒。
+    """
     if not loan.borrower_user_id:
+        return
+    other_active = (
+        db.query(models.ItemLoan.id)
+        .filter(
+            models.ItemLoan.house_id == loan.house_id,
+            models.ItemLoan.item_id == loan.item_id,
+            models.ItemLoan.borrower_user_id == loan.borrower_user_id,
+            models.ItemLoan.status == "active",
+            models.ItemLoan.id != loan.id,
+        )
+        .first()
+    )
+    if other_active:
         return
     db.query(models.AppNotification).filter(
         models.AppNotification.owner_id == loan.borrower_user_id,
@@ -260,7 +278,17 @@ def list_loans(
             models.ItemLoan.due_date < _local_today(tz_offset_minutes),
         )
     loans = q.order_by(models.ItemLoan.loaned_at.desc()).all()
-    return [_loan_dict(db, l) for l in loans]
+    item_by_id = (
+        {
+            it.id: it
+            for it in db.query(models.Item)
+            .filter(models.Item.id.in_({l.item_id for l in loans}))
+            .all()
+        }
+        if loans
+        else {}
+    )
+    return [_loan_dict(db, l, item_by_id) for l in loans]
 
 
 # ---------- 详情 ----------
@@ -426,9 +454,36 @@ def extend_loan(
             quantity=0, note=body.note,
         )
     )
+    # v1.13.7（第四轮 §五 2）：延期同步站内 loan_due 提醒到新到期日。
+    # 与其它 active 借单并存时仅新增一条、不清理旧提醒（AppNotification 无 loan_id 列）。
+    item = db.get(models.Item, loan.item_id)
+    if loan.borrower_user_id:
+        other_active = (
+            db.query(models.ItemLoan.id)
+            .filter(
+                models.ItemLoan.item_id == loan.item_id,
+                models.ItemLoan.borrower_user_id == loan.borrower_user_id,
+                models.ItemLoan.status == "active",
+                models.ItemLoan.id != loan.id,
+            )
+            .first()
+        )
+        if not other_active:
+            db.query(models.AppNotification).filter(
+                models.AppNotification.owner_id == loan.borrower_user_id,
+                models.AppNotification.type == "loan_due",
+                models.AppNotification.item_id == loan.item_id,
+                models.AppNotification.is_read.is_(False),
+            ).update({models.AppNotification.is_read: True})
+        add_loan_notification(
+            db,
+            loan.borrower_user_id,
+            "借用到期提醒",
+            f"「{item.name if item else '借出物品'}」×{loan.quantity} 将于 {due_date or '无到期日'} 到期",
+            item_id=loan.item_id,
+        )
     db.commit()
     db.refresh(loan)
-    item = db.get(models.Item, loan.item_id)
     activity.log_activity(
         house_id, m.user_id, "loan_extend", "item", item.name if item else "借出物品",
         f"{_borrower_display_name(db, m.user_id, house_id)} 把借用到期延到 {due_date}",
