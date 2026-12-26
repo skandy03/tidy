@@ -12,6 +12,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+import os
+
 from . import auth, models
 from .database import SessionLocal, WriteSessionLocal
 
@@ -159,10 +161,55 @@ def user_owned_house_ids(db: Session, user_id: str) -> list[str]:
 
 def user_has_min_role_anywhere(db: Session, user_id: str, min_role: str = "editor") -> bool:
     """全局资源（categories/tags/attributes 等无 house_id 的表）写操作闸：
-    用户在任意家庭持有 min_role 即放行——viewer 全家只读。"""
+    用户在任意家庭持有 min_role 即放行——viewer 全家只读。
+
+    v1.13.9 第 2 项：本函数不再用于全局字典写闸（自建家庭即解锁的 H-2 残留），
+    全局字典写改走 require_instance_admin；保留本函数供其他「任意家庭」语义复用。"""
     rows = (
         db.query(models.HouseMembership.role)
         .filter(models.HouseMembership.user_id == user_id)
         .all()
     )
     return any(ROLE_ORDER.get(r[0], -1) >= ROLE_ORDER[min_role] for r in rows)
+
+
+def instance_admin_user_ids(db: Session) -> list[str]:
+    """v1.13.9 第 2 项：实例管理员认定（单机自托管无全局角色表，取最小实现）。
+
+    优先级：
+    ① `TIDY_ADMIN_USERNAMES`（env，逗号分隔用户名）显式名单；
+    ② env 为 `*` → 不设限（仅限单用户/测试环境，DEPLOY.md 已警示）；
+    ③ env 未配置 → 回退「注册时间最早且当前仍是任一家庭屋主」的用户。
+    返回 `["*"]` 表示全员放行；空列表表示无人是管理员（相关闸全拒）。"""
+    raw = (os.environ.get("TIDY_ADMIN_USERNAMES") or "").strip()
+    if raw == "*":
+        return ["*"]
+    if raw:
+        names = [n.strip() for n in raw.split(",") if n.strip()]
+        if names:
+            rows = db.query(models.User.id).filter(models.User.username.in_(names)).all()
+            return [r[0] for r in rows]
+    row = (
+        db.query(models.HouseMembership.user_id)
+        .join(models.User, models.User.id == models.HouseMembership.user_id)
+        .filter(models.HouseMembership.role == "owner")
+        .order_by(models.User.created_at.asc(), models.User.id.asc())
+        .first()
+    )
+    return [row[0]] if row else []
+
+
+def is_instance_admin(db: Session, user_id: str) -> bool:
+    ids = instance_admin_user_ids(db)
+    return "*" in ids or user_id in ids
+
+
+def require_instance_admin(
+    db: Session, user: models.User, detail: str = "仅实例管理员可执行该操作"
+) -> None:
+    """GC / 全局字典写闸（v1.13.9 第 2 项）：自建家庭不再自动解锁实例级特权。
+
+    双条件：① 实例管理员（env 名单或最早注册屋主回退）；② 在任意家庭持有
+    editor+ 角色——防止 viewer 被 env 误配成管理员后绕过只读语义。"""
+    if not is_instance_admin(db, user.id) or not user_has_min_role_anywhere(db, user.id, "editor"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)

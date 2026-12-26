@@ -65,6 +65,30 @@ async def _periodic_image_gc() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     run_migrations()
+    # v1.13.9 第 2 项：启动时打一条实例管理员认定日志（隐式权力可观察）
+    try:
+        from . import models as _models
+        from .deps import instance_admin_user_ids
+
+        with SessionLocal() as db:
+            ids = instance_admin_user_ids(db)
+            if ids == ["*"]:
+                log.warning(
+                    "instance admin: TIDY_ADMIN_USERNAMES='*' — 闸已关闭（仅限单用户/测试环境）"
+                )
+            elif ids:
+                names = [
+                    u.username
+                    for u in db.query(_models.User).filter(_models.User.id.in_(ids)).all()
+                ]
+                via = "env" if (os.environ.get("TIDY_ADMIN_USERNAMES") or "").strip() else "fallback-earliest-owner"
+                log.info("instance admin resolved: %s (via %s)", ",".join(names), via)
+            else:
+                log.warning(
+                    "instance admin unresolved: GC 与全局字典写已锁定（无可认定的屋主）"
+                )
+    except Exception:  # 认定日志不得影响启动
+        log.exception("instance admin resolution log failed")
     # 图书查询子服务（原独立 booksvc）：建目录、建缓存表、开 HTTP 客户端
     await runtime.init()
     gc_task = None

@@ -8,7 +8,7 @@ v10：orphans[].kind 现可能为 documents（仅列文件名/大小，不提供
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from .. import models
-from ..deps import get_current_user, get_db, user_owned_house_ids
+from ..deps import get_current_user, get_db, require_instance_admin
 from ..image_gc import scan_orphans
 from . import images as images_router
 from sqlalchemy.orm import Session
@@ -17,10 +17,9 @@ router = APIRouter(prefix="/api/maintenance", tags=["maintenance"])
 
 
 def _require_owner(user: models.User, db: Session) -> None:
-    if not user_owned_house_ids(db, user.id):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以执行维护操作"
-        )
+    # v1.13.9 第 2 项（H-2 残留）：GC 是全实例操作，闸从「任意自建家庭屋主」
+    # 收窄为实例管理员（TIDY_ADMIN_USERNAMES 优先，未配置回退最早注册屋主）。
+    require_instance_admin(db, user, detail="只有实例管理员可以执行维护操作")
 
 
 @router.get("/image-gc/preview")

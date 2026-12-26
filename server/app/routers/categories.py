@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..deps import get_current_user, get_db, user_has_min_role_anywhere
+from ..deps import get_current_user, get_db, require_instance_admin
 
 router = APIRouter(prefix="/api/categories", tags=["categories"])
 
@@ -20,9 +20,9 @@ def _validate_name(name: str) -> str:
 
 
 def _require_editor(db: Session, user) -> None:
-    """全局资源（v17 全局共享表）写闸：任意家庭持有 editor+ 才放行，viewer 全局只读。"""
-    if not user_has_min_role_anywhere(db, user.id, "editor"):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
+    """全局字典写闸（v1.13.9 第 2 项）：分类/二级分类是实例级共享表，自建家庭
+    不再自动解锁写权限，改由实例管理员裁决（H-2「自建即解锁全局特权」收口）。"""
+    require_instance_admin(db, user, detail="只有实例管理员可以管理全局分类")
 
 
 @router.get("", response_model=list[schemas.CategoryOut])
