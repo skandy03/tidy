@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from .. import models
 from ..database import DOCUMENTS_DIR, IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR
-from ..deps import get_current_user, get_db, user_owned_house_ids
+from ..deps import get_current_user, get_db, user_house_ids, user_owned_house_ids
 from ..timeutil import parse_legacy_or_z, to_date_string, to_iso_z, utc_now_z
 
 router = APIRouter(prefix="/api", tags=["export"])
@@ -31,14 +31,22 @@ INSTANT_FIELDS = frozenset({
     "loaned_at", "returned_at", "closed_at", "started_at", "completed_at", "checked_at",
 })
 CIVIL_DATE_FIELDS = frozenset({"production_date", "expire_date", "opened_date", "purchase_date"})
-SCHEMA_VERSION = 4  # v10：+ item_documents 表 + documents/ 附件目录
+SCHEMA_VERSION = 5  # v1.13.8：+ quantity_logs 表 + 三档派生图完整往返
 TIME_CONVENTION = "instant=utc_iso8601_z;civil_date=YYYY-MM-DD"
 
 MAX_IMPORT_BYTES = 200 * 1024 * 1024  # 200MB（含图 zip 压缩后）
 # F2 解压预算（纵深防御：压缩后 200MB 仍可能解开成 GB 级）：单条 / 累计 / 条目数
 MAX_UNCOMPRESSED_PER_FILE = 100 * 1024 * 1024  # 单条解压上限 100MB
 MAX_UNCOMPRESSED_TOTAL = 800 * 1024 * 1024  # 全部条目解压总量 800MB（v10：附件 3×20MB/件）
-MAX_ZIP_ENTRIES = 4000  # 条目数上限（防目录膨胀）
+MAX_ZIP_ENTRIES = 12000  # v1.13.8 第 5 项：三档图片 × 4000 张（防目录膨胀）
+
+# v1.13.8 第 9 项 9.1：仅这些表按家庭归属校验；全局字典表（categories/attributes 等）
+# 在旧库夹具下可能带遗留 house_id 列，不得误判为跨家庭写入
+HOUSE_SCOPED_TABLES = frozenset({
+    "houses", "spaces", "items", "item_documents", "quantity_logs",
+    "inventory_sessions", "inventory_assignments", "inventory_checks",
+    "item_loans", "loan_lines", "loan_events", "item_attributes", "app_notifications",
+})
 
 # v8（S2，v7 C5）：新 6 表全进导出 → 10→16 张，保证备份往返完整可恢复。
 # 顺序 = 父先子后（导入按此顺序插，外键依赖满足）。
@@ -47,6 +55,7 @@ TABLES = [
     ("spaces", models.Space),
     ("items", models.Item),
     ("item_documents", models.ItemDocument),
+    ("quantity_logs", models.QuantityLog),  # v1.13.8 第 5 项：备份恢复链含数量流水
     # house_barcode_config / house_ai_config 含 Key，永不进 export
     ("categories", models.Category),
     ("subcategories", models.Subcategory),
@@ -146,6 +155,9 @@ def export_data(
         "spaces": (models.Space, models.Space.house_id.in_(owned)),
         "items": (models.Item, models.Item.house_id.in_(owned)),
         "item_documents": (models.ItemDocument, models.ItemDocument.house_id.in_(owned)),
+        "quantity_logs": (models.QuantityLog, models.QuantityLog.house_id.in_(owned)),
+        "quantity_logs": (models.QuantityLog, models.QuantityLog.house_id.in_(owned)),
+        "quantity_logs": (models.QuantityLog, models.QuantityLog.house_id.in_(owned)),
         "inventory_sessions": (models.InventorySession, models.InventorySession.house_id.in_(owned)),
         "inventory_assignments": (
             models.InventoryAssignment, models.InventoryAssignment.house_id.in_(owned)
@@ -182,7 +194,8 @@ def export_data(
             if name in ("spaces", "items"):
                 for r in rows:
                     if r.get("image_file"):
-                        allowed_stems.add(r["image_file"].rsplit(".", 1)[0])
+                        stem = r["image_file"].rsplit(".", 1)[0]
+                        allowed_stems.update({stem, f"{stem}_m", f"{stem}_t"})
             elif name == "item_documents":
                 for r in rows:
                     if r.get("filename"):
@@ -278,13 +291,29 @@ def _apply_import(
             for key in ("image_file", "filename"):
                 v = row.get(key)
                 if isinstance(v, str) and v:
-                    allowed_stems.add(v.rsplit(".", 1)[0])
+                    stem = v.rsplit(".", 1)[0]
+                    allowed_stems.update({stem, f"{stem}_m", f"{stem}_t"})
 
     for name, model in TABLES:
         rows = manifest.get("tables", {}).get(name) or []
         # 主键列名（支持复合主键，如 item_attributes / category_attributes，没有 id 列）
         pk_names = [c.name for c in model.__table__.primary_key.columns]
         for row in rows:
+            # 清掉不属于表结构的键；审计字段（创建/修改人）不信任导入数据，
+            # 由服务端统一覆写为当前操作用户——防止导入文件伪造身份
+            cols = {c.name for c in model.__table__.columns}
+            if user is not None:
+                # v1.13.8 第 9 项 9.1 / 第 5 项：归属闸必须在 reuse 短路之前，
+                # 否则零家庭用户导入他人备份会静默复用他家行而不报错
+                hid = row.get("house_id")
+                if name in HOUSE_SCOPED_TABLES and "house_id" in cols and hid is not None and hid not in allowed_house_ids:
+                    raise HTTPException(status_code=403, detail="导入数据包含非本人屋主家庭，已拒绝")
+                if model is models.ItemAttribute and row.get("item_id") not in owned_item_ids:
+                    raise HTTPException(status_code=403, detail="导入属性包含非本人家庭物品，已拒绝")
+                if "owner_id" in cols:
+                    row = dict(row, owner_id=user.id)
+                if "actor_user_id" in cols:
+                    row = dict(row, actor_user_id=user.id)
             # 复合主键缺任一列无法安全插入（会产生 NULL 主键），跳过并计数
             if len(pk_names) > 1 and any(row.get(n) is None for n in pk_names):
                 skipped[name] += 1
@@ -299,17 +328,6 @@ def _apply_import(
                 if existing is not None:
                     reused[name] += 1
                     continue
-            # 清掉不属于表结构的键；审计字段（创建/修改人）不信任导入数据，
-            # 由服务端统一覆写为当前操作用户——防止导入文件伪造身份
-            cols = {c.name for c in model.__table__.columns}
-            if user is not None:
-                hid = row.get("house_id")
-                if "house_id" in cols and hid is not None and hid not in allowed_house_ids:
-                    raise HTTPException(status_code=403, detail="导入数据包含非本人屋主家庭，已拒绝")
-                if model is models.ItemAttribute and row.get("item_id") not in owned_item_ids:
-                    raise HTTPException(status_code=403, detail="导入属性包含非本人家庭物品，已拒绝")
-                if model is models.AppNotification and "owner_id" in cols:
-                    row = dict(row, owner_id=user.id)
             payload = {
                 k: v for k, v in row.items()
                 if k in cols and k not in ("creator_id", "modifier_id")
@@ -359,7 +377,7 @@ def _apply_import(
                 # 9.1：仅写 manifest 实际引用的 stem，且绝不覆盖已有文件（防定点覆盖他家图片）
                 stem = rel.rsplit(".", 1)[0]
                 base = stem[:-2] if stem.endswith(("_m", "_t")) else stem
-                if base not in allowed_stems:
+                if stem not in allowed_stems and base not in allowed_stems:
                     break
                 if (folder / rel).exists() and base not in owned_existing_stems:
                     break
@@ -385,8 +403,10 @@ async def import_data(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """导入 owner-only（决策 4）：与导出同口径，viewer/editor 一律禁止。"""
-    if not user_owned_house_ids(db, user.id):
+    """导入仅屋主可用；v1.13.8 第 5 项允许「已注册且无任何家庭资格」的用户恢复导入
+    （House 行随导入自动补 owner membership，避免恢复死胡同）。
+    已是他人家庭的 viewer/editor 仍禁止导入；行级家庭归属闸由 _apply_import 统一执行。"""
+    if not user_owned_house_ids(db, user.id) and user_house_ids(db, user.id):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以导入数据"
         )

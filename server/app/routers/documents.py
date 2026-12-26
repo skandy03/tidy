@@ -5,12 +5,14 @@
 - 权限：列表/下载 viewer 可读；上传/重命名/删除 editor+；house_id 从物品反查过 membership；
 - 不进图片三档链路；GC/导出另行扩展（见 image_gc.py、export.py）。
 """
+import io
 import os
 import re
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
+from PIL import Image, UnidentifiedImageError
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
@@ -97,6 +99,18 @@ async def upload_document(
     if not data:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="文件为空")
     detected = _detect(data)
+    # v1.13.8 第 9 项 9.6：附件通道不得绕过照片通道的 EXIF GPS 隐私闸
+    if detected and detected[0].startswith("image/"):
+        try:
+            with Image.open(io.BytesIO(data)) as im:
+                exif = im.getexif()
+                if 34853 in exif:  # GPSInfo IFD
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="附件含 GPS 定位信息，请改用照片通道（可剥离 EXIF）或先清除定位后上传",
+                    )
+        except (UnidentifiedImageError, OSError, ValueError):
+            pass  # 损坏/无 EXIF 图片仍按魔数白名单原样直存
     if detected is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -173,11 +187,19 @@ def download_document(
     # Starlette 自动按 RFC 5987 编码中文 display_name，不要手写 Content-Disposition
     # v1.13.7：PDF 强制走下载（attachment），图片附件保持默认 inline 预览
     is_pdf = path.suffix.lower() == ".pdf"
+    filename = doc.display_name or doc.original_name
+    if "." not in os.path.basename(filename):
+        ext_by_mime = {
+            "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp",
+            "application/pdf": ".pdf",
+        }
+        filename = f"{filename}{ext_by_mime.get(doc.mime, path.suffix)}"
     return FileResponse(
         path,
         media_type=doc.mime,
-        filename=doc.display_name or doc.original_name,
+        filename=filename,
         content_disposition_type="attachment" if is_pdf else "inline",
+        headers={"X-Content-Type-Options": "nosniff"},
     )
 
 

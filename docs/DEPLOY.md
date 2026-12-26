@@ -122,6 +122,9 @@ documents/               # 物品文档附件（v1.12.0+ 原样直存）
 booksvc/                 # 图书查询缓存与封面（v1.3.0+ 并入主服务）
 ```
 
+> **⚠️ WAL 陷阱（v1.13.8）**：SQLite 开启 WAL 后，只拷 `tidy.db` 单文件会**静默丢掉**最近已提交但未 checkpoint 的数据；
+> 必须整目录拷贝（含 `tidy.db-wal` / `tidy.db-shm`），或停机后先执行 `PRAGMA wal_checkpoint(TRUNCATE)` 再单文件拷贝。
+
 **备份（推荐停容器后整体打包）**：
 
 ```bash
@@ -163,7 +166,7 @@ docker exec tidy python -c "import sqlite3;s=sqlite3.connect('/app/data/tidy.db'
 
 **恢复**：解压回原目录 → `docker start tidy`。迁移到新 NAS = 拷贝整个目录 + 重新 `docker run`，无需任何额外步骤。
 
-**自动备份说明**：程序在每次数据库版本迁移（schema 升级）前自动生成 `tidy.db.pre-v<N>-<时间戳>.bak`，自动保留最近 3 份。这是迁移兜底，**不能替代**你自己的定期备份（它只在迁移时产生，不含图片）。**v1.11.8 升级会从 schema v8 迁到 v9**（新增 `ai_daily_usage` 表、`house_ai_config.ai_daily_quota` 列），升级前自动留一份 `tidy.db.pre-v9-*.bak`；更早的 v1.11.0 升级曾从 v7 迁到 v8（新增盘点 / 借出 6 张表、`items.tracking_mode`）。v1.12.0 升级会从 schema v9 迁到 v10（新增 `item_documents` / `house_barcode_config` 两表、`spaces.is_box/box_no` 两列），升级前自动留 `tidy.db.pre-v10-*.bak`。v1.13.0 升级会从 schema v10 迁到 v11（`house_ai_config.tz_offset_minutes` 列），升级前自动留 `tidy.db.pre-v11-*.bak`。**`documents/` 目录随 `/app/data` 卷一起备份**（附件原样直存，不重编码）；`/api/export` 备份包为 **v4**（`TABLES` 17 张含 `item_documents`、zip 含 `documents/`、解压预算 800MB / 4000 条），**v1 / v2 / v3 旧备份仍长期可导入**；`house_ai_config` 与 `house_barcode_config` 含 Key，均不进导出包。商品扫码服务端双路代理需要容器出口可达国内扫码源与 Open Food Facts / UPCitemdb（无法出网时客户端仍可走本机线路）。
+**自动备份说明**：程序在每次数据库版本迁移（schema 升级）前自动生成 `tidy.db.pre-v<N>-<时间戳>.bak`，自动保留最近 3 份。这是迁移兜底，**不能替代**你自己的定期备份（它只在迁移时产生，不含图片）。**v1.11.8 升级会从 schema v8 迁到 v9**（新增 `ai_daily_usage` 表、`house_ai_config.ai_daily_quota` 列），升级前自动留一份 `tidy.db.pre-v9-*.bak`；更早的 v1.11.0 升级曾从 v7 迁到 v8（新增盘点 / 借出 6 张表、`items.tracking_mode`）。v1.12.0 升级会从 schema v9 迁到 v10（新增 `item_documents` / `house_barcode_config` 两表、`spaces.is_box/box_no` 两列），升级前自动留 `tidy.db.pre-v10-*.bak`。v1.13.0 升级会从 schema v10 迁到 v11（`house_ai_config.tz_offset_minutes` 列），升级前自动留 `tidy.db.pre-v11-*.bak`。**`documents/` 目录随 `/app/data` 卷一起备份**（附件原样直存，不重编码）；`/api/export` 备份包为 **v5**（`TABLES` 18 张含 `item_documents` 与 `quantity_logs`、zip 含 `documents/` 与三档派生图、解压预算 800MB / 12000 条），**v1 / v2 / v3 / v4 旧备份仍长期可导入**；`house_ai_config` 与 `house_barcode_config` 含 Key，均不进导出包。商品扫码服务端双路代理需要容器出口可达国内扫码源与 Open Food Facts / UPCitemdb（无法出网时客户端仍可走本机线路）。
 
 ## 镜像更新
 

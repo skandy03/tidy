@@ -67,6 +67,13 @@ class NotificationService {
 
     try {
       tz.initializeTimeZones();
+      // v1.13.8 第 9 项 9.5：显式设本地时区，否则 tz.local 默认 UTC，
+      // 「每日 8:00 汇总」实际按北京时间 16:00 触发
+      try {
+        tz.setLocalLocation(tz.getLocation('Asia/Shanghai'));
+      } catch (_) {
+        // 时区表缺失时退回系统默认，不阻塞通知初始化
+      }
 
       const AndroidInitializationSettings initializationSettingsAndroid =
           AndroidInitializationSettings('@mipmap/launcher_icon');

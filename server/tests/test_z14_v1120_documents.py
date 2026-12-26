@@ -246,7 +246,7 @@ def test_11_export_and_import_roundtrip():
     assert r.status_code == 200, r.text
     with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
         manifest = json.loads(zf.read("manifest.json"))
-        assert manifest["schema_version"] == 4
+        assert manifest["schema_version"] == 5  # v1.13.8：+ quantity_logs
         rows = manifest["tables"]["item_documents"]
         assert any(x["id"] == doc["id"] and x["display_name"] == "保修卡" for x in rows)
         assert all(x["id"] != other_doc["id"] for x in rows)

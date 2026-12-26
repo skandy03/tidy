@@ -8,6 +8,17 @@ from ..deps import get_current_user, get_db, user_has_min_role_anywhere
 router = APIRouter(prefix="/api/categories", tags=["categories"])
 
 
+def _validate_name(name: str) -> str:
+    """v1.13.8 第 9 项 9.4：分类/二级分类名 ≤20 字、禁换行与控制字符、非空。"""
+    v = (name or "").strip()
+    if not v or len(v) > 20 or any(ord(c) < 32 or ord(c) == 127 for c in v):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="分类名称须为 1~20 字且不含换行或控制字符",
+        )
+    return v
+
+
 def _require_editor(db: Session, user) -> None:
     """全局资源（v17 全局共享表）写闸：任意家庭持有 editor+ 才放行，viewer 全局只读。"""
     if not user_has_min_role_anywhere(db, user.id, "editor"):
@@ -29,6 +40,7 @@ def create_category(
     db: Session = Depends(get_db),
 ):
     _require_editor(db, user)
+    body.name = _validate_name(body.name)
     if db.query(models.Category).filter(models.Category.name == body.name).first():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="分类已存在")
     cat = models.Category(
@@ -49,6 +61,7 @@ def update_category(
     db: Session = Depends(get_db),
 ):
     _require_editor(db, user)
+    body.name = _validate_name(body.name)
     cat = db.get(models.Category, category_id)
     if not cat:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="分类不存在")
@@ -115,6 +128,7 @@ def create_subcategory(
     db: Session = Depends(get_db),
 ):
     _require_editor(db, user)
+    body.name = _validate_name(body.name)
     if not db.get(models.Category, body.category_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="分类不存在")
     dup = (
@@ -144,6 +158,7 @@ def update_subcategory(
     db: Session = Depends(get_db),
 ):
     _require_editor(db, user)
+    body.name = _validate_name(body.name)
     sub = db.get(models.Subcategory, subcategory_id)
     if not sub:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="二级分类不存在")

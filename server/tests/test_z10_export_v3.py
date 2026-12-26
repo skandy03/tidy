@@ -103,12 +103,13 @@ def test_export_manifest_is_v4_with_six_new_tables():
     assert r.status_code == 200, r.text
     m = json.loads(r.content)
 
-    assert m["schema_version"] == 4, m.get("schema_version")
+    assert m["schema_version"] == 5, m.get("schema_version")  # v1.13.8：+ quantity_logs
     assert m.get("time_convention") == "instant=utc_iso8601_z;civil_date=YYYY-MM-DD"
     assert _iso_z(m["exported_at"])
-    # 17 张表全在包内（10 旧 + 6 新 + item_documents）
+    # 18 张表全在包内（10 旧 + 6 新 + item_documents + quantity_logs）
     missing = [t for t in NEW_TABLES if t not in m["tables"]]
-    assert not missing and len(m["tables"]) == 17, f"缺表 {missing}，共 {len(m['tables'])} 张"
+    assert not missing and len(m["tables"]) == 18, f"缺表 {missing}，共 {len(m['tables'])} 张"
+    assert "quantity_logs" in m["tables"]
 
     # 新表行齐全
     sess = _rows(m, "inventory_sessions", "id")

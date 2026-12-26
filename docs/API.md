@@ -434,7 +434,10 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 
 - **v1.13.7 默认家庭作用域收窄**：屋主删除家庭（`DELETE /api/houses/{id}`）时，被删家庭若有物品文档附件，同时清理 `item_documents` 行与磁盘文件；删家庭只影响家庭成员关系与该家庭自身数据，不再波及其它家庭（默认家庭作用域仅命中自有家庭）。
 
-## export / import（全量导出导入）
+## export / import（备份与恢复）
+
+> **WAL 警示**：SQLite WAL 模式下只拷 `tidy.db` 单文件会静默丢已提交数据，须整目录拷贝（含 `-wal/-shm`）或停机后先 `PRAGMA wal_checkpoint(TRUNCATE)`。
+> 导出包 v5 含 18 张表（新增 `quantity_logs`）、三档派生图与 `documents/`，上限 12000 条 / 解压 800MB；零家庭用户可直接导入恢复。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
