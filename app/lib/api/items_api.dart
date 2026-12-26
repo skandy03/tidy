@@ -1,6 +1,12 @@
 import '../models/models.dart';
 import 'api_client.dart';
 
+/// v1.13.7：普通编辑 CAS 失败（服务端 409）——调用方据此弹「已被他人修改」并保留草稿。
+class ItemConflictException extends ApiException {
+  ItemConflictException([String message = '该物品已被其他成员修改，请刷新后重新编辑'])
+      : super(409, message);
+}
+
 class ItemsApi {
   final ApiClient client;
   ItemsApi(this.client);
@@ -26,6 +32,13 @@ class ItemsApi {
 
   Future<Item> update(String id, Item item) async {
     final data = await client.put('/api/items/$id', item.toJson());
+    return Item.fromJson(data);
+  }
+
+  /// v1.13.7：普通编辑统一走 CAS——带 expected_updated_at，服务端不一致返 409。
+  Future<Item> updateCas(String id, Item item, String expectedUpdatedAt) async {
+    final q = 'expected_updated_at=${Uri.encodeComponent(expectedUpdatedAt)}';
+    final data = await client.put('/api/items/$id?$q', item.toJson());
     return Item.fromJson(data);
   }
 

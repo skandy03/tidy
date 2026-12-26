@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'dart:io';
 import '../../api/api_client.dart';
 import '../../api/images_api.dart';
+import '../../api/items_api.dart' show ItemConflictException;
 import '../../services/image_rotate.dart';
 import '../../models/models.dart' as models;
 import '../../providers/item_provider.dart';

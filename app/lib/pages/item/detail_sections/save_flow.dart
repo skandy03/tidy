@@ -241,7 +241,17 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
       updatedAt: DateTime.now(),
     );
 
-    await itemProvider.updateItem(updatedItem, customAttributes: _customAttributes, expireDate: finalExpireDate, subcategoryId: _selectedSubcategoryId, expireDateSource: expireDateSource, trackingMode: _trackingMode);
+    // v1.13.7：CAS 冲突（409）→ 提示已被他人修改并保留表单草稿，不自动覆盖
+    try {
+      await itemProvider.updateItem(updatedItem, customAttributes: _customAttributes, expireDate: finalExpireDate, subcategoryId: _selectedSubcategoryId, expireDateSource: expireDateSource, trackingMode: _trackingMode);
+    } on ItemConflictException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('该物品已被其他成员修改，请刷新后重新编辑')),
+        );
+      }
+      return;
+    }
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
