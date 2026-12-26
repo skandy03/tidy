@@ -202,11 +202,20 @@ def get_ai_config(
             )
         providers_out.append(out)
 
+    # v1.13.8 第 9 项 9.3：models 数组白名单脱敏，viewer 不得从模型元数据读到 api_key
+    allowed_model_keys = frozenset({
+        "model_id", "provider_id", "name", "description", "is_enabled",
+        "sort_order", "context_window", "max_tokens",
+    })
+    models_out = [
+        {k: v for k, v in m.items() if k in allowed_model_keys}
+        for m in (data.get("models") or []) if isinstance(m, dict)
+    ]
     return schemas.AiConfigOut(
         house_id=house_id,
         is_owner=owner,
         providers=providers_out,
-        models=data.get("models") or [],
+        models=models_out,
         default_chat_model_id=data.get("default_chat_model_id", ""),
         default_vision_model_id=data.get("default_vision_model_id", ""),
         updated_at=cfg.updated_at if cfg else None,
@@ -423,10 +432,12 @@ def ai_proxy(
         with httpx.Client(timeout=_TIMEOUT) as client:
             resp = client.post(base + path, headers=headers, json=payload)
         resp.raise_for_status()
+        result = resp.json()
+        # 上游 200 且 JSON 可解析后**再**清失败限流（9.3：避免解析失败时误清）
         proxy_limiter.clear(user.id)
         # 上游 200 且 JSON 可解析 → 保留预占（解析失败 ValueError 走 except 扣回），
         # 与 P2-7「200 才计数」语义一致：失败既不超发也不冤枉成功请求。
-        return resp.json()
+        return result
     except httpx.HTTPStatusError as e:
         if reserved:
             _release_quota(body.house_id, tz)

@@ -1,0 +1,98 @@
+# -*- coding: utf-8 -*-
+"""v1.13.8 第 9 项 9.3：AI proxy 字段白名单/配额资损闸与 models 数组脱敏。"""
+import json
+import uuid
+
+from app.routers import ai as ai_router
+from tests.collab_helpers import add_member, client, make_user, new_house
+
+
+def _tag(prefix: str) -> str:
+    return f"z40-{prefix}-{uuid.uuid4().hex[:8]}"
+
+
+class _FakeResp:
+    status_code = 200
+
+    def raise_for_status(self):
+        return None
+
+    def json(self):
+        return {"choices": [{"message": {"content": "ok"}}]}
+
+
+class _FakeClient:
+    captured = {}
+
+    def __init__(self, *a, **kw):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def post(self, url, headers=None, json=None):
+        _FakeClient.captured = {"url": url, "headers": headers, "json": json}
+        return _FakeResp()
+
+
+def _config(providers, models):
+    return {
+        "providers": providers,
+        "models": models,
+        "default_chat_model_id": "m1",
+        "default_vision_model_id": "",
+        "ai_daily_quota": 3,
+    }
+
+
+def test_01_models_no_key_leak_and_proxy_field_whitelist(monkeypatch):
+    monkeypatch.setattr(ai_router.httpx, "Client", _FakeClient)
+    owner_h, _ = make_user(_tag("owner"))
+    viewer_h, viewer_id = make_user(_tag("viewer"))
+    house = new_house(owner_h, _tag("h"))
+    add_member(house, viewer_id, "viewer")
+
+    secret = _tag("sk-secret")
+    payload = _config(
+        providers=[{
+            "id": "p1", "name": "P", "api_base_url": "https://api.example.com/v1",
+            "api_path": "/chat/completions", "api_key": secret, "built_in_api_key": "",
+            "custom_headers": "{}", "is_built_in": False, "is_enabled": True,
+            "sort_order": 0, "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
+        }],
+        models=[{
+            "id": "m1", "provider_id": "p1", "model_id": "m-chat", "name": "M",
+            "type": "chat", "is_built_in": False, "is_enabled": True, "sort_order": 0,
+            "api_key": secret, "custom_headers": {"Authorization": secret},
+            "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
+        }],
+    )
+    r = client.put(f"/api/houses/{house}/ai-config", json=payload, headers=owner_h)
+    assert r.status_code == 200, r.text
+
+    # viewer 读配置：models 数组不泄露 api_key
+    r = client.get(f"/api/houses/{house}/ai-config", headers=viewer_h)
+    assert r.status_code == 200, r.text
+    assert secret not in json.dumps(r.json(), ensure_ascii=False)
+    assert any(m["model_id"] == "m-chat" for m in r.json()["models"])
+
+    # proxy 透传未知字段被忽略（stream/tools/n 不进上游 payload）
+    body = {
+        "house_id": house, "model": "m-chat",
+        "messages": [{"role": "user", "content": "hi"}],
+        "stream": True, "tools": [{"type": "function"}], "n": 100,
+        "max_tokens": 4096,
+    }
+    for _ in range(10):  # 配额 3：不能有 stream 绕过
+        r = client.post("/api/ai/proxy", json=body, headers=viewer_h)
+    assert r.status_code == 429, r.text
+    sent = _FakeClient.captured["json"]
+    assert "stream" not in sent and "tools" not in sent and "n" not in sent
+    assert sent["max_tokens"] == 4096
+
+    # max_tokens 越界 → 422
+    r = client.post("/api/ai/proxy", json=dict(body, max_tokens=999999), headers=viewer_h)
+    assert r.status_code == 422, r.text
