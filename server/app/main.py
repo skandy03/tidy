@@ -122,13 +122,33 @@ app = FastAPI(
 # v1.13.8 第 6 项：6.7× 压缩收益（最小 1KB 起压）
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
+# v1.13.9 第 10 项：可缓存的只读字节路由前缀（仅 GET + 200 生效）
+_CACHEABLE_BYTE_PREFIXES = (
+    "/api/images/original/",
+    "/api/images/medium/",
+    "/api/images/thumb/",
+    "/api/documents/",
+)
+
+
 @app.middleware("http")
 async def _security_headers(request, call_next):
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
-    response.headers.setdefault("Cache-Control", "no-store")
+    # v1.13.9 第 10 项：图片三档与文档下载的内容按 stem 不变，改 private+immutable
+    # 让客户端与反代能缓存；其余 API/HTML 动态响应维持 no-store。
+    path = request.url.path
+    cacheable = (
+        request.method == "GET"
+        and response.status_code == 200
+        and path.startswith(_CACHEABLE_BYTE_PREFIXES)
+    )
+    response.headers.setdefault(
+        "Cache-Control",
+        "private, max-age=86400, immutable" if cacheable else "no-store",
+    )
     return response
 
 @app.exception_handler(RequestValidationError)

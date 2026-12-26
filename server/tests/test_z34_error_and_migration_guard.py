@@ -55,6 +55,8 @@ def test_02_security_headers_and_exception_mapping(caplog):
     assert r.headers.get("X-Content-Type-Options") == "nosniff"
     assert r.headers.get("X-Frame-Options") == "DENY"
     assert r.headers.get("Referrer-Policy") == "no-referrer"
+    # v1.13.9 第 10 项：动态 API 响应维持 no-store（只有只读字节路由放开缓存）
+    assert r.headers.get("Cache-Control") == "no-store"
     # /docs 默认关闭
     assert client.get("/docs").status_code == 404
 
@@ -137,6 +139,24 @@ def test_04_attachment_gps_blocked_and_download_nosniff():
     assert r.status_code == 200
     assert r.headers.get("X-Content-Type-Options") == "nosniff"
     assert "." in r.headers.get("content-disposition", "")
+    # v1.13.9 第 10 项：文档下载字节响应可缓存（private + immutable），不再 no-store
+    assert r.headers.get("Cache-Control") == "private, max-age=86400, immutable"
+
+    # 图片三档字节响应同样可缓存；登录等动态响应仍 no-store
+    buf3 = io.BytesIO()
+    Image.new("RGB", (16, 16), "green").save(buf3, format="JPEG")
+    r = client.post(
+        "/api/images/upload",
+        files={"file": ("cache.jpg", buf3.getvalue(), "image/jpeg")},
+        headers=h,
+    )
+    assert r.status_code == 201, r.text
+    names = r.json()
+    r = client.get(f"/api/images/thumb/{names['thumb']}", headers=h)
+    assert r.status_code == 200
+    assert r.headers.get("Cache-Control") == "private, max-age=86400, immutable"
+    r = client.post("/api/auth/login", data={"username": "nobody", "password": "x"})
+    assert r.headers.get("Cache-Control") == "no-store"
 
     # 带 GPS EXIF 的 JPEG 附件 → 400 拒绝
     im = Image.new("RGB", (8, 8), "blue")
