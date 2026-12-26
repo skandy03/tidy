@@ -18,6 +18,7 @@ from ..deps import (
     get_db,
     get_db_write,
     get_membership,
+    ROLE_ORDER,
     user_house_ids,
 )
 from ..database import DOCUMENTS_DIR
@@ -64,6 +65,18 @@ def _special_space(db: Session, house_id: str, space_type: str) -> models.Space 
         .filter(models.Space.house_id == house_id, models.Space.type == space_type)
         .first()
     )
+
+
+def _validate_item_refs(db: Session, body: schemas.ItemIn) -> None:
+    """v1.13.8 第 9 项 9.2：分类/二级分类必须存在，杜绝悬空引用落库。"""
+    if body.category_id and not db.get(models.Category, body.category_id):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="分类不存在")
+    if body.subcategory_id:
+        sub = db.get(models.Subcategory, body.subcategory_id)
+        if not sub:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="二级分类不存在")
+        if body.category_id and sub.category_id != body.category_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="二级分类不属于该分类")
 
 
 def _parse_cas(expected: str | None, current: datetime) -> None:
@@ -165,6 +178,7 @@ def create_item(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="空间不存在")
     if space.house_id != body.house_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="目标空间不属于该家庭")
+    _validate_item_refs(db, body)
     tracking_mode = body.tracking_mode or "qty"  # v8：默认 qty（A6）
     if tracking_mode not in ("qty", "serial"):
         raise HTTPException(
@@ -223,6 +237,7 @@ def update_item(
     item = _get_item_or_404(db, item_id)
     _gate_item(db, user, item, min_role="editor")
     _validate_image_file(body.image_file)
+    _validate_item_refs(db, body)
     changes = activity.key_changes(item, body)
     _parse_cas(expected_updated_at, item.updated_at)
     # last-write-wins：以 updatedAt 判新（V1 约定，家庭场景冲突概率低）
@@ -332,11 +347,15 @@ def change_quantity(
         )
         after = 1
 
+    # v1.13.8 第 9 项 9.2：超额消耗按实际变化量记账（库存 2 减 100 → 记 -1，不记 -100）
+    actual_delta = after - before
+    if actual_delta == 0:
+        actual_delta = body.delta if body.delta > 0 else -1
     db.add(
         models.QuantityLog(
             item_id=item_id,
             house_id=house_id,
-            delta=body.delta,
+            delta=actual_delta,
             before=before,
             after=after,
             source=source,
@@ -391,6 +410,11 @@ def move_item(
     target = db.get(models.Space, body.space_id)
     if not target:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="目标空间不存在")
+    # v1.13.8 第 3 项（H-1）：目标家庭必须同成员且 editor+（不查则源家庭 editor
+    # 可把物品移入他家空间）；同一用户自有双家庭的合法跨户移动仍保留（v10 语义）
+    target_m = get_membership(db, user, target.house_id)
+    if ROLE_ORDER.get(target_m.role, -1) < ROLE_ORDER["editor"]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
     current = db.get(models.Space, item.space_id)
     target_is_recycle = target.type == "recycle"
     current_is_recycle = current is not None and current.type == "recycle"

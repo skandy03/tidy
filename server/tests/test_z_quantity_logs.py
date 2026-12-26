@@ -106,7 +106,8 @@ def test_zero_out_moves_to_trash_and_logs():
 
     logs = client.get(f"/api/items/{item['id']}/quantity-logs", headers=h).json()
     assert len(logs) == 1
-    assert logs[0]["delta"] == -99 and logs[0]["before"] == 5 and logs[0]["after"] == 1
+    # v1.13.8 第 9 项 9.2：超额消耗按实际变化量记账，5→1 记 -4（不再记 -99）
+    assert logs[0]["delta"] == -4 and logs[0]["before"] == 5 and logs[0]["after"] == 1
 
 
 def test_permanent_delete_cleans_logs():

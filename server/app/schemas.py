@@ -5,10 +5,11 @@ v1.10.0 时间规范化 C2：
 - 日历日期字段（production_date/expire_date/opened_date/purchase_date）保持原样，不参与时区换算；
 - 输入模型（ItemIn 等）不动，沿用原有 datetime 解析。
 """
+import math
 from datetime import datetime
 from typing import Annotated, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator
 
 from .timeutil import to_iso_z
 
@@ -195,14 +196,16 @@ class SpaceOut(ORMModel):
 # ---------- items ----------
 
 class ItemIn(BaseModel):
+    # v1.13.8 第 9 项 9.2：入库字段闸——负库存/负价/NaN/Inf/超长名称一律 422，
+    # 防止一件坏数据让整户列表加载失败（所有创建/编辑/聊天直存统一过此模型）
     # id 可选：客户端生成 uuid 时传入；不传服务端生成
     id: Optional[str] = None
     house_id: str
     space_id: str
-    name: str
-    quantity: int = 1
-    unit: str = "个"
-    price: Optional[float] = None
+    name: str = Field(min_length=1, max_length=200)
+    quantity: int = Field(default=1, ge=0, le=1_000_000)
+    unit: str = Field(default="个", max_length=20)
+    price: Optional[float] = Field(default=None, ge=0, le=1_000_000_000)
     production_date: Optional[datetime] = None
     shelf_life: Optional[int] = None
     expire_date: Optional[datetime] = None
@@ -216,15 +219,30 @@ class ItemIn(BaseModel):
     barcode: Optional[str] = None
     brand: Optional[str] = None
     color: Optional[str] = None
-    min_stock: Optional[int] = None
-    storage_method: Optional[str] = None
+    min_stock: Optional[int] = Field(default=None, ge=0, le=1_000_000)
+    storage_method: Optional[str] = Field(default=None, max_length=100)
     opened_date: Optional[datetime] = None
     purchase_date: Optional[datetime] = None
-    warranty_months: Optional[int] = None
+    warranty_months: Optional[int] = Field(default=None, ge=0, le=1200)
     tracking_mode: Optional[str] = None  # v8：qty/serial，默认 qty（A6）
     creator_id: Optional[str] = None
     updated_at: Optional[datetime] = None  # last-write-wins 判新
 
+
+    @field_validator("name")
+    @classmethod
+    def _strip_name(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("名称不能为空")
+        return v
+
+    @field_validator("price")
+    @classmethod
+    def _finite_price(cls, v: Optional[float]) -> Optional[float]:
+        if v is not None and not math.isfinite(v):
+            raise ValueError("价格必须是有限数值")
+        return v
 
 class ItemOut(ORMModel):
     id: str
@@ -337,13 +355,14 @@ class AiTestOut(BaseModel):
 
 
 class AiProxyIn(BaseModel):
-    model_config = ConfigDict(extra="allow")  # 其余 OpenAI 字段（top_p 等）原样透传
+    # v1.13.8 第 9 项 9.3：字段白名单（ignore 未知字段，阻断 stream/tools/n 等绕过配额的透传）
+    model_config = ConfigDict(extra="ignore")
 
     house_id: str
-    model: str  # 上游模型名，按 config.models[].model_id 匹配 provider
-    messages: list[dict]
-    temperature: Optional[float] = None
-    max_tokens: Optional[int] = None
+    model: str = Field(max_length=100)  # 上游模型名，按 config.models[].model_id 匹配 provider
+    messages: list[dict] = Field(max_length=100)
+    temperature: Optional[float] = Field(default=None, ge=0, le=2)
+    max_tokens: Optional[int] = Field(default=None, ge=1, le=8192)
     # v1.12.1：客户端本地时区偏移（东八区=480），用于家庭 AI 日配额本地日界；
     # 缺省 0 = UTC 自然日（旧客户端兼容）。转发上游前会显式剔除本字段。
     tz_offset_minutes: int = Field(0, ge=-840, le=840)

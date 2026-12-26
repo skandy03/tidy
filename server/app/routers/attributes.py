@@ -130,12 +130,20 @@ def bind(
     db: Session = Depends(get_db),
 ):
     """整体替换该分类绑定的属性列表（对齐客户端删后重插）。"""
+    # v1.13.8 第 3 项（H-5）：全局分类写闸 + 属性去重/存在性校验
+    _require_editor(db, user)
     if not db.get(models.Category, category_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="分类不存在")
+    ids = list(dict.fromkeys(body.attribute_ids))
+    if not ids:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="属性列表不能为空")
+    found = {r[0] for r in db.query(models.Attribute.id).filter(models.Attribute.id.in_(ids)).all()}
+    if len(found) != len(ids):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="属性不存在")
     db.query(models.CategoryAttribute).filter(
         models.CategoryAttribute.category_id == category_id
     ).delete()
-    for sort_order, attribute_id in enumerate(body.attribute_ids):
+    for sort_order, attribute_id in enumerate(ids):
         db.add(
             models.CategoryAttribute(
                 category_id=category_id, attribute_id=attribute_id, sort_order=sort_order

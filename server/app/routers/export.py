@@ -13,6 +13,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, status
 from fastapi.responses import Response
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from .. import models
@@ -123,6 +124,11 @@ def export_data(
     }
     # 按 house 归属限定范围的表。v8 新 6 表：sessions/assignments/loans 有 house_id 直接过滤；
     # checks/lines/events 无 house_id，先取所属父表 id 集再过滤（保证只导出我名下家庭的数据）。
+    # v1.13.8 第 9 项 9.1（H-3）：全局表按 owned 家庭物品/本人过滤，阻断零前置 id 提权链
+    owned_item_ids = [
+        r[0] for r in db.query(models.Item.id).filter(models.Item.house_id.in_(owned)).all()
+    ]
+    owned_sentinel = owned_item_ids or [""]
     assignment_ids = [
         r[0]
         for r in db.query(models.InventoryAssignment.id)
@@ -148,6 +154,17 @@ def export_data(
             models.InventoryCheck,
             # 空集用空字符串哨兵：IN ('') 不匹配任何行，语义 = 导出零行
             models.InventoryCheck.assignment_id.in_(assignment_ids or [""]),
+        ),
+        "item_attributes": (
+            models.ItemAttribute,
+            models.ItemAttribute.item_id.in_(owned_sentinel),
+        ),
+        "app_notifications": (
+            models.AppNotification,
+            or_(
+                models.AppNotification.owner_id == user.id,
+                models.AppNotification.item_id.in_(owned_sentinel),
+            ),
         ),
         "item_loans": (models.ItemLoan, models.ItemLoan.house_id.in_(owned)),
         "loan_lines": (
@@ -224,6 +241,44 @@ def _apply_import(
     created = {name: 0 for name, _ in TABLES}
     reused = {name: 0 for name, _ in TABLES}
     skipped = {name: 0 for name, _ in TABLES}
+    # v1.13.8 第 9 项 9.1（H-4）：导入不得写入他人已有家庭；新建家庭随本次导入放行（零家庭恢复）
+    owned_house_ids = set(user_owned_house_ids(db, user.id)) if user is not None else set()
+    imported_house_ids = {
+        r.get("id") for r in (manifest.get("tables", {}).get("houses") or [])
+        if isinstance(r, dict) and r.get("id")
+    }
+    allowed_house_ids = owned_house_ids | imported_house_ids
+    existing_house_ids = {r[0] for r in db.query(models.House.id).all()}
+    new_house_ids = imported_house_ids - existing_house_ids
+    allowed_house_ids = owned_house_ids | new_house_ids
+    owned_item_ids = {
+        r[0] for r in db.query(models.Item.id)
+        .filter(models.Item.house_id.in_(list(owned_house_ids) or [""])).all()
+    } | {
+        r.get("id") for r in (manifest.get("tables", {}).get("items") or [])
+        if isinstance(r, dict) and r.get("id") and r.get("house_id") in allowed_house_ids
+    }
+    # 本人屋主家庭当前已引用的 stem：允许幂等回导覆写自己家的图，但绝不覆盖他家文件
+    owned_existing_stems: set[str] = {
+        v.rsplit(".", 1)[0]
+        for (v,) in db.query(models.Item.image_file)
+        .filter(models.Item.house_id.in_(list(owned_house_ids) or [""])).all()
+        if v
+    } | {
+        v.rsplit(".", 1)[0]
+        for (v,) in db.query(models.ItemDocument.filename)
+        .filter(models.ItemDocument.house_id.in_(list(owned_house_ids) or [""])).all()
+        if v
+    }
+    allowed_stems: set[str] = set()
+    for rows in (manifest.get("tables", {}).get(name) or [] for name, _ in TABLES):
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            for key in ("image_file", "filename"):
+                v = row.get(key)
+                if isinstance(v, str) and v:
+                    allowed_stems.add(v.rsplit(".", 1)[0])
 
     for name, model in TABLES:
         rows = manifest.get("tables", {}).get(name) or []
@@ -247,6 +302,14 @@ def _apply_import(
             # 清掉不属于表结构的键；审计字段（创建/修改人）不信任导入数据，
             # 由服务端统一覆写为当前操作用户——防止导入文件伪造身份
             cols = {c.name for c in model.__table__.columns}
+            if user is not None:
+                hid = row.get("house_id")
+                if "house_id" in cols and hid is not None and hid not in allowed_house_ids:
+                    raise HTTPException(status_code=403, detail="导入数据包含非本人屋主家庭，已拒绝")
+                if model is models.ItemAttribute and row.get("item_id") not in owned_item_ids:
+                    raise HTTPException(status_code=403, detail="导入属性包含非本人家庭物品，已拒绝")
+                if model is models.AppNotification and "owner_id" in cols:
+                    row = dict(row, owner_id=user.id)
             payload = {
                 k: v for k, v in row.items()
                 if k in cols and k not in ("creator_id", "modifier_id")
@@ -292,6 +355,13 @@ def _apply_import(
                 # 整名含 "images/" 中的 "/" 会让旧代码把每张图都跳过。
                 rel = filename[len(label):]
                 if not safe_re.match(rel) or ".." in rel or "/" in rel or "\\" in rel:
+                    break
+                # 9.1：仅写 manifest 实际引用的 stem，且绝不覆盖已有文件（防定点覆盖他家图片）
+                stem = rel.rsplit(".", 1)[0]
+                base = stem[:-2] if stem.endswith(("_m", "_t")) else stem
+                if base not in allowed_stems:
+                    break
+                if (folder / rel).exists() and base not in owned_existing_stems:
                     break
                 if not dry_run:
                     (folder / rel).write_bytes(content)

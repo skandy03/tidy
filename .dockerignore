@@ -1,0 +1,13 @@
+# v1.13.8 第 3 项：白名单式构建上下文，杜绝 server/data/ 与 .secret_key 进镜像
+*
+!server/
+!server/**
+!docker-entrypoint.sh
+!Dockerfile
+
+# 显式排除敏感与临时数据（后匹配优先）
+server/data/
+server/data/**
+**/__pycache__/
+**/*.pyc
+**/.secret_key
