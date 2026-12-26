@@ -124,7 +124,9 @@ def main():
     # 注：dispatch inputs（build_mode/release_tag）在 runs API 不回传、无法过滤，
     # 由「known 排除集 + created_at >= dispatch 时刻 + head_sha==本次 sha」三重限定兜住；
     # 构建产物是否真为 release 版由 APK 资产名含 v<版本> 与资产核对把关。
-    dispatched_at = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    # v1.13.9：本机与 GitHub 存在时钟偏差时，dispatch 产生的 run 的 created_at 可能
+    # 早于本机记录的 dispatched_at，导致下面的「创建时间 >= dispatched_at」过滤永远不命中、轮询空转到超时；故取 5 分钟回看窗口。
+    dispatched_at = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() - 300))
     final = None
     run_id = None
     for i in range(args.timeout_min * 2):
