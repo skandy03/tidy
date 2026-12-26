@@ -7,8 +7,10 @@
 - 外部借用人（仅填名字、无账号）：不产生 AppNotification，只能由 owner/editor 代还（B9）
 
 关键口径：
-- v7 C1：借出/归还**不写 quantity_logs**（该表无 note/ref/user_id，且借出不改 items.quantity
+- v7 C1：借出/普通归还**不写 quantity_logs**（该表无 note/ref/user_id，且借出不改 items.quantity
   时 before/after 语义不成立）；流水只记 loan_events。
+- v1.13.8 第 8 项：result=lost 归还时同事务扣减 items.quantity 并补写一条
+  quantity_logs(source='lost_writeoff')，防止丢失物库存复活可再借。
 - §2.2 A2：借出不改 items.quantity；借出时同事务校验「未归还之和 + 本次 ≤ items.quantity」；
   可用量 = items.quantity − 未归还借出量（实时算）。
 - v7 C8：qty 型部分归还出现混合结果按 result 拆行，单行 status 只承载一种结果。
@@ -397,6 +399,26 @@ def return_loan_line(
             note=event_note,
         )
     )
+
+    # v1.13.8 第 8 项（H-6）：lost 归还同事务核销对应物品库存，避免「已丢失可再借」
+    if body.result == "lost":
+        item = db.get(models.Item, loan.item_id)
+        if item is not None:
+            before = item.quantity
+            after = max(0, before - body.quantity)
+            delta = after - before
+            item.quantity = after
+            if delta != 0:
+                db.add(
+                    models.QuantityLog(
+                        item_id=item.id,
+                        house_id=house_id,
+                        delta=delta,
+                        before=before,
+                        after=after,
+                        source="lost_writeoff",
+                    )
+                )
 
     # 主单汇总 + 全结清判定
     lines = (
