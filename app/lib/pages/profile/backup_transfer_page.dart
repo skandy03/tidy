@@ -605,11 +605,17 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         ? '\n⚠️ 该文件含 ${preview.familyCount} 个家庭的数据，'
             '将全部导入当前家庭「${house.name}」，家庭归属不保留。\n'
         : '';
+    // v1.13.9 第 9 项：命中公式转义的单元格提示（导入时会还原为原文）
+    final csvFormulaNote = preview.escapedCells > 0
+        ? '\nℹ️ 文件中有 ${preview.escapedCells} 个单元格带公式转义前缀（\'= 等），'
+            '导入时还原为原文。\n'
+        : '';
     final confirmMessage = format == 'csv'
         ? '将 CSV 文件导入到「${house.name}」？\n\n'
             '新增 ${preview.createdItems} 件 · 复用 ${preview.reusedItems} 件 · '
             '跳过 ${preview.skippedItems} 件\n'
             '$csvFamilyWarning'
+            '$csvFormulaNote'
             'CSV 按行新增，不做去重；位置/分类/属性不存在时自动创建。'
             '整个导入为单事务，失败自动回滚，不会留下半截数据。'
         : '导入 ${format.toUpperCase()} 文件？\n\n'

@@ -15,6 +15,29 @@ import '../models/models.dart';
 import 'order_extract_service.dart' show OrderDraftItem;
 
 /// 导入预检结果（JSON/ZIP 来自服务端 dry_run，CSV 由客户端按行统计）。
+/// v1.13.9 第 9 项：CSV 公式注入转义。以 `=` `+` `-` `@` 或制表符/回车开头的单元格，
+/// 导出前前置单引号，避免 Excel/WPS 打开即执行公式；导入时再剥离该前缀还原原文。
+const List<String> _csvFormulaPrefixes = ['=', '+', '-', '@', '\t', '\r'];
+
+String escapeCsvFormulaCell(String value) {
+  if (value.isEmpty) return value;
+  if (_csvFormulaPrefixes.any((p) => value.startsWith(p))) return "'$value";
+  return value;
+}
+
+/// 单元格是否带导出侧加的公式转义前缀（导入预览计数用）。
+bool isCsvFormulaEscaped(String value) =>
+    value.length > 1 &&
+    value.startsWith("'") &&
+    _csvFormulaPrefixes.any((p) => value.substring(1).startsWith(p));
+
+/// 导入时还原导出侧的转义：仅当前导单引号后紧跟公式前缀时才剥离，
+/// 否则原样返回（避免误伤以单引号开头的正常名称）。
+String unescapeCsvFormulaCell(String value) {
+  if (!isCsvFormulaEscaped(value)) return value;
+  return value.substring(1);
+}
+
 class ImportPreview {
   final int createdItems;
   final int reusedItems;
@@ -24,12 +47,16 @@ class ImportPreview {
   /// CSV 含「家庭」列时的不同家庭数（>1 提示归属不保留）；JSON/ZIP 恒为 0。
   final int familyCount;
 
+  /// v1.13.9 第 9 项：CSV 中带公式转义前缀（`'=` 等）的单元格数，>0 时预览提示已还原。
+  final int escapedCells;
+
   const ImportPreview({
     required this.createdItems,
     required this.reusedItems,
     required this.skippedItems,
     required this.images,
     this.familyCount = 0,
+    this.escapedCells = 0,
   });
 
   factory ImportPreview.fromReport(Map<String, dynamic> report) {
@@ -230,7 +257,11 @@ class ImportExportService {
       }
     }
 
-    final csvString = const ListToCsvConverter().convert(rows);
+    // v1.13.9 第 9 项：逐格转义公式前缀（数字单元格保持原样），防 Excel/WPS 打开即执行
+    final safeRows = rows
+        .map((row) => row.map(escapeCsvFormulaCell).toList())
+        .toList();
+    final csvString = const ListToCsvConverter().convert(safeRows);
     final dir = await getTemporaryDirectory();
     final timestamp = _formatTimestamp(DateTime.now());
     final file = File(p.join(dir.path, 'tidy_export_$timestamp.csv'));
@@ -266,7 +297,18 @@ class ImportExportService {
     if (!await file.exists()) throw Exception('文件不存在');
     var content = utf8.decode(await file.readAsBytes());
     if (content.startsWith('\ufeff')) content = content.substring(1);
-    final rows = const CsvToListConverter().convert(content);
+    final rawRows = const CsvToListConverter().convert(content);
+    // v1.13.9 第 9 项：还原导出侧为防公式注入加的单引号前缀（预览与导入的名称都按原文）
+    final escapedCells = rawRows
+        .expand((row) => row)
+        .whereType<String>()
+        .where(isCsvFormulaEscaped)
+        .length;
+    final rows = rawRows
+        .map((row) => row
+            .map((c) => c is String ? unescapeCsvFormulaCell(c) : c)
+            .toList())
+        .toList();
     if (rows.isEmpty) throw Exception('CSV文件为空');
     final header = rows.first.map((e) => e.toString()).toList();
     final nameIdx = _findIndex(header, '名称');
@@ -296,6 +338,7 @@ class ImportExportService {
       skippedItems: skipped,
       images: 0,
       familyCount: families.length,
+      escapedCells: escapedCells,
     );
   }
 
@@ -346,7 +389,13 @@ class ImportExportService {
       content = content.substring(1);
     }
 
-    final rows = const CsvToListConverter().convert(content);
+    // v1.13.9 第 9 项：还原导出侧的公式转义前缀，保证「导出→导入」物品名保持原文
+    final rows = const CsvToListConverter()
+        .convert(content)
+        .map((row) => row
+            .map((c) => c is String ? unescapeCsvFormulaCell(c) : c)
+            .toList())
+        .toList();
     if (rows.isEmpty) throw Exception('CSV文件为空');
 
     final header = rows.first.map((e) => e.toString()).toList();
