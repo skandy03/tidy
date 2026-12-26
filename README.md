@@ -179,7 +179,7 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 
 版本变更见根目录 [`CHANGELOG.md`](CHANGELOG.md) 及 GitHub Releases。发版时须显式 dispatch `build-apk`（`build_mode=release` + `release_tag`），才会从 `CHANGELOG.md` 提取该版本段落、上传 `tidy-vX.Y.Z-arm64.apk` 并刷新 Release 说明；tag push 只触发 `build-image` 更新 GHCR 镜像，不产出 APK。
 
-> **当前 APK**：`tidy-v1.13.7-arm64.apk`（约 42MB，字节数见 [docs/RELEASE_STATE.md](docs/RELEASE_STATE.md)）；配套镜像 `ghcr.io/skandy03/tidy:1.13.7` 与 `:latest`（v1.13.7 服务端有改动，NAS 需 pull 并重启）。
+> **当前 APK**：`tidy-v1.13.7-arm64.apk`（44,475,274 B，约 42MB）；配套镜像 `ghcr.io/skandy03/tidy:1.13.7` 与 `:latest`（v1.13.7 服务端有改动，NAS 需 pull 并重启）。
 
 ## 文档
 
