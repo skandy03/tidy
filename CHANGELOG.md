@@ -1,4 +1,20 @@
 # 更新说明
+## v1.13.8
+
+v1.13.7 回归止血、越权与提权链收口、备份恢复链与错误/迁移契约加固、第七/八轮实证高危与性能一致性修复：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11）**，NAS 需 pull 新镜像并重启；旧服务端配新 APK 时 CAS 基准、二级分类 PUT、提权链/字段闸、备份 v5、GZip 与 health 版本契约等新口径不生效，请同批升级。
+
+此版本更新内容包括：
+
+1. **普通编辑 CAS 回归止血与真实路径回归测试**：`save_flow.dart` 两处构造 `updatedAt` 改为沿用原记录值，`ItemProvider.updateItem` 的 CAS 基准改从 provider 缓存按 id 取原 `updatedAt`（与请求体解耦，调用方误传 `DateTime.now()` 也不会必 409）；补真实构造路径测试。
+2. **二级分类改名改走 PUT**：客户端由「删除+重建」改为 `PUT /api/subcategories/{id}`，保持 id 与物品 `subcategory_id` 关联，不再静默清空该分类下所有物品关联；`docs/API.md` 补 PUT 契约。
+3. **越权链与提权链收口（H-1/H-5 + H-2/H-3/H-4）**：`items.move_item` 补目标家庭 editor+ 与同家庭闸；`attributes.bind` 补 `_require_editor`；导出 `item_attributes` 按本人屋主家庭物品过滤、`app_notifications` 只导本人/owned 家庭；导入行级归属校验、zip 图片只写被引用且不存在/属本人 stem、覆写审计字段；新增 `.dockerignore` 与 `test_z33` / `test_z38_privilege_chain.py`。
+4. **入库字段闸与超额消耗记账（9.2）**：`ItemIn` 对 `quantity`/`price` 数值域与有限性（拒 NaN/Inf）、`name` 长度、存在的 `category_id/subcategory_id` 做校验；字符串负价不再清洗成正数；`change_quantity` 清零流水记录实际变化量；`test_z39_item_schema_guard.py`。
+5. **AI proxy 资损闸与 Key 暴露面收口（9.3 / 9.4 / 9.6）**：`AiProxyIn` 字段白名单、上限与拒 stream/tools/n>1、上游 200 即计数并后置 `limiter.clear`；`models` 数组白名单脱敏；设置备份导出明文 Key 警告、Manifest `allowBackup=false` 与 `dataExtractionRules`；分类/二级分类名 ≤20 字禁换行非空；附件上传拒绝 GPS EXIF、下载补 `nosniff` 与带扩展名文件名。
+6. **错误契约与迁移安全**：422 剥 `input` 防回显密码/Key，429 补 `Retry-After: 300`，全局异常处理器将锁库/只读目录映射 409/503 并给中文文案；迁移改事务边界、高版本库拒绝启动、有数据先备份、备份清理按 mtime 排序；`/docs` 默认关闭（`TIDY_DOCS_ENABLED=1` 显式开启）、安全响应头；`booksvc` 加 `trust_env=False` 防 `NO_PROXY` 括号 IPv6 拖垮 lifespan；`test_z34_error_and_migration_guard.py`。
+7. **备份恢复链 v5**：导出含 `quantity_logs` / `app_notifications` / 三档派生图与 `schema_version`，导入零家庭恢复支持 owner 重映射、覆写审计字段与归属闸前移，`scripts/backup.sh` 补 WAL 整目录备份警示；`test_z35_backup_restore_chain.py`。
+8. **GZip 与 health 版本契约**：`GZipMiddleware(minimum_size=1024)`；`/api/health` 支持 GET/HEAD 并返回 `version`/`schema_version`/`min_client_version`；客户端带 `X-Tidy-Client-Version` 头、权限默认 fail-closed；`test_z36_health_gzip_contract.py`。
+9. **性能与一致性**：价格卡 4 处 `FutureBuilder` 改同步读 `_itemAttributes` 缓存（build 阶段不再逐件发请求）、401 通知闩锁并发只触发一次、每日汇总时区启动设 `Asia/Shanghai`、AI 原始响应日志清理、头像对比阈值 0.5→0.18；`lost` 归还同事务核销 `items.quantity` 并写 `quantity_logs(source='lost_writeoff')` 防库存复活，新增 `test_z37_lost_return_no_revive.py`。
+
 ## v1.13.7
 
 可信代理与限流加固及密码策略统一、删家庭附件生命周期、上传安全加固、跨家庭转移边界、盘点裁决统一、借还通知与延期提醒、普通编辑 CAS、家庭切换代次保护与版本一致性门禁：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11）**，NAS 需 pull 新镜像并重启；旧服务端配新 APK 时部分新口径（可信代理 IP、账号维度限流、CAS 冲突提示、盘点裁决）不生效，请同批升级。

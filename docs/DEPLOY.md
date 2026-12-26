@@ -73,6 +73,8 @@ services:
   - `TIDY_GC_GRACE_HOURS`：文件宽限期，默认 24（最小 1）。
   - `TIDY_TRUST_PROXY` / `TIDY_TRUSTED_PROXIES`：**反代后面部署时必须配对**（v1.13.7）。`TIDY_TRUST_PROXY` 默认关闭（忽略 `X-Forwarded-For`，直接用连接 IP）；开启（`1/true/yes`）后仅信任 `TIDY_TRUSTED_PROXIES` 白名单（逗号分隔，默认 `127.0.0.1,::1`）内的代理传来的 `X-Forwarded-For`，从其右往左取首个不可信地址作为客户端 IP。未开反代/容器直连时保持默认，不要开启。
   - `TIDY_MAX_IMAGE_PIXELS`：上传图片解码像素上限，默认 `40000000`（40MP），超过返回 400（v1.13.7，防解压炸弹）。
+  - `TIDY_DOCS_ENABLED`：`/docs` / `/redoc` / `/openapi.json` 开关，默认关闭（v1.13.8），仅显式设为 `1/true/yes` 时开放；公网部署请保持关闭。
+  - v1.13.8 起服务端统一启用响应压缩 `GZipMiddleware(minimum_size=1024)`，反代层如已开启 gzip 可避免重复压缩。
   - `TIDY_CORS_ORIGINS`：浏览器跨域来源白名单（逗号分隔，如 `https://tidy.example.com`）；未配置时 `allow_origins=["*"]` 且 `allow_credentials=False`，配置后仅放行所列来源并开启 credentials。Flutter App 直连不是浏览器，无 CORS 预检，默认配置对 App 零影响。
   - `AI_DAILY_QUOTA`：家庭 AI **每家庭每日**默认调用上限（全家共用一份配额），默认 100；0 = 不限。家庭可在 App 内单独覆盖（NULL 用此默认值、0 不限、>0 上限）。需 schema v9（v1.11.8+）；v1.13.0 起配额日界按家庭配置时区（`house_ai_config.tz_offset_minutes`，schema v11）计算，缺省跟随客户端请求偏移；转发前 `_reserve_quota` 原子预占、上游失败或解析失败 `_release_quota` 扣回，429 由预占 rowcount=0 触发。
   - `BOOKSVC_DATA_DIR`：图书查询缓存与封面目录，默认落在 `TIDY_DATA_DIR/booksvc`（即持久卷下的 `booksvc/`），一般不用改；独立部署才需要单独指定。
@@ -240,8 +242,9 @@ sh scripts/deploy.sh upgrade   # 升级：先备份 → 拉新 → 重建 → �
 
 > **⚠️ v1.12.0+ / schema v10 前置**：文档附件 / 搬家箱 / 家庭公用扫码源需 schema v10（新增 `item_documents` / `house_barcode_config` 两表、`spaces.is_box/box_no` 两列），旧库升级自动跑 v9→v10 迁移并**备份 `tidy.db.pre-v10-*.bak`**；**APK 与服务端需同时升级**——旧服务端（≤v9）配新 APK 时上述新功能接口不可用（附件区静默隐藏、扫码自动回落本机线路），旧 App（v1.11.9）配新服务端时旧版全字段 PUT 不清搬家箱标记。
 
-> **当前版本 v1.13.7**：可信代理 IP 识别（`TIDY_TRUST_PROXY` / `TIDY_TRUSTED_PROXIES`）、账号维度登录限流与三入口密码策略统一、删家庭级联清理附件、图片/附件上传安全加固（40MP 像素上限、`.tmp` 原子发布、PDF 强制下载）、跨家庭空间转移借单/盘点边界、盘点裁决统一与批量查询、借还通知精确清理与延期提醒同步、客户端 CAS 冲突提示与家庭切换代次保护，**服务端与 APK 需同步升级；无数据库迁移（schema 仍 v11）**，部署镜像用 `ghcr.io/skandy03/tidy:1.13.7`。
-> **正式 NAS 部署推荐固定版本 tag**（如 `ghcr.io/skandy03/tidy:1.13.7`），`:latest` 作为可选升级方式；固定 tag 可避免自动跟随镜像变化，且支持随时回退到已知可用版本。
+> **当前版本 v1.13.8**：v1.13.7 普通编辑 CAS 回归止血与二级分类 PUT 改名、越权链与提权链收口（H-1~H-5）、`ItemIn` 字段闸与 AI proxy 资损闸、分类名校验与附件 EXIF/nosniff、错误契约（422 剥 input、429 Retry-After、锁库 409/只读目录 503）与迁移事务/高版本库拒绝、备份恢复链 v5（含流水与派生图、WAL 整目录备份警示）、GZip 与 `/api/health` 版本契约、`/docs` 默认关闭、价格卡同步读缓存与 `lost` 归还库存核销，**服务端与 APK 需同步升级；无数据库迁移（schema 仍 v11）**，部署镜像用 `ghcr.io/skandy03/tidy:1.13.8`。
+> **正式 NAS 部署推荐固定版本 tag**（如 `ghcr.io/skandy03/tidy:1.13.8`），`:latest` 作为可选升级方式；固定 tag 可避免自动跟随镜像变化，且支持随时回退到已知可用版本。
+> **历史版本 v1.13.7**：可信代理 IP 识别（`TIDY_TRUST_PROXY` / `TIDY_TRUSTED_PROXIES`）、账号维度登录限流与三入口密码策略统一、删家庭级联清理附件、图片/附件上传安全加固（40MP 像素上限、`.tmp` 原子发布、PDF 强制下载）、跨家庭空间转移借单/盘点边界、盘点裁决统一与批量查询、借还通知精确清理与延期提醒同步、客户端 CAS 冲突提示与家庭切换代次保护，服务端与 APK 需同步升级；无数据库迁移（schema 仍 v11），部署镜像用 `ghcr.io/skandy03/tidy:1.13.7`。
 > **历史版本 v1.13.6**：登录失败限流与 CORS 白名单（`TIDY_CORS_ORIGINS`）、自助改密与撤销全部会话、家庭动态 owner-only 删除、AI 429 结构化头（`X-Tidy-Rate-Reason: quota`），服务端与 APK 需同步升级；无数据库迁移（schema 仍 v11），部署镜像用 `ghcr.io/skandy03/tidy:1.13.6`。v1.13.1~v1.13.5 为纯客户端版，服务端仍 v1.13.0 / schema v11，可单独更新 APK。
 > **历史版本 v1.13.0**：家庭 AI 配额可信日界时区（schema v11）+ 服务端并发 / 限流语义与 CI 注入修复 + 客户端安全与健壮性收尾，**服务端与 APK 需同时升级到 v1.13.0+，含 schema v10→v11 数据库迁移（旧库自动备份 `tidy.db.pre-v11-*.bak` 后迁移，无需手工处理）**；部署镜像用 `ghcr.io/skandy03/tidy:1.13.0`。备份仍为 v4（含 `documents/` 附件），v1 / v2 / v3 旧备份长期可导入；反代请放宽 `client_max_body_size 25m`。时间口径详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。更早版本升级路径见 [RELEASE_STATE.md](RELEASE_STATE.md)。
 > **历史版本 v1.12.0**：文档附件（原样直存 / 自定义名 / 20MB / 每件 3 个）+ 搬家箱（标记 / 箱号 / 标签 / 整树转移保留）+ 商品扫码服务端双路 + 纯客户端只读快照 + 周期维护，**服务端与 APK 需同时升级到 v1.12.0+，含 schema v9→v10 数据库迁移（旧库自动备份 `tidy.db.pre-v10-*.bak` 后迁移，无需手工处理）**；部署镜像用 `ghcr.io/skandy03/tidy:1.12.0`。备份升 v4（含 `documents/` 附件），v1 / v2 / v3 旧备份长期可导入；反代请放宽 `client_max_body_size 25m`。时间口径详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。更早版本升级路径见 [RELEASE_STATE.md](RELEASE_STATE.md)。

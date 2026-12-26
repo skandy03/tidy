@@ -1,6 +1,6 @@
 # tidy REST API 参考
 
-适用版本：当前客户端 v1.13.7，服务端 schema **v11**（tag 与构建记录见 `docs/RELEASE_STATE.md`；`/api/health` 只返回 `{"status": "ok"}`，**不返回版本号**）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI）。
+适用版本：当前客户端 v1.13.8，服务端 schema **v11**（tag 与构建记录见 `docs/RELEASE_STATE.md`；v1.13.8 起 `/api/health` 返回 `version`/`schema_version`/`min_client_version`，`/docs` 与 `/openapi.json` 默认关闭，需 `TIDY_DOCS_ENABLED=1` 开启）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI，需显式开启）。
 
 > 镜像 tag 自 S0-B2 起不再固定为 `0.1.0`：正式发版由版本 tag 驱动，镜像 tag = 去掉 `v` 的发布版本号（如 `1.10.0`）；仅手动 dispatch 触发时回退到 `main.py` 的 `version` 字段。tag-first 流水线：版本 tag 经真容器冒烟通过后才提升为 `latest`。
 
@@ -26,7 +26,7 @@ Authorization: Bearer <access_token>
 | `登录已过期，请重新登录` | token 过期 / 签名无效 / 格式错误（PyJWT 校验失败统一返回此文案） |
 | `用户不存在` | token 合法但 `sub` 对应的用户已被删除 |
 
-响应头带 `WWW-Authenticate: Bearer`。其他常见错误码：`400` 参数/校验错误、`403` 注册已关闭 / 角色无编辑或屋主权限、`404` 资源不存在（非成员也按 404 处理，不透露家庭存在性）、`409` CAS 冲突（`expected_updated_at` 不匹配）、`413` 上传超限、`422` 参数范围越界。
+响应头带 `WWW-Authenticate: Bearer`。v1.13.8 起所有响应带 `X-Content-Type-Options: nosniff` / `X-Frame-Options: DENY` / `Referrer-Policy: no-referrer` / `Cache-Control: no-store`；`429` 自动补 `Retry-After: 300`；`422` 只回 `loc`+`msg`（剥 `input` 防密码/Key 回显）；锁库映射 `409 {"detail": "数据库繁忙，请稍后重试"}`、只读目录映射 `503`。其他常见错误码：`400` 参数/校验错误、`403` 注册已关闭 / 角色无编辑或屋主权限、`404` 资源不存在（非成员也按 404 处理，不透露家庭存在性）、`409` CAS 冲突（`expected_updated_at` 不匹配）或数据库繁忙、`413` 上传超限、`422` 参数范围越界。客户端请求统一带 `X-Tidy-Client-Version`。
 
 ## 首用户注册制
 
@@ -38,7 +38,7 @@ Authorization: Bearer <access_token>
 
 | 方法 | 路径 | 认证 | 说明 |
 | --- | --- | --- | --- |
-| GET | `/api/health` | 否 | 健康检查，返回 `{"status": "ok"}`。容器 HEALTHCHECK 即打此端点。 |
+| GET / HEAD | `/api/health` | 否 | 健康检查，返回 `{"status": "ok", "version": "1.13.8", "schema_version": 11, "min_client_version": "1.13.6"}`。容器 HEALTHCHECK 与 HEAD 型监控均可打此端点。 |
 
 ## auth（认证）
 

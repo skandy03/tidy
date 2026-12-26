@@ -10,7 +10,7 @@
 
 家庭收纳管理应用：Flutter 客户端（简物）+ 自托管 NAS 后端。数据（数据库 + 图片 + 物品文档附件）全部存在你自己的 NAS/Docker 服务器上，手机端只保留可控上限的缩略图缓存，换机、卸载、多设备都不丢数据。
 
-> **当前版本**：客户端 **v1.13.7**（`1.13.7+110`）· 服务端 **v1.13.7** / schema **v11**（25 张表）
+> **当前版本**：客户端 **v1.13.8**（`1.13.8+111`）· 服务端 **v1.13.8** / schema **v11**（25 张表）
 > v1.13.6 起服务端与 APK 需同步升级（v1.13.1~v1.13.5 为纯客户端升级）；发版台账见 [docs/RELEASE_STATE.md](docs/RELEASE_STATE.md)。
 
 **快速导航**：[功能特性](#功能特性) · [快速部署](#快速部署nas-一条命令) · [备份与恢复](#备份与恢复) · [图书查询](#图书查询isbn-扫码录入) · [手机 App 安装](#手机-app-安装) · [文档](#文档) · [项目结构](#项目结构) · [已完成里程碑](#已完成里程碑)
@@ -179,7 +179,7 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 
 版本变更见根目录 [`CHANGELOG.md`](CHANGELOG.md) 及 GitHub Releases。发版时须显式 dispatch `build-apk`（`build_mode=release` + `release_tag`），才会从 `CHANGELOG.md` 提取该版本段落、上传 `tidy-vX.Y.Z-arm64.apk` 并刷新 Release 说明；tag push 只触发 `build-image` 更新 GHCR 镜像，不产出 APK。
 
-> **当前 APK**：`tidy-v1.13.7-arm64.apk`（44,475,274 B，约 42MB）；配套镜像 `ghcr.io/skandy03/tidy:1.13.7` 与 `:latest`（v1.13.7 服务端有改动，NAS 需 pull 并重启）。
+> **当前 APK**：`tidy-v1.13.8-arm64.apk`（待构建回填字节数）；配套镜像 `ghcr.io/skandy03/tidy:1.13.8` 与 `:latest`（v1.13.8 服务端有改动，NAS 需 pull 并重启）。
 
 ## 文档
 
