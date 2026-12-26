@@ -51,6 +51,11 @@ class FamilyAiProvider extends ChangeNotifier {
   bool _hasKey = false;
   bool _loaded = false;
   String? _error;
+  // v1.13.7 第 8 项：家庭切换代次保护
+  int _generation = 0;
+  String? _loadedHouseId;
+  int get loadGeneration => _generation;
+  String? get loadedHouseId => _loadedHouseId;
 
   // v1.11.1：模型条目列表（含真实 type）+ 可用 provider id 集合（has_key && is_enabled）。
   List<FamilyAiModelEntry> _allModelIds = [];
@@ -89,6 +94,8 @@ class FamilyAiProvider extends ChangeNotifier {
   /// 拉取当前家庭的 AI 配置概览（复用 FamilyAiCard 的端点）。
   /// 无家庭 / 未登录 / 网络失败：清空为「未配置」并 quietly 失败，不抛给调用方。
   Future<void> load(String? houseId) async {
+    final gen = ++_generation;
+    _loadedHouseId = houseId;
     if (houseId == null || houseId.isEmpty || !_api.hasToken) {
       _reset();
       notifyListeners();
@@ -98,6 +105,8 @@ class FamilyAiProvider extends ChangeNotifier {
       final data = await _api.get(
             '/api/houses/$houseId/ai-config', AiGateway.tzQuery)
           as Map<String, dynamic>;
+      // v1.13.7 第 8 项：旧家庭响应晚到 → 丢弃
+      if (gen != _generation || houseId != _loadedHouseId) return;
       final providers = (data['providers'] as List<dynamic>? ?? [])
           .whereType<Map<String, dynamic>>()
           .toList();
@@ -138,10 +147,13 @@ class FamilyAiProvider extends ChangeNotifier {
       _loaded = true;
       _error = null;
     } on ApiException catch (e) {
+      if (gen != _generation || houseId != _loadedHouseId) return;
       _reset(error: e.message);
     } catch (_) {
+      if (gen != _generation || houseId != _loadedHouseId) return;
       _reset(error: '读取家庭 AI 配置失败');
     }
+    if (gen != _generation || houseId != _loadedHouseId) return;
     notifyListeners();
   }
 

@@ -26,6 +26,11 @@ class ItemProvider extends ChangeNotifier {
   Map<String, Map<String, String>> _itemAttributes = {}; // 物品扩展属性缓存
   String? _attributesHouseId; // _itemAttributes 归属家庭（v1.9.11 P1-a3）
   Map<String, String> _spaceNames = {}; // 空间名称缓存
+  // v1.13.7 第 8 项：家庭切换代次保护——每次 loadItems 递增，await 后仅最新代次可写状态
+  int _generation = 0;
+  String? _loadedHouseId;
+  int get loadGeneration => _generation;
+  String? get loadedHouseId => _loadedHouseId;
 
   ItemProvider(this._api) {
     _itemsApi = ItemsApi(_api);
@@ -41,13 +46,20 @@ class ItemProvider extends ChangeNotifier {
   List<String>? get specialSpaceIds => _specialSpaceIds;
 
   Future<void> loadItems(String houseId) async {
-    _items = await _itemsApi.list(houseId: houseId);
+    // v1.13.7 第 8 项：代次保护——A→B→C 快速切家且 A 的响应最后返回时，A 不得覆盖 C 的数据
+    final gen = ++_generation;
+    _loadedHouseId = houseId;
+    final items = await _itemsApi.list(houseId: houseId);
+    if (gen != _generation || houseId != _loadedHouseId) return;
+    _items = items;
 
     // 自动修复旧数据：categoryId 为 null 但 category 有值时，补全 categoryId
     await _fixMissingCategoryIds(houseId);
+    if (gen != _generation || houseId != _loadedHouseId) return;
 
     // 加载所有物品的扩展属性
     await _loadItemAttributes(houseId);
+    if (gen != _generation || houseId != _loadedHouseId) return;
 
     _applyFilters();
   }
@@ -364,7 +376,15 @@ class ItemProvider extends ChangeNotifier {
       modifierId: 'user',
       updatedAt: DateTime.now(),
     );
-    await _itemsApi.update(item.id, updated);
+    // v1.13.7 第 7 项：普通编辑统一 CAS（expected_updated_at=物品原 updatedAt），409 抛类型化冲突异常
+    try {
+      await _itemsApi.updateCas(item.id, updated, item.updatedAt.toIso8601String());
+    } on ApiException catch (e) {
+      if (e.statusCode == 409) {
+        throw ItemConflictException(e.message);
+      }
+      rethrow;
+    }
 
     if (customAttributes != null) {
       // v1.13.0 C 批 P1-1：服务端改 merge-upsert，空值=删键，故不在此过滤空串

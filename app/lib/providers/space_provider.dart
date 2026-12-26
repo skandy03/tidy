@@ -10,6 +10,11 @@ class SpaceProvider extends ChangeNotifier {
   List<Space> _currentSpaces = [];
   Space? _currentSpace;
   List<Space> _breadcrumb = [];
+  // v1.13.7 第 8 项：家庭切换代次保护
+  int _generation = 0;
+  String? _loadedHouseId;
+  int get loadGeneration => _generation;
+  String? get loadedHouseId => _loadedHouseId;
 
   SpaceProvider(this._api) {
     _spacesApi = SpacesApi(_api);
@@ -38,7 +43,12 @@ class SpaceProvider extends ChangeNotifier {
   }
 
   Future<void> loadSpaces(String houseId) async {
-    _spaces = await _spacesApi.list(houseId: houseId);
+    final gen = ++_generation;
+    _loadedHouseId = houseId;
+    final spaces = await _spacesApi.list(houseId: houseId);
+    // v1.13.7 第 8 项：await 后校验代次，旧家庭响应晚到不得覆盖新家庭
+    if (gen != _generation || houseId != _loadedHouseId) return;
+    _spaces = spaces;
     // 按 position/createdAt 排序
     _spaces.sort(_sortSpaces);
 

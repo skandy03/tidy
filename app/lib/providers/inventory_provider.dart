@@ -17,6 +17,9 @@ class InventoryProvider extends ChangeNotifier {
   String? _loadedHouseId;
   bool _loading = false;
   String? _error;
+  // v1.13.7 第 8 项：家庭切换代次保护
+  int _generation = 0;
+  int get loadGeneration => _generation;
 
   InventoryProvider(this._api) {
     _inventoryApi = InventoryApi(_api);
@@ -29,6 +32,7 @@ class InventoryProvider extends ChangeNotifier {
 
   /// 切家后调用：清空并重载（新家庭不残留旧家庭数据）。
   Future<void> loadForHouse(String houseId) async {
+    _generation++; // 切家即作废所有在途请求
     _loadedHouseId = houseId;
     _sessions = [];
     _myAssignments = [];
@@ -39,32 +43,44 @@ class InventoryProvider extends ChangeNotifier {
   }
 
   Future<void> loadSessions(String houseId, {String? status}) async {
-    if (houseId != _loadedHouseId) _loadedHouseId = houseId;
+    final gen = ++_generation;
+    _loadedHouseId = houseId;
     _loading = true;
     _error = null;
     notifyListeners();
     try {
-      _sessions = await _inventoryApi.listSessions(houseId, status: status);
+      final list = await _inventoryApi.listSessions(houseId, status: status);
+      if (gen != _generation || houseId != _loadedHouseId) return;
+      _sessions = list;
     } catch (e) {
+      if (gen != _generation || houseId != _loadedHouseId) return;
       _error = e.toString();
     } finally {
-      _loading = false;
-      notifyListeners();
+      if (gen == _generation && houseId == _loadedHouseId) {
+        _loading = false;
+        notifyListeners();
+      }
     }
   }
 
   Future<void> loadMyAssignments(String houseId) async {
-    if (houseId != _loadedHouseId) _loadedHouseId = houseId;
+    final gen = ++_generation;
+    _loadedHouseId = houseId;
     _loading = true;
     _error = null;
     notifyListeners();
     try {
-      _myAssignments = await _inventoryApi.myAssignments(houseId);
+      final list = await _inventoryApi.myAssignments(houseId);
+      if (gen != _generation || houseId != _loadedHouseId) return;
+      _myAssignments = list;
     } catch (e) {
+      if (gen != _generation || houseId != _loadedHouseId) return;
       _error = e.toString();
     } finally {
-      _loading = false;
-      notifyListeners();
+      if (gen == _generation && houseId == _loadedHouseId) {
+        _loading = false;
+        notifyListeners();
+      }
     }
   }
 

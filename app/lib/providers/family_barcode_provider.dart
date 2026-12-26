@@ -23,6 +23,9 @@ class FamilyBarcodeProvider extends ChangeNotifier {
   //   服务端值永远不落卡；改用版本号解决。）
   int _configVersion = 0;
   int get configVersion => _configVersion;
+  // v1.13.7 第 8 项：家庭切换代次保护
+  int _generation = 0;
+  int get loadGeneration => _generation;
 
   String? get houseId => _houseId;
   bool get configured => _configured;
@@ -44,6 +47,7 @@ class FamilyBarcodeProvider extends ChangeNotifier {
   }
 
   Future<void> load(String? houseId) async {
+    final gen = ++_generation;
     _houseId = houseId;
     if (houseId == null || !_api.hasToken) {
       _reset();
@@ -53,6 +57,8 @@ class FamilyBarcodeProvider extends ChangeNotifier {
     }
     try {
       final d = await fetchConfig(houseId);
+      // v1.13.7 第 8 项：旧家庭响应晚到 → 丢弃，不写配置缓存
+      if (gen != _generation || houseId != _houseId) return;
       _configured = d['configured'] == true;
       _isOwner = d['is_owner'] == true;
       _primary = (d['primary'] as String?) ?? 'apizero';
@@ -64,8 +70,10 @@ class FamilyBarcodeProvider extends ChangeNotifier {
           ? raw.map((k, v) => MapEntry(k.toString(), v == true))
           : {};
     } catch (_) {
+      if (gen != _generation || houseId != _houseId) return;
       _reset();  // 旧服务端 404 或网络异常：视为未配置
     }
+    if (gen != _generation || houseId != _houseId) return;
     _configVersion++;
     notifyListeners();
   }

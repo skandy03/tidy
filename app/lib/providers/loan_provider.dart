@@ -19,6 +19,9 @@ class LoanProvider extends ChangeNotifier {
   String? _loadedHouseId;
   bool _loading = false;
   String? _error;
+  // v1.13.7 第 8 项：家庭切换代次保护
+  int _generation = 0;
+  int get loadGeneration => _generation;
 
   LoanProvider(this._api) {
     _loansApi = LoansApi(_api);
@@ -33,6 +36,7 @@ class LoanProvider extends ChangeNotifier {
 
   /// 切家后调用：清空并重载（新家庭不残留旧家庭数据）。
   Future<void> loadForHouse(String houseId) async {
+    _generation++; // 切家即作废所有在途请求
     _loadedHouseId = houseId;
     _loans = [];
     _error = null;
@@ -42,18 +46,25 @@ class LoanProvider extends ChangeNotifier {
 
   Future<void> loadLoans(String houseId,
       {String? status, bool mine = false, bool overdue = false}) async {
-    if (houseId != _loadedHouseId) _loadedHouseId = houseId;
+    final gen = ++_generation;
+    _loadedHouseId = houseId;
     _loading = true;
     _error = null;
     notifyListeners();
     try {
-      _loans = await _loansApi.list(houseId,
+      final loanList = await _loansApi.list(houseId,
           status: status, mine: mine, overdue: overdue);
+      // v1.13.7 第 8 项：旧家庭响应晚到 → 直接丢弃，不写字段不 notify
+      if (gen != _generation || houseId != _loadedHouseId) return;
+      _loans = loanList;
     } catch (e) {
+      if (gen != _generation || houseId != _loadedHouseId) return;
       _error = e.toString();
     } finally {
-      _loading = false;
-      notifyListeners();
+      if (gen == _generation && houseId == _loadedHouseId) {
+        _loading = false;
+        notifyListeners();
+      }
     }
   }
 
