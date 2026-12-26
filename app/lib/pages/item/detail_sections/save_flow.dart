@@ -201,7 +201,8 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
           creatorId: widget.item.creatorId,
           modifierId: 'user',
           createdAt: widget.item.createdAt,
-          updatedAt: DateTime.now(),
+          // v1.13.8 第 1 项：CAS 基准沿用原记录 updatedAt，不再用 DateTime.now()
+          updatedAt: widget.item.updatedAt,
         );
         await itemProvider.updateItem(updatedItem, expireDate: widget.item.expireDate);
       }
@@ -238,7 +239,8 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
       creatorId: widget.item.creatorId,
       modifierId: 'user',
       createdAt: widget.item.createdAt,
-      updatedAt: DateTime.now(),
+      // v1.13.8 第 1 项：CAS 基准沿用原记录 updatedAt，不再用 DateTime.now()
+      updatedAt: widget.item.updatedAt,
     );
 
     // v1.13.7：CAS 冲突（409）→ 提示已被他人修改并保留表单草稿，不自动覆盖

@@ -90,6 +90,66 @@ void main() {
     expect(e, isA<ApiException>());
   });
 
+  test('v1.13.8 第 1 项：调用方误传 DateTime.now() 时 CAS 基准仍取缓存原值', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final seenUris = <Uri>[];
+    final putBodies = <String>[];
+    server.listen((req) async {
+      seenUris.add(req.uri);
+      req.response.headers.contentType = ContentType.json;
+      if (req.method == 'GET' && req.uri.path == '/api/items') {
+        req.response.write(jsonEncode([
+          {
+            'id': 'i1', 'house_id': 'h1', 'space_id': 's1',
+            'name': '旧名称', 'quantity': 1, 'unit': '个',
+            'creator_id': 'u1', 'modifier_id': 'u1',
+            'created_at': '2026-01-01T00:00:00Z',
+            'updated_at': '2026-01-02T03:04:05Z',
+          }
+        ]));
+      } else if (req.method == 'PUT' && req.uri.path == '/api/items/i1') {
+        final body = await utf8.decoder.bind(req).join();
+        putBodies.add(body);
+        req.response.write(body);
+      } else {
+        req.response.write('[]');
+      }
+      await req.response.close();
+    });
+    HttpOverrides.global = null;
+    SharedPreferences.setMockInitialValues({});
+    final api = ApiClient.instance;
+    await api.setServerUrl('http://127.0.0.1:${server.port}');
+    await api.setToken('test-token');
+
+    try {
+      final provider = ItemProvider(api);
+      await provider.loadItems('h1');
+      final original = provider.allItems.first;
+      final expected = original.updatedAt.toIso8601String();
+
+      // 模拟 save_flow 旧构造口径：updatedAt 写成 DateTime.now()
+      final defective = original.copyWith(
+        name: '普通编辑',
+        updatedAt: DateTime.now().add(const Duration(minutes: 5)),
+      );
+      await provider.updateItem(defective);
+
+      final put = seenUris.firstWhere((u) => u.path == '/api/items/i1');
+      expect(put.queryParameters['expected_updated_at'], expected);
+      expect(putBodies.first, contains('普通编辑'));
+    } finally {
+      await server.close(force: true);
+    }
+  });
+
+  test('v1.13.8 第 1 项：save_flow.dart 不再用 DateTime.now() 作 CAS 基准', () {
+    final src = File('lib/pages/item/detail_sections/save_flow.dart')
+        .readAsStringSync();
+    expect(src.contains('updatedAt: DateTime.now()'), isFalse);
+    expect(src.contains('updatedAt: widget.item.updatedAt'), isTrue);
+  });
+
   test('Item 模型序列化含 updated_at（CAS 基准）', () {
     final item = Item.fromJson({
       'id': 'i1', 'house_id': 'h1', 'space_id': 's1', 'name': 'n',

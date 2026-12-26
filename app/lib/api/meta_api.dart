@@ -65,6 +65,21 @@ class MetaApi {
     return Subcategory.fromJson(data);
   }
 
+  // v1.13.8 第 2 项：二级分类改名走 PUT，保持 id 与物品 subcategory_id 关联
+  Future<Subcategory> updateSubcategory(
+    String id, {
+    required String categoryId,
+    required String name,
+    int sortOrder = 0,
+  }) async {
+    final data = await client.put('/api/subcategories/$id', {
+      'category_id': categoryId,
+      'name': name,
+      'sort_order': sortOrder,
+    });
+    return Subcategory.fromJson(data);
+  }
+
   Future<void> deleteSubcategory(String id) async {
     await client.delete('/api/subcategories/$id');
   }

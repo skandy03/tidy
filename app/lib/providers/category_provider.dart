@@ -285,13 +285,13 @@ class CategoryProvider extends ChangeNotifier {
     await loadSubcategories(categoryId);
   }
 
-  /// 服务端无二级分类更新接口：用 删除+重建 近似实现（id 会变化）
+  /// v1.13.8 第 2 项：走服务端 PUT，原地改名（保持 id 与物品 subcategory_id 关联）
   Future<void> updateSubcategory(models.Subcategory subcategory, String newName) async {
     if (await isSubcategoryNameExists(subcategory.categoryId, newName, excludeId: subcategory.id)) {
       return;
     }
-    await _metaApi.deleteSubcategory(subcategory.id);
-    await _metaApi.createSubcategory(
+    await _metaApi.updateSubcategory(
+      subcategory.id,
       categoryId: subcategory.categoryId,
       name: newName,
       sortOrder: subcategory.sortOrder,

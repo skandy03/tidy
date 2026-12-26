@@ -376,9 +376,22 @@ class ItemProvider extends ChangeNotifier {
       modifierId: 'user',
       updatedAt: DateTime.now(),
     );
+    // v1.13.8 第 1 项：CAS 基准与请求体 updatedAt 解耦——优先取 provider 缓存中现存的
+    // updatedAt，避免调用方误传 DateTime.now() 造成普通编辑必 409。
+    String? expectedUpdatedAt;
+    for (final existing in _items) {
+      if (existing.id == item.id) {
+        expectedUpdatedAt = existing.updatedAt.toIso8601String();
+        break;
+      }
+    }
+    if (expectedUpdatedAt == null) {
+      debugPrint('[updateItem] 缓存未命中 ${item.id}，回退入参 updatedAt 作为 CAS 基准');
+      expectedUpdatedAt = item.updatedAt.toIso8601String();
+    }
     // v1.13.7 第 7 项：普通编辑统一 CAS（expected_updated_at=物品原 updatedAt），409 抛类型化冲突异常
     try {
-      await _itemsApi.updateCas(item.id, updated, item.updatedAt.toIso8601String());
+      await _itemsApi.updateCas(item.id, updated, expectedUpdatedAt);
     } on ApiException catch (e) {
       if (e.statusCode == 409) {
         throw ItemConflictException(e.message);

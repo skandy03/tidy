@@ -289,16 +289,26 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
       final tempDir = await Directory.systemTemp.createTemp('tidy');
       final file = File(
           '${tempDir.path}/tidy_settings_${DateTime.now().millisecondsSinceEpoch}.json');
-      await file.writeAsString(jsonStr);
+      try {
+        await file.writeAsString(jsonStr);
 
-      if (!mounted) return;
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(file.path)],
-          subject: '简物设置备份',
-          text: '简物本机设置备份（扫码/AI 配置）',
-        ),
-      );
+        if (!mounted) return;
+        // v1.13.8 第 9 项 9.3：设置备份含本机扫码/AI 明文 Key，明确提示并分享后清理临时文件
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(file.path)],
+            subject: '简物设置备份',
+            text: '简物本机设置备份（含扫码/AI 明文 Key，请妥善保管，勿发给他人）',
+          ),
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('备份含本机明文 Key，请妥善保管')),
+          );
+        }
+      } finally {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

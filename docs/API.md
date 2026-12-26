@@ -369,6 +369,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 | DELETE | `/api/categories/{category_id}` | 级联：删除其 subcategories 与 category_attributes 绑定；引用该分类的物品 `category_id/subcategory_id` 置 null（物品冗余的 `category` 名称字符串保留） |
 | GET | `/api/subcategories?category_id=` | 二级分类列表 |
 | POST | `/api/subcategories` | `{"category_id", "name", "sort_order"?}`；分类不存在 `404`；（category_id, name）重复 `400` |
+| PUT | `/api/subcategories/{subcategory_id}` | `{"category_id", "name", "sort_order"?}`；原地改名，**保持 id 与物品 `subcategory_id` 关联**；分类不存在 `404`、重名 `400` |
 | DELETE | `/api/subcategories/{subcategory_id}` | 引用物品的 `subcategory_id` 置 null |
 
 ## tags（标签）
