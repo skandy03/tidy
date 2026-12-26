@@ -54,7 +54,12 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
   Widget build(BuildContext context) {
     // v6 5.4：服务端数据导出/导入仅屋主可见（成员与查看角色隐藏入口，
     // 服务端 export/import 仍 owner-only 裁决）；本机设置备份对全员开放。
-    final isOwner = context.watch<HouseProvider>().isOwner;
+    final houseProvider = context.watch<HouseProvider>();
+    final isOwner = houseProvider.isOwner;
+    // v1.13.9 第 7 项：零家庭用户也要能看到「从备份恢复」入口——v1.13.8 服务端已放行
+    // 零家庭导入，但客户端 isOwner 是 fail-closed，整段隐藏会让恢复场景在 App 内没有入口；
+    // 导出等写侧仍仅屋主可见（见下方内层 if (isOwner)）。
+    final canRestore = houseProvider.canRestoreEntry;
     return Scaffold(
       appBar: AppBar(
         title: const Text('备份与恢复'),
@@ -62,18 +67,20 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
-          if (isOwner) ...[
+          if (canRestore) ...[
             const AppSectionTitle('服务器数据', first: true),
             _buildBackupHint(context),
             const SizedBox(height: AppSpacing.xl),
             const AppSectionTitle('物品数据'),
-            _buildExportSection(context),
-            const SizedBox(height: AppSpacing.lg),
+            if (isOwner) ...[
+              _buildExportSection(context),
+              const SizedBox(height: AppSpacing.lg),
+            ],
             _buildImportSection(context),
             const SizedBox(height: AppSpacing.xl),
           ],
           // v1.12.0 改动 2：只读清单快照对所有成员开放（不受上方 owner-only 闸限制）
-          AppSectionTitle('只读快照', first: !isOwner),
+          AppSectionTitle('只读快照', first: !canRestore),
           Card(
             child: ListTile(
               leading: _tintedIcon(Icons.description_outlined,

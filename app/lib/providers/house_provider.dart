@@ -37,6 +37,10 @@ class HouseProvider extends ChangeNotifier {
   bool get canEdit => _currentHouse?.canEdit ?? false;
   bool get isOwner => _currentHouse?.isOwner ?? false;
 
+  /// v1.13.9 第 7 项：备份页「从备份恢复」入口门控——屋主，或当前没有任何家庭。
+  /// 零家庭用户需能导入备份重建家庭；导出等写侧仍按 [isOwner] 隐藏。
+  bool get canRestoreEntry => isOwner || _houses.isEmpty;
+
   Future<void> init() async {
     _isLoading = true;
     _loadError = null;
