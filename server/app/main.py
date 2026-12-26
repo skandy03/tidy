@@ -152,11 +152,22 @@ async def _http_exception_handler(request, exc: StarletteHTTPException):
 @app.exception_handler(Exception)
 async def _unhandled_exception_handler(request, exc: Exception):
     # v1.13.8 §7.2-9：锁库/只读目录/派生图失败不再裸奔 500
+    # v1.13.9 第 4 项：只读/权限类必须**先判 503**——SQLite 只读库抛的
+    # 「attempt to write a readonly database」本身也是 OperationalError，
+    # 先判 409 会让只读库永远被误报为「数据库繁忙」；两分支补 warning 日志。
     msg = str(exc).lower()
-    if isinstance(exc, (sqlite3.OperationalError, OperationalError)) or "database is locked" in msg:
-        return JSONResponse(status_code=409, content={"detail": "数据库繁忙，请稍后重试"})
-    if "read-only" in msg or "readonly" in msg or "permission denied" in msg:
+    path = getattr(getattr(request, "url", None), "path", "")
+    if (
+        "read-only" in msg
+        or "readonly" in msg
+        or "permission denied" in msg
+        or "attempt to write a readonly" in msg
+    ):
+        log.warning("storage not writable on %s: %s", path, exc)
         return JSONResponse(status_code=503, content={"detail": "存储目录不可写，请检查挂载权限"})
+    if isinstance(exc, (sqlite3.OperationalError, OperationalError)) or "database is locked" in msg:
+        log.warning("database busy on %s: %s", path, exc)
+        return JSONResponse(status_code=409, content={"detail": "数据库繁忙，请稍后重试"})
     log.exception("unhandled error")
     return JSONResponse(status_code=500, content={"detail": "服务器内部错误，请查看服务端日志"})
 

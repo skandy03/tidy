@@ -5,6 +5,7 @@
 import asyncio
 import io
 import json
+import logging
 import os
 import sqlite3
 import uuid
@@ -48,7 +49,7 @@ def test_01_422_strips_input_and_429_retry_after(monkeypatch):
     assert r.headers.get("Retry-After") == "300"
 
 
-def test_02_security_headers_and_exception_mapping():
+def test_02_security_headers_and_exception_mapping(caplog):
     r = client.get("/api/health")
     assert r.status_code == 200
     assert r.headers.get("X-Content-Type-Options") == "nosniff"
@@ -61,6 +62,26 @@ def test_02_security_headers_and_exception_mapping():
     assert resp.status_code == 409 and "数据库繁忙" in resp.body.decode()
     resp = asyncio.run(_unhandled_exception_handler(_req(), OSError("read-only file system")))
     assert resp.status_code == 503 and "不可写" in resp.body.decode()
+
+    # v1.13.9 第 4 项：SQLite 只读库（也是 OperationalError）必须先判 503，不得被 409 截获
+    resp = asyncio.run(
+        _unhandled_exception_handler(
+            _req(), sqlite3.OperationalError("attempt to write a readonly database")
+        )
+    )
+    assert resp.status_code == 503 and "不可写" in resp.body.decode()
+    # 409/503 两分支均须打 warning 日志（此前只有 500 分支打日志）
+    with caplog.at_level(logging.WARNING, logger="tidy.gc"):
+        asyncio.run(
+            _unhandled_exception_handler(_req(), sqlite3.OperationalError("database is locked"))
+        )
+        asyncio.run(
+            _unhandled_exception_handler(
+                _req(), sqlite3.OperationalError("attempt to write a readonly database")
+            )
+        )
+    msgs = " ".join(r.getMessage() for r in caplog.records)
+    assert "database busy" in msgs and "storage not writable" in msgs
 
 
 def test_03_higher_db_version_refuses_and_failed_migration_rolls_back(monkeypatch, tmp_path):

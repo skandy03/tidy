@@ -413,10 +413,20 @@ def ai_proxy(
         allowed, reserved = _reserve_quota(body.house_id, tz, limit)
         if not allowed:
             used = _today_usage(db, body.house_id, tz)
+            # v1.13.9 第 4 项：配额类 429 的 Retry-After 指向家庭本地次日 0 点
+            # （此前中间件一刀切 300 秒，与「请明日 0 点后重试」文案矛盾）
+            local_now = utc_now_naive() + timedelta(minutes=tz)
+            reset_at = (local_now + timedelta(days=1)).replace(
+                hour=0, minute=0, second=0, microsecond=0
+            )
+            retry_after = max(60, int((reset_at - local_now).total_seconds()))
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail=f"今日家庭 AI 用量已达上限（{used}/{limit}），请明日 0 点后重试",
-                headers={"X-Tidy-Rate-Reason": "quota"},
+                headers={
+                    "X-Tidy-Rate-Reason": "quota",
+                    "Retry-After": str(retry_after),
+                },
             )
 
     base = (provider.get("api_base_url") or "").rstrip("/")

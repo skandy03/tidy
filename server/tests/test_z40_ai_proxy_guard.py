@@ -91,6 +91,16 @@ def test_01_models_no_key_leak_and_proxy_field_whitelist(monkeypatch):
     for _ in range(10):  # 配额 3：不能有 stream 绕过
         r = client.post("/api/ai/proxy", json=body, headers=viewer_h)
     assert r.status_code == 429, r.text
+    # v1.13.9 第 4 项：配额类 429 的 Retry-After 指向家庭本地次日 0 点，不再是 300 一刀切
+    assert r.headers.get("X-Tidy-Rate-Reason") == "quota"
+    from datetime import datetime, timedelta, timezone
+
+    _now = datetime.now(timezone.utc)
+    _expected = int(
+        ((_now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0) - _now)
+        .total_seconds()
+    )
+    assert abs(int(r.headers.get("Retry-After", "0")) - _expected) <= 120
     sent = _FakeClient.captured["json"]
     assert "stream" not in sent and "tools" not in sent and "n" not in sent
     assert sent["max_tokens"] == 4096
