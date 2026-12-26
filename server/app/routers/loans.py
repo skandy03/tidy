@@ -401,7 +401,9 @@ def return_loan_line(
     )
 
     # v1.13.8 第 8 项（H-6）：lost 归还同事务核销对应物品库存，避免「已丢失可再借」
-    if body.result == "lost":
+    # v1.13.9 第 3 项：damaged 同口径核销（source=damaged_writeoff），损坏件库存不扣
+    # 会导致全量再借；returned 行为不变
+    if body.result in ("lost", "damaged"):
         item = db.get(models.Item, loan.item_id)
         if item is not None:
             before = item.quantity
@@ -416,7 +418,7 @@ def return_loan_line(
                         delta=delta,
                         before=before,
                         after=after,
-                        source="lost_writeoff",
+                        source="lost_writeoff" if body.result == "lost" else "damaged_writeoff",
                     )
                 )
 
