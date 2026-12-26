@@ -1,4 +1,24 @@
 # 更新说明
+## v1.13.9
+
+越权链跨引用闸与实例管理员收口、damaged 核销、三处 P1 回归（vision 类型丢失 / 备份页零家庭入口 / 每日汇总不重排）与客户端加固：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11）**，NAS 需 pull 新镜像并重启；旧服务端配新 APK 时导入跨引用闸、实例管理员闸、bind 空列表、配额 Retry-After 分型等新口径不生效，请同批升级。
+
+此版本更新内容包括：
+
+1. **导入跨引用归属闸与导出通知收窄（第 1/11 项）**：子表（`loan_lines`/`loan_events`/`inventory_checks`）改按父行归属校验，引用列（`space_id`/`item_id`/`loan_id`/`assignment_id`/`line_id`/`session_id`）逐列验父行归属，父行存在但跨家庭一律 403/400；`owned_item_ids` 改为只认 DB 真实归属（`trusted_item_ids`），reuse 前比对现存行 `house_id`，新建 Item 动态入集合（堵 T450 伪造 manifest 注入他人物品 id 链）；通知创建与导入校验 `item_id` 归属（T438）；导出通知收窄为 `owner_id == user.id`，不再导出同家庭成员私有通知（T439）；`test_z41_import_crossref_guard.py`。
+2. **GC 与全局字典写闸改实例管理员（第 2 项）**：`TIDY_ADMIN_USERNAMES`（env，逗号分隔）优先，未配置回退「注册时间最早且当前仍是任一家庭屋主」，且须至少一个家庭 editor+（防 viewer 借通配越权）；启动打 `log.info` 认定日志；`docs/DEPLOY.md` 补说明；`test_z42_instance_admin.py`。
+3. **damaged 归还同事务核销（第 3 项）**：与 `lost` 同口径扣减 `items.quantity` 并写 `quantity_logs(source='damaged_writeoff')`，损坏件不再可全量再借；`test_z37` 补断言。
+4. **异常映射细分与日志（第 4 项）**：只读/权限类先判 `503`（SQLite 只读库同属 `OperationalError`，此前被 409 先截获），锁库 `409`，两分支补 `log.warning` 带请求路径；配额类 `429` 的 `Retry-After` 改为指向家庭本地次日 0 点；`test_z34` / `test_z40`。
+5. **AI models 白名单补 `type`（第 5 项）**：修 v1.13.8 引入的数据损坏回归（客户端 `type ?? 'chat'` 把 vision 模型静默降级为 chat）；`test_z40`。
+6. **bind 允许空列表（第 6 项）**：空 `attribute_ids` 语义 = 清空该分类全部属性绑定；客户端分类保存与默认属性播种补 `ApiException` 容错；`test_z33`。
+7. **备份页零家庭恢复入口（第 7 项）**：备份/恢复区块门控由 `isOwner` 改为 `canRestoreEntry`（屋主或当前没有任何家庭），零家庭用户可见导入 JSON/CSV 入口，导出等写侧仍仅屋主可见。
+8. **每日汇总按时区版本号强制重排（第 8 项）**：prefs 存 `daily_summary_tz_version=Asia/Shanghai`，版本号不一致时无视 `unchanged` 短路强制重排（存量用户一次性迁移）。
+9. **CSV 公式注入转义（第 9 项）**：导出前对以 `=` `+` `-` `@` 或制表符/回车开头的字符串单元格前置单引号，导入时按前缀精确剥离还原原文，预览提示带转义前缀的单元格数。
+10. **安全头 `no-store` 收窄（第 10 项）**：图片三档与文档下载（GET + 200）改 `private, max-age=86400, immutable`，恢复客户端/反代图片缓存；其余 API 与 HTML 动态响应维持 `no-store`。
+11. **台账与 CHANGELOG 双平台口径（第 12 项）**：`docs/RELEASE_STATE.md` v1.13.8 行补 Linux CI 与 Windows 本地两套 pytest 数字（4 skip 为平台差异用例）。
+12. **booksvc 24h 负缓存永不写入修复（第 13 项）**：`all_definite` 初始值写反导致 `TTL_MISS` 负缓存恒不写入、未收录图书每次全链打上游；改为初始 True、仅源超时或 `definite=False` 时置 False；`test_z43_booksvc_negative_cache.py`。
+13. **api_client 401 闩锁补全（第 14 项）**：`getBytes` 401 走同一把闩锁，`clearToken` / `switchServer` 复位闩锁（登出重登、切换服务器后的首个 401 能重新通知）。
+
 ## v1.13.8
 
 v1.13.7 回归止血、越权与提权链收口、备份恢复链与错误/迁移契约加固、第七/八轮实证高危与性能一致性修复：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11）**，NAS 需 pull 新镜像并重启；旧服务端配新 APK 时 CAS 基准、二级分类 PUT、提权链/字段闸、备份 v5、GZip 与 health 版本契约等新口径不生效，请同批升级。

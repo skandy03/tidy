@@ -14,7 +14,7 @@ def test_01_health_version_and_head():
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["status"] == "ok"
-    assert body["version"] == "1.13.8"
+    assert body["version"] == "1.13.9"
     assert body["schema_version"] == 11
     assert body["min_client_version"] == "1.13.6"
     assert client.head("/api/health").status_code == 200
