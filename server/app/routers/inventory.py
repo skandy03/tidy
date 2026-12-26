@@ -63,6 +63,48 @@ def _active_loan_borrower(db: Session, item_id: str) -> tuple[bool, str | None]:
     return False, None
 
 
+def _effective_checks(db: Session, assign_ids: list[str]) -> dict[str, models.InventoryCheck]:
+    """v1.13.7：一次批量查询，按 item_id 取「最后一次确认生效」的那条 check。
+
+    排序 checked_at DESC, id DESC，首个命中即保留——list_sessions 与 session_diff 统一口径。
+    """
+    if not assign_ids:
+        return {}
+    rows = (
+        db.query(models.InventoryCheck)
+        .filter(models.InventoryCheck.assignment_id.in_(assign_ids))
+        .order_by(
+            models.InventoryCheck.checked_at.desc(),
+            models.InventoryCheck.id.desc(),
+        )
+        .all()
+    )
+    out: dict[str, models.InventoryCheck] = {}
+    for c in rows:
+        if c.item_id not in out:
+            out[c.item_id] = c
+    return out
+
+
+def _active_borrower_by_item(db: Session, item_ids: set[str]) -> dict[str, str | None]:
+    """v1.13.7：一次批量查询，item_id -> 借用人名快照（有未归还 active 借单时）。"""
+    if not item_ids:
+        return {}
+    loans = (
+        db.query(models.ItemLoan)
+        .filter(
+            models.ItemLoan.item_id.in_(item_ids),
+            models.ItemLoan.status == "active",
+        )
+        .all()
+    )
+    out: dict[str, str | None] = {}
+    for loan in loans:
+        if loan.quantity - loan.returned_quantity > 0 and loan.item_id not in out:
+            out[loan.item_id] = loan.borrower_name_snapshot
+    return out
+
+
 def _recount(db: Session, assignment: models.InventoryAssignment) -> None:
     """按快照口径重算 found/missing/skipped + done 判定。
 
@@ -182,31 +224,48 @@ def list_sessions(
     if status_filter:
         q = q.filter(models.InventorySession.status == status_filter)
     sessions = q.order_by(models.InventorySession.created_at.desc()).all()
-    out = []
-    for s in sessions:
-        assignments = (
-            db.query(models.InventoryAssignment)
-            .filter(models.InventoryAssignment.session_id == s.id)
-            .all()
+    if not sessions:
+        return []
+    # v1.13.7：批量取全部分派与 check（2 条查询），消除按 session 的嵌套查询
+    session_ids = [x.id for x in sessions]
+    all_assignments = (
+        db.query(models.InventoryAssignment)
+        .filter(models.InventoryAssignment.session_id.in_(session_ids))
+        .all()
+    )
+    assign_by_session: dict[str, list[models.InventoryAssignment]] = {}
+    for a in all_assignments:
+        assign_by_session.setdefault(a.session_id, []).append(a)
+    all_assign_ids = [a.id for a in all_assignments]
+    # 全部 check 一次查询，再按 session 分组算「最后一次确认生效」（不让跨 session 的同物品互相覆盖）
+    all_checks = (
+        db.query(models.InventoryCheck)
+        .filter(models.InventoryCheck.assignment_id.in_(all_assign_ids))
+        .order_by(
+            models.InventoryCheck.checked_at.desc(),
+            models.InventoryCheck.id.desc(),
         )
-        # 进度按「快照 item 去重」统计：一个 session 一个空间、多人分到同一批物品，
-        # 跨分派求和会重复计数。任一 present 优先，其次 missing，再其次 skipped。
+        .all()
+    )
+    check_by_assign: dict[str, list[models.InventoryCheck]] = {}
+    for c in all_checks:
+        check_by_assign.setdefault(c.assignment_id, []).append(c)
+    out = []
+    for sess in sessions:
+        assignments = assign_by_session.get(sess.id, [])
         all_ids: set[str] = set()
         result_by_item: dict[str, str] = {}
         for a in assignments:
             all_ids.update(_snapshot_ids(a))
-            for c in db.query(models.InventoryCheck).filter(
-                models.InventoryCheck.assignment_id == a.id
-            ).all():
-                cur = result_by_item.get(c.item_id)
-                if cur != "present":
+            for c in check_by_assign.get(a.id, []):
+                if c.item_id not in result_by_item:  # 已按时间倒序，首个即最后一次确认
                     result_by_item[c.item_id] = c.result
-        found = sum(1 for v in result_by_item.values() if v == "present")
-        missing = sum(1 for v in result_by_item.values() if v == "missing")
-        skipped = sum(1 for v in result_by_item.values() if v == "skipped")
+        found = sum(1 for i in all_ids if result_by_item.get(i) == "present")
+        missing = sum(1 for i in all_ids if result_by_item.get(i) == "missing")
+        skipped = sum(1 for i in all_ids if result_by_item.get(i) == "skipped")
         out.append(
             {
-                **schemas.InventorySessionOut.model_validate(s).model_dump(),
+                **schemas.InventorySessionOut.model_validate(sess).model_dump(),
                 "progress": {
                     "total": len(all_ids),
                     "found": found,
@@ -237,7 +296,7 @@ def get_session(
 def close_session(
     session_id: str,
     house_id: str,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_write),
     m: models.HouseMembership = Depends(require_house_role("editor")),
 ):
     s = _get_session_or_404(db, session_id)
@@ -245,11 +304,29 @@ def close_session(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="盘点任务不存在")
     if s.status != "active":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="任务已关闭")
-    s.status = "closed"
-    s.closed_by = m.user_id
-    s.closed_at = utc_now_naive()
+    # v1.13.7：写事务 + 条件更新 rowcount 校验——关闭与另一管理员关闭竞争时只有一方成功
+    now = utc_now_naive()
+    updated = (
+        db.query(models.InventorySession)
+        .filter(
+            models.InventorySession.id == s.id,
+            models.InventorySession.status == "active",
+        )
+        .update(
+            {
+                models.InventorySession.status: "closed",
+                models.InventorySession.closed_by: m.user_id,
+                models.InventorySession.closed_at: now,
+            },
+            synchronize_session=False,
+        )
+    )
+    if updated != 1:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="任务已关闭")
     db.commit()
-    db.refresh(s)
+    db.expire_all()
+    s = _get_session_or_404(db, session_id)
     activity.log_activity(
         house_id,
         m.user_id,
@@ -306,24 +383,14 @@ def session_diff(
         ).all():
             prev_index[c.item_id] = {"result": c.result, "closed_at": prev.closed_at}
 
-    # 本次结果：取同 item 多个分派中最后一个（按 checked_at）
+    # 本次结果：统一走 _effective_checks（最后一次确认生效）
     assignments = (
         db.query(models.InventoryAssignment)
         .filter(models.InventoryAssignment.session_id == s.id)
         .all()
     )
     assign_ids = [a.id for a in assignments]
-    checks = (
-        db.query(models.InventoryCheck)
-        .filter(models.InventoryCheck.assignment_id.in_(assign_ids))
-        .order_by(models.InventoryCheck.checked_at.asc(), models.InventoryCheck.id.asc())
-        .all()
-        if assign_ids
-        else []
-    )
-    current: dict[str, models.InventoryCheck] = {}
-    for c in checks:
-        current[c.item_id] = c
+    current: dict[str, models.InventoryCheck] = _effective_checks(db, assign_ids)
 
     # 并集：本次所有分派快照 ∪ 上次快照（新增/消失都要能看见）
     all_ids: list[str] = []
@@ -339,6 +406,12 @@ def session_diff(
                 seen.add(iid)
                 all_ids.append(iid)
 
+    # v1.13.7：批量取物品与活跃借单，替代逐件 db.get / _active_loan_borrower（I-03）
+    item_by_id = {
+        it.id: it
+        for it in db.query(models.Item).filter(models.Item.id.in_(all_ids)).all()
+    } if all_ids else {}
+    borrowers = _active_borrower_by_item(db, set(all_ids))
     found = missing = skipped = 0
     rows = []
     for iid in all_ids:
@@ -347,10 +420,9 @@ def session_diff(
             found += chk.result == "present"
             missing += chk.result == "missing"
             skipped += chk.result == "skipped"
-        item = db.get(models.Item, iid)
-        on_loan, borrower = (False, None)
-        if item is not None:
-            on_loan, borrower = _active_loan_borrower(db, iid)
+        item = item_by_id.get(iid)
+        on_loan = iid in borrowers
+        borrower = borrowers.get(iid)
         p = prev_index.get(iid)
         rows.append(
             {
@@ -359,7 +431,7 @@ def session_diff(
                 "deleted": item is None,
                 "result": chk.result if chk else None,
                 "on_loan": on_loan,
-                "borrower_name": borrower,
+                "borrower_name": borrower if on_loan else None,
                 "last_seen": p,
             }
         )
