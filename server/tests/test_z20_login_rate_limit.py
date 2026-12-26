@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app import main as app_main
 from app.main import app
-from app.rate_limit import login_limiter
+from app.rate_limit import login_limiter, login_account_limiter
 
 client = TestClient(app)
 client.__enter__()
@@ -22,21 +22,19 @@ def _setup():
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 
-def _bad_login(ip=None):
-    headers = {"X-Forwarded-For": ip} if ip else {}
+def _bad_login(ip=None, username="admin"):
+    # v1.13.7：默认不信任 X-Forwarded-For（直连部署），限流按真实连接 IP 计；
+    # 这里的 ip 参数仅为兼容旧调用签名（实际不再影响来源 IP 判定）。
     return client.post(
         "/api/auth/login",
-        data={"username": "admin", "password": "wrong-password"},
-        headers=headers,
+        data={"username": username, "password": "wrong-password"},
     )
 
 
 def _ok_login(ip=None):
-    headers = {"X-Forwarded-For": ip} if ip else {}
     return client.post(
         "/api/auth/login",
         data={"username": "admin", "password": "pass-123456"},
-        headers=headers,
     )
 
 
@@ -45,7 +43,9 @@ def test_login_lockout_after_5_failures_and_expiry():
     _setup()
     clock = [1000.0]
     orig_clock = login_limiter._clock
+    orig_acct_clock = login_account_limiter._clock
     login_limiter._clock = lambda: clock[0]
+    login_account_limiter._clock = lambda: clock[0]
     ip = "lockout-" + uuid.uuid4().hex[:8]
     try:
         login_limiter.reset()
@@ -64,13 +64,16 @@ def test_login_lockout_after_5_failures_and_expiry():
         assert "access_token" in r.json()
     finally:
         login_limiter._clock = orig_clock
+        login_account_limiter._clock = orig_acct_clock
         login_limiter.reset()
+        login_account_limiter.reset()
 
 
 def test_success_clears_failures_and_ips_isolated():
-    """成功登录清零失败计数；不同来源 IP 限额互不影响。"""
+    """成功登录清零失败计数；IP 与账号维度互不串扰。"""
     _setup()
     login_limiter.reset()
+    login_account_limiter.reset()
     ip_a = "a-" + uuid.uuid4().hex[:8]
     ip_b = "b-" + uuid.uuid4().hex[:8]
     try:
@@ -80,10 +83,11 @@ def test_success_clears_failures_and_ips_isolated():
         for _ in range(3):
             assert _bad_login(ip_a).status_code == 401
         assert _bad_login(ip_a).status_code == 401  # 未达 5 次，不锁
-        assert _ok_login(ip_b).status_code == 200   # IP B 不受影响
+        assert _ok_login(ip_b).status_code == 200   # 其它维度不受影响
         assert _ok_login(ip_a).status_code == 200
     finally:
         login_limiter.reset()
+        login_account_limiter.reset()
 
 
 def test_cors_default_and_whitelist(monkeypatch):

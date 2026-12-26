@@ -18,7 +18,7 @@ from .. import auth, models, schemas
 from ..database import IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR
 from ..deps import bump_token_version, get_current_user, get_db
 from ..images_utils import is_safe_filename
-from ..rate_limit import client_ip, invite_limiter, login_limiter
+from ..rate_limit import client_ip, invite_limiter, login_account_limiter, login_limiter
 from ..services.invites import claim_invite, clear_failures, validate_invite, _check_not_locked
 from ..timeutil import utc_now_naive
 
@@ -27,6 +27,32 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 def _now() -> datetime:
     return utc_now_naive()
+
+
+def _validate_password(password: str) -> None:
+    """v1.13.7：注册 / 邀请码注册 / 自助改密三入口统一密码策略。
+
+    下限 6 字符；上限 72 UTF-8 字节（bcrypt 5.x 硬上限，超长会 ValueError）。
+    """
+    if len(password) < 6:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="密码至少 6 位")
+    if len(password.encode("utf-8")) > 72:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="密码不能超过 72 字节（中文按 3 字节计）"
+        )
+
+
+def _validate_password(password: str) -> None:
+    """v1.13.7：注册 / 邀请码注册 / 自助改密三入口统一密码策略。
+
+    下限 6 字符；上限 72 UTF-8 字节（bcrypt 5.x 硬上限，超长会 ValueError）。
+    """
+    if len(password) < 6:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="密码至少 6 位")
+    if len(password.encode("utf-8")) > 72:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="密码不能超过 72 字节（中文按 3 字节计）"
+        )
 
 
 @router.get("/status", response_model=schemas.AuthStatusOut)
@@ -46,8 +72,7 @@ def register(body: schemas.RegisterIn, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="系统已初始化，注册已关闭")
     if len(body.username) < 2 or len(body.username) > 50:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="用户名长度需在 2~50 字符")
-    if len(body.password) < 6:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="密码至少 6 位")
+    _validate_password(body.password)
     # T1 原子抢占：先查后插在并发下可能双写两个首用户，
     # 用 INSERT...SELECT...WHERE NOT EXISTS 单语句（SQLite 下原子）兜底。
     stmt = sa_insert(models.User.__table__).from_select(
@@ -78,8 +103,10 @@ def login(
     db: Session = Depends(get_db),
 ):
     # v1.13.6：按 IP 失败限流，5 次锁 5 分钟；文案与 401 语义均不变（不泄露账号存在性）
+    # v1.13.7：增加账号维度限流（同文案 429，不泄露账号是否存在），IP 由 client_ip 安全解析
     ip = client_ip(request)
-    if login_limiter.remaining_lock(ip) > 0:
+    account_key = "acct:" + form.username.strip().lower()
+    if login_limiter.remaining_lock(ip) > 0 or login_account_limiter.remaining_lock(account_key) > 0:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="尝试次数过多，请 5 分钟后再试",
@@ -87,8 +114,10 @@ def login(
     user = db.query(models.User).filter(models.User.username == form.username).first()
     if not user or not auth.verify_password(form.password, user.hashed_password):
         login_limiter.record_failure(ip)
+        login_account_limiter.record_failure(account_key)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误")
     login_limiter.clear(ip)
+    login_account_limiter.clear(account_key)
     return schemas.TokenOut(access_token=auth.create_access_token(user.id, user.token_version))
 
 
@@ -101,6 +130,7 @@ def change_password(
     """v1.13.6：自助改密。复用 token_version 撤销全部旧 token，不签发新 token。"""
     if not auth.verify_password(body.old_password, user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="原密码错误")
+    _validate_password(body.new_password)
     if body.new_password == body.old_password:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="新密码不能与原密码相同")
     user.hashed_password = auth.hash_password(body.new_password)
@@ -176,8 +206,7 @@ def join(body: schemas.JoinIn, request: Request, db: Session = Depends(get_db)):
 
     if len(body.username) < 2 or len(body.username) > 50:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="用户名长度需在 2~50 字符")
-    if len(body.password) < 6:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="密码至少 6 位")
+    _validate_password(body.password)
     if db.query(models.User).filter(models.User.username == body.username).count() > 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -187,7 +216,7 @@ def join(body: schemas.JoinIn, request: Request, db: Session = Depends(get_db)):
     # 原子占码：并发用同一 max_uses=1 的码只能成功一次
     if not claim_invite(db, invite):
         db.rollback()
-        invite_limiter.record_failure(request.client.host if request.client else "unknown")
+        invite_limiter.record_failure(client_ip(request))
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="邀请码使用次数已用完，请联系屋主重新生成",

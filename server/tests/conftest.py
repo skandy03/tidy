@@ -10,7 +10,7 @@ os.environ["TIDY_DATA_DIR"] = _TEST_DATA_DIR
 # 此前靠 test_z3_membership / test_v190_ai 各自显式 reset，新增用例若不 reset 会被
 # 前序用例的失败计数污染（如邀请码/代理失败后锁 5 分钟）。autouse 全局兜底。
 import pytest  # noqa: E402
-from app.rate_limit import invite_limiter  # noqa: E402
+from app.rate_limit import invite_limiter, login_limiter, login_account_limiter  # noqa: E402
 from app.routers.ai import proxy_limiter  # noqa: E402
 from app.routers.barcode import barcode_limiter  # noqa: E402
 
@@ -18,9 +18,13 @@ from app.routers.barcode import barcode_limiter  # noqa: E402
 @pytest.fixture(autouse=True)
 def _reset_rate_limiters():
     invite_limiter.reset()
+    login_limiter.reset()
+    login_account_limiter.reset()
     proxy_limiter.reset()
     barcode_limiter.reset()
     yield
     invite_limiter.reset()
+    login_limiter.reset()
+    login_account_limiter.reset()
     proxy_limiter.reset()
     barcode_limiter.reset()

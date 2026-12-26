@@ -4,6 +4,10 @@
 - 重启清零：自托管内网威胁模型下可接受，写进部署注记
 - clock/reset 可注入：pytest 不依赖 sleep 即可断言 429
 """
+import ipaddress
+import os
+import ipaddress
+import os
 import threading
 import time
 
@@ -26,10 +30,40 @@ class FailureLimiter:
         self._locked_until: dict[str, float] = {}
         self._mutex = threading.Lock()
 
+    # v1.13.7：防内存无界增长，超限时先清过期再逐出最旧 key
+    MAX_TRACKED_KEYS = 5000
+
+    def _prune_locked(self, now: float) -> None:
+        """清理过期锁与窗口外失败记录（调用方须已持有 _mutex）。"""
+        window_start = now - self._lock_secs
+        for key in [k for k, until in self._locked_until.items() if until <= now]:
+            del self._locked_until[key]
+        for key in list(self._failures.keys()):
+            fails = [t for t in self._failures[key] if t > window_start]
+            if fails:
+                self._failures[key] = fails
+            else:
+                del self._failures[key]
+        limit = self.MAX_TRACKED_KEYS
+        while len(self._failures) + len(self._locked_until) > limit:
+            if self._failures:
+                oldest = min(self._failures, key=lambda k: min(self._failures[k]))
+                del self._failures[oldest]
+            else:
+                oldest = min(self._locked_until, key=lambda k: self._locked_until[k])
+                del self._locked_until[oldest]
+
+    def prune(self) -> None:
+        """外部/测试可见的清理入口。"""
+        with self._mutex:
+            self._prune_locked(self._clock())
+
     def remaining_lock(self, key: str) -> float:
         """key 当前剩余锁定秒数；未锁定返回 0。"""
         now = self._clock()
         with self._mutex:
+            if len(self._failures) + len(self._locked_until) > self.MAX_TRACKED_KEYS:
+                self._prune_locked(now)
             until = self._locked_until.get(key, 0)
             if until <= now:
                 return 0
@@ -42,6 +76,7 @@ class FailureLimiter:
             if self._locked_until.get(key, 0) > now:
                 # 锁定期内继续失败不累计（防无限延长），仅刷新
                 return self._max
+            self._prune_locked(now)
             window_start = now - self._lock_secs
             fails = [t for t in self._failures.get(key, []) if t > window_start]
             fails.append(now)
@@ -71,12 +106,68 @@ invite_limiter = FailureLimiter(max_failures=5, lock_seconds=300)
 # v1.13.6：登录失败限速（/api/auth/login，5 次锁 5 分钟，与 invite_limiter 同假设：单 worker）
 login_limiter = FailureLimiter(max_failures=5, lock_seconds=300)
 
+# v1.13.7：账号维度登录限速（同一账号 5 次失败后换 IP 仍锁；文案与 IP 锁完全一致）
+login_account_limiter = FailureLimiter(max_failures=5, lock_seconds=300)
+
+
+def _trust_proxy_enabled() -> bool:
+    return os.environ.get("TIDY_TRUST_PROXY", "").strip().lower() in ("1", "true", "yes")
+
+
+def _trusted_networks() -> list:
+    raw = os.environ.get("TIDY_TRUSTED_PROXIES", "127.0.0.1,::1")
+    nets = []
+    for part in raw.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            nets.append(ipaddress.ip_network(part, strict=False))
+        except ValueError:
+            continue
+    return nets
+
+
+def _ip_in_networks(ip: str, nets: list) -> bool:
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    for net in nets:
+        if net.version == addr.version and addr in net:
+            return True
+    return False
+
 
 def client_ip(request: Request) -> str:
-    """取请求来源 IP：优先 X-Forwarded-For 首段，回退 request.client.host。"""
+    """v1.13.7：取请求来源 IP。
+
+    - 默认（TIDY_TRUST_PROXY 未开启）完全忽略 X-Forwarded-For，直接返回连接 IP，
+      直连部署下客户端伪造 XFF 无法绕过限流，也无法栽赃他人 IP；
+    - 开启且连接来源在 TIDY_TRUSTED_PROXIES（默认 127.0.0.1,::1）内时，按逗号切分
+      X-Forwarded-For 逐段校验，取右起第一个不可信 IP（防链中伪造段）；
+      若全部段可信则回退最左可信段；任何解析失败回退连接 IP。
+    """
+    peer = request.client.host if request.client else "unknown"
+    if not _trust_proxy_enabled():
+        return peer
+    nets = _trusted_networks()
+    if not _ip_in_networks(peer, nets):
+        return peer
     xff = request.headers.get("x-forwarded-for")
-    if xff:
-        first = xff.split(",", 1)[0].strip()
-        if first:
-            return first
-    return request.client.host if request.client else "unknown"
+    if not xff:
+        return peer
+    parts = [p.strip() for p in xff.split(",") if p.strip()]
+    if not parts:
+        return peer
+    valid: list[str] = []
+    for p in parts:
+        try:
+            ipaddress.ip_address(p)
+            valid.append(p)
+        except ValueError:
+            return peer
+    for p in reversed(valid):
+        if not _ip_in_networks(p, nets):
+            return p
+    return valid[0]

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -319,6 +321,21 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('两次输入的新密码不一致')));
+      }
+      return;
+    }
+    // v1.13.7：与服务端 _validate_password 同口径（6 字符下限 / 72 UTF-8 字节上限）
+    if (newCtrl.text.length < 6) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('密码至少 6 位')));
+      }
+      return;
+    }
+    if (utf8.encode(newCtrl.text).length > 72) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('密码不能超过 72 字节（中文按 3 字节计）')));
       }
       return;
     }

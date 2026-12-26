@@ -12,7 +12,7 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from .. import models
-from ..rate_limit import invite_limiter
+from ..rate_limit import client_ip, invite_limiter
 from ..routers.codes import CODE_ALPHABET, CODE_LEN
 from ..timeutil import utc_now_naive
 
@@ -23,12 +23,8 @@ def _now() -> datetime:
     return utc_now_naive()
 
 
-def _client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
-
-
 def _check_not_locked(request: Request) -> None:
-    ip = _client_ip(request)
+    ip = client_ip(request)
     if invite_limiter.remaining_lock(ip) > 0:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -38,7 +34,7 @@ def _check_not_locked(request: Request) -> None:
 
 def validate_invite(db: Session, raw_code: str, request: Request) -> models.HouseInvite:
     """校验邀请码：存在/未撤销/未过期/未用完。失败计一次限速失败并给出中文指路。"""
-    ip = _client_ip(request)
+    ip = client_ip(request)
 
     def fail(detail: str) -> HTTPException:
         invite_limiter.record_failure(ip)
@@ -72,7 +68,7 @@ def claim_invite(db: Session, invite: models.HouseInvite) -> bool:
 
 
 def clear_failures(request: Request) -> None:
-    invite_limiter.clear(_client_ip(request))
+    invite_limiter.clear(client_ip(request))
 
 
 def generate_code(db: Session) -> str:

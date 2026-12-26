@@ -21,7 +21,7 @@ from ..deps import (
     get_membership,
     require_house_role,
 )
-from ..rate_limit import invite_limiter
+from ..rate_limit import client_ip, invite_limiter
 from ..services import activity as activity_svc
 from ..services.activity import log_activity, summary_undo
 from ..services.invites import (
@@ -111,7 +111,7 @@ def join_house(
     if not claim_invite(db, invite):
         db.rollback()
         # v1.8.1：占码失败同样计入限速失败（与 auth.py /join 行为一致，防并发抢码穷举）
-        invite_limiter.record_failure(request.client.host if request.client else "unknown")
+        invite_limiter.record_failure(client_ip(request))
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="邀请码使用次数已用完，请联系屋主重新生成",

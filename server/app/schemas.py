@@ -38,9 +38,9 @@ class TokenOut(BaseModel):
 
 
 class PasswordChangeIn(BaseModel):
-    """v1.13.6：自助改密请求体。"""
+    """v1.13.6：自助改密请求体（v1.13.7：长度早拒，字节上限由 _validate_password 校验）。"""
     old_password: str
-    new_password: str
+    new_password: str = Field(min_length=6)
 
 
 class AvatarIn(BaseModel):
