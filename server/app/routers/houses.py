@@ -9,7 +9,7 @@
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -20,6 +20,7 @@ from ..deps import (
     get_db,
     get_membership,
     require_house_role,
+    user_house_ids,
 )
 from ..rate_limit import client_ip, invite_limiter
 from ..services import activity as activity_svc
@@ -167,7 +168,10 @@ def create_house(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="名称不能为空")
     house = models.House(name=body.name.strip(), is_default=body.is_default)
     if body.is_default:
-        db.query(models.House).update({models.House.is_default: False})
+        # v1.13.7：只清当前用户所属家庭的默认标记，不影响他人家庭
+        db.query(models.House).filter(
+            models.House.id.in_(user_house_ids(db, user.id))
+        ).update({models.House.is_default: False}, synchronize_session=False)
     db.add(house)
     db.flush()
     create_special_spaces(db, house.id)
@@ -214,7 +218,10 @@ def update_house(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以修改家庭")
     house.name = body.name.strip()
     if body.is_default:
-        db.query(models.House).update({models.House.is_default: False})
+        # v1.13.7：同 create_house，仅清当前用户所属家庭（非本人家庭不受影响）
+        db.query(models.House).filter(
+            models.House.id.in_(user_house_ids(db, user.id))
+        ).update({models.House.is_default: False}, synchronize_session=False)
         house.is_default = True
     db.commit()
     db.refresh(house)
@@ -233,8 +240,8 @@ def delete_house(
     m = get_membership(db, user, house_id)
     if m.role != "owner":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以删除家庭")
-    # 级联：spaces(cascade) + items 按归属删除；图片文件清理由 export/images 路由的共享工具处理
-    from ..images_utils import delete_house_images  # 延迟导入避免循环
+    # 级联：spaces(cascade) + items 按归属删除；图片/附件文件清理由共享工具处理
+    from ..images_utils import delete_document_files, delete_house_images  # 延迟导入避免循环
 
     item_rows = (
         db.query(models.Item.id, models.Item.image_file)
@@ -249,6 +256,34 @@ def delete_house(
         .filter(models.Space.house_id == house_id, models.Space.image_file.isnot(None))
         .all()
     ]
+    # v1.13.7：附件记录与文件随家庭一并清理（T401）
+    if item_ids:
+        doc_rows = (
+            db.query(models.ItemDocument.filename)
+            .filter(
+                or_(
+                    models.ItemDocument.house_id == house_id,
+                    models.ItemDocument.item_id.in_(item_ids),
+                )
+            )
+            .all()
+        )
+        db.query(models.ItemDocument).filter(
+            or_(
+                models.ItemDocument.house_id == house_id,
+                models.ItemDocument.item_id.in_(item_ids),
+            )
+        ).delete(synchronize_session=False)
+    else:
+        doc_rows = (
+            db.query(models.ItemDocument.filename)
+            .filter(models.ItemDocument.house_id == house_id)
+            .all()
+        )
+        db.query(models.ItemDocument).filter(
+            models.ItemDocument.house_id == house_id
+        ).delete(synchronize_session=False)
+    doc_files = [row[0] for row in doc_rows if row[0]]
     # quantity_logs / app_notifications 无外键，应用层负责清理（防孤儿流水/通知）
     db.query(models.QuantityLog).filter(models.QuantityLog.house_id == house_id).delete(
         synchronize_session=False
@@ -263,6 +298,7 @@ def delete_house(
     db.delete(house)  # spaces / memberships / invites / activity_logs 级联
     db.commit()
     delete_house_images(item_image_files + space_image_files)
+    delete_document_files(doc_files)
     return None
 
 
