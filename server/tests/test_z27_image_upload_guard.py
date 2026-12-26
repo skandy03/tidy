@@ -49,11 +49,16 @@ def _make_jpeg(w=64, h=64, color=(120, 80, 40), exif=False) -> bytes:
 
 
 def _image_stems():
-    """当前 IMAGES_DIR 下所有 uuid 文件 stem（用于断言无残留）。"""
+    """三档目录当前所有图片文件 stem（用于断言无残留）。
+
+    v1.13.7 修复：原实现只扫 IMAGES_DIR，全量 pytest 时 THUMBS_DIR 里既有其它
+    测试遗留的派生图会被误判为「本次新增孤儿」；改为三档并集。
+    """
     out = set()
-    for p in IMAGES_DIR.iterdir():
-        if p.is_file() and p.suffix.lower() in (".webp", ".jpg", ".jpeg", ".png"):
-            out.add(p.stem)
+    for d in (IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR):
+        for p in d.iterdir():
+            if p.is_file() and p.suffix.lower() in (".webp", ".jpg", ".jpeg", ".png"):
+                out.add(p.stem)
     return out
 
 

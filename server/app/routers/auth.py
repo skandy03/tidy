@@ -42,19 +42,6 @@ def _validate_password(password: str) -> None:
         )
 
 
-def _validate_password(password: str) -> None:
-    """v1.13.7：注册 / 邀请码注册 / 自助改密三入口统一密码策略。
-
-    下限 6 字符；上限 72 UTF-8 字节（bcrypt 5.x 硬上限，超长会 ValueError）。
-    """
-    if len(password) < 6:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="密码至少 6 位")
-    if len(password.encode("utf-8")) > 72:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="密码不能超过 72 字节（中文按 3 字节计）"
-        )
-
-
 @router.get("/status", response_model=schemas.AuthStatusOut)
 def auth_status(db: Session = Depends(get_db)):
     """公开端点：系统是否已初始化（有无用户）。

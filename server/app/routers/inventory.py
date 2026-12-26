@@ -146,7 +146,7 @@ def _recount(db: Session, assignment: models.InventoryAssignment) -> None:
 def create_session(
     house_id: str,
     body: schemas.InventorySessionIn,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_write),
     m: models.HouseMembership = Depends(require_house_role("editor")),
 ):
     """建任务 + 批量分派。"自领"= 把自己 id 放进 assignee_user_ids（§2.2 B11）。"""
@@ -247,19 +247,22 @@ def list_sessions(
         )
         .all()
     )
-    check_by_assign: dict[str, list[models.InventoryCheck]] = {}
+    # v1.13.7：按 session 归组（同一物品被多个成员各自确认时，取全 session 里时间最新的那条，
+    # 与 session_diff 的 _effective_checks 同口径——不能依赖 assignment 的遍历先后）
+    checks_by_session: dict[str, list[models.InventoryCheck]] = {}
     for c in all_checks:
-        check_by_assign.setdefault(c.assignment_id, []).append(c)
+        checks_by_session.setdefault(c.session_id, []).append(c)
     out = []
     for sess in sessions:
         assignments = assign_by_session.get(sess.id, [])
         all_ids: set[str] = set()
-        result_by_item: dict[str, str] = {}
         for a in assignments:
             all_ids.update(_snapshot_ids(a))
-            for c in check_by_assign.get(a.id, []):
-                if c.item_id not in result_by_item:  # 已按时间倒序，首个即最后一次确认
-                    result_by_item[c.item_id] = c.result
+        # 已按 checked_at DESC, id DESC 排序，首个命中即该物品最后一次确认
+        result_by_item: dict[str, str] = {}
+        for c in checks_by_session.get(sess.id, []):
+            if c.item_id not in result_by_item:
+                result_by_item[c.item_id] = c.result
         found = sum(1 for i in all_ids if result_by_item.get(i) == "present")
         missing = sum(1 for i in all_ids if result_by_item.get(i) == "missing")
         skipped = sum(1 for i in all_ids if result_by_item.get(i) == "skipped")

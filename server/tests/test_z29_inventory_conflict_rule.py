@@ -84,13 +84,19 @@ def test_01_list_and_diff_consistent_last_write_wins():
     assert _check(d, d["e1_h"], e1_asg["id"], item0, "missing").status_code == 200
     assert _check(d, d["owner_h"], owner_asg["id"], item0, "present").status_code == 200
     # 确保 owner（present）的 checked_at 严格晚于 e1 → 最后一次确认生效 = present
+    # v1.13.7 修复：按本次两个 assignment_id 精确定位（全量 pytest 下同 item_id 可能
+    # 命中其它文件遗留行，断言 len==2 会误报）。
     with SessionLocal() as db:
         chks = (
             db.query(models.InventoryCheck)
-            .filter(models.InventoryCheck.item_id == item0)
+            .filter(
+                models.InventoryCheck.assignment_id.in_(
+                    [e1_asg["id"], owner_asg["id"]]
+                )
+            )
             .all()
         )
-        assert len(chks) == 2
+        assert len(chks) == 2, chks
         e_chk = next(c for c in chks if c.assignment_id == e1_asg["id"])
         o_chk = next(c for c in chks if c.assignment_id == owner_asg["id"])
         if o_chk.checked_at <= e_chk.checked_at:
@@ -107,6 +113,34 @@ def test_01_list_and_diff_consistent_last_write_wins():
     assert prog["found"] >= 1 and prog["missing"] == 0
     assert diff["summary"]["missing"] == prog["missing"]
     assert diff["summary"]["found"] == prog["found"]
+
+    # 反方向验证（v1.13.7 回归）：把 e1 的 missing 改到比 owner 更晚 → 最后一次确认=missing，
+    # list_sessions 与 diff 必须同时翻成 missing，不能因 assignment 遍历先后而翻转
+    with SessionLocal() as db:
+        chks = (
+            db.query(models.InventoryCheck)
+            .filter(
+                models.InventoryCheck.assignment_id.in_(
+                    [e1_asg["id"], owner_asg["id"]]
+                )
+            )
+            .all()
+        )
+        e_chk = next(c for c in chks if c.assignment_id == e1_asg["id"])
+        o_chk = next(c for c in chks if c.assignment_id == owner_asg["id"])
+        e_chk.checked_at = o_chk.checked_at + timedelta(seconds=5)
+        db.commit()
+
+    lst2 = client.get(f"/api/houses/{d['house']}/inventory/sessions", headers=d["owner_h"]).json()
+    prog2 = next(x for x in lst2 if x["id"] == sess_id)["progress"]
+    diff2 = client.get(
+        f"/api/houses/{d['house']}/inventory/sessions/{sess_id}/diff", headers=d["owner_h"]
+    ).json()
+    row02 = next(r for r in diff2["rows"] if r["item_id"] == item0)
+    assert row02["result"] == "missing"
+    assert prog2["missing"] == 1 and prog2["found"] == 0
+    assert diff2["summary"]["missing"] == prog2["missing"]
+    assert diff2["summary"]["found"] == prog2["found"]
 
 
 def test_02_close_then_check_400_and_double_close_400():
