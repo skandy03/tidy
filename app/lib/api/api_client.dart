@@ -47,6 +47,9 @@ class ApiClient {
   String get token => _token;
   bool get hasToken => _token.isNotEmpty;
 
+  /// v1.13.8 第 7 项：401 通知闩锁——启动期并发 401 只触发一次 teardown。
+  bool _unauthorizedNotified = false;
+
   /// 401 时触发，main.dart 监听后跳转服务器配置页。
   final ValueNotifier401 onUnauthorized = ValueNotifier401();
 
@@ -59,12 +62,14 @@ class ApiClient {
 
   Future<void> setServerUrl(String url) async {
     _baseUrl = _normalize(url);
+    _unauthorizedNotified = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('serverUrl', _baseUrl);
   }
 
   Future<void> setToken(String token) async {
     _token = token;
+    _unauthorizedNotified = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('token', token);
   }
@@ -135,7 +140,11 @@ class ApiClient {
 
   dynamic _check(http.Response response) {
     if (response.statusCode == 401) {
-      onUnauthorized.value = onUnauthorized.value + 1;
+      // v1.13.8 第 7 项：401 闩锁，避免并发 401 多次触发跳转/teardown。
+      if (!_unauthorizedNotified) {
+        _unauthorizedNotified = true;
+        onUnauthorized.value = onUnauthorized.value + 1;
+      }
       // v6：优先透传服务端 detail——token_version 失效时是"权限已变更，请重新登录"，
       // 与普通"登录已过期"区分（5.1 降级路径口径）。
       final body = _decodeBody(response);

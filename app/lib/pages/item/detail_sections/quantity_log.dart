@@ -87,36 +87,22 @@ mixin ItemDetailQuantityLog on State<ItemDetailPage> {
   /// v1.13.2：调用点迁至数量与价格卡标题行（本方法仍留本 mixin，同库可直接调用）。
   // ignore: unused_element
   Widget _buildUsageIncrementButton() {
-    return FutureBuilder<bool>(
-      future: _hasUsageCountAttribute(),
-      builder: (context, snapshot) {
-        if (snapshot.data != true) return const SizedBox.shrink();
-        return TextButton.icon(
-          onPressed: _incrementUsageCount,
-          icon: const Icon(Icons.touch_app_outlined, size: AppIconSize.sm),
-          label: const Text('使用+1'),
-          style: TextButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-          ),
-        );
-      },
+    if (!_hasUsageCountAttribute()) return const SizedBox.shrink();
+    return TextButton.icon(
+      onPressed: _incrementUsageCount,
+      icon: const Icon(Icons.touch_app_outlined, size: AppIconSize.sm),
+      label: const Text('使用+1'),
+      style: TextButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+      ),
     );
   }
 
-  Future<bool> _hasUsageCountAttribute() async {
+  bool _hasUsageCountAttribute() {
+    final categoryId = widget.item.categoryId;
+    if (categoryId == null) return false;
     try {
-      final attributeProvider = context.read<AttributeProvider>();
-      if (attributeProvider.attributes.isEmpty) {
-        await attributeProvider.loadAttributes();
-      }
-      final usageAttr = attributeProvider.attributes
-          .where((a) => a.name == '使用次数')
-          .firstOrNull;
-      if (usageAttr == null || usageAttr.id.isEmpty) return false;
-      final categoryId = widget.item.categoryId;
-      if (categoryId == null) return false;
-      final bound = await attributeProvider.getAttributesForCategory(categoryId);
-      return bound.any((a) => a.id == usageAttr.id);
+      return context.read<AttributeProvider>().hasUsageCountForCategory(categoryId);
     } catch (_) {
       return false;
     }

@@ -417,6 +417,11 @@ class ItemProvider extends ChangeNotifier {
     await loadItems(item.houseId);
   }
 
+  /// v1.13.8 第 7 项：同步读 loadItems 时批量带回的 _itemAttributes 缓存，
+  /// 供列表卡片 build 阶段零网络读取；未命中返回空 map。
+  Map<String, String> attributesOf(String itemId) =>
+      _itemAttributes[itemId] ?? const <String, String>{};
+
   Future<Map<String, String>> getItemAttributes(String itemId) async {
     try {
       final attrs = await _itemsApi.listAttributes(itemId);

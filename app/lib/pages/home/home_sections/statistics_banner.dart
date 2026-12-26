@@ -11,10 +11,8 @@ mixin HomeStatisticsBanner on State<HomeTab> {
   // ignore: unused_element — 由 HomeTodaySummary 混合同库调用
   Widget _buildPriceStatCards(BuildContext context, List<dynamic> items) {
     final totalPrice = items.fold(0.0, (sum, item) => sum + (item.price ?? 0) * item.quantity);
-    return FutureBuilder<double>(
-      future: _calculateTotalDailyCost(items),
-      builder: (context, snapshot) {
-        final dailyCost = snapshot.data ?? 0.0;
+    {
+      final dailyCost = _calculateTotalDailyCost(items);
         final value1 = '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}';
         final value2 = dailyCost > 0 ? '¥${dailyCost.toStringAsFixed(2)}' : '¥--';
         final screenWidth = MediaQuery.of(context).size.width;
@@ -66,17 +64,12 @@ mixin HomeStatisticsBanner on State<HomeTab> {
             ],
           ),
         );
-      },
-    );
+    }
   }
 
-  Future<double> _calculateTotalDailyCost(List<dynamic> items) async {
+  double _calculateTotalDailyCost(List<dynamic> items) {
     final attributeProvider = context.read<AttributeProvider>();
     final itemProvider = context.read<ItemProvider>();
-
-    if (attributeProvider.attributes.isEmpty) {
-      await attributeProvider.loadAttributes();
-    }
 
     final purchaseDateAttr = attributeProvider.attributes.firstWhere(
       (a) => a.name == '购买日期',
@@ -104,7 +97,7 @@ mixin HomeStatisticsBanner on State<HomeTab> {
       final itemTotalPrice = (item.price ?? 0) * item.quantity;
       if (itemTotalPrice <= 0) continue;
 
-      final attrs = await itemProvider.getItemAttributes(item.id);
+      final attrs = itemProvider.attributesOf(item.id);
       final dateStr = attrs[purchaseDateAttr.id];
       if (dateStr == null || dateStr.isEmpty) continue;
 

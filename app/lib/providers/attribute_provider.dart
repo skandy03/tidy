@@ -9,6 +9,7 @@ class AttributeProvider extends ChangeNotifier {
   late final MetaApi _metaApi;
   late final ItemsApi _itemsApi;
   List<Attribute> _attributes = [];
+  final Map<String, List<Attribute>> _categoryAttributes = {};
 
   AttributeProvider(this._api) {
     _metaApi = MetaApi(_api);
@@ -122,11 +123,22 @@ class AttributeProvider extends ChangeNotifier {
   }
 
   Future<List<Attribute>> getAttributesForCategory(String categoryId) async {
-    return await _metaApi.listBoundAttributes(categoryId);
+    final bound = await _metaApi.listBoundAttributes(categoryId);
+    _categoryAttributes[categoryId] = bound;
+    return bound;
+  }
+
+  /// v1.13.8 第 7 项：同步读已缓存的分类绑定，避免详情页 build 阶段发请求。
+  bool hasUsageCountForCategory(String categoryId) {
+    final bound = _categoryAttributes[categoryId];
+    if (bound == null) return false;
+    return bound.any((a) => a.name == '使用次数');
   }
 
   Future<void> setCategoryAttributes(String categoryId, List<String> attributeIds) async {
     await _metaApi.bindAttributes(categoryId, attributeIds);
+    _categoryAttributes[categoryId] =
+        _attributes.where((a) => attributeIds.contains(a.id)).toList();
     notifyListeners();
   }
 

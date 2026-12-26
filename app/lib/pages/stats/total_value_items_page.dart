@@ -315,34 +315,26 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
       totalPrice += (item.price ?? 0) * item.quantity;
     }
 
-    // 需要异步获取每个物品的购买日期并计算日均成本
-    return FutureBuilder<List<DateTime?>>(
-      future: Future.wait(items.map((item) => _getPurchaseDate(item.id))),
-      builder: (context, snapshot) {
-        double totalDailyCost = 0;
-
-        if (snapshot.hasData) {
-          final purchaseDates = snapshot.data!;
-          final now = DateTime.now();
-          final today = DateTime(now.year, now.month, now.day);
-
-          for (int i = 0; i < items.length; i++) {
-            final item = items[i];
-            final purchaseDate = purchaseDates[i];
-            if (purchaseDate != null) {
-              final purchaseDay = DateTime(
-                purchaseDate.year,
-                purchaseDate.month,
-                purchaseDate.day,
-              );
-              final daysOwned = today.difference(purchaseDay).inDays;
-              if (daysOwned >= 0) {
-                final itemTotalPrice = (item.price ?? 0) * item.quantity;
-                totalDailyCost += itemTotalPrice / (daysOwned == 0 ? 1 : daysOwned);
-              }
-            }
+    // v1.13.8 第 7 项：同步读属性缓存计算日均成本
+    {
+      double totalDailyCost = 0;
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      for (final item in items) {
+        final purchaseDate = _getPurchaseDate(item.id);
+        if (purchaseDate != null) {
+          final purchaseDay = DateTime(
+            purchaseDate.year,
+            purchaseDate.month,
+            purchaseDate.day,
+          );
+          final daysOwned = today.difference(purchaseDay).inDays;
+          if (daysOwned >= 0) {
+            final itemTotalPrice = (item.price ?? 0) * item.quantity;
+            totalDailyCost += itemTotalPrice / (daysOwned == 0 ? 1 : daysOwned);
           }
         }
+      }
 
         return Card(
           margin: const EdgeInsets.only(bottom: AppSpacing.lg),
@@ -390,8 +382,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
             ),
           ),
         );
-      },
-    );
+    }
   }
 
   Widget _buildItemCard(BuildContext context, Item item, ItemProvider itemProvider, SpaceProvider spaceProvider) {
@@ -556,21 +547,9 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
   }
 
   Widget _buildOwnershipInfo(BuildContext context, Item item, double totalPrice) {
-    return FutureBuilder<(DateTime?, int?)>(
-      future: Future.wait([
-        _getPurchaseDate(item.id),
-        _getUsageCount(item.id),
-      ]).then((results) => (results[0] as DateTime?, results[1] as int?)),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) {
-          return Text(
-            '单价 ¥${item.price?.toStringAsFixed(2) ?? "0.00"} × ${item.quantity}',
-            style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-          );
-        }
-
-        final purchaseDate = snapshot.data!.$1;
-        final usageCount = snapshot.data!.$2;
+    {
+      final purchaseDate = _getPurchaseDate(item.id);
+      final usageCount = _getUsageCount(item.id);
 
         final children = <Widget>[];
 
@@ -616,11 +595,10 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: children,
         );
-      },
-    );
+    }
   }
 
-  Future<DateTime?> _getPurchaseDate(String itemId) async {
+  DateTime? _getPurchaseDate(String itemId) {
     final attributeProvider = context.read<AttributeProvider>();
     final itemProvider = context.read<ItemProvider>();
 
@@ -642,7 +620,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
 
     if (purchaseDateAttr.id.isEmpty) return null;
 
-    final attrs = await itemProvider.getItemAttributes(itemId);
+    final attrs = itemProvider.attributesOf(itemId);
     final dateStr = attrs[purchaseDateAttr.id];
     if (dateStr == null || dateStr.isEmpty) return null;
 
@@ -653,7 +631,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
     }
   }
 
-  Future<int?> _getUsageCount(String itemId) async {
+  int? _getUsageCount(String itemId) {
     final attributeProvider = context.read<AttributeProvider>();
     final itemProvider = context.read<ItemProvider>();
 
@@ -675,7 +653,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
 
     if (usageCountAttr.id.isEmpty) return null;
 
-    final attrs = await itemProvider.getItemAttributes(itemId);
+    final attrs = itemProvider.attributesOf(itemId);
     final countStr = attrs[usageCountAttr.id];
     if (countStr == null || countStr.isEmpty) return null;
 

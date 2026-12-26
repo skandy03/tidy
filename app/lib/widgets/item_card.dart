@@ -30,11 +30,10 @@ import '../theme/app_icon_size.dart';
 /// - 不改任何交互逻辑：选择模式、长按入多选、点击进详情、滑动动作均原样。
 
 /// 价格模式卡的「购买日期/使用次数」扩展数据（原双份实现逐行一致）。
-Future<Map<String, dynamic>> getPriceItemCardData(Item item,
-    AttributeProvider attributeProvider, ItemProvider itemProvider) async {
-  if (attributeProvider.attributes.isEmpty) {
-    await attributeProvider.loadAttributes();
-  }
+/// v1.13.8 第 7 项：同步读属性定义与 _itemAttributes 缓存，
+/// 不在 build 阶段发 getItemAttributes 请求（每次 build 一次网络往返）。
+Map<String, dynamic> getPriceItemCardData(Item item,
+    AttributeProvider attributeProvider, ItemProvider itemProvider) {
 
   final purchaseDateAttr = attributeProvider.attributes.firstWhere(
     (a) => a.name == '购买日期',
@@ -67,7 +66,7 @@ Future<Map<String, dynamic>> getPriceItemCardData(Item item,
     ),
   );
 
-  final attrs = await itemProvider.getItemAttributes(item.id);
+  final attrs = itemProvider.attributesOf(item.id);
   final result = <String, dynamic>{};
 
   if (purchaseDateAttr.id.isNotEmpty && attrs.containsKey(purchaseDateAttr.id)) {
@@ -377,113 +376,108 @@ Widget _priceListCard({
   final itemProvider = context.read<ItemProvider>();
   final loanChip = loanStatusChip(context, item);
 
-  return FutureBuilder<Map<String, dynamic>>(
-    future: getPriceItemCardData(item, attributeProvider, itemProvider),
-    builder: (context, snapshot) {
-      final data = snapshot.data ?? {};
-      final hasPurchaseDate = data['hasPurchaseDate'] == true;
-      final hasUsageCount = data['hasUsageCount'] == true;
-      final daysOwned = data['daysOwned'] as int? ?? 0;
-      final usageCount = data['usageCount'] as int? ?? 0;
+  final data = getPriceItemCardData(item, attributeProvider, itemProvider);
+    final hasPurchaseDate = data['hasPurchaseDate'] == true;
+    final hasUsageCount = data['hasUsageCount'] == true;
+    final daysOwned = data['daysOwned'] as int? ?? 0;
+    final usageCount = data['usageCount'] as int? ?? 0;
 
-      final List<String> subtitleLines = [];
-      if (hasPurchaseDate) {
-        final dailyCost = daysOwned > 0 ? totalPrice / daysOwned : totalPrice;
-        subtitleLines.add('¥${dailyCost.toStringAsFixed(2)} × $daysOwned天');
-      }
-      if (hasUsageCount) {
-        final costPerUse = usageCount > 0 ? totalPrice / usageCount : totalPrice;
-        subtitleLines.add('¥${costPerUse.toStringAsFixed(2)} × $usageCount次');
-      }
-      if (subtitleLines.isEmpty) {
-        subtitleLines
-            .add('¥${item.price?.toStringAsFixed(2) ?? "0.00"} × ${item.quantity}件');
-      }
+    final List<String> subtitleLines = [];
+    if (hasPurchaseDate) {
+      final dailyCost = daysOwned > 0 ? totalPrice / daysOwned : totalPrice;
+      subtitleLines.add('¥${dailyCost.toStringAsFixed(2)} × $daysOwned天');
+    }
+    if (hasUsageCount) {
+      final costPerUse = usageCount > 0 ? totalPrice / usageCount : totalPrice;
+      subtitleLines.add('¥${costPerUse.toStringAsFixed(2)} × $usageCount次');
+    }
+    if (subtitleLines.isEmpty) {
+      subtitleLines
+          .add('¥${item.price?.toStringAsFixed(2) ?? "0.00"} × ${item.quantity}件');
+    }
 
-      // v1.9.4 I6：同普通列表卡——12dp 间距外移到 Slidable 外层，按钮与卡片等高
-      return Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.md),
-        child: Slidable(
-          groupTag: 'tidy_item_cards',
-          startActionPane: startActionPane,
-          endActionPane: endActionPane,
-          // F1：Card 白底放进 SlideSquish 内一起压缩（理由同上）。
-          child: SlideSquish(
-            child: Card(
-              margin: EdgeInsets.zero,
-              shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
-              child: InkWell(
-            onTap: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => ItemDetailPage(item: item),
-                ),
-              );
-              await onDetailClosed();
-            },
-            onLongPress: onLongPress,
-            customBorder: AppShape.card(BorderRadius.circular(AppRadius.lg)),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Row(
-                children: [
-                  itemCardImage(context, item),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.name,
-                          style: AppText.titleMedium(context)
-                              .copyWith(fontWeight: FontWeight.w500),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+    // v1.9.4 I6：同普通列表卡——12dp 间距外移到 Slidable 外层，按钮与卡片等高
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Slidable(
+        groupTag: 'tidy_item_cards',
+        startActionPane: startActionPane,
+        endActionPane: endActionPane,
+        // F1：Card 白底放进 SlideSquish 内一起压缩（理由同上）。
+        child: SlideSquish(
+          child: Card(
+            margin: EdgeInsets.zero,
+            shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
+            child: InkWell(
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => ItemDetailPage(item: item),
+              ),
+            );
+            await onDetailClosed();
+          },
+          onLongPress: onLongPress,
+          customBorder: AppShape.card(BorderRadius.circular(AppRadius.lg)),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(
+              children: [
+                itemCardImage(context, item),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.name,
+                        style: AppText.titleMedium(context)
+                            .copyWith(fontWeight: FontWeight.w500),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      ...subtitleLines.map((line) => Text(
+                            line,
+                            style: AppText.bodySmall(context).copyWith(
+                              color:
+                                  Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                          )),
+                      if (locationBadge != null) ...[
                         const SizedBox(height: AppSpacing.xs),
-                        ...subtitleLines.map((line) => Text(
-                              line,
-                              style: AppText.bodySmall(context).copyWith(
-                                color:
-                                    Theme.of(context).colorScheme.onSurfaceVariant,
-                              ),
-                            )),
-                        if (locationBadge != null) ...[
-                          const SizedBox(height: AppSpacing.xs),
-                          locationBadge,
-                        ],
-                        if (loanChip != null) ...[
-                          const SizedBox(height: AppSpacing.xs),
-                          loanChip,
-                        ],
+                        locationBadge,
                       ],
-                    ),
+                      if (loanChip != null) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        loanChip,
+                      ],
+                    ],
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  // v1.8.4 D 组：价格不参与 flex（原先 Flexible 默认 flex:1 与
-                  // 标题 Expanded 平分空间 → 标题被压半宽、价格停在行中段）。
-                  // 现改为非 flex 固定块：标题 Expanded 独占剩余宽度，价格贴右缘。
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',
-                      style: AppText.titleMedium(context).copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: Theme.of(context).colorScheme.primary),
-                      maxLines: 1,
-                    ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                // v1.8.4 D 组：价格不参与 flex（原先 Flexible 默认 flex:1 与
+                // 标题 Expanded 平分空间 → 标题被压半宽、价格停在行中段）。
+                // 现改为非 flex 固定块：标题 Expanded 独占剩余宽度，价格贴右缘。
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',
+                    style: AppText.titleMedium(context).copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.primary),
+                    maxLines: 1,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-              ),
+          ),
             ),
           ),
         ),
-      );
-    },
-  );
+      ),
+    );
 }
 
 /// 网格物品卡：价格模式 FutureBuilder / 常规两态 + 卡体。
@@ -513,50 +507,45 @@ Widget itemGridCard({
       : null;
   if (itemCardDisplayMode(item, displayMode) == 'price') {
     final totalPrice = (item.price ?? 0) * item.quantity;
-    return FutureBuilder<Map<String, dynamic>>(
-      future: getPriceItemCardData(
-          item, context.read<AttributeProvider>(), context.read<ItemProvider>()),
-      builder: (context, snapshot) {
-        final data = snapshot.data ?? {};
-        final hasPurchaseDate = data['hasPurchaseDate'] == true;
-        final hasUsageCount = data['hasUsageCount'] == true;
-        final daysOwned = data['daysOwned'] as int? ?? 0;
-        final usageCount = data['usageCount'] as int? ?? 0;
-        final lines = <String>[];
-        if (hasPurchaseDate) {
-          final dailyCost = daysOwned > 0 ? totalPrice / daysOwned : totalPrice;
-          lines.add('¥${dailyCost.toStringAsFixed(2)} × $daysOwned天');
+    final data = getPriceItemCardData(
+        item, context.read<AttributeProvider>(), context.read<ItemProvider>());
+      final hasPurchaseDate = data['hasPurchaseDate'] == true;
+      final hasUsageCount = data['hasUsageCount'] == true;
+      final daysOwned = data['daysOwned'] as int? ?? 0;
+      final usageCount = data['usageCount'] as int? ?? 0;
+      final lines = <String>[];
+      if (hasPurchaseDate) {
+        final dailyCost = daysOwned > 0 ? totalPrice / daysOwned : totalPrice;
+        lines.add('¥${dailyCost.toStringAsFixed(2)} × $daysOwned天');
+      }
+      if (hasUsageCount) {
+        final costPerUse = usageCount > 0 ? totalPrice / usageCount : totalPrice;
+        lines.add('¥${costPerUse.toStringAsFixed(2)} × $usageCount次');
+      }
+      if (lines.isEmpty) {
+        // v1.8.1 F1：qty=1 时大号总价与"单价 × 1件"完全重复（截图反馈溢出项），
+        // 只保留大号总价行；qty>1 时副标题提供单价信息，两行并存。
+        if (item.quantity != 1) {
+          lines.add('¥${item.price?.toStringAsFixed(2) ?? "0.00"} × ${item.quantity}件');
         }
-        if (hasUsageCount) {
-          final costPerUse = usageCount > 0 ? totalPrice / usageCount : totalPrice;
-          lines.add('¥${costPerUse.toStringAsFixed(2)} × $usageCount次');
-        }
-        if (lines.isEmpty) {
-          // v1.8.1 F1：qty=1 时大号总价与"单价 × 1件"完全重复（截图反馈溢出项），
-          // 只保留大号总价行；qty>1 时副标题提供单价信息，两行并存。
-          if (item.quantity != 1) {
-            lines.add('¥${item.price?.toStringAsFixed(2) ?? "0.00"} × ${item.quantity}件');
-          }
-        }
-        final priceText =
-            '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}';
-        return _gridItemCardBody(
-          context: context,
-          item: item,
-          metaText: metaText,
-          subtitleLines: lines,
-          priceText: priceText,
-          isSelected: isSelected,
-          isSelectionMode: isSelectionMode,
-          startActionPane: startActionPane,
-          endActionPane: endActionPane,
-          onToggleSelection: onToggleSelection,
-          onLongPress: onLongPress,
-          onDetailClosed: onDetailClosed,
-          locationBadge: locationBadge,
-        );
-      },
-    );
+      }
+      final priceText =
+          '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}';
+      return _gridItemCardBody(
+        context: context,
+        item: item,
+        metaText: metaText,
+        subtitleLines: lines,
+        priceText: priceText,
+        isSelected: isSelected,
+        isSelectionMode: isSelectionMode,
+        startActionPane: startActionPane,
+        endActionPane: endActionPane,
+        onToggleSelection: onToggleSelection,
+        onLongPress: onLongPress,
+        onDetailClosed: onDetailClosed,
+        locationBadge: locationBadge,
+      );
   }
 
   return _gridItemCardBody(

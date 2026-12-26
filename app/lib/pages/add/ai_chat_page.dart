@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
@@ -386,9 +387,7 @@ class _AiChatPageState extends State<AiChatPage> {
   }
 
   VisionScanResult? _parseAiResponse(String content, String userMessage, String? imagePath) {
-    debugPrint('=== AI原始响应 ===');
-    debugPrint(content);
-    debugPrint('==================');
+    // v1.13.8 §7.2-7：不再打印 AI 原始响应/修复后 JSON（可能含敏感数据）
 
     try {
       String jsonStr = content.trim();
@@ -409,39 +408,32 @@ class _AiChatPageState extends State<AiChatPage> {
         jsonStr = jsonStr.substring(braceStart, braceEnd + 1);
       }
 
-      debugPrint('提取后的JSON: $jsonStr');
-
       // 第一次尝试：直接解析
       try {
         final json = jsonDecode(jsonStr) as Map<String, dynamic>;
-        debugPrint('第一次解析成功: $json');
         return _parseFromJson(json, userMessage, imagePath);
       } catch (e) {
-        debugPrint('第一次解析失败: $e');
+        if (kDebugMode) debugPrint('AI JSON 第一次解析失败: ${e.runtimeType}');
       }
 
       // 第二次尝试：修复后解析
       final repairedJsonStr = _repairJson(jsonStr);
-      debugPrint('修复后的JSON: $repairedJsonStr');
       try {
         final json = jsonDecode(repairedJsonStr) as Map<String, dynamic>;
-        debugPrint('第二次解析成功: $json');
         return _parseFromJson(json, userMessage, imagePath);
       } catch (e) {
-        debugPrint('第二次解析失败: $e');
+        if (kDebugMode) debugPrint('AI JSON 第二次解析失败: ${e.runtimeType}');
       }
 
       // 第三次尝试：正则兜底提取键值对（支持字段名有引号或无引号）
       final extracted = _extractKeyValuePairs(jsonStr);
       if (extracted != null && extracted.isNotEmpty) {
-        debugPrint('正则提取成功: $extracted');
         return _parseFromJson(extracted, userMessage, imagePath);
       }
-      debugPrint('正则提取失败，未匹配到任何键值对');
 
       return null;
     } catch (e) {
-      debugPrint('解析 AI 响应失败: $e\n原始内容: $content');
+      if (kDebugMode) debugPrint('解析 AI 响应失败: ${e.runtimeType}');
       return null;
     }
   }

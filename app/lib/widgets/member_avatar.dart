@@ -17,7 +17,8 @@ Color memberAvatarColor(String name) {
 
 /// 首字母对比色：浅底用深色字、深底用白字（原统一白字在浅绿底对比仅 1.73:1）。
 /// v1.11.7 P2：由 _onAvatarColor 公开为 onAvatarColor，我的页默认头像同款共用。
-Color onAvatarColor(Color bg) => bg.computeLuminance() > 0.5
+// v1.13.8 §7.2-8：阈值收紧至 0.18，浅底成员头像白字通过 WCAG AA
+Color onAvatarColor(Color bg) => bg.computeLuminance() > 0.18
     ? const Color(0xFF1A1C19)
     : Colors.white;
 
