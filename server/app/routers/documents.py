@@ -117,8 +117,10 @@ async def upload_document(
     stem = str(uuid.uuid4())
     fname = f"{stem}{ext}"
     path = DOCUMENTS_DIR / fname
-    # 原样直存：一个字节都不动（不压缩 / 不重编码 / 不剥 EXIF）
-    path.write_bytes(data)
+    # v1.13.7：先写同盘 .tmp 临时文件，db.commit() 成功后 os.replace 原子改名为正式文件；
+    # 异常时 rollback + 清理临时文件。.tmp 不匹配 _GC_NAME，不会被 GC 当成 uuid 文件误扫。
+    tmp_path = DOCUMENTS_DIR / f".{stem}{ext}.tmp"
+    tmp_path.write_bytes(data)
 
     doc = models.ItemDocument(
         id=stem,
@@ -135,9 +137,10 @@ async def upload_document(
         db.add(doc)
         db.commit()
         db.refresh(doc)
+        os.replace(tmp_path, path)
     except Exception:
         db.rollback()
-        path.unlink(missing_ok=True)
+        tmp_path.unlink(missing_ok=True)
         raise
     return doc
 
@@ -168,7 +171,14 @@ def download_document(
     if not path.is_file():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="附件文件不存在")
     # Starlette 自动按 RFC 5987 编码中文 display_name，不要手写 Content-Disposition
-    return FileResponse(path, media_type=doc.mime, filename=doc.display_name or doc.original_name)
+    # v1.13.7：PDF 强制走下载（attachment），图片附件保持默认 inline 预览
+    is_pdf = path.suffix.lower() == ".pdf"
+    return FileResponse(
+        path,
+        media_type=doc.mime,
+        filename=doc.display_name or doc.original_name,
+        content_disposition_type="attachment" if is_pdf else "inline",
+    )
 
 
 @router.patch("/documents/{doc_id}", response_model=schemas.DocumentOut)

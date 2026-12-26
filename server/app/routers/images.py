@@ -13,6 +13,7 @@
   派生文件缺失（如旧数据）时从原图懒生成，新旧后缀均支持，彻底避免缩略图 404
 """
 import io
+import os
 import uuid
 
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
@@ -21,6 +22,7 @@ from PIL import Image, ImageOps
 
 from .. import models
 from ..database import IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR
+from ..images_utils import publish_image_bundle, remove_quiet  # v1.13.7
 from ..deps import get_current_user
 
 router = APIRouter(prefix="/api/images", tags=["images"])
@@ -43,9 +45,19 @@ def _safe_stem(filename: str) -> bool:
 
 def _load_rgb(data: bytes) -> Image.Image:
     try:
-        img = Image.open(io.BytesIO(data))
-        img = ImageOps.exif_transpose(img)  # 方向兜底，防 90° 裂图
-        return img.convert("RGB")
+        # v1.13.7：显式像素上限防解压炸弹（Pillow 默认 ~89MP 警告阈值，这里收紧到可配上限）
+        max_pixels = int(os.environ.get("TIDY_MAX_IMAGE_PIXELS", "40000000") or 40000000)
+        Image.MAX_IMAGE_PIXELS = max_pixels
+        with Image.open(io.BytesIO(data)) as opened:
+            opened.load()
+            img = ImageOps.exif_transpose(opened)  # 方向兜底，防 90° 裂图
+            return img.convert("RGB")
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="图片像素过高，请压缩后再上传"
+        )
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="无法识别的图片文件")
 
@@ -75,35 +87,43 @@ async def upload_image(
     preserve_exif: bool = Form(False),
     user: models.User = Depends(get_current_user),
 ):
-    data = await file.read()
-    if len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="图片超过 10MB")
+    # v1.13.7：分块读取，超限立即 413，不再整文件读入内存
+    data = bytearray()
+    while True:
+        chunk = await file.read(64 * 1024)
+        if not chunk:
+            break
+        data.extend(chunk)
+        if len(data) > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="图片超过 10MB"
+            )
+    data = bytes(data)
     if not data:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="文件为空")
 
     stem = str(uuid.uuid4())
-    medium_path = MEDIUM_DIR / f"{stem}_m.webp"
-    thumb_path = THUMBS_DIR / f"{stem}_t.webp"
 
     img = _load_rgb(data)  # 方向兜底 + 转 RGB；衍生图始终由此重编、不带 EXIF
 
-    # 默认关闭路径：完全维持 v1.9.0 行为（全档 WebP 重编剥离），存量与现有调用零变化。
-    # 开启路径：仅原图档写原始字节（保留 EXIF/GPS），后缀按真实格式；非四类源回落 WebP 重编。
+    # v1.13.7：三档先在临时目录全量生成并通过校验，再 os.replace 原子移入正式目录；
+    # 任一异常清理临时目录与已发布文件，不留孤儿档。
     original_ext = ORIGINAL_EXT
     if preserve_exif:
         real_ext = _source_ext(data)
         if real_ext is not None:
             original_ext = real_ext
-            (IMAGES_DIR / f"{stem}{original_ext}").write_bytes(data)
         else:
-            img.save(IMAGES_DIR / f"{stem}{ORIGINAL_EXT}", format="WEBP", quality=88, method=4)
-    else:
-        img.save(IMAGES_DIR / f"{stem}{ORIGINAL_EXT}", format="WEBP", quality=88, method=4)
-
+            original_ext = ORIGINAL_EXT
     original_name = f"{stem}{original_ext}"
-    _derive(img.copy(), 1080, str(medium_path), 75)
-    _derive(img.copy(), 200, str(thumb_path), 70)
-
+    publish_image_bundle(
+        stem,
+        original_name,
+        data,
+        img,
+        preserve_exif=preserve_exif and original_ext != ORIGINAL_EXT,
+        derive=_derive,
+    )
     return {"original": original_name, "medium": f"{stem}_m.webp", "thumb": f"{stem}_t.webp"}
 
 

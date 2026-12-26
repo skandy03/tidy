@@ -82,11 +82,29 @@ def scan_orphans(
     skipped_recent = 0
     orphan_bytes = 0
 
+    # v1.13.7：documents 目录下超期的 *.tmp（附件原子发布中断残留）同样清理
     for kind, folder in _DIRS:
         files = list(folder.iterdir()) if folder.exists() else []
         scanned[kind] = len(files)
         for path in files:
             if not path.is_file():
+                continue
+            if path.name.endswith(".tmp"):
+                try:
+                    stat_tmp = path.stat()
+                except OSError:
+                    continue
+                if stat_tmp.st_mtime > cutoff:
+                    skipped_recent += 1
+                    continue
+                orphans.append({
+                    "name": path.name,
+                    "kind": "documents_tmp",
+                    "bytes": int(stat_tmp.st_size),
+                    "path": f"documents/{path.name}",
+                    "stem": path.name,
+                })
+                orphan_bytes += int(stat_tmp.st_size)
                 continue
             stem = _stem_of(path.name)
             if stem is None:
@@ -120,6 +138,14 @@ def scan_orphans(
                 fresh_refs = _referenced_stems(fresh)
             folders = dict(_DIRS)
             for item in orphans:
+                if item["kind"] == "documents_tmp":
+                    try:
+                        (DOCUMENTS_DIR / item["name"]).unlink()
+                        deleted_count += 1
+                        deleted_bytes += item["bytes"]
+                    except OSError:
+                        pass
+                    continue
                 if item["stem"].lower() in fresh_refs:
                     continue
                 try:
