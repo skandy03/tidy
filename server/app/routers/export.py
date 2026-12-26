@@ -13,7 +13,6 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, status
 from fastapi.responses import Response
-from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from .. import models
@@ -171,12 +170,12 @@ def export_data(
             models.ItemAttribute,
             models.ItemAttribute.item_id.in_(owned_sentinel),
         ),
+        # v1.13.9 第 1 项（T439）：只导出本人的通知——旧条件 OR item_id 属于屋主家庭，
+        # 会把同家庭其他成员的私有通知（标题/正文/已读态）交给屋主，违反通知 API 的
+        # owner 隔离语义
         "app_notifications": (
             models.AppNotification,
-            or_(
-                models.AppNotification.owner_id == user.id,
-                models.AppNotification.item_id.in_(owned_sentinel),
-            ),
+            models.AppNotification.owner_id == user.id,
         ),
         "item_loans": (models.ItemLoan, models.ItemLoan.house_id.in_(owned)),
         "loan_lines": (
@@ -239,6 +238,81 @@ def export_data(
     )
 
 
+def _import_deny(detail: str) -> None:
+    raise HTTPException(status_code=403, detail=detail)
+
+
+def _require_parent(db: Session, model, rid, allowed_house_ids: set, label: str, *, dangling_ok: bool):
+    """v1.13.9 第 1 项：父行归属校验——父行不存在按 dangling_ok 裁决，存在则 house 必须在允许集内。"""
+    obj = db.get(model, rid) if rid else None
+    if obj is None:
+        if dangling_ok:
+            return None
+        _import_deny(f"导入数据引用了不存在的{label}，已拒绝")
+    house = getattr(obj, "house_id", None)
+    if house is not None and house not in allowed_house_ids:
+        _import_deny(f"导入数据引用了非本人家庭的{label}，已拒绝")
+    return obj
+
+
+def _validate_import_refs(name: str, row: dict, db: Session, allowed_house_ids: set, trusted_item_ids: set) -> dict:
+    """v1.13.9 第 1 项：导入引用列逐列验父行归属（清单 §三 PoC 全链路收口）。
+
+    背景：无 house_id 列的子表（loan_lines/loan_events/inventory_checks）此前整行
+    跳过归属校验，引用列（space_id/item_id/loan_id/assignment_id）也不验父行归属，
+    可污染他家借单/盘点/流水或往他家物品挂附件。历史悬空引用（物品删除后保留的
+    借单/盘点历史）按 dangling 放行，但只要目标行在库内存在就必须属于允许家庭。
+    返回可能被改写后的 row（悬空通知 item_id 被清空，保留正文）。"""
+    def check_item(rid):
+        if not rid:
+            return
+        item = db.get(models.Item, rid)
+        if item is not None and rid not in trusted_item_ids:
+            _import_deny("导入数据引用了非本人家庭的物品，已拒绝")
+
+    if name == "items":
+        sid = row.get("space_id")
+        if sid:
+            _require_parent(db, models.Space, sid, allowed_house_ids, "空间", dangling_ok=False)
+    elif name in ("item_documents", "quantity_logs"):
+        check_item(row.get("item_id"))
+    elif name == "app_notifications":
+        iid = row.get("item_id")
+        if iid:
+            item = db.get(models.Item, iid)
+            if item is not None and iid not in trusted_item_ids:
+                _import_deny("导入通知引用了非本人家庭的物品，已拒绝")
+            if item is None:
+                row = dict(row, item_id=None)  # 悬空引用清空，保留通知正文
+    elif name == "inventory_assignments":
+        _require_parent(
+            db, models.InventorySession, row.get("session_id"), allowed_house_ids, "盘点任务", dangling_ok=False
+        )
+        sid = row.get("space_id")
+        if sid:
+            _require_parent(db, models.Space, sid, allowed_house_ids, "空间", dangling_ok=True)
+    elif name == "inventory_checks":
+        asg = _require_parent(
+            db, models.InventoryAssignment, row.get("assignment_id"), allowed_house_ids, "盘点分派", dangling_ok=False
+        )
+        if asg is not None and row.get("session_id") and row.get("session_id") != asg.session_id:
+            _import_deny("导入盘点记录与分派任务不一致，已拒绝")
+        check_item(row.get("item_id"))
+    elif name == "item_loans":
+        check_item(row.get("item_id"))
+    elif name == "loan_lines":
+        _require_parent(db, models.ItemLoan, row.get("loan_id"), allowed_house_ids, "借出单", dangling_ok=False)
+        check_item(row.get("item_id"))
+    elif name == "loan_events":
+        _require_parent(db, models.ItemLoan, row.get("loan_id"), allowed_house_ids, "借出单", dangling_ok=False)
+        lid = row.get("line_id")
+        if lid:
+            line = db.get(models.LoanLine, lid)
+            if line is None or line.loan_id != row.get("loan_id"):
+                _import_deny("导入借出事件引用了不匹配的明细行，已拒绝")
+    return row
+
+
 def _apply_import(
     db: Session,
     manifest: dict,
@@ -264,12 +338,13 @@ def _apply_import(
     existing_house_ids = {r[0] for r in db.query(models.House.id).all()}
     new_house_ids = imported_house_ids - existing_house_ids
     allowed_house_ids = owned_house_ids | new_house_ids
-    owned_item_ids = {
+    # v1.13.9 第 1 项（T450）：可信物品集合只认 DB 真实归属，不再信任 manifest 里
+    # items 行的 house_id 声明——旧写法会把「伪造 id=他家物品、house_id=自家」的
+    # items 行直接收入白名单，配合 reuse 短路（不比较现存行归属）绕过属性闸。
+    # 本次导入新建的物品在插入时动态加入集合（items 表先于所有引用表处理）。
+    trusted_item_ids: set[str] = {
         r[0] for r in db.query(models.Item.id)
         .filter(models.Item.house_id.in_(list(owned_house_ids) or [""])).all()
-    } | {
-        r.get("id") for r in (manifest.get("tables", {}).get("items") or [])
-        if isinstance(r, dict) and r.get("id") and r.get("house_id") in allowed_house_ids
     }
     # 本人屋主家庭当前已引用的 stem：允许幂等回导覆写自己家的图，但绝不覆盖他家文件
     owned_existing_stems: set[str] = {
@@ -302,13 +377,15 @@ def _apply_import(
             # 清掉不属于表结构的键；审计字段（创建/修改人）不信任导入数据，
             # 由服务端统一覆写为当前操作用户——防止导入文件伪造身份
             cols = {c.name for c in model.__table__.columns}
+            hid = row.get("house_id")
             if user is not None:
                 # v1.13.8 第 9 项 9.1 / 第 5 项：归属闸必须在 reuse 短路之前，
                 # 否则零家庭用户导入他人备份会静默复用他家行而不报错
-                hid = row.get("house_id")
                 if name in HOUSE_SCOPED_TABLES and "house_id" in cols and hid is not None and hid not in allowed_house_ids:
                     raise HTTPException(status_code=403, detail="导入数据包含非本人屋主家庭，已拒绝")
-                if model is models.ItemAttribute and row.get("item_id") not in owned_item_ids:
+                # v1.13.9 第 1 项：引用列逐列验父行归属（无 house_id 子表在此收口）
+                row = _validate_import_refs(name, row, db, allowed_house_ids, trusted_item_ids)
+                if model is models.ItemAttribute and row.get("item_id") not in trusted_item_ids:
                     raise HTTPException(status_code=403, detail="导入属性包含非本人家庭物品，已拒绝")
                 if "owner_id" in cols:
                     row = dict(row, owner_id=user.id)
@@ -326,6 +403,14 @@ def _apply_import(
                     .first()
                 )
                 if existing is not None:
+                    # v1.13.9 第 1 项（T450）：reuse 短路必须比对现存行真实归属——
+                    # 伪造自家 house_id 复用他家行的老路在此关死
+                    if name in HOUSE_SCOPED_TABLES and "house_id" in cols and hid is not None:
+                        if getattr(existing, "house_id", hid) != hid:
+                            raise HTTPException(
+                                status_code=403,
+                                detail="导入数据与已有记录家庭归属冲突，已拒绝",
+                            )
                     reused[name] += 1
                     continue
             payload = {
@@ -340,6 +425,10 @@ def _apply_import(
             obj = model(**payload)
             db.add(obj)
             created[name] += 1
+            if model is models.Item:
+                # v1.13.9 第 1 项（T450）：本次新建的物品立即进入可信集合，
+                # 供后续 item_attributes / 通知 / 借单等引用表校验
+                trusted_item_ids.add(obj.id)
             # 导入的家庭同步补 owner membership（防隐形家庭：list_houses 按 membership 过滤）
             if model is models.House and user is not None:
                 db.add(

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..deps import get_current_user, get_db
+from ..deps import get_current_user, get_db, user_house_ids
 from ..timeutil import utc_now_naive
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
@@ -35,6 +35,15 @@ def create_notification(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    # v1.13.9 第 1 项（T438）：item_id 非空必须校验存在且属于当前用户可访问的家庭，
+    # 防止把通知挂到他人家庭的物品上
+    if body.item_id:
+        item = db.get(models.Item, body.item_id)
+        if item is None or item.house_id not in user_house_ids(db, user.id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="通知关联的物品不存在或无权访问",
+            )
     n = models.AppNotification(
         title=body.title,
         body=body.body,
