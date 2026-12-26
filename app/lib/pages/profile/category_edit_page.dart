@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../api/api_client.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/attribute_provider.dart';
@@ -514,18 +515,29 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
     final newName = _nameController.text.trim();
     final newDescription = _descriptionController.text.trim();
     final descriptionChanged = newDescription != (widget.category.description ?? '');
-    if ((newName.isNotEmpty && newName != widget.category.name) || descriptionChanged) {
-      await categoryProvider.updateCategory(
-        widget.category,
-        newName.isNotEmpty ? newName : widget.category.name,
-        newDescription: newDescription,
-      );
-    }
+    // v1.13.9 第 6 项：保存链补容错——此前 bind 失败（403/409/400）无提示且
+    // 部分成功（名称已改、绑定未改），页面停在原地不弹任何反馈
+    try {
+      if ((newName.isNotEmpty && newName != widget.category.name) || descriptionChanged) {
+        await categoryProvider.updateCategory(
+          widget.category,
+          newName.isNotEmpty ? newName : widget.category.name,
+          newDescription: newDescription,
+        );
+      }
 
-    await attributeProvider.setCategoryAttributes(
-      widget.category.id,
-      _selectedAttributeIds.toList(),
-    );
+      await attributeProvider.setCategoryAttributes(
+        widget.category.id,
+        _selectedAttributeIds.toList(),
+      );
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('保存失败：${e.message}')),
+        );
+      }
+      return;
+    }
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

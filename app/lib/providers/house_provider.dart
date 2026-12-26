@@ -319,7 +319,12 @@ class HouseProvider extends ChangeNotifier {
           final bound = await _metaApi.listBoundAttributes(categoryId);
           if (!bound.any((b) => b.id == attrId)) {
             final ids = bound.map((b) => b.id).toList()..add(attrId);
-            await _metaApi.bindAttributes(categoryId, ids);
+            // v1.13.9 第 6 项：默认属性绑定尽力而为，服务端拒绝不得中断建家庭流程
+            try {
+              await _metaApi.bindAttributes(categoryId, ids);
+            } on ApiException {
+              // 跳过该绑定，继续播种其余默认属性
+            }
           }
         }
       }

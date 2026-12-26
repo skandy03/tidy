@@ -73,20 +73,40 @@ def test_02_bind_editor_and_attribute_validation():
     a2 = client.post("/api/attributes", json={"name": _tag("a2")}, headers=owner_h).json()["id"]
     missing = "z33-missing-" + uuid.uuid4().hex[:8]
 
-    # viewer 不得 bind
+    # viewer 不得 bind（空列表同样 403）
+    for ids in ([a1], []):
+        r = client.put(
+            f"/api/attributes/bind/{cat_id}", json={"category_id": cat_id, "attribute_ids": ids},
+            headers=viewer_h,
+        )
+        assert r.status_code == 403, r.text
+
+    # v1.13.9 第 6 项：空列表 = 清空该分类全部绑定 → 204（此前 400 打断客户端保存）
     r = client.put(
         f"/api/attributes/bind/{cat_id}", json={"category_id": cat_id, "attribute_ids": [a1]},
-        headers=viewer_h,
+        headers=editor_h,
     )
-    assert r.status_code == 403, r.text
+    assert r.status_code == 204, r.text
+    r = client.put(
+        f"/api/attributes/bind/{cat_id}", json={"category_id": cat_id, "attribute_ids": []},
+        headers=editor_h,
+    )
+    assert r.status_code == 204, r.text
+    with SessionLocal() as db:
+        rows = (
+            db.query(models.CategoryAttribute)
+            .filter(models.CategoryAttribute.category_id == cat_id)
+            .all()
+        )
+        assert rows == [], "空列表未清空绑定"
 
-    # 空列表 / 不存在属性 → 400（不再 500）
-    for ids in ([], [a1, missing], [a1, a1]):
+    # 不存在属性 → 400（不再 500）
+    for ids in ([a1, missing], [a1, a1]):
         r = client.put(
             f"/api/attributes/bind/{cat_id}", json={"category_id": cat_id, "attribute_ids": ids},
             headers=editor_h,
         )
-        if ids in ([], [a1, missing]):
+        if ids == [a1, missing]:
             assert r.status_code == 400, (ids, r.text)
         else:
             assert r.status_code == 204, r.text  # 重复 id 去重接受

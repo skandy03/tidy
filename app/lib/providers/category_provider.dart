@@ -93,7 +93,13 @@ class CategoryProvider extends ChangeNotifier {
       final existingLink = await _metaApi.listBoundAttributes(categoryId);
       if (!existingLink.any((a) => a.id == attrId)) {
         final ids = existingLink.map((a) => a.id).toList()..add(attrId);
-        await _metaApi.bindAttributes(categoryId, ids);
+        // v1.13.9 第 6 项：默认属性绑定是尽力而为的播种——服务端拒绝（如实例管理员闸）
+        // 不得中断分类创建流程
+        try {
+          await _metaApi.bindAttributes(categoryId, ids);
+        } on ApiException {
+          // 跳过该绑定，继续播种其余默认属性
+        }
       }
     }
   }

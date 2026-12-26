@@ -134,8 +134,8 @@ def bind(
     if not db.get(models.Category, category_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="分类不存在")
     ids = list(dict.fromkeys(body.attribute_ids))
-    if not ids:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="属性列表不能为空")
+    # v1.13.9 第 6 项：允许空列表——语义 = 清空该分类全部属性绑定
+    # （此前 400 会打断客户端「取消全部勾选保存」，且无提示）
     found = {r[0] for r in db.query(models.Attribute.id).filter(models.Attribute.id.in_(ids)).all()}
     if len(found) != len(ids):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="属性不存在")
