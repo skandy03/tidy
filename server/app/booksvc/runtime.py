@@ -205,7 +205,10 @@ async def lookup(
 
             deadline = time.monotonic() + TOTAL_BUDGET
             merged: dict[str, Any] = {}
-            all_definite = False
+            # v1.13.9 第 13 项：初始值必须为 True（v1.13.8 写反为 False 且循环内无置 True
+            # 分支 → all_definite 恒假，TTL_MISS 24h 负缓存从未写入，未收录图书每次全链打上游）。
+            # 任一源超时（result is None）或 definite=False 时置 False，不写负缓存。
+            all_definite = True
             for _name, cap, factory in await _source_chain(code, cfg):
                 result = await bounded(factory, cap, deadline)
                 if result is None:
