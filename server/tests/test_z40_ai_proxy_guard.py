@@ -78,6 +78,8 @@ def test_01_models_no_key_leak_and_proxy_field_whitelist(monkeypatch):
     assert r.status_code == 200, r.text
     assert secret not in json.dumps(r.json(), ensure_ascii=False)
     assert any(m["model_id"] == "m-chat" for m in r.json()["models"])
+    # v1.13.9 第 5 项：白名单补回 type——缺它会让客户端 `type ?? 'chat'` 把 vision 静默降级
+    assert any(m["model_id"] == "m-chat" and m.get("type") == "chat" for m in r.json()["models"])
 
     # proxy 透传未知字段被忽略（stream/tools/n 不进上游 payload）
     body = {

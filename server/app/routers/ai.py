@@ -203,9 +203,11 @@ def get_ai_config(
         providers_out.append(out)
 
     # v1.13.8 第 9 项 9.3：models 数组白名单脱敏，viewer 不得从模型元数据读到 api_key
+    # v1.13.9 第 5 项：补回 "type"——缺它会让客户端 `type ?? 'chat'` 把 vision 模型
+    # 静默降级为 chat（v1.13.8 引入的数据损坏回归）
     allowed_model_keys = frozenset({
         "model_id", "provider_id", "name", "description", "is_enabled",
-        "sort_order", "context_window", "max_tokens",
+        "sort_order", "context_window", "max_tokens", "type",
     })
     models_out = [
         {k: v for k, v in m.items() if k in allowed_model_keys}
