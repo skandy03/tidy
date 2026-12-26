@@ -80,7 +80,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="tidy server",
     description="tidy — 基于 NestBack 的家庭收纳管理，数据全在 NAS。",
-    version="1.13.6",
+    version="1.13.7",
     lifespan=lifespan,
 )
 

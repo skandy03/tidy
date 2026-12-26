@@ -39,6 +39,10 @@ on:
       - 'app/analysis_options.yaml'
       - 'app/native_assets.yaml'
       - 'server/**'
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'docs/**'
+      - 'scripts/release.py'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -64,6 +68,26 @@ jobs:
       - name: Install deps
         working-directory: server
         run: pip install -r requirements-dev.txt
+      # v1.13.7：版本口径一致性（硬门禁）。pytest 前先拦版本漂移：
+      #   - push / PR：app/pubspec.yaml 与 server FastAPI version 必须一致；
+      #   - release dispatch：app/pubspec.yaml 的版本还必须与 release_tag 一致。
+      - name: Version consistency gate
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag && format('v{0}', inputs.release_tag) || '' }}
+        run: |
+          set -euo pipefail
+          PUB=$(grep -E '^version:' app/pubspec.yaml | head -1 | awk '{print $2}' | cut -d '+' -f 1)
+          API=$(grep -oE 'version="[0-9]+\.[0-9]+\.[0-9]+"' server/app/main.py | head -1 | sed -E 's/version="([^"]+)"/\1/')
+          [ -n "$PUB" ] || { echo "CHECK_FAIL: 读不到 app/pubspec.yaml 版本" >&2; exit 1; }
+          [ -n "$API" ] || { echo "CHECK_FAIL: 读不到 server/app/main.py version" >&2; exit 1; }
+          echo "pubspec=$PUB fastapi=$API"
+          if [ "$PUB" != "$API" ]; then
+            echo "版本不一致：app/pubspec.yaml=$PUB，server/app/main.py=$API" >&2
+            exit 1
+          fi
+          if [ -n "${RELEASE_TAG}" ]; then
+            [ "$RELEASE_TAG" = "v$PUB" ] || { echo "版本不一致：app/pubspec.yaml=$PUB，release_tag=$RELEASE_TAG" >&2; exit 1; }
+          fi
       - name: Run pytest
         working-directory: server
         run: python -m pytest tests -q

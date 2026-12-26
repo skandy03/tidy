@@ -80,6 +80,9 @@ def main():
     if f'+{args.version}' not in text and f'version: {version}+' not in text:
         pass  # build 号存在与否不影响，只校验 major.minor.patch
 
+    # 1b. v1.13.7：版本一致性守卫（pubspec / FastAPI / README / CHANGELOG / docs 当前版本口径）
+    _check_version_consistency(sha, args.version, token)
+
     # 2. CHANGELOG 段落（硬门禁）
     if args.notes_file:
         notes = open(args.notes_file, encoding='utf-8').read()
@@ -211,6 +214,51 @@ def _update_ledger(version, sha, run_id, apk, assets):
         f.write('\n'.join(out) + '\n')
     print(f'ledger updated: {os.path.normpath(path)}')
     print('提醒: 台账改动需 commit + push（不自动推送）')
+
+
+def _fetch_text(sha, path, token):
+    """读取远端 main 上指定文件的 UTF-8 文本（校验失败返回 None）。"""
+    r = api('GET', f'/contents/{path}?ref={sha}', token=token)
+    if not isinstance(r, dict) or 'content' not in r:
+        return None
+    import base64
+    return base64.b64decode(r['content']).decode('utf-8')
+
+
+def _check_version_consistency(sha, version, token):
+    """v1.13.7：发版前版本口径一致性硬门禁。
+
+    校验：FastAPI `version="x.y.z"` == 目标；README 双轨卡与当前 APK 行含
+    `v<version>`；CHANGELOG 含 `## v<version>`；docs 当前版本口径含 `v<version>`
+    （API / ARCHITECTURE / DEPLOY / FAMILY_SHARING / USER_GUIDE）；PUBSPEC 已在上方
+    校验。只校验「当前版本 / schema 口径」，不校验逐版里程碑条目。
+    """
+    tag = f'v{version}'
+    problems = []
+
+    main_py = _fetch_text(sha, 'server/app/main.py', token) or ''
+    if f'version="{version}"' not in main_py:
+        problems.append(f'server/app/main.py 的 FastAPI version != "{version}"')
+
+    readme = _fetch_text(sha, 'README.md', token) or ''
+    if tag not in readme:
+        problems.append(f'README.md 未包含 {tag}（双轨卡 / 当前 APK 行）')
+
+    changelog = _fetch_text(sha, 'CHANGELOG.md', token) or ''
+    if f'## {tag}' not in changelog:
+        problems.append(f'CHANGELOG.md 缺少 ## {tag} 段落')
+
+    for path in ('docs/API.md', 'docs/ARCHITECTURE.md', 'docs/DEPLOY.md',
+                 'docs/FAMILY_SHARING.md', 'docs/USER_GUIDE.md'):
+        text = _fetch_text(sha, path, token) or ''
+        if tag not in text:
+            problems.append(f'{path} 当前版本口径未同步到 {tag}')
+
+    if problems:
+        die('版本一致性校验失败：' + '；'.join(problems)
+            + '——先补齐版本口径并推送，再发版')
+
+    print(f'version consistency OK: {tag} (pubspec/main.py/README/CHANGELOG/docs)')
 
 
 def _extract_section(changelog: str, tag: str) -> str:
