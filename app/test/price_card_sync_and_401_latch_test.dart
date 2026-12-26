@@ -99,4 +99,48 @@ void main() {
       await server.close(force: true);
     }
   });
+
+  // v1.13.9 第 14 项：getBytes 也走同一把 401 闩锁；clearToken / switchServer 复位闩锁。
+  // 此前 getBytes 直接 onUnauthorized+1（图片/导出下载并发 401 重复跳转），
+  // 而 clearToken / switchServer 不复位 → 登出重登或换服务器后的首个 401 不再通知。
+  test('getBytes 401 走闩锁，clearToken / switchServer 复位闩锁', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((req) async {
+      req.response.statusCode = 401;
+      req.response.headers.contentType = ContentType.json;
+      req.response.write(jsonEncode({'detail': '登录已过期'}));
+      await req.response.close();
+    });
+    HttpOverrides.global = null;
+    SharedPreferences.setMockInitialValues({});
+    final api = ApiClient.instance;
+    await api.setServerUrl('http://127.0.0.1:${server.port}');
+    await api.setToken('expired-token');
+    var notified = 0;
+    api.onUnauthorized.addListener((_) => notified++);
+
+    Future<int> after(Future<dynamic> request) async {
+      try {
+        await request;
+      } catch (_) {
+        // 401 抛 ApiException，这里只关心通知计数
+      }
+      return notified;
+    }
+
+    try {
+      expect(await after(api.get('/api/items')), 1); // 首个 401 通知
+      expect(await after(api.getBytes('/api/images/thumb/x.webp')), 1); // 闩锁：不再重复
+      await api.clearToken();
+      expect(await after(api.get('/api/items')), 2); // clearToken 复位后重新通知
+      await api.switchServer(
+        url: 'http://127.0.0.1:${server.port}',
+        token: 'expired-token',
+        username: 'u',
+      );
+      expect(await after(api.get('/api/items')), 3); // switchServer 复位后重新通知
+    } finally {
+      await server.close(force: true);
+    }
+  });
 }

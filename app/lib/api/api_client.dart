@@ -76,6 +76,8 @@ class ApiClient {
 
   Future<void> clearToken() async {
     _token = '';
+    // v1.13.9 第 14 项：清凭证后必须复位闩锁，否则重新登录后的首个 401 不再触发跳转
+    _unauthorizedNotified = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('token');
     await prefs.remove('username');
@@ -89,6 +91,9 @@ class ApiClient {
   }) async {
     _baseUrl = _normalize(url);
     _token = token;
+    // v1.13.9 第 14 项：切换服务器必须复位闩锁——新服务器的 401 需重新通知，
+    // 否则沿用旧服务器的「已通知」状态，用户卡在旧页无法被踢回服务器配置页
+    _unauthorizedNotified = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('serverUrl', _baseUrl);
     if (token.isNotEmpty) {
@@ -353,7 +358,12 @@ class ApiClient {
     final r = await _guard(_client.get(_uri(path, query), headers: _headers()));
     // 不走 _check：二进制响应由调用方按 statusCode 处理
     if (r.statusCode == 401) {
-      onUnauthorized.value = onUnauthorized.value + 1;
+      // v1.13.9 第 14 项：getBytes 也走同一把 401 闩锁（此前直接 +1，
+      // 图片/导出下载并发 401 会重复触发跳转与 teardown）
+      if (!_unauthorizedNotified) {
+        _unauthorizedNotified = true;
+        onUnauthorized.value = onUnauthorized.value + 1;
+      }
       throw ApiException(401, '登录已过期，请重新配置服务器');
     }
     if (r.statusCode < 200 || r.statusCode >= 300) {
