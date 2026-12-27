@@ -20,10 +20,10 @@
 import re
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from .. import models, schemas
+from .. import idempotency, models, schemas
 from ..deps import get_db, get_db_write, require_house_role
 from ..services import activity
 from ..services.loan_lifecycle import add_loan_notification, cancel_active_loans_for_item
@@ -150,10 +150,20 @@ def _local_today(tz_offset_minutes: int) -> str:
 def create_loan(
     house_id: str,
     body: schemas.LoanCreateIn,
+    idempotency_key: str | None = Header(
+        None, alias="Idempotency-Key", description="可选幂等键（≤64 位可见 ASCII），重放返回首次结果"
+    ),
     # v1.11.7 D1=B：写事务（读前 BEGIN IMMEDIATE）——可用量校验与插入同处一个写事务
     db: Session = Depends(get_db_write),
     m: models.HouseMembership = Depends(require_house_role("editor")),
 ):
+    # v1.13.11 第 3 项（T303）：网络重试不得重复建单——同 key 重放直接回首次响应
+    idem = idempotency.normalize_key(idempotency_key)
+    idem_ep = f"loans.create:{house_id}"
+    if idem is not None:
+        cached = idempotency.replay(db, m.user_id, idem_ep, idem)
+        if cached is not None:
+            return cached
     item = _get_item_or_404(db, body.item_id, house_id)
 
     # v1.13.10 第 5 项（T422/G1 最小口径）：垃圾桶/回收站/pending 里的物品不可借出。
@@ -258,6 +268,12 @@ def create_loan(
         activity.summary_loan_create(db, m.user_id, item.name, name, quantity, house_id),
         target_id=loan.id,
     )
+    if idem is not None:
+        idempotency.save(
+            db, m.user_id, idem_ep, idem, 201,
+            schemas.LoanOut.model_validate(_loan_dict(db, loan)).model_dump(mode="json"),
+        )
+        db.commit()
     return _loan_dict(db, loan)
 
 
@@ -334,6 +350,9 @@ def return_loan_line(
     loan_id: str,
     house_id: str,
     body: schemas.LoanReturnIn,
+    idempotency_key: str | None = Header(
+        None, alias="Idempotency-Key", description="可选幂等键（≤64 位可见 ASCII），重放返回首次结果"
+    ),
     # v1.11.7 D1=B：写事务——剩余量校验与结清/拆行同处一个写事务，防重复结算
     db: Session = Depends(get_db_write),
     m: models.HouseMembership = Depends(require_house_role("editor")),
@@ -343,7 +362,15 @@ def return_loan_line(
     - 本次量 == 该行剩余 → 整行结清（status 直接改）
     - 本次量 < 该行剩余 → 拆出「结清行」（一种结果），原行扣减后保持 active
     全部行结清 → 主单 status=returned。
+
+    v1.13.11 第 3 项（T303）：可选 `Idempotency-Key`——重放不二次扣库存/不翻倍拆行。
     """
+    idem = idempotency.normalize_key(idempotency_key)
+    idem_ep = f"loans.return:{loan_id}"
+    if idem is not None:
+        cached = idempotency.replay(db, m.user_id, idem_ep, idem)
+        if cached is not None:
+            return cached
     loan = _get_loan_or_404(db, loan_id, house_id)
     if loan.status != "active":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="借单已结清或已取消")
@@ -457,6 +484,12 @@ def return_loan_line(
         ),
         target_id=loan.id,
     )
+    if idem is not None:
+        idempotency.save(
+            db, m.user_id, idem_ep, idem, 200,
+            schemas.LoanDetailOut.model_validate(_loan_detail(db, loan)).model_dump(mode="json"),
+        )
+        db.commit()
     return _loan_detail(db, loan)
 
 
@@ -467,10 +500,20 @@ def extend_loan(
     loan_id: str,
     house_id: str,
     body: schemas.LoanExtendIn,
+    idempotency_key: str | None = Header(
+        None, alias="Idempotency-Key", description="可选幂等键（≤64 位可见 ASCII），重放返回首次结果"
+    ),
     # v1.11.7 D1=B：写事务——status 判定与改期同处一个写事务
     db: Session = Depends(get_db_write),
     m: models.HouseMembership = Depends(require_house_role("editor")),
 ):
+    # v1.13.11 第 3 项（T303）：重放不改到期日、不再追加事件
+    idem = idempotency.normalize_key(idempotency_key)
+    idem_ep = f"loans.extend:{loan_id}"
+    if idem is not None:
+        cached = idempotency.replay(db, m.user_id, idem_ep, idem)
+        if cached is not None:
+            return cached
     loan = _get_loan_or_404(db, loan_id, house_id)
     if loan.status != "active":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="借单已结清或已取消")
@@ -522,6 +565,12 @@ def extend_loan(
         f"{_borrower_display_name(db, m.user_id, house_id)} 把借用到期延到 {due_date}",
         target_id=loan.id,
     )
+    if idem is not None:
+        idempotency.save(
+            db, m.user_id, idem_ep, idem, 200,
+            schemas.LoanOut.model_validate(_loan_dict(db, loan)).model_dump(mode="json"),
+        )
+        db.commit()
     return _loan_dict(db, loan)
 
 
