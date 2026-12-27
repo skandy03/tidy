@@ -224,7 +224,7 @@ def move_space_house(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
     if not db.get(models.House, body.house_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="目标家庭不存在")
-    subtree = _descendant_ids(db, space_id)
+    subtree = _descendant_ids(db, space_id, space.house_id)
     special = (
         db.query(models.Space)
         .filter(
@@ -372,9 +372,15 @@ def move_space_house(
     )
 
 
-def _descendant_ids(db: Session, root_id: str) -> set[str]:
-    """收集 root 的全部后代空间 id（含 root）。"""
-    all_spaces = db.query(models.Space).all()
+def _descendant_ids(db: Session, root_id: str, house_id: str) -> set[str]:
+    """收集 root 的全部后代空间 id（含 root）。
+
+    v1.13.11 第 4 项（M-3）：只在本家庭内收子树。旧实现全表扫描不带 house 过滤，
+    历史脏数据（parent 跨家庭）会把**别人家庭**的空间连带删掉/搬走。
+    """
+    all_spaces = (
+        db.query(models.Space).filter(models.Space.house_id == house_id).all()
+    )
     children_map: dict[str | None, list[str]] = {}
     for s in all_spaces:
         children_map.setdefault(s.parent_id, []).append(s.id)
@@ -400,7 +406,7 @@ def delete_space(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="特殊空间不可删除")
     house_id = space.house_id
     space_name = space.name
-    doomed = _descendant_ids(db, space_id)  # 含 root：root 下的物品也要进回收站
+    doomed = _descendant_ids(db, space_id, house_id)  # 含 root：root 下的物品也要进回收站
     # 物品移入回收站；首次进回收站的记住原位置（恢复语义完整）。
     # SQL 单语句 SET 里 original_space_id=space_id 取的是行旧值，顺序安全；
     # 已在回收站的物品排除在外，防止原位置被记成回收站自己（对齐 items.delete_item）。

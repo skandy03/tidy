@@ -722,6 +722,11 @@ def delete_item(
         + db.query(models.Space)
         .filter(models.Space.image_file == image_file)
         .count()
+        # v1.13.11 第 4 项（M-3）：头像也引用三档图片（users.avatar_file 存原图文件名），
+        # 旧版计数漏头像 → 物品永久删除会把仍在用的头像文件一起删掉
+        + db.query(models.User)
+        .filter(models.User.avatar_file == image_file)
+        .count()
         if image_file
         else 0
     )

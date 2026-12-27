@@ -292,6 +292,37 @@ def delete_house(
         db.query(models.AppNotification).filter(
             models.AppNotification.item_id.in_(item_ids)
         ).delete(synchronize_session=False)
+    # v1.13.11 第 4 项（M-3）：借单三表同事务清理（item_loans 无 FK 挂 house，旧版删家庭留孤儿）。
+    # 活跃借单先按「物品物理删除」同口径取消（写 cancelled 事件 + 通知借用人），再清三表。
+    house_loans = (
+        db.query(models.ItemLoan).filter(models.ItemLoan.house_id == house_id).all()
+    )
+    if house_loans:
+        from ..services.loan_lifecycle import cancel_active_loans_for_item
+
+        name_by_item = {
+            r[0]: r[1]
+            for r in db.query(models.Item.id, models.Item.name)
+            .filter(models.Item.house_id == house_id)
+            .all()
+        }
+        for it_id in {l.item_id for l in house_loans if l.status == "active"}:
+            cancel_active_loans_for_item(
+                db, it_id, name_by_item.get(it_id, "借出物品"), user.id, "所属家庭已删除"
+            )
+        # 先 flush 把上面的取消状态落到库：否则下面的批量 DELETE 之后，
+        # ORM 提交时仍会对已删行发 UPDATE（StaleDataError）
+        db.flush()
+        loan_ids = [l.id for l in house_loans]
+        db.query(models.LoanEvent).filter(models.LoanEvent.loan_id.in_(loan_ids)).delete(
+            synchronize_session=False
+        )
+        db.query(models.LoanLine).filter(models.LoanLine.loan_id.in_(loan_ids)).delete(
+            synchronize_session=False
+        )
+        db.query(models.ItemLoan).filter(models.ItemLoan.house_id == house_id).delete(
+            synchronize_session=False
+        )
     db.query(models.Item).filter(models.Item.house_id == house_id).delete(
         synchronize_session=False
     )
