@@ -13,7 +13,7 @@ import logging
 import os
 import socket
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 
 import httpx
@@ -146,11 +146,44 @@ def _resolve_tz(db: Session, house_id: str, request_offset: int) -> int:
 
     老客户端不传 `family_tz_offset_minutes`、服务端无该列值时为 NULL → 行为与 v1.12.2 完全一致。
     伪造客户端偏移不再能绕过家庭配额日界（可信日界由屋主持久化在 house_ai_config）。
+
+    v1.13.11 第 9 项（M-12）：家庭没配可信时区时，客户端偏移**不再无条件采信**——
+    换 offset 就能把同一天算成两个自然日、把配额近乎翻倍。现在只有
+    「|offset| ≤ 14h 且与服务端本地时区相差 ≤ 1 小时」才采信，否则钳到服务端本地
+    时区偏移并记日志（缺省 Asia/Shanghai）。
+    注：容差取 1 小时而非 1 天——合法偏移上限 ±14h，与任何服务端时区相差都 < 1 天，
+    按「≤ 1 天」判等于不设闸（攻击原样成立）。
     """
     cfg = _load_config(db, house_id)
     if cfg is not None and cfg.tz_offset_minutes is not None:
         return cfg.tz_offset_minutes
+    server = _server_tz_offset()
+    if (
+        abs(request_offset) > MAX_CLIENT_TZ_OFFSET
+        or abs(request_offset - server) > TZ_CLAMP_TOLERANCE_MINUTES
+    ):
+        log.warning(
+            "[ai] 配额日界时区钳制 house=%s client=%s server=%s",
+            house_id, request_offset, server,
+        )
+        return server
     return request_offset
+
+
+MAX_CLIENT_TZ_OFFSET = 14 * 60        # 客户端可声称的偏移上限（±14h，与 Query 闸一致）
+TZ_CLAMP_TOLERANCE_MINUTES = 60       # 与服务端本地时区允许的偏差（跨时区旅行/夏令时）
+DEFAULT_SERVER_TZ_OFFSET = 8 * 60     # 读不到服务端本地时区时的缺省（Asia/Shanghai）
+
+
+def _server_tz_offset() -> int:
+    """服务端本地时区偏移（分钟）；容器里常是 UTC，读不到按 Asia/Shanghai 缺省。"""
+    try:
+        off = datetime.now().astimezone().utcoffset()
+    except (OSError, ValueError):
+        return DEFAULT_SERVER_TZ_OFFSET
+    if off is None:
+        return DEFAULT_SERVER_TZ_OFFSET
+    return int(off.total_seconds() // 60)
 
 
 def _config_dict(cfg: models.HouseAiConfig | None) -> dict:

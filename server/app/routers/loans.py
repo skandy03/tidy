@@ -249,13 +249,15 @@ def create_loan(
         )
     )
     # 站内通知：仅家庭成员（外部借用人无账号不写，B9）
-    if borrower_user_id:
+    # v1.13.11 第 9 项（M-12）：只在「到期日 − 3 天 ≤ 今天」时写；无到期日不写提醒
+    if borrower_user_id and due_date:
         add_loan_notification(
             db,
             borrower_user_id,
             "借用到期提醒",
-            f"「{item.name}」×{quantity} 将于 {due_date or '无到期日'} 到期",
+            f"「{item.name}」×{quantity} 将于 {due_date} 到期",
             item_id=item.id,
+            due_date=due_date,
         )
     db.commit()
     db.refresh(loan)
@@ -551,12 +553,15 @@ def extend_loan(
                 models.AppNotification.item_id == loan.item_id,
                 models.AppNotification.is_read.is_(False),
             ).update({models.AppNotification.is_read: True})
+        # v1.13.11 第 9 项（M-12）：延期到很远时也不再即时提醒，统一走 3 天窗口
         add_loan_notification(
             db,
             loan.borrower_user_id,
             "借用到期提醒",
-            f"「{item.name if item else '借出物品'}」×{loan.quantity} 将于 {due_date or '无到期日'} 到期",
+            f"「{item.name if item else '借出物品'}」×{loan.quantity} 将于 {due_date} 到期",
             item_id=loan.item_id,
+            due_date=due_date,
+            today=today,
         )
     db.commit()
     db.refresh(loan)

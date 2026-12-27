@@ -88,11 +88,18 @@ def test_proxy_local_day_quota_and_no_upstream_leak(monkeypatch):
 
 
 def test_legacy_client_defaults_to_utc_day(monkeypatch):
-    """旧客户端不传 offset：行为完全不变（UTC 日）；新客户端同刻落本地日桶。"""
+    """旧客户端不传 offset（缺省 0）：服务端时区为 UTC 时行为不变（UTC 日桶）；
+    服务端时区为东八区时，0 被钳到服务端时区（不再被客户端拉到 UTC 日、把同一天算成两桶）。
+
+    v1.13.11 第 9 项（M-12）：客户端偏移不再无条件采信，服务端时区与请求偏移相差
+    > 1 小时会被钳到服务端时区；所以两段分别把服务端时区替身钉成 UTC / 东八区。
+    """
     monkeypatch.setattr(ai_router, "utc_now_naive", lambda: datetime(2026, 12, 22, 16, 30))
     monkeypatch.setattr(ai_router.httpx, "Client", _FakeClient)
     owner_h, house_id = _setup(quota=1)
 
+    # 服务端时区 = UTC：缺省偏移 0 被采信，落 UTC 日 12-22
+    monkeypatch.setattr(ai_router, "_server_tz_offset", lambda: 0)
     r = _call_proxy(owner_h, house_id)
     assert r.status_code == 200, r.text
     assert [(x.day, x.used) for x in _usage_rows(house_id)] == [("2026-12-22", 1)]
@@ -100,8 +107,10 @@ def test_legacy_client_defaults_to_utc_day(monkeypatch):
     g = client.get(f"/api/houses/{house_id}/ai-config", headers=owner_h)
     assert g.status_code == 200 and g.json()["ai_daily_used"] == 1
 
-    # 东八区此刻已是 12-23，应有独立配额桶，不被旧 UTC 桶阻断
-    r2 = _call_proxy(owner_h, house_id, tz_offset_minutes=480)
+    # 服务端时区 = 东八区：此刻已是 12-23，缺省偏移 0 被钳到 480，落 12-23 独立桶
+    # （不被旧 UTC 桶阻断；若仍按 0 落 12-22 桶则配额已满会 429）
+    monkeypatch.setattr(ai_router, "_server_tz_offset", lambda: 480)
+    r2 = _call_proxy(owner_h, house_id)
     assert r2.status_code == 200, r2.text
     assert sorted((x.day, x.used) for x in _usage_rows(house_id)) == [
         ("2026-12-22", 1), ("2026-12-23", 1),
@@ -197,6 +206,8 @@ def test_family_tz_reset_flag_clears_to_follow_device(monkeypatch):
     """
     monkeypatch.setattr(ai_router.httpx, "Client", _FakeClient)
     monkeypatch.setattr(ai_router, "utc_now_naive", lambda: datetime(2026, 12, 22, 16, 30))
+    # 断言的是「清回后按请求偏移 0 落 UTC 日」，故把服务端时区钉成 0（v1.13.11 第 9 项钳制）
+    monkeypatch.setattr(ai_router, "_server_tz_offset", lambda: 0)
     owner_h, house_id = _setup(quota=10)
 
     # 先设家庭时区 480

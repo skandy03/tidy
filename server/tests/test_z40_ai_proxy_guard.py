@@ -50,6 +50,9 @@ def _config(providers, models):
 
 def test_01_models_no_key_leak_and_proxy_field_whitelist(monkeypatch):
     monkeypatch.setattr(ai_router.httpx, "Client", _FakeClient)
+    # Retry-After 断言按 UTC 次日 0 点算；把服务端时区钉成 0，避免测试机时区（+480）
+    # 让 v1.13.11 第 9 项的偏移钳制把配额日界挪到本地日（差 480 分钟）
+    monkeypatch.setattr(ai_router, "_server_tz_offset", lambda: 0)
     owner_h, _ = make_user(_tag("owner"))
     viewer_h, viewer_id = make_user(_tag("viewer"))
     house = new_house(owner_h, _tag("h"))

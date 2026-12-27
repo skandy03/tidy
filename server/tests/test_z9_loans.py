@@ -3,6 +3,9 @@
 
 命名 test_z9_ 排在 smoke 之后（B12）。v7 C1：不写 quantity_logs、不改 items.quantity。
 """
+from datetime import timedelta
+
+from app.timeutil import utc_now_naive
 from collab_helpers import add_member, client, make_user, new_house, new_item, new_space
 
 
@@ -33,7 +36,9 @@ def _loan(d, quantity=2, borrower_user_id=None, borrower_name=None, due_date=Non
 
 def test_create_loan_and_notification():
     d = _setup()
-    r = _loan(d, quantity=2, borrower_user_id=d["borrower_id"], due_date="2026-12-31")
+    # v1.13.11 第 9 项：借出提醒只在到期前 3 天内写，用例用「明天到期」
+    soon = (utc_now_naive() + timedelta(days=1)).date().isoformat()
+    r = _loan(d, quantity=2, borrower_user_id=d["borrower_id"], due_date=soon)
     assert r.status_code == 201, r.text
     loan = r.json()
     assert loan["item_name"] == "电钻" and loan["status"] == "active"
@@ -177,7 +182,9 @@ def test_external_borrower_no_notification_and_owner_return():
 
 def test_cancel_and_extend():
     d = _setup()
-    r = _loan(d, quantity=2, borrower_user_id=d["borrower_id"], due_date="2026-12-31")
+    # v1.13.11 第 9 项：借出提醒只在到期前 3 天内写，用例用「明天到期」
+    soon = (utc_now_naive() + timedelta(days=1)).date().isoformat()
+    r = _loan(d, quantity=2, borrower_user_id=d["borrower_id"], due_date=soon)
     loan_id = r.json()["id"]
     # 延期
     ext = client.post(

@@ -8,10 +8,18 @@
 4. 延期后站内未读 loan_due 提醒文案含新 due_date、旧到期日提醒已标已读；
 5. 外部借用人（borrower_user_id=None）不产生通知，借还/延期/取消不回归。
 """
+from datetime import timedelta
+
 from sqlalchemy import event
 
 from app.database import engine
+from app.timeutil import utc_now_naive
 from collab_helpers import add_member, client, make_user, new_house, new_item, new_space
+
+
+def _day(n: int) -> str:
+    """v1.13.11 第 9 项：借出提醒只在「到期日 − 3 天 ≤ 今天」时写，用例必须用近日期。"""
+    return (utc_now_naive() + timedelta(days=n)).date().isoformat()
 
 
 def _setup(tag="a", quantity=10):
@@ -28,7 +36,7 @@ def _setup(tag="a", quantity=10):
     }
 
 
-def _loan(d, quantity=1, borrower_user_id=None, borrower_name=None, due_date="2030-01-01"):
+def _loan(d, quantity=1, borrower_user_id=None, borrower_name=None, due_date=_day(1)):
     body = {"item_id": d["item"], "quantity": quantity}
     if borrower_user_id is not None:
         body["borrower_user_id"] = borrower_user_id
@@ -66,8 +74,8 @@ def _loan_due_notes(d):
 
 def test_01_two_active_loans_keep_notification_until_last_settled():
     d = _setup("t01")
-    l1 = _loan(d, quantity=1, borrower_user_id=d["borrower_id"], due_date="2030-01-01")
-    l2 = _loan(d, quantity=1, borrower_user_id=d["borrower_id"], due_date="2030-02-01")
+    l1 = _loan(d, quantity=1, borrower_user_id=d["borrower_id"], due_date=_day(1))
+    l2 = _loan(d, quantity=1, borrower_user_id=d["borrower_id"], due_date=_day(2))
     notes = _loan_due_notes(d)
     assert len(notes) == 2 and all(n["is_read"] is False for n in notes)
 
@@ -124,22 +132,22 @@ def test_03_list_loans_bounded_item_queries():
 
 def test_04_extend_syncs_due_notification():
     d = _setup("t04")
-    l1 = _loan(d, quantity=1, borrower_user_id=d["borrower_id"], due_date="2030-01-01")
+    l1 = _loan(d, quantity=1, borrower_user_id=d["borrower_id"], due_date=_day(1))
     # 延期到新日期
     r = client.post(
         f"/api/houses/{d['house']}/loans/{l1['id']}/extend",
-        json={"due_date": "2031-06-30", "note": "再宽限"},
+        json={"due_date": _day(3), "note": "再宽限"},
         headers=d["owner_h"],
     )
     assert r.status_code == 200, r.text
-    assert r.json()["due_date"] == "2031-06-30"
+    assert r.json()["due_date"] == _day(3)
     notes = _loan_due_notes(d)
     unread = [n for n in notes if n["is_read"] is False]
     read = [n for n in notes if n["is_read"] is True]
     # 旧到期日提醒已标已读，新增一条含新日期的未读提醒
     assert read, notes
-    assert unread and all("2031-06-30" in n["body"] for n in unread), unread
-    assert not any("2030-01-01" in n["body"] for n in unread), unread
+    assert unread and all(_day(3) in n["body"] for n in unread), unread
+    assert not any(_day(1) in n["body"] for n in unread), unread
 
 
 def test_05_external_borrower_no_notification_and_flows():
