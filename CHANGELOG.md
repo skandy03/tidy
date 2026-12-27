@@ -1,4 +1,24 @@
 # 更新说明
+## v1.13.10
+
+图片三档归属闸、AI 上游内网闸、借还与数量语义收口、写事务入口统一、改密限速与登录时延对齐、分类历史数据批量修复：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11）**，NAS 需 pull 新镜像并重启；旧服务端配新 APK 时图片归属闸、AI 内网闸、借出/移动/数量新口径与分类批量修复端点均不生效，请同批升级。
+
+此版本更新内容包括：
+
+1. **图片三档归属闸（第 1 项，M-8）**：`/api/images/{original,medium,thumb}/{filename}` 由「登录即可读」改为按 stem 反查引用——命中 `items.image_file` / 空间图 / 头像（本人或同家庭）要求调用者属于对应家庭，本次进程内的上传者保留一段预览窗口（先传图后绑定的既有流程）；无权与不存在统一 `404 图片不存在`（不区分，防枚举）；`maintenance` 改调内部 `_serve_medium/_serve_thumb` 复用同一闸；`test_z44_image_acl.py`。
+2. **AI 上游 SSRF 闸（第 2 项，E-5）**：`ai-config` 与 `ai/proxy` 的上游 `base_url` 先做主机校验（字面 IP 直接判、域名解析后逐地址判），命中私网 / 回环 / 链路本地 / 保留地址一律 `400 接口地址不允许指向内网`；单机自托管本地 Ollama 等确需内网地址时显式设 `TIDY_AI_ALLOW_PRIVATE_NETWORK=1` 放行（默认关闭，`docs/DEPLOY.md` 有安全提示）；自定义请求头禁止覆盖 `authorization`/`host`/`content-length`/`transfer-encoding`；DNS 解析失败不按 SSRF 拦截（交由上游报错）；`test_z45_ai_ssrf.py`。
+3. **物品 id 格式闸（第 3 项，F1）**：`POST /api/items` 显式传 `id` 时必须是合法 UUID，否则 `400 物品 id 非法`（此前任意字符串可自选主键）；客户端恒发 `Uuid().v4()`，无兼容影响；`test_z46_item_id_format.py`。
+4. **属性缓存写入守卫（第 4 项，H-8 残留）**：`ItemProvider` 增加代次校验 `_stale(gen, houseId)`，`_fixMissingCategoryIds` 与 `_loadItemAttributes` 在每段 `await` 之后与 `catch` 分支都先判代次，家庭已切换则直接返回，旧家庭请求不再把属性/修复标记写回新家庭缓存；`item_attribute_generation_test.dart`。
+5. **特殊空间借出闸（第 5 项，T422）**：物品所在空间为特殊空间（`pending`/`trash`/`recycle`）时创建借出 `409 该物品已在特殊空间，无法借出`；`test_z47_loan_special_space.py`。
+6. **减库存借出下限（第 6 项，T417）**：`POST /api/items/{id}/quantity` 的 `delta<0` 分支先算未归还借出量 `used`，`0 < 现存量+delta < used` → `409 库存低于未归还借出数量（在库 X，借出中 Y）`；显式清零（结果 = 0）豁免，清零后由第 5 项借出闸兜住；`test_z48_quantity_loan_floor.py`。
+7. **单件跨家庭移动闸（第 7 项，T418）**：`move_item` 目标家庭不同时先查该物品的活跃借单（`409 物品存在未归还借单…`）与源家庭同空间未结束的盘点（`409 源家庭存在未完成的盘点任务…`）；`check_item` 补物品归属复核（物品已不存在时仍允许勾 `missing`，保留快照语义）；`test_z49_cross_house_move.py`。
+8. **写事务入口统一（第 8 项，T419）**：`change_quantity` / `move_item` / `move_space_house` 改 `Depends(get_db_write)`（`BEGIN IMMEDIATE` 读前取写锁），并发读-判-写不再双双成功，口径为「最终一致**或**一方 409」；`test_z50_write_txn.py`（双线程直连 session 真并发）。
+9. **附件落盘失败补偿（第 9 项，T451）**：`documents` 上传两阶段（写 `.tmp` → commit → `os.replace`），`os.replace` 失败时清理 tmp、用独立会话删除已提交行（commit 已成功，rollback 撤不掉），并释放名额；失败仅 `log.warning` 不掩盖 500；`test_z27::test_08`。
+10. **改密限速与登录时延对齐（第 10 项，M-7）**：新增 `password_limiter`（5 次 / 锁 5 分钟，按 `pwd:{user_id}` 维度），`change_password` 旧密码连错 5 次后 `429 原密码错误次数过多，请 5 分钟后再试`（校验通过即清零）；`login` 用户不存在时也跑一次 bcrypt 占位哈希，两分支同文案 401，抹平「账号是否存在」的时延侧信道；`test_z51_password_guard.py`。
+11. **`due_date` 真实日历日期校验（第 11 项，M-12）**：`LoanCreateIn` / `LoanExtendIn` 的 `due_date` 用 `date.fromisoformat` 校验，`2026-02-31` 等不存在的日期 `422 到期日不存在`（此前只校验格式）；`test_z47::test_03`。
+12. **分类历史数据批量修复（第 12 项）**：新增 `POST /api/items/fix-missing-categories`（editor+，`get_db_write`），body 为 `[{"item_id","category_id"}]` 数组，单事务校验+写入返回 `{"fixed": N}`（跨家庭/无权 403、分类不存在 400）；客户端 `_fixMissingCategoryIds` 由「逐件 PUT」改为一次提交，失败不落标记、成功本地回写并落标记；`test_z32_fix_missing_categories.py`。
+13. **文档四处口径订正（第 13 项，M-23）**：`scripts/backup.sh` WAL 注释改为与实现一致（停机打包已覆盖 `-wal/-shm`，无需额外 checkpoint）；`docs/USER_GUIDE.md` 附件章节「不剥离 EXIF」改为 v1.13.8 实际口径（含 GPS 定位信息的图片附件被拒）、备份表述 v4/17 表 → v5/18 表；`docs/API.md` 导出包 v4/v5 说明拆分；`THIRD_PARTY_NOTICES.md` 补 `httpx` 条目。
+
 ## v1.13.9
 
 越权链跨引用闸与实例管理员收口、damaged 核销、三处 P1 回归（vision 类型丢失 / 备份页零家庭入口 / 每日汇总不重排）与客户端加固：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11）**，NAS 需 pull 新镜像并重启；旧服务端配新 APK 时导入跨引用闸、实例管理员闸、bind 空列表、配额 Retry-After 分型等新口径不生效，请同批升级。

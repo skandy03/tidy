@@ -77,6 +77,7 @@ services:
   - v1.13.8 起服务端统一启用响应压缩 `GZipMiddleware(minimum_size=1024)`，反代层如已开启 gzip 可避免重复压缩。
   - `TIDY_CORS_ORIGINS`：浏览器跨域来源白名单（逗号分隔，如 `https://tidy.example.com`）；未配置时 `allow_origins=["*"]` 且 `allow_credentials=False`，配置后仅放行所列来源并开启 credentials。Flutter App 直连不是浏览器，无 CORS 预检，默认配置对 App 零影响。
   - `TIDY_ADMIN_USERNAMES`：实例管理员用户名白名单（逗号分隔，如 `alice,bob`），决定谁可以执行孤儿图 GC 与全局字典（分类/二级分类/标签/属性）写操作（v1.13.9）。**未配置时回退「注册时间最早且当前仍是任一家庭屋主」的用户**——单人自托管无需配置；多屋主/多家庭实例请显式配置，避免隐式权力落在非预期成员身上。启动日志会打印一行 `instance admin resolved: <用户名> (via env|fallback-earliest-owner)` 便于核对。特殊值 `*` 表示不校验管理员名单（仍需在任意家庭具备 editor+ 角色；仅限单用户/测试环境，公网部署请勿使用）。
+  - `TIDY_AI_ALLOW_PRIVATE_NETWORK`：家庭 AI 上游地址 SSRF 闸的放行开关（v1.13.10 第 2 项），**默认关闭**——`base_url` 解析结果命中私网 / 回环 / 链路本地 / 保留地址一律拒绝（`400 接口地址不允许指向内网`）。**仅单机自托管本地 Ollama / LM Studio 等确需访问内网地址时才设 `1/true/yes/on`**；开启后 AI 请求可触达内网任意地址，公网或多租户部署请勿开启。
   - `AI_DAILY_QUOTA`：家庭 AI **每家庭每日**默认调用上限（全家共用一份配额），默认 100；0 = 不限。家庭可在 App 内单独覆盖（NULL 用此默认值、0 不限、>0 上限）。需 schema v9（v1.11.8+）；v1.13.0 起配额日界按家庭配置时区（`house_ai_config.tz_offset_minutes`，schema v11）计算，缺省跟随客户端请求偏移；转发前 `_reserve_quota` 原子预占、上游失败或解析失败 `_release_quota` 扣回，429 由预占 rowcount=0 触发。
   - `BOOKSVC_DATA_DIR`：图书查询缓存与封面目录，默认落在 `TIDY_DATA_DIR/booksvc`（即持久卷下的 `booksvc/`），一般不用改；独立部署才需要单独指定。
   - `BOOKSVC_OFFLINE`：离线模式开关，默认 `0`；设为 `1`/`true` 时只查本地缓存、不请求外部图书 API。

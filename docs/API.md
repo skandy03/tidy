@@ -1,6 +1,6 @@
 # tidy REST API 参考
 
-适用版本：当前客户端 v1.13.9，服务端 schema **v11**（tag 与构建记录见 `docs/RELEASE_STATE.md`；v1.13.8 起 `/api/health` 返回 `version`/`schema_version`/`min_client_version`，`/docs` 与 `/openapi.json` 默认关闭，需 `TIDY_DOCS_ENABLED=1` 开启）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI，需显式开启）。
+适用版本：当前客户端 v1.13.10，服务端 schema **v11**（tag 与构建记录见 `docs/RELEASE_STATE.md`；v1.13.8 起 `/api/health` 返回 `version`/`schema_version`/`min_client_version`，`/docs` 与 `/openapi.json` 默认关闭，需 `TIDY_DOCS_ENABLED=1` 开启）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI，需显式开启）。
 
 > 镜像 tag 自 S0-B2 起不再固定为 `0.1.0`：正式发版由版本 tag 驱动，镜像 tag = 去掉 `v` 的发布版本号（如 `1.10.0`）；仅手动 dispatch 触发时回退到 `main.py` 的 `version` 字段。tag-first 流水线：版本 tag 经真容器冒烟通过后才提升为 `latest`。
 
@@ -38,7 +38,7 @@ Authorization: Bearer <access_token>
 
 | 方法 | 路径 | 认证 | 说明 |
 | --- | --- | --- | --- |
-| GET / HEAD | `/api/health` | 否 | 健康检查，返回 `{"status": "ok", "version": "1.13.9", "schema_version": 11, "min_client_version": "1.13.6"}`。容器 HEALTHCHECK 与 HEAD 型监控均可打此端点。 |
+| GET / HEAD | `/api/health` | 否 | 健康检查，返回 `{"status": "ok", "version": "1.13.10", "schema_version": 11, "min_client_version": "1.13.6"}`。容器 HEALTHCHECK 与 HEAD 型监控均可打此端点。 |
 
 ## auth（认证）
 
@@ -132,6 +132,7 @@ username=admin&password=secret123
 - `PUT /api/houses/{id}/ai-config` 请求新增可选 `ai_daily_quota`（`0..100000`；`null` = 不改、沿用服务端默认；`0` = 不限；`>0` = 上限）与 `family_tz_offset_minutes`（`-840..840` 或 `null` = 不改；屋主可写、成员只读）；另支持 `reset_family_tz_offset: bool`（`true` 把家庭时区清回 NULL，跟随客户端请求偏移；旧客户端不传等价 `false`）。仅屋主可写。
 - `POST /api/ai/proxy` **v1.13.0 起转发前 `_reserve_quota` 条件 UPSERT 原子预占**（`used < limit` 才 +1），上游失败或解析失败 `_release_quota` 扣回；429 由预占 rowcount=0 触发（不再按上游 HTTP 200 事后计数）。请求体支持可选 `tz_offset_minutes`（`-840..840`，缺省 0 = UTC 自然日，东八区=480；家庭可信时区优先），且该字段与 `house_id` 在转发上游前显式剔除，不进 OpenAI 请求体。配额 429 的 `detail` 形如「今日家庭 AI 用量已达上限（N/M），请明日 0 点后重试」，并带 **`X-Tidy-Rate-Reason: quota`** 头（v1.13.6）；失败熔断 `proxy_limiter` 的 429 不带头、文案为「请求过于频繁，请稍后再试」。客户端优先认头、旧服务端无头时用文案兜底，配额 429 **立即停止、不再换源**。
 - 服务端默认上限由环境变量 `AI_DAILY_QUOTA` 配置（默认 100）；配额记录按 `(house_id, day)` 唯一索引，随家庭级联删除。
+- **v1.13.10 SSRF 闸（第 2 项）**：`ai-config` 写配置与 `ai/proxy` 转发前都会校验上游 `base_url`——字面 IP 直接判、域名解析后逐地址判，命中私网 / 回环 / 链路本地 / 保留地址一律 `400 接口地址不允许指向内网`（`test_ai_config` 走响应 `message`）。单机自托管本地 Ollama 等确需内网地址时显式设环境变量 `TIDY_AI_ALLOW_PRIVATE_NETWORK=1`（默认关闭，安全提示见 `DEPLOY.md`）。自定义请求头过滤 `authorization`/`host`/`content-length`/`transfer-encoding`；DNS 解析失败不按 SSRF 拦截，交由上游报错。
 
 ## spaces（空间，树形）
 
@@ -204,6 +205,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 | POST | `/api/items/{item_id}/quantity` | **原子数量增减**，写 `quantity_logs` 流水 |
 | GET | `/api/items/{item_id}/quantity-logs` | 数量变更流水（只追加，倒序） |
 | POST | `/api/items/{item_id}/move` | 移动物品到目标空间（支持跨家庭） |
+| POST | `/api/items/fix-missing-categories` | **v1.13.10 批量补分类**：body 为 `[{"item_id", "category_id"}]` 数组，单事务校验+写入，返回 `{"fixed": N}`；跨家庭 / 无权 403、分类不存在 400、空数组返回 0 |
 | PUT | `/api/items/{item_id}/attributes` | 整体替换物品自定义属性 |
 | GET | `/api/items/{item_id}/attributes` | 读取物品自定义属性 |
 | DELETE | `/api/items/{item_id}?permanent=false` | 默认软删进回收站；`permanent=true` 物理删除 |
@@ -232,7 +234,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 }
 ```
 
-注意：`house_id` 只做存储，服务端不校验其存在性（仅校验 `space_id`）。
+注意：`house_id` 只做存储，服务端不校验其存在性（仅校验 `space_id`）。显式传 `id` 时必须是合法 UUID（v1.13.10 第 3 项），否则 `400 物品 id 非法`。
 
 **PUT /api/items/{item_id}**：对 name/quantity/unit/price/日期/分类/标签/图片/备注等全部业务字段做整体覆盖；可选查询参数 `expected_updated_at`（v6 CAS：与库内 `updated_at` 不一致 → `409`）、`is_undo=true`（撤销产生的反向写，不再显示撤销按钮）。`space_id` 非空时更新；服务端自动记 `modifier_id` 并写家庭动态。`space_id` 更新前校验**目标空间必须属于该物品当前家庭**，跨家庭 → `400 目标空间不属于该物品所在家庭`（跨家庭移动只走 `/move` 端点，v1.7.21 起强制）。`short_code` 同 spaces：服务端管理、客户端只读。
 
@@ -241,10 +243,11 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 - `delta = 0` → `400 delta 不能为 0`。
 - 服务端单事务内计算 `quantity + delta`，**防多端并发丢失更新**；PUT 全量编辑不计流水，只有本端点写 `quantity_logs`。
 - **负向增减且结果 ≤ 0 时**：物品自动移入该家庭的垃圾桶空间（trash），且 `quantity` 重置为 `1`（对齐 NestBack 语义）。垃圾桶空间缺失时只重置数量。
+- **v1.13.10 借出下限（第 6 项）**：`delta<0` 时先算未归还借出量 `used`，若 `0 < 现存量+delta < used` → `409 库存低于未归还借出数量（在库 X，借出中 Y）`；显式清零（结果 = 0）豁免。
 
 **GET /api/items/{item_id}/quantity-logs** → `[{"id","item_id","delta","before","after","source","created_at"}]`，按 created_at 倒序；只追加不修改。
 
-**POST /api/items/{item_id}/move** 请求体 `{"space_id": "目标空间", "house_id": "可选"}`：目标空间不存在 → `404`。物品 `house_id` 会随目标空间所属家庭更新（支持跨家庭移动）。
+**POST /api/items/{item_id}/move** 请求体 `{"space_id": "目标空间", "house_id": "可选"}`：目标空间不存在 → `404`。物品 `house_id` 会随目标空间所属家庭更新（支持跨家庭移动）。**v1.13.10 跨家庭移动闸（第 7 项）**：目标家庭与当前不同时，物品存在未归还借单 → `409 物品存在未归还借单…`；源家庭同空间存在未结束的盘点 → `409 源家庭存在未完成的盘点任务…`。`check_item` 同步复核物品归属（物品已不存在时仍允许勾 `missing`）。
 
 **PUT /api/items/{item_id}/attributes** 请求体：
 
@@ -302,6 +305,8 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 | POST | `/api/houses/{house_id}/loans/{loan_id}/cancel` | editor+ | 取消 |
 
 **POST .../loans** 请求体：`{"item_id", "borrower_user_id"?: "…", "borrower_name"?: "…", "quantity": 1, "due_date"?: "YYYY-MM-DD", "note"?}`。借用人二选一：家庭成员传 `borrower_user_id`，**外部借用人仅填 `borrower_name`**（服务端快照到 `borrower_name_snapshot`）。
+- **v1.13.10 特殊空间闸（第 5 项）**：物品所在空间为 `pending`/`trash`/`recycle` 时 `409 该物品已在特殊空间，无法借出`。
+- **v1.13.10 日期校验（第 11 项）**：`due_date` 必须是真实存在的日历日期（`2026-02-31` 等 → `422 到期日不存在`），创建与延期同口径。
 
 **POST .../return** 请求体：`{"line_id", "quantity", "result": "returned|damaged|lost", "note"?}`。qty 型部分归还出现混合结果时按结果拆行，单行 `status` 只承载一种结果。
 
@@ -430,6 +435,8 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 
 读取端点**带鉴权**（Flutter 端 CachedNetworkImage 通过 `httpHeaders` 传 Bearer）。文件名含 `/`、`\`、`..` 等 → `400 非法文件名`；文件不存在 → `404 图片不存在`。
 
+**v1.13.10 三档归属闸（第 1 项）**：读取前按 stem 反查引用（`items.image_file` / 空间图 / 头像），命中则要求调用者属于引用物品所在家庭（头像为本人或同家庭）；本次进程内的上传者保留一段预览窗口（先传图、再绑定的既有流程）。无权与不存在统一 `404 图片不存在`，不区分。
+
 ## houses（家庭）
 
 - **v1.13.7 默认家庭作用域收窄**：屋主删除家庭（`DELETE /api/houses/{id}`）时，被删家庭若有物品文档附件，同时清理 `item_documents` 行与磁盘文件；删家庭只影响家庭成员关系与该家庭自身数据，不再波及其它家庭（默认家庭作用域仅命中自有家庭）。
@@ -437,7 +444,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 ## export / import（备份与恢复）
 
 > **WAL 警示**：SQLite WAL 模式下只拷 `tidy.db` 单文件会静默丢已提交数据，须整目录拷贝（含 `-wal/-shm`）或停机后先 `PRAGMA wal_checkpoint(TRUNCATE)`。
-> 导出包 v5 含 18 张表（新增 `quantity_logs`）、三档派生图与 `documents/`，上限 12000 条 / 解压 800MB；零家庭用户可直接导入恢复。
+> 导出包 **v5**（当前）：18 张表（v1.13.8 起新增 `quantity_logs`）、三档派生图与 `documents/`，上限 12000 条 / 解压 800MB；零家庭用户可直接导入恢复。历史 **v4**（17 张表，无 `quantity_logs`）及 v3 / v2 / v1 均可导入，缺表按 0 条处理。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
@@ -446,21 +453,22 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 
 **GET /api/export**
 
-- `include_images=false`（默认）：返回 `tidy-export.json`——`{"schema_version": 4, "time_convention", "exported_at", "tables": {...}}`。
+- `include_images=false`（默认）：返回 `tidy-export.json`——`{"schema_version": 5, "time_convention", "exported_at", "tables": {...}}`。
   - **v1.10.0 时间规范**：`time_convention = "instant=utc_iso8601_z;civil_date=YYYY-MM-DD"`；`exported_at` 为 UTC `Z`（如 `2026-12-16T08:38:20.123456Z`）。
   - **时间点字段**（`created_at`/`updated_at`/`joined_at`/`expires_at`/`used_at`）输出 ISO 8601 UTC `Z`；**日历日期字段**（`purchase_date`/`production_date`/`expire_date`/`opened_date`）输出 `YYYY-MM-DD`，不参与时区换算。
   - 详见 [TIMEZONE_ASSESSMENT.md](TIMEZONE_ASSESSMENT.md) 第 5 节。
-- **导出表范围**（`export.py` 的 `TABLES`）：houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications + **v1.11.0 新增 6 张**（`inventory_sessions` / `inventory_assignments` / `inventory_checks` / `item_loans` / `loan_lines` / `loan_events`）新增 `item_documents` 共 **17 张**。**安全排除**：`users`（含密码哈希与头像）、`house_ai_config`（含明文 AI Key）、`house_barcode_config`（含明文扫码源 Key）、house_memberships / house_invites / house_activity_logs / quantity_logs 均不进导出包——**Key 与凭据不随备份外泄**。
+- **导出表范围**（`export.py` 的 `TABLES`）：houses / spaces / items / item_documents / quantity_logs / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications + 盘点 3 张（`inventory_sessions` / `inventory_assignments` / `inventory_checks`）+ 借出 3 张（`item_loans` / `loan_lines` / `loan_events`），共 **18 张**（v4 为 17 张，少 `quantity_logs`）。**安全排除**：`users`（含密码哈希与头像）、`house_ai_config`（含明文 AI Key）、`house_barcode_config`（含明文扫码源 Key）、house_memberships / house_invites / house_activity_logs / quantity_logs 均不进导出包——**Key 与凭据不随备份外泄**。
   - **家庭过滤（v1.11.0）**：新 6 表按调用者所属家庭过滤——`inventory_sessions` / `item_loans` 直接按 `house_id` 取；`inventory_assignments` / `inventory_checks` 经 `session_id`、`loan_lines` / `loan_events` 经 `loan_id` 派生过滤，避免跨家庭数据外泄。
 - `include_images=true`：返回 `tidy-export.zip`——`manifest.json` + `images/`、`medium/`、`thumbs/`、`documents/` 四个目录全部文件（附件原样打包）。
 
 **POST /api/import**
 
 - 上传 JSON 文件或 zip（含 `manifest.json`）；压缩后大小上限 **200MB**（`413`）；zip 另有三重解压预算：条目数 **4000**、单文件解压 **100MB**、累计解压 **800MB**（超限 `400` 中文提示）；空文件 / 解析失败 / 缺 `tables` 字段 → `400`。
-- **备份版本**：v4（`schema_version=4`，含 `item_documents` 与 `documents/` 附件）、v3（`schema_version=3`，时间点带 `Z`、日历日期 `YYYY-MM-DD`、含新 6 表）、v2（`schema_version=2`，时间点带 `Z`、日历日期 `YYYY-MM-DD`、不含新 6 表）与 v1（旧 naive UTC 串）均可导入；导入端统一归一为库内 naive UTC，时间点与日历日期往返不漂移。v3 备份需 v1.11.0+ 服务端，v2 备份需 v1.10.0+ 服务端，v1 备份长期兼容。
+- **当前导出包（v5）**：`schema_version=5`，18 张表（含 `quantity_logs`）、`documents/` 附件与三档派生图，往返不丢数据。
+- **历史备份（v4 / v3 / v2 / v1）兼容读取**：v4（`schema_version=4`，17 张表，含 `item_documents` 与 `documents/` 附件）、v3（时间点带 `Z`、日历日期 `YYYY-MM-DD`、含盘点/借出 6 表）、v2（时间点带 `Z`、日历日期 `YYYY-MM-DD`、不含那 6 表）与 v1（旧 naive UTC 串）均可导入；缺表按 0 条处理。导入端统一归一为库内 naive UTC，时间点与日历日期往返不漂移。v3 备份需 v1.11.0+ 服务端，v2 备份需 v1.10.0+ 服务端，v1 备份长期兼容。
 - `dry_run=true`（默认）：走完整导入流程后 **rollback**，不写任何数据，**图片也不落盘**，只返回"会发生什么"；要真写必须**显式**传 `dry_run=false`。App 的「导入预览」走此模式。
 - 整个导入是**一个事务**，任何错误整体回滚（`400 导入失败已回滚：...`）。
-- **幂等**：houses/spaces/items 等 17 张表按主键识别已存在的记录（复用不重建），重复导入不会翻倍；复合主键表（如 `item_attributes`）缺任一主键列的行计入 `skipped`，不插入。新 6 表按 `TABLES` 定义序**逐表 flush**（表间无 relationship，避免 `inventory_assignments` 先于 `inventory_sessions` 撞 FOREIGN KEY）。
+- **幂等**：houses/spaces/items 等 18 张表按主键识别已存在的记录（复用不重建），重复导入不会翻倍；复合主键表（如 `item_attributes`）缺任一主键列的行计入 `skipped`，不插入。新 6 表按 `TABLES` 定义序**逐表 flush**（表间无 relationship，避免 `inventory_assignments` 先于 `inventory_sessions` 撞 FOREIGN KEY）。
 - zip 导入时图片与附件按**去掉目录前缀后**的文件名白名单（`[\w.\-]+`）校验并落盘到对应目录（`images/`、`medium/`、`thumbs/`、`documents/`）；非法名字跳过。
 - 响应：`{"ok": true, "dry_run", "file", "format": "json|zip", "created": {表: 数}, "reused": {表: 数}, "skipped": {表: 数}, "totals": {表: 数}, "images_written": 数}`（`dry_run=true` 时 `images_written` 是"将会写入"的数量）。
 

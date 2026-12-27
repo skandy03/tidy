@@ -30,8 +30,8 @@ trap restore_container EXIT
 
 mkdir -p "$BACKUP_DIR"
 
-# v1.13.8：整目录打包天然覆盖 tidy.db-wal/-shm；停容器后补一次 WAL checkpoint，
-# 确保即使后续改用单文件拷贝也不会静默丢已提交数据。
+# v1.13.8：停机后整目录打包，天然覆盖 tidy.db-wal/-shm，无需额外 WAL checkpoint
+# （本脚本不执行 checkpoint 命令；若改用单文件拷贝，请先手动 PRAGMA wal_checkpoint(TRUNCATE)）。
 echo "[$(date '+%F %T')] stopping $CONTAINER ..."
 docker stop "$CONTAINER" >/dev/null
 STOPPED=1

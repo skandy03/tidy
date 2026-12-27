@@ -27,6 +27,7 @@ AGPL-3.0 义务提示：自用不分发不触发开源义务；如分发客户�
 | bcrypt (>=4.0) | 密码哈希 | Apache-2.0 / ISC |
 | python-multipart (>=0.0.9) | multipart/form-data 解析（登录表单、图片上传） | Apache-2.0 |
 | Pillow (>=10.0) | 图片处理（exif_transpose、三档生成） | MIT-CMU（历史 HPND 许可条款见其源码分发） |
+| httpx (>=0.27) | 家庭 AI 代理与图书服务的上游 HTTP 客户端 | BSD-3-Clause |
 
 运行时基础镜像：`python:3.12-slim`（Docker 官方镜像，Python PSF 许可）。
 
