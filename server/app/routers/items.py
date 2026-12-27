@@ -451,6 +451,36 @@ def move_item(
     target_m = get_membership(db, user, target.house_id)
     if ROLE_ORDER.get(target_m.role, -1) < ROLE_ORDER["editor"]:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
+    if old_house_id != target.house_id:
+        # v1.13.10 第 7 项（T418）：单件跨家庭移动与 spaces.move_space_house 同口径——
+        # 有未归还借单或源家庭在盘点中时拒绝，否则借单/盘点悬在源家庭、借用人失权无法归还。
+        active_loan = (
+            db.query(models.ItemLoan.id)
+            .filter(
+                models.ItemLoan.status == "active",
+                models.ItemLoan.item_id == item.id,
+            )
+            .first()
+        )
+        if active_loan:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="物品存在未归还借单，请先归还或取消借单后再转移家庭",
+            )
+        active_inv = (
+            db.query(models.InventorySession.id)
+            .filter(
+                models.InventorySession.house_id == old_house_id,
+                models.InventorySession.status == "active",
+                models.InventorySession.space_id == item.space_id,
+            )
+            .first()
+        )
+        if active_inv:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="源家庭存在未完成的盘点任务，请先关闭盘点后再转移家庭",
+            )
     current = db.get(models.Space, item.space_id)
     target_is_recycle = target.type == "recycle"
     current_is_recycle = current is not None and current.type == "recycle"

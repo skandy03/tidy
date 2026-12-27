@@ -548,6 +548,11 @@ def check_item(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="这件不在本次任务范围内"
         )
+    # v1.13.10 第 7 项（T418）：物品当前归属复核——物品被跨家庭移走后，旧家庭快照
+    # 仍含其 id，不查则可在源家庭盘点里勾选他家物品（他家/已删除一律 404，不泄露存在性）。
+    _item = db.get(models.Item, body.item_id)
+    if _item is None or _item.house_id != house_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="物品不存在")
 
     chk = (
         db.query(models.InventoryCheck)
