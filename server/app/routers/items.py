@@ -310,7 +310,8 @@ def change_quantity(
     item_id: str,
     body: schemas.QuantityIn,
     user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    # v1.13.10 第 8 项（T419）：先读借出量/现值再写，需读前持写锁与借出创建串行
+    db: Session = Depends(get_db_write),
 ):
     """服务端原子增减：单条 UPDATE quantity = quantity + delta（数据库行级原子），
     并发多端不会互相覆盖丢失更新。减至 ≤0 移入垃圾桶并重置为 1（对齐 NestBack 语义）。
@@ -435,7 +436,8 @@ def move_item(
     expected_updated_at: str | None = Query(None, description="CAS：预期更新时间，不一致 409"),
     is_undo: bool = Query(False, description="撤销产生的反向移动"),
     user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    # v1.13.10 第 8 项（T419）：跨家庭移动的借单/盘点闸是读-判-写，需读前持写锁
+    db: Session = Depends(get_db_write),
 ):
     item = _get_item_or_404(db, item_id)
     _gate_item(db, user, item, min_role="editor")

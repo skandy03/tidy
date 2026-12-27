@@ -15,6 +15,7 @@ from .. import models, schemas
 from ..deps import (
     get_current_user,
     get_db,
+    get_db_write,
     get_membership,
     user_house_ids,
 )
@@ -189,7 +190,8 @@ def move_space_house(
     space_id: str,
     body: schemas.MoveHouseIn,
     user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    # v1.13.10 第 8 项（T419）：整棵子树跨家庭转移是长读-改-写，需读前持写锁
+    db: Session = Depends(get_db_write),
 ):
     """空间（含整棵子树）跨家庭转移：子树空间与物品的 house_id 一并改写。
 
