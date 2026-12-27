@@ -156,6 +156,15 @@ def create_loan(
 ):
     item = _get_item_or_404(db, body.item_id, house_id)
 
+    # v1.13.10 第 5 项（T422/G1 最小口径）：垃圾桶/回收站/pending 里的物品不可借出。
+    # 只挡新建借出，不强制取消既有借单（避免静默销账）；物品恢复出特殊空间后可再借。
+    _item_space = db.get(models.Space, item.space_id)
+    if _item_space is not None and _item_space.type in models.Space.SPECIAL_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="该物品已在特殊空间，无法借出",
+        )
+
     # A6：serial 型逐件，强制 quantity=1
     quantity = body.quantity
     if quantity < 1:
