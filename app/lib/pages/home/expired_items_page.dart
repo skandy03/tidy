@@ -449,6 +449,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
             appBar: _isSelectionMode
                 ? AppBar(
                     leading: IconButton(
+                      tooltip: '退出多选',
                       icon: const Icon(Icons.close_outlined),
                       onPressed: _toggleSelectionMode,
                     ),

@@ -825,6 +825,7 @@ class _StatsTabState extends State<StatsTab> {
                 ),
                 const Spacer(),
                 IconButton(
+                  tooltip: '取消选择',
                   icon: const Icon(Icons.close_outlined, size: AppIconSize.md),
                   onPressed: () {
                     setState(() {

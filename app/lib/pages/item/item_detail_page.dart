@@ -254,6 +254,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
               ),
             if (canEdit)
               IconButton(
+                tooltip: '删除物品',
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () => _showDeleteDialog(context),
               ),

@@ -150,6 +150,7 @@ mixin ItemDetailMoveActions on State<ItemDetailPage> {
                   Text('选择目标家庭', style: AppText.titleLarge(context)),
                   const Spacer(),
                   IconButton(
+                    tooltip: '关闭',
                     icon: const Icon(Icons.close_outlined),
                     onPressed: () => Navigator.pop(context),
                   ),

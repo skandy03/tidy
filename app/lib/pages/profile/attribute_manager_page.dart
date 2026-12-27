@@ -54,6 +54,7 @@ class AttributeManagerPage extends StatelessWidget {
         },
       ),
       floatingActionButton: FloatingActionButton(
+        tooltip: '添加属性',
         onPressed: () => _showAddAttributeDialog(context),
         child: const Icon(Icons.add_outlined),
       ),

@@ -120,6 +120,7 @@ mixin HomeSearchFilter on State<HomeTab> {
                     maxHeight: 48,
                     alignment: Alignment.center,
                     child: IconButton(
+                      tooltip: '清除搜索',
                       constraints: const BoxConstraints(
                           minWidth: 24, minHeight: 24),
                       padding: EdgeInsets.zero,

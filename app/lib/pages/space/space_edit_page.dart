@@ -289,6 +289,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                       ),
                     )
                   : IconButton(
+                    tooltip: '更换头像',
                   icon: Icon(Icons.add_a_photo_outlined, color: Theme.of(context).colorScheme.outline),
                   onPressed: _pickImage,
                 ),

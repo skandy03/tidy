@@ -272,11 +272,13 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
+                      tooltip: '显示或隐藏 API Key',
                       icon: Icon(_obscureApiKey ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: AppIconSize.md),
                       onPressed: () => setState(() => _obscureApiKey = !_obscureApiKey),
                     ),
                     if (_apiKeyController.text.isNotEmpty)
                       IconButton(
+                        tooltip: '清空 API Key',
                         icon: const Icon(Icons.clear_outlined, size: AppIconSize.md),
                         onPressed: () {
                           _apiKeyController.clear();
@@ -370,24 +372,48 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.edit_outlined, size: AppIconSize.xs),
-                  onPressed: () => _editHeader(context, aiProvider, provider, headers, entry.key),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                // v1.13.11 第 12 项（a11y）：视觉仍 28dp，命中区扩到 48×48
+                // （沿用 search_filter / space_hierarchy 的 OverflowBox 方案）
+                SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: OverflowBox(
+                    minWidth: 48,
+                    maxWidth: 48,
+                    minHeight: 48,
+                    maxHeight: 48,
+                    child: IconButton(
+                      tooltip: '编辑请求头',
+                      icon: const Icon(Icons.edit_outlined, size: AppIconSize.xs),
+                      onPressed: () => _editHeader(context, aiProvider, provider, headers, entry.key),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                    ),
+                  ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close_outlined, size: AppIconSize.xs),
-                  onPressed: () {
-                    final newHeaders = Map<String, String>.from(headers);
-                    newHeaders.remove(entry.key);
-                    aiProvider.updateProvider(provider.copyWith(
-                      customHeaders: jsonEncode(newHeaders),
-                      updatedAt: DateTime.now(),
-                    ));
-                  },
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: OverflowBox(
+                    minWidth: 48,
+                    maxWidth: 48,
+                    minHeight: 48,
+                    maxHeight: 48,
+                    child: IconButton(
+                      tooltip: '删除请求头',
+                      icon: const Icon(Icons.close_outlined, size: AppIconSize.xs),
+                      onPressed: () {
+                        final newHeaders = Map<String, String>.from(headers);
+                        newHeaders.remove(entry.key);
+                        aiProvider.updateProvider(provider.copyWith(
+                          customHeaders: jsonEncode(newHeaders),
+                          updatedAt: DateTime.now(),
+                        ));
+                      },
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                    ),
+                  ),
                 ),
               ],
             ),

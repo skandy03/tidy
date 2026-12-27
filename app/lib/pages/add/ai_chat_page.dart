@@ -1142,6 +1142,7 @@ class _AiChatPageState extends State<AiChatPage> {
                   Text('选择聊天模型', style: AppText.titleLarge(context)),
                   const Spacer(),
                   IconButton(
+                    tooltip: '关闭',
                     icon: const Icon(Icons.close_outlined),
                     onPressed: () => Navigator.pop(context),
                   ),
@@ -1440,17 +1441,29 @@ class _AiChatPageState extends State<AiChatPage> {
                         fit: BoxFit.cover,
                       ),
                     ),
-                    GestureDetector(
-                      onTap: _removeImage,
-                      child: Container(
-                        margin: const EdgeInsets.all(2),
-                        decoration: const BoxDecoration(
-                          // black54：图片浮层控件圆底——浮于任意亮度照片之上的承托，
-                          // 主题 token 不适配（§9 豁免清单第 6 类）。
-                          color: Colors.black54,
-                          shape: BoxShape.circle,
+                    // v1.13.11 第 12 项（a11y）：视觉仍 14dp 圆底角标，
+                    // 命中区扩到 48×48（对齐到右上角，视觉位置不变）
+                    SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Align(
+                        alignment: Alignment.topRight,
+                        child: Tooltip(
+                          message: '移除图片',
+                          child: GestureDetector(
+                            onTap: _removeImage,
+                            child: Container(
+                              margin: const EdgeInsets.all(2),
+                              decoration: const BoxDecoration(
+                                // black54：图片浮层控件圆底——浮于任意亮度照片之上的承托，
+                                // 主题 token 不适配（§9 豁免清单第 6 类）。
+                                color: Colors.black54,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.close_outlined, size: 14, color: Colors.white),
+                            ),
+                          ),
                         ),
-                        child: const Icon(Icons.close_outlined, size: 14, color: Colors.white),
                       ),
                     ),
                   ],
@@ -1469,6 +1482,7 @@ class _AiChatPageState extends State<AiChatPage> {
                     shape: BoxShape.circle,
                   ),
                   child: IconButton(
+                    tooltip: '选择图片',
                     onPressed: _isProcessing ? null : _showImageSourcePicker,
                     icon: Icon(
                       hasImage ? Icons.image_outlined : Icons.image_outlined,
@@ -1512,6 +1526,7 @@ class _AiChatPageState extends State<AiChatPage> {
                     shape: BoxShape.circle,
                   ),
                   child: IconButton(
+                    tooltip: '发送',
                     onPressed: _isProcessing ? null : _sendMessage,
                     icon: Icon(Icons.send_outlined, size: AppIconSize.md, color: Theme.of(context).colorScheme.onPrimary),
                     padding: EdgeInsets.zero,

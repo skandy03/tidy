@@ -97,6 +97,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
         },
       ),
       floatingActionButton: FloatingActionButton(
+        tooltip: '添加分类',
         onPressed: () => _showAddCategoryDialog(context),
         child: const Icon(Icons.add_outlined),
       ),

@@ -662,6 +662,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                         Text('选择位置', style: AppText.titleLarge(sheetContext)),
                         const Spacer(),
                         IconButton(
+                          tooltip: '关闭',
                           icon: const Icon(Icons.close_outlined),
                           onPressed: () => Navigator.pop(sheetContext),
                         ),

@@ -266,6 +266,7 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
             appBar: _isSelectionMode
                 ? AppBar(
                     leading: IconButton(
+                      tooltip: '退出多选',
                       icon: const Icon(Icons.close_outlined),
                       onPressed: _toggleSelectionMode,
                     ),
@@ -292,6 +293,7 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
                     title: const Text('空间管理'),
                     leading: breadcrumb.isNotEmpty
                         ? IconButton(
+                          tooltip: '返回上一级',
                             icon: const Icon(Icons.arrow_back_outlined),
                             onPressed: () async {
                               if (currentSpace?.parentId != null) {
@@ -329,6 +331,7 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
               ],
             ),
             floatingActionButton: FloatingActionButton(
+              tooltip: '添加空间',
               onPressed: () => _showAddSpaceDialog(context, spaceProvider, currentHouse.id, currentSpace?.id),
               child: const Icon(Icons.add_outlined),
             ),

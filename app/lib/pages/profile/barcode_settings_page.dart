@@ -592,11 +592,13 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
+                      tooltip: '显示或隐藏 API Key',
                       icon: Icon(_obscureApiKey ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: AppIconSize.md),
                       onPressed: () => setState(() => _obscureApiKey = !_obscureApiKey),
                     ),
                     if (_apiKeyController.text.isNotEmpty)
                       IconButton(
+                        tooltip: '清空 API Key',
                         icon: const Icon(Icons.clear_outlined, size: AppIconSize.md),
                         onPressed: () {
                           _apiKeyController.clear();
@@ -656,6 +658,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                 prefixIcon: const Icon(Icons.badge_outlined, size: AppIconSize.md),
                 suffixIcon: _rollapiAppIdController.text.isNotEmpty
                     ? IconButton(
+                      tooltip: '清空 App ID',
                         icon: const Icon(Icons.clear_outlined, size: AppIconSize.md),
                         onPressed: () {
                           _rollapiAppIdController.clear();
@@ -682,11 +685,13 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
+                      tooltip: '显示或隐藏 App Secret',
                       icon: Icon(_obscureAppSecret ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: AppIconSize.md),
                       onPressed: () => setState(() => _obscureAppSecret = !_obscureAppSecret),
                     ),
                     if (_rollapiAppSecretController.text.isNotEmpty)
                       IconButton(
+                        tooltip: '清空 App Secret',
                         icon: const Icon(Icons.clear_outlined, size: AppIconSize.md),
                         onPressed: () {
                           _rollapiAppSecretController.clear();

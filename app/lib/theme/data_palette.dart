@@ -12,22 +12,32 @@ class AppDataPalette {
   const AppDataPalette._();
 
   /// 分类身份色（原 category_icon.dart 色表，逐位平移）。
+  ///
+  /// v1.13.11 第 12 项（a11y）：7 个色值原对浅页底 `0xFFF3F4EF` 对比度 <3:1
+  /// （食品 1.47 / 药品 2.51 / 日用品 2.83 / 玩具文具 1.95 / 户外出行 2.08 /
+  /// 证件票据 2.86 / 兜底 2.42），图标在浅色页底上糊成一片。按 HSL 只降明度、
+  /// 保持色相与饱和度，调到对浅页底 ≥3.4:1（对纯白 ≥3.8:1）。
+  ///
+  /// 另有 3 个色（数码 2.56 / 衣物鞋包 2.35 / 家居工具 2.46）在浅底本已达标，
+  /// 但对深色容器 `0xFF1E221E` 不足 3:1 —— 分类图标在深色主题下同样以该色作
+  /// 前景，故按 HSL 只提明度调到深底 ≥3:1（浅底仍 ≥4.7:1）。
+  /// 现全部 11 色 + 兜底色：浅页底 ≥3.4:1、纯白 ≥3.8:1、深底 ≥3.0:1。
   static const Map<String, Color> category = {
-    '食品': Color(0xFFFFC107), // Colors.amber
-    '药品': Color(0xFF4CAF50), // Colors.green
-    '日用品': Color(0xFF2196F3), // Colors.blue
-    '数码': Color(0xFF9C27B0), // Colors.purple
-    '美妆': Color(0xFFE91E63), // Colors.pink
-    '书籍': Color(0xFF009688), // Colors.teal
-    '衣物鞋包': Color(0xFF3F51B5), // Colors.indigo
-    '玩具文具': Color(0xFFFF9800), // Colors.orange
-    '家居工具': Color(0xFF795548), // Colors.brown
-    '户外出行': Color(0xFF00BCD4), // Colors.cyan
-    '证件票据': Color(0xFFFF5722), // Colors.deepOrange
+    '食品': Color(0xFFA57C00), // 原 amber 0xFFFFC107 → 3.46:1
+    '药品': Color(0xFF409343), // 原 green 0xFF4CAF50 → 3.47:1
+    '日用品': Color(0xFF0C84E4), // 原 blue 0xFF2196F3 → 3.49:1
+    '数码': Color(0xFFAF2CC5), // 原 purple 0xFF9C27B0（深底仅 2.56）→ 3.06:1
+    '美妆': Color(0xFFE91E63), // pink（3.93:1 原样）
+    '书籍': Color(0xFF009688), // teal（3.32:1 原样）
+    '衣物鞋包': Color(0xFF5364C3), // 原 indigo 0xFF3F51B5（深底仅 2.35）→ 3.05:1
+    '玩具文具': Color(0xFFBD7000), // 原 orange 0xFFFF9800 → 3.47:1
+    '家居工具': Color(0xFF8C6253), // 原 brown 0xFF795548（深底仅 2.46）→ 3.06:1
+    '户外出行': Color(0xFF008FA1), // 原 cyan 0xFF00BCD4 → 3.49:1
+    '证件票据': Color(0xFFF33A00), // 原 deepOrange 0xFFFF5722 → 3.51:1
   };
 
-  /// 未分类物品的兜底身份色（原 Colors.grey）。
-  static const Color categoryFallback = Color(0xFF9E9E9E);
+  /// 未分类物品的兜底身份色（原 Colors.grey 0xFF9E9E9E → 3.48:1）。
+  static const Color categoryFallback = Color(0xFF828282);
 
   /// 属性 / 字段类型身份色（原 attribute_manager / category_edit 各自的表）。
   static const Map<String, Color> attributeType = {

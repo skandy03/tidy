@@ -229,21 +229,32 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
               fit: BoxFit.contain,
             ),
             // v1.9.5 J1-A：裁剪/旋转/删除合并为右下单一「编辑」角标（对齐 I4 详情页封面）
+            // v1.13.11 第 12 项（a11y）：视觉仍 40dp，命中区补到 48×48 + tooltip
             Positioned(
               right: 8,
               bottom: 8,
-              child: Material(
-                // black54：图片浮层控件圆底——浮于任意亮度照片之上的承托，
-                // 主题 token 不适配（§9 豁免清单第 6 类）。
-                color: Colors.black54,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: _isProcessing ? null : _showImageEditSheet,
-                  child: const SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: Icon(Icons.edit_outlined, size: AppIconSize.md, color: Colors.white),
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: Align(
+                  alignment: Alignment.bottomRight,
+                  child: Tooltip(
+                    message: '编辑图片',
+                    child: Material(
+                      // black54：图片浮层控件圆底——浮于任意亮度照片之上的承托，
+                      // 主题 token 不适配（§9 豁免清单第 6 类）。
+                      color: Colors.black54,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: _isProcessing ? null : _showImageEditSheet,
+                        child: const SizedBox(
+                          width: 40,
+                          height: 40,
+                          child: Icon(Icons.edit_outlined, size: AppIconSize.md, color: Colors.white),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),

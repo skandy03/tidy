@@ -463,6 +463,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
+            tooltip: '减少数量',
             icon: const Icon(Icons.remove_circle_outline, size: AppIconSize.md),
             onPressed: () {
               setState(() {
@@ -476,6 +477,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
             child: Center(child: Text('$buyCount', style: AppText.titleMedium(context))),
           ),
           IconButton(
+            tooltip: '增加数量',
             icon: const Icon(Icons.add_circle_outline, size: AppIconSize.md),
             onPressed: () {
               setState(() {

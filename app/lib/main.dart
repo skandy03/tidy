@@ -30,6 +30,7 @@ import 'pages/loan/loan_list_page.dart';
 import 'pages/notification/notification_page.dart';
 import 'pages/profile/server_settings_page.dart';
 import 'pages/profile/invite_scanner_page.dart' show parseInviteCode;
+import 'utils/a11y.dart';
 import 'utils/app_info.dart';
 import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
@@ -73,12 +74,10 @@ ThemeData _appTheme(Brightness brightness) => AppTheme.build(brightness);
 
 /// V6：系统字号放大时钳制文本缩放上限 1.3×，防止统计卡 / 物品卡布局溢出。
 /// 四处 MaterialApp 都挂同一个 builder，保证全库行为一致。
-Widget _clampTextScale(BuildContext context, Widget? child) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(
-        textScaler: MediaQuery.of(context).textScaler.clamp(maxScaleFactor: 1.3),
-      ),
-      child: child!,
-    );
+/// v1.13.11 第 12 项（a11y）：实现移入 `utils/a11y.dart`（`a11yMediaQueryBuilder`），
+/// 同时显式透传 `boldText` / `highContrast`，并让这两个开关可单测。
+Widget _clampTextScale(BuildContext context, Widget? child) =>
+    a11yMediaQueryBuilder(context, child);
 
 /// 启动连接失败页：不依赖任何 Provider，只负责说清原因并给出下一步。
 class _ConnectionFailedPage extends StatelessWidget {

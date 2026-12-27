@@ -174,6 +174,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
           title: Text(_isSelectionMode ? '已选择 ${_selectedItemIds.length} 个物品' : '等待估值'),
           leading: _isSelectionMode
               ? IconButton(
+                tooltip: '退出多选',
                   icon: const Icon(Icons.close_outlined),
                   onPressed: _toggleSelectionMode,
                 )

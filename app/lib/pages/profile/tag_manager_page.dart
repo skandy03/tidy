@@ -78,6 +78,7 @@ class _TagManagerPageState extends State<TagManagerPage> {
         },
       ),
       floatingActionButton: FloatingActionButton(
+        tooltip: '添加标签',
         onPressed: () => _showAddTagDialog(context),
         child: const Icon(Icons.add_outlined),
       ),

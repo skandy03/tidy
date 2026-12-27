@@ -110,6 +110,7 @@ class _AiProviderEditPageState extends State<AiProviderEditPage> {
                         hintText: '可选，稍后配置',
                         border: OutlineInputBorder(),
                         suffixIcon: IconButton(
+                          tooltip: '显示或隐藏 API Key',
                           icon: Icon(_obscureApiKey ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: AppIconSize.md),
                           onPressed: () => setState(() => _obscureApiKey = !_obscureApiKey),
                         ),

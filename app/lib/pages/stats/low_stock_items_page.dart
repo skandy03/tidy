@@ -183,6 +183,7 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
           title: Text(_isSelectionMode ? '已选择 ${_selectedItemIds.length} 个物品' : '库存不足'),
           leading: _isSelectionMode
               ? IconButton(
+                tooltip: '退出多选',
                   icon: const Icon(Icons.close_outlined),
                   onPressed: _toggleSelectionMode,
                 )

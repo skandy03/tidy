@@ -248,10 +248,12 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         IconButton(
+                                          tooltip: '编辑子分类',
                                           icon: const Icon(Icons.edit_outlined),
                                           onPressed: () => _showEditSubcategoryDialog(subcategory),
                                         ),
                                         IconButton(
+                                          tooltip: '删除子分类',
                                           icon: const Icon(Icons.delete_outline),
                                           onPressed: () => _showDeleteSubcategoryDialog(subcategory),
                                         ),

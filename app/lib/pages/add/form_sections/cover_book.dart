@@ -76,19 +76,30 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
                   ),
                   // v1.13.3：有图态改 I4 同款编辑角标（24×24 black38 + 14dp 白图标），
                   // 点击进底部菜单，与详情页 / AI 识图页封面入口统一。
+                  // v1.13.11 第 12 项（a11y）：视觉仍 24dp，命中区扩到 48×48。
                   Positioned(
                     right: 0,
                     bottom: 0,
-                    child: Material(
-                      color: Colors.black38,
-                      shape: const CircleBorder(),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: _showCoverEditSheet,
-                        child: const SizedBox(
-                          width: AppSpacing.xl,
-                          height: 24,
-                          child: Icon(Icons.edit_outlined, size: 14, color: Colors.white),
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Align(
+                        alignment: Alignment.bottomRight,
+                        child: Tooltip(
+                          message: '更换封面',
+                          child: Material(
+                            color: Colors.black38,
+                            shape: const CircleBorder(),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: _showCoverEditSheet,
+                              child: const SizedBox(
+                                width: AppSpacing.xl,
+                                height: 24,
+                                child: Icon(Icons.edit_outlined, size: 14, color: Colors.white),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),

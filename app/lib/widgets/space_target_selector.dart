@@ -379,6 +379,7 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
                 ),
                 const Spacer(),
                 IconButton(
+                  tooltip: '关闭',
                   icon: const Icon(Icons.close_outlined),
                   onPressed: () => Navigator.pop(context),
                 ),

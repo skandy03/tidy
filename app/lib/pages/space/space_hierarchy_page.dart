@@ -804,6 +804,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
           appBar: AppBar(
             title: const Text('空间层级管理'),
             leading: IconButton(
+              tooltip: '返回',
               icon: const Icon(Icons.arrow_back_outlined),
               onPressed: () => Navigator.pop(context),
             ),

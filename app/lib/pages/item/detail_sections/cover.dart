@@ -283,16 +283,24 @@ mixin ItemDetailCover on State<ItemDetailPage> {
   }) {
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: Colors.black38,
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          child: SizedBox(
-            width: AppSpacing.xl,
-            height: 24,
-            child: Icon(icon, size: 14, color: Colors.white),
+      // v1.13.11 第 12 项（a11y）：视觉仍 24dp 角标，命中区扩到 48×48
+      child: SizedBox(
+        width: 48,
+        height: 48,
+        child: Align(
+          alignment: Alignment.bottomRight,
+          child: Material(
+            color: Colors.black38,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onPressed,
+              child: SizedBox(
+                width: AppSpacing.xl,
+                height: 24,
+                child: Icon(icon, size: 14, color: Colors.white),
+              ),
+            ),
           ),
         ),
       ),

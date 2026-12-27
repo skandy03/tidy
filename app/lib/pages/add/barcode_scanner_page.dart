@@ -663,6 +663,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
             Row(
               children: [
                 IconButton(
+                  tooltip: '关闭',
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close_outlined, color: Colors.white, size: 28),
                 ),
