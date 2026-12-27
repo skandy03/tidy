@@ -68,6 +68,16 @@ def _special_space(db: Session, house_id: str, space_type: str) -> models.Space 
     )
 
 
+def _unreturned_loan_qty(db: Session, item_id: str) -> int:
+    """未归还借出总量（与 loans._unreturned 同口径：active 借单的 quantity-returned_quantity 之和）。"""
+    loans = (
+        db.query(models.ItemLoan)
+        .filter(models.ItemLoan.item_id == item_id, models.ItemLoan.status == "active")
+        .all()
+    )
+    return sum(l.quantity - l.returned_quantity for l in loans)
+
+
 def _validate_item_refs(db: Session, body: schemas.ItemIn) -> None:
     """v1.13.8 第 9 项 9.2：分类/二级分类必须存在，杜绝悬空引用落库。"""
     if body.category_id and not db.get(models.Category, body.category_id):
@@ -319,6 +329,21 @@ def change_quantity(
     trash = _special_space(db, house_id, "trash") if body.delta < 0 else None
 
     if body.delta < 0:
+        # v1.13.10 第 6 项（T417）：减到低于未归还借出量会账实不符（借出 3/10 减到 1）。
+        # 清零分支豁免——quantity+delta<=0 是「消耗殆尽 → 重置 1 并移入垃圾桶」语义（对齐
+        # NestBack），之后无法再借出由第 5 项特殊空间闸兜住。
+        used = _unreturned_loan_qty(db, item_id)
+        if used > 0:
+            current = db.execute(
+                select(models.Item.quantity).where(models.Item.id == item_id)
+            ).scalar_one_or_none()
+            if current is None:
+                current = item.quantity
+            if 0 < current + body.delta < used:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"库存低于未归还借出数量（在库 {current}，借出中 {used}）",
+                )
         # 条件更新：quantity + delta > 0 才落增减；不满足则走清零分支
         stmt = (
             update(models.Item)
