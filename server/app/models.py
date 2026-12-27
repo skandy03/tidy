@@ -584,3 +584,26 @@ class ItemDocument(Base):
     size: Mapped[int] = mapped_column(Integer)
     uploaded_by: Mapped[str] = mapped_column(String(36))
     created_at: Mapped[datetime] = mapped_column(default=_now)
+
+
+class IdempotencyKey(Base):
+    """幂等键（v1.13.11 第 2/3 项，M-2 剩余 / T303）：同 (user_id, endpoint, key) 重放首次响应。
+
+    存储形态按计划 §五.2 定稿方案 a：新表由 `create_all` 首启自动补建，旧库零迁移；
+    key 只在「同一用户 + 同一端点」内唯一（不同用户/不同端点同 key 互不影响）。
+    `response_snapshot` 存首次响应的 JSON（含 status），重放直接回放不重复执行写操作。
+    过期行由 `app/idempotency.purge_expired` 在下次写入时顺手清理（TTL 7 天）。
+    """
+
+    __tablename__ = "idempotency_keys"
+    __table_args__ = (
+        UniqueConstraint("user_id", "endpoint", "key", name="uq_idem_user_ep_key"),
+        Index("idx_idem_created", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(36))
+    endpoint: Mapped[str] = mapped_column(String(60))
+    key: Mapped[str] = mapped_column(String(64))
+    response_snapshot: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=_now)

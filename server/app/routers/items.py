@@ -9,11 +9,11 @@
 from datetime import datetime, timezone
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from .. import models, schemas
+from .. import idempotency, models, schemas
 from ..deps import (
     get_current_user,
     get_db,
@@ -328,6 +328,9 @@ _ALLOWED_SOURCES = {"manual", "barcode", "ai", "import"}
 def change_quantity(
     item_id: str,
     body: schemas.QuantityIn,
+    idempotency_key: str | None = Header(
+        None, alias="Idempotency-Key", description="可选幂等键（≤64 位可见 ASCII），重放返回首次结果"
+    ),
     user: models.User = Depends(get_current_user),
     # v1.13.10 第 8 项（T419）：先读借出量/现值再写，需读前持写锁与借出创建串行
     db: Session = Depends(get_db_write),
@@ -336,6 +339,8 @@ def change_quantity(
     并发多端不会互相覆盖丢失更新。减至 ≤0 移入垃圾桶并重置为 1（对齐 NestBack 语义）。
 
     同时写入 quantity_logs 流水（PUT 全量编辑不计流水，只有该端点记）。
+    v1.13.11 第 2 项（M-2 剩余）：可选 `Idempotency-Key`——20s 超时重试不会把 +1 变 +2，
+    同 key 重放直接返回首次响应；不传 header 时行为与旧版一致。
     """
     if body.delta == 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="delta 不能为 0")
@@ -344,6 +349,13 @@ def change_quantity(
         source = "manual"
     item = _get_item_or_404(db, item_id)
     _gate_item(db, user, item, min_role="editor")
+    # 幂等域按「用户 + 端点 + 物品」隔离：同 key 用在不同物品上不串响应
+    idem = idempotency.normalize_key(idempotency_key)
+    idem_ep = f"items.quantity:{item_id}"
+    if idem is not None:
+        cached = idempotency.replay(db, user.id, idem_ep, idem)
+        if cached is not None:
+            return cached
     house_id = item.house_id
     item_name = item.name
     trash = _special_space(db, house_id, "trash") if body.delta < 0 else None
@@ -424,6 +436,12 @@ def change_quantity(
         activity.summary_qty_change(db, user.id, item_name, before, after, house_id),
         target_id=item_id, meta={"before": before, "after": after},
     )
+    if idem is not None:
+        idempotency.save(
+            db, user.id, idem_ep, idem, 200,
+            schemas.ItemOut.model_validate(item).model_dump(mode="json"),
+        )
+        db.commit()
     return item
 
 
