@@ -342,7 +342,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     isJoin
-                        ? '扫屋主分享的二维码，或手输 4 位邀请码；填好账号密码即完成注册并登录'
+                        ? '扫屋主分享的二维码，或手输邀请码（6 位，旧码 4 位）；填好账号密码即完成注册并登录'
                         : '输入你的简物服务器地址：IPv4 例如 http://192.168.1.10:8630；'
                             'IPv6 需用方括号包裹，例如 http://[fd00::1]:8630',
                     textAlign: TextAlign.center,
@@ -464,8 +464,8 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                     TextFormField(
                       controller: _inviteCodeController,
                       decoration: const InputDecoration(
-                        labelText: '邀请码（4 位）',
-                        hintText: '如 8CJW',
+                        labelText: '邀请码（6 位）',
+                        hintText: '如 8CJW2M',
                         border: OutlineInputBorder(),
                         prefixIcon: Icon(Icons.key_outlined),
                       ),
@@ -473,7 +473,9 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                       validator: (v) {
                         final t = v?.trim() ?? '';
                         if (t.isEmpty) return '请输入邀请码';
-                        if (t.length != 4) return '邀请码为 4 位';
+                        if (t.length != 6 && t.length != 4) {
+                          return '邀请码为 6 位（旧版 4 位）';
+                        }
                         return null;
                       },
                     ),

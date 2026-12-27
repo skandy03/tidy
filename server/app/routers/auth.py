@@ -21,12 +21,19 @@ from ..deps import bump_token_version, get_current_user, get_db
 from ..images_utils import is_safe_filename
 from ..rate_limit import (
     client_ip,
-    invite_limiter,
     login_account_limiter,
     login_limiter,
     password_limiter,
 )
-from ..services.invites import claim_invite, clear_failures, validate_invite, _check_not_locked
+from ..services.invites import (
+    INVITE_FAIL_DETAIL,
+    INVITE_LOCK_DETAIL,
+    claim_invite,
+    clear_failures,
+    invite_locked,
+    record_invite_failure,
+    validate_invite,
+)
 from ..timeutil import utc_now_naive
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -251,8 +258,7 @@ def join(body: schemas.JoinIn, request: Request, db: Session = Depends(get_db)):
     并发安全：used_count 自增走条件 UPDATE，rowcount==1 才继续建号；
     同一 max_uses=1 的码并发下只能成功一次。校验失败按 IP 限速（决策 6）。
     """
-    _check_not_locked(request)
-    invite = validate_invite(db, body.invite_code, request)
+    invite = validate_invite(db, body.invite_code, request, username=body.username)
 
     uname = _norm_username(body.username)
     if len(uname) < 2 or len(uname) > 50:
@@ -267,10 +273,15 @@ def join(body: schemas.JoinIn, request: Request, db: Session = Depends(get_db)):
     # 原子占码：并发用同一 max_uses=1 的码只能成功一次
     if not claim_invite(db, invite):
         db.rollback()
-        invite_limiter.record_failure(client_ip(request))
+        # v1.13.12 第 1 项：先判锁再计次（第 5 次失败仍回 400 并落锁，第 6 次起 429）
+        if invite_locked(request, username=body.username):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=INVITE_LOCK_DETAIL
+            )
+        record_invite_failure(request, username=body.username)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="邀请码使用次数已用完，请联系屋主重新生成",
+            detail=INVITE_FAIL_DETAIL,
         )
 
     try:
@@ -297,5 +308,5 @@ def join(body: schemas.JoinIn, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="用户名已被使用，换一个试试"
         )
-    clear_failures(request)
+    clear_failures(request, username=body.username)
     return schemas.TokenOut(access_token=auth.create_access_token(user.id, user.token_version))

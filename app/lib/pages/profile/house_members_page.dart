@@ -18,7 +18,7 @@ import '../../theme/app_icon_size.dart';
 
 /// v6 家庭成员管理页（计划 5.3）：
 /// - 成员列表（全员可见；owner 可改角色/移除）
-/// - 邀请管理（仅 owner；4 位码 + QR + 有效期 + 已加入回执）
+/// - 邀请管理（仅 owner；6 位邀请码 + QR + 有效期 + 已加入回执）
 /// v1.8.3 C：家庭动态独立为 family_activity_page.dart，本页只剩成员/邀请两 tab。
 class HouseMembersPage extends StatefulWidget {
   final String houseId;
@@ -398,7 +398,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
               Text('邀请成员加入「${widget.houseName}」',
                   style: Theme.of(ctx).textTheme.titleMedium),
               const SizedBox(height: AppSpacing.xs),
-              Text('扫码或把 4 位口令发给家人，72 小时内有效', style: AppText.bodySmall(ctx)),
+              Text('扫码或把 6 位口令发给家人，72 小时内有效', style: AppText.bodySmall(ctx)),
               const SizedBox(height: AppSpacing.lg),
               SegmentedButton<String>(
                 segments: const [
@@ -447,7 +447,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
     if (result != null && mounted) await _loadAll();
   }
 
-  /// 生成结果卡片：4 位大码 + QR + 复制/撤销（计划 六.4）。
+  /// 生成结果卡片：邀请码大码 + QR + 复制/撤销（计划 六.4；v1.13.12 第 1 项起为 6 位）。
   Widget _inviteResultCard(BuildContext ctx, Map<String, dynamic> inv,
       void Function(void Function()) setSheet) {
     final code = inv['code']?.toString() ?? '';

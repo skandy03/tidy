@@ -110,15 +110,16 @@ def test_01_status_and_join_full_flow():
     assert r.status_code == 400
     assert "用户名" in r.json()["detail"]
 
-    # 过期码 / 撤销码 / 用完码 → 各自明确中文报错
+    # 过期码 / 撤销码 / 用完码 → 统一失败文案（v1.13.12 第 1 项：不再区分原因，消除存在性预言机）
+    from app.services.invites import INVITE_FAIL_DETAIL
     r = _join_with(_make_invite(house["id"], hours=-1), f"ghost1_{_uniq}")
-    assert r.status_code == 400 and "过期" in r.json()["detail"]
+    assert r.status_code == 400 and r.json()["detail"] == INVITE_FAIL_DETAIL
     r = _join_with(_make_invite(house["id"], revoked=True), f"ghost2_{_uniq}")
-    assert r.status_code == 400 and "撤销" in r.json()["detail"]
+    assert r.status_code == 400 and r.json()["detail"] == INVITE_FAIL_DETAIL
     used_code = _make_invite(house["id"])
     assert _join_with(used_code, f"ghost3_{_uniq}").status_code == 201
     r = _join_with(used_code, f"ghost4_{_uniq}")
-    assert r.status_code == 400 and "用完" in r.json()["detail"]
+    assert r.status_code == 400 and r.json()["detail"] == INVITE_FAIL_DETAIL
 
     # 已登录用户凭码加入（验收 14）：不新建账号——member1 凭码加入屋主的第二个家庭
     house2 = client.post("/api/houses", json={"name": "第二家庭"}, headers=h).json()
@@ -144,7 +145,8 @@ def test_02_concurrent_join_single_use_code():
     code = _make_invite(house["id"], max_uses=1)
     assert _join_with(code, f"cuser1_{_uniq}").status_code == 201
     r = _join_with(code, f"cuser2_{_uniq}")
-    assert r.status_code == 400 and "用完" in r.json()["detail"]
+    from app.services.invites import INVITE_FAIL_DETAIL
+    assert r.status_code == 400 and r.json()["detail"] == INVITE_FAIL_DETAIL
 
 
 # ---------- 2. 权限矩阵 ----------
@@ -286,11 +288,12 @@ def test_06_invite_code_rules():
     house = client.post("/api/houses", json={"name": "发码之家"}, headers=h).json()
     hid = house["id"]
 
-    # 生成：4 位合法字符集 + 72h 默认
+    # 生成：INVITE_CODE_LEN 位合法字符集 + 72h 默认（v1.13.12 第 1 项：邀请码独立 6 位）
     r = client.post(f"/api/houses/{hid}/invites", json={"role": "editor"}, headers=h)
     assert r.status_code == 201, r.text
     inv = r.json()
-    assert len(inv["code"]) == 4
+    from app.services.invites import INVITE_CODE_LEN
+    assert len(inv["code"]) == INVITE_CODE_LEN
     from app.routers.codes import CODE_ALPHABET
     assert all(c in CODE_ALPHABET for c in inv["code"])
 
@@ -319,14 +322,13 @@ def test_07_rate_limit_429():
     assert r.status_code == 429, r.text
     assert "5 分钟" in r.json()["detail"]
 
-    # 正确路径不受已被锁影响？——锁定期间正确码也拒绝（防枚举语义）
+    # v1.13.12 第 1 项：锁定期间**命中正确码仍放行**（防锁死合法加入），并清零失败计数
     code = _make_invite(house["id"])
     r = _join_with(code, f"ratelimit_ok_user_{_uniq}")
-    assert r.status_code == 429
-    # 重置后可正常加入
-    invite_limiter.reset()
-    r = _join_with(code, f"ratelimit_ok_user_{_uniq}")
-    assert r.status_code == 201
+    assert r.status_code == 201, r.text
+    # 成功清零后，再错一次应是 400 而非 429
+    r = _join_with("ZZZZ", f"ratelimit_after_clear_{_uniq}")
+    assert r.status_code == 400, r.text
 
 
 # ---------- 5. 家庭动态：留痕 / 摘要 / 清理 / 分页 ----------

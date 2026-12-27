@@ -82,7 +82,7 @@ class NoHouseGuideView extends StatelessWidget {
       builder: (ctx) => _InputConfirmDialog(
         title: '加入已有家庭',
         labelText: '邀请码',
-        hintText: '屋主分享的 4 位邀请码',
+        hintText: '屋主分享的 6 位邀请码',
         confirmLabel: '加入',
         maxLength: 4,
         capitalization: TextCapitalization.characters,

@@ -22,14 +22,16 @@ from ..deps import (
     require_house_role,
     user_house_ids,
 )
-from ..rate_limit import client_ip, invite_limiter
 from ..services import activity as activity_svc
 from ..services.activity import log_activity, summary_undo
 from ..services.invites import (
-    _check_not_locked,
+    INVITE_FAIL_DETAIL,
+    INVITE_LOCK_DETAIL,
     claim_invite,
     clear_failures,
     generate_code,
+    invite_locked,
+    record_invite_failure,
     validate_invite,
 )
 from ..timeutil import utc_now_naive
@@ -95,8 +97,7 @@ def join_house(
 ):
     """已登录用户凭邀请码加入已有家庭（验收 14）：被移除成员用原账号重新加入、
     已注册用户加入他人家庭，均走此路径，不新建账号。"""
-    _check_not_locked(request)
-    invite = validate_invite(db, body.invite_code, request)
+    invite = validate_invite(db, body.invite_code, request, user=user)
     existing = (
         db.query(models.HouseMembership)
         .filter(
@@ -112,10 +113,16 @@ def join_house(
     if not claim_invite(db, invite):
         db.rollback()
         # v1.8.1：占码失败同样计入限速失败（与 auth.py /join 行为一致，防并发抢码穷举）
-        invite_limiter.record_failure(client_ip(request))
+        # v1.13.12 第 1 项：先判锁再计次 —— 第 5 次失败仍回 400（并就此落锁），
+        # 第 6 次起回 429，与 validate_invite 的 400/429 口径保持一致
+        if invite_locked(request, user=user):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=INVITE_LOCK_DETAIL
+            )
+        record_invite_failure(request, user=user)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="邀请码使用次数已用完，请联系屋主重新生成",
+            detail=INVITE_FAIL_DETAIL,
         )
     db.add(
         models.HouseMembership(
@@ -128,9 +135,9 @@ def join_house(
     invite.used_at = _now()
     invite.used_by = user.id
     db.commit()
-    # v1.8.1：加入成功清零该 IP 的失败计数（与 auth.py /join 一致，
-    # 防止此前输错码的失败被后续成功"保留"导致误锁）
-    clear_failures(request)
+    # v1.8.1：加入成功清零失败计数（与 auth.py /join 一致，防止此前输错码的失败
+    # 被后续成功"保留"导致误锁）；v1.13.12 第 1 项起清零 IP + 账号双维
+    clear_failures(request, user=user)
     house = db.get(models.House, invite.house_id)
     return _house_out(db, house, user)
 

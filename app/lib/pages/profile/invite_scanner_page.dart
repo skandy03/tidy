@@ -77,14 +77,16 @@ class _InviteScannerPageState extends State<InviteScannerPage> {
   }
 }
 
-/// 解析 `tidy://join?c=XXXX`；纯 4 位 Base32 文本也接受（手输场景的扫码变体）。
+/// 解析 `tidy://join?c=XXXX`；纯 Base32 码文本也接受（手输场景的扫码变体）。
+/// v1.13.12 第 1 项：新邀请码 6 位，存量 4 位仍兼容，故放宽为 4~8 位。
 /// 返回 null 表示不是邀请码内容。
 String? parseInviteCode(String raw) {
   final t = raw.trim();
-  final m = RegExp(r'^tidy://join\?c=([2-9A-HJKM-NP-TV-Za-hjkm-np-tv-z]{4})$').firstMatch(t);
+  final m = RegExp(r'^tidy://join\?c=([2-9A-HJKM-NP-TV-Za-hjkm-np-tv-z]{4,8})$')
+      .firstMatch(t);
   if (m != null) return m.group(1)!.toUpperCase();
-  // 纯 4 位码文本（屋主直接把码截图/发文字的场景）
-  if (RegExp(r'^[2-9A-HJKM-NP-TV-Za-hjkm-np-tv-z]{4}$').hasMatch(t)) {
+  // 纯码文本（屋主直接把码截图/发文字的场景）
+  if (RegExp(r'^[2-9A-HJKM-NP-TV-Za-hjkm-np-tv-z]{4,8}$').hasMatch(t)) {
     return t.toUpperCase();
   }
   return null;

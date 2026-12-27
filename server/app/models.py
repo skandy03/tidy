@@ -272,16 +272,17 @@ class HouseMembership(Base):
 
 
 class HouseInvite(Base):
-    """邀请码（v6）：4 位 Base32 风格，全局命名空间 unique，72h 默认过期。
+    """邀请码（v6）：Base32 风格，全局命名空间 unique，72h 默认过期。
 
     与 spaces/items 短码同字母表但不同码池（决策 1：同字符集、不同命名空间与生命周期）。
+    v1.13.12 第 1 项（M-6）：新码 6 位（INVITE_CODE_LEN），列宽放宽到 8 以兼容存量 4 位码。
     """
 
     __tablename__ = "house_invites"
     __table_args__ = (Index("uq_house_invites_code", "code", unique=True),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
-    code: Mapped[str] = mapped_column(String(4), index=True)
+    code: Mapped[str] = mapped_column(String(8), index=True)
     house_id: Mapped[str] = mapped_column(ForeignKey("houses.id", ondelete="CASCADE"))
     role: Mapped[str] = mapped_column(String(20))  # editor / viewer
     expires_at: Mapped[datetime] = mapped_column()
