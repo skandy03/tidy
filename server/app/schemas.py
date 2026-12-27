@@ -7,7 +7,7 @@ v1.10.0 时间规范化 C2：
 """
 import math
 from datetime import date, datetime
-from typing import Annotated, Optional
+from typing import Annotated, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator
 
@@ -497,10 +497,15 @@ class BindIn(BaseModel):
 
 # ---------- notifications ----------
 
+# v1.13.12 第 4 项：通知创建入参加长度上限与类型白名单
+# （此前 title/body/type 全无约束，可塞任意长度与任意类型文案）
+NotificationType = Literal["expire", "low_stock", "update", "loan_due"]
+
+
 class NotificationIn(BaseModel):
-    title: str
-    body: str
-    type: str = "expire"
+    title: str = Field(..., min_length=1, max_length=120)
+    body: str = Field(..., max_length=500)
+    type: NotificationType = "expire"
     item_id: Optional[str] = None
 
 

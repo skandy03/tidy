@@ -266,6 +266,28 @@ def _enforce_retention(db, house_id: str) -> None:
     db.commit()
 
 
+def redact_price_for_viewer(meta_raw: str | None, summary: str) -> tuple[str | None, str]:
+    """v1.13.12 第 4 项（F1）：viewer 视图脱敏价格变更。
+
+    写入侧不动（owner/editor 审计完整）；仅输出侧对 viewer：
+    - meta 去掉 price 键（前后金额一并去掉），空了就返回 None；
+    - 摘要里「价格 旧 → 新」改写成「价格已隐藏」（摘要由 key_changes 的同一格式生成）。
+    """
+    if not meta_raw:
+        return meta_raw, summary
+    try:
+        meta = json.loads(meta_raw)
+    except (ValueError, TypeError):
+        return meta_raw, summary
+    if not isinstance(meta, dict) or "price" not in meta:
+        return meta_raw, summary
+    pair = meta.pop("price")
+    if isinstance(pair, (list, tuple)) and len(pair) == 2:
+        summary = summary.replace(f"价格 {pair[0]} → {pair[1]}", "价格已隐藏")
+    out = json.dumps(meta, ensure_ascii=False) if meta else None
+    return out, summary
+
+
 def key_changes(item, body, fields=_KEY_FIELDS) -> dict:
     """对比 ORM 对象与请求体，返回关键字段变化 {字段: [旧值, 新值]}。
 

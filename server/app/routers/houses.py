@@ -711,13 +711,23 @@ def house_activity(
     db: Session = Depends(get_db),
 ):
     """家庭动态（成员均可见，决策 7）：自增 id 倒序游标分页，不重不漏。"""
-    get_membership(db, user, house_id)
+    m = get_membership(db, user, house_id)
     q = db.query(models.HouseActivityLog).filter(
         models.HouseActivityLog.house_id == house_id
     )
     if before is not None:
         q = q.filter(models.HouseActivityLog.id < before)
-    return q.order_by(models.HouseActivityLog.id.desc()).limit(limit).all()
+    rows = q.order_by(models.HouseActivityLog.id.desc()).limit(limit).all()
+    if m.role != "viewer":
+        return rows
+    # v1.13.12 第 4 项（F1）：viewer 视图去掉 meta.price 并把摘要里的价格变更隐藏；
+    # 写入侧与 owner/editor 视图保持完整审计
+    out: list[schemas.ActivityLogOut] = []
+    for row in rows:
+        item = schemas.ActivityLogOut.model_validate(row)
+        meta, summary = activity_svc.redact_price_for_viewer(item.meta, item.summary)
+        out.append(item.model_copy(update={"meta": meta, "summary": summary}))
+    return out
 
 
 @router.delete("/{house_id}/activity")
