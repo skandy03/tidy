@@ -1,4 +1,24 @@
 # 更新说明
+## v1.13.11
+
+借出/数量语义与幂等收口、删除与转移残留清零、导入语义、用户名归一化、成员生命周期与审计、AI 配额时区钳制、客户端登出隔离与提醒对账、无障碍补全、扫码与图书资损收口：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11；新增 `idempotency_keys` 表由 `create_all` 首启自动补建）**，NAS 需 pull 新镜像并重启；旧服务端配新 APK 时幂等键、成员生命周期闸、登出隔离等新口径不生效，请同批升级。
+
+此版本更新内容包括：
+
+1. **PUT 改数量补借出下限闸（第 1 项，M-1）**：`PUT /api/items/{id}` 改走写事务；`quantity` 与库内值不同且低于未归还借出量 → `409`；PUT 允许落 0（纯编辑语义，不移垃圾桶）、仍不写 `quantity_logs`；存在未归还借单时禁止 `tracking_mode` 互切（`409`）；`test_z52_put_quantity_guard.py`。
+2. **数量增减幂等键（第 2 项，M-2 剩余）**：新增 `idempotency_keys` 表与 `app/idempotency.py`（`normalize_key` / `replay` / `save` / `purge_expired`，TTL 7 天）；`POST /api/items/{id}/quantity` 接可选 `Idempotency-Key`，同 `(用户, 端点, key)` 重放首次响应，幂等域含物品 id（同 key 换物品不串响应）；不传 header 行为不变；`test_z53_quantity_idempotency.py`。
+3. **借还幂等键（第 3 项，T303）**：`create_loan` / `return_loan_line` / `extend_loan` 统一接可选 `Idempotency-Key`，重放回首次响应快照（建单不重复、归还含 `lost` 不二次扣库存、延期不改到期日且不追加事件）；`test_z54_loan_idempotency.py`。
+4. **删除级联收口（第 4 项，M-3）**：`spaces._descendant_ids` 加 `house_id` 过滤（脏数据下删空间不再连带删他家空间）；`delete_house` 先按物品物理删除同口径取消活跃借单（写事件 + 通知借用人），再同事务清 `loan_events` / `loan_lines` / `item_loans`；永久删除的引用计数补 `users.avatar_file`（仍在用的头像不再被误删）；`test_z55_delete_cascade.py`。
+5. **空间跨家庭转移残留（第 5 项，M-4）**：`spaces._do_transfer` 根空间换家庭后清掉指向源家庭的 `parent_id`（子树内部层级随 id 保留）；历史流水与借单事件按定稿不迁移；`test_z56_space_transfer_residual.py`。
+6. **导入语义收口（第 6 项，M-11）**：备份包 `schema_version` 高于服务端备份格式版本（5）→ `400` 拒绝（缺字段/非数字放行兼容旧包）；同名字典（分类 / 二级分类 / 标签 / 属性）按自然键复用库里现存行（换机恢复不再撞 name 唯一约束整包 500），复用行不覆盖现值；导入主循环前先建好 id 重映射，物品 / 属性引用列改写为复用后的真实 id；`test_z57_import_semantics.py`。
+7. **用户名归一化（第 7 项，M-7）**：注册与邀请码注册先 strip 再判长度与唯一性（落库存归一化后的原大小写）；唯一性与登录查找统一 `_find_user_by_username`（精确匹配优先兼容存量 `alice`/`ALICE` 并存，未命中按 casefold 兜底）；新注册撞归一化重名 → `400 用户名已被使用`；`test_z58_username_normalize.py`。
+8. **成员生命周期与审计（第 8 项，G3）**：`remove_member` / `leave_house` 前置校验名下活跃借单 → `409`（外部借用人不阻塞）；`remove_member` 落 `member_remove` 动态、`patch_member` 角色变更落 `member_role_change` 动态（含角色前后快照），只改显示名不写；客户端借单详情事件流水补操作者署名（查不到显示「已离组成员」）；`test_z59_member_lifecycle.py` + `loan_detail_timeline_test.dart`。
+9. **AI 配额时区钳制与借出提醒时机（第 9 项，M-12 切片）**：家庭未配可信时区时客户端偏移仅在 `|offset| ≤ 14h` 且与服务端本地时区相差 ≤ 60 分钟才采信，否则钳到服务端本地偏移并 WARNING（容差取 1 小时而非 1 天）；借出到期提醒仅在「到期日 − 3 天 ≤ 今天」写入 `loan_due`，延期复用同一窗口（延期后不再立刻弹「已到期」）；`test_z60_quota_tz_loan_due.py`。
+10. **登出 / 换账号本地数据隔离（第 10 项，F7）**：新增 `LogoutCleanup`（个人态键 + 前缀键 `activity_last_seen_` / `category_fix_done_` + 通知全部取消），设备级偏好（显示模式、模板、热敏配对、提醒开关）保留；`ServerProfile.key` 改为「地址|账号」支持同服务器双账号；登出经 `_AuthGate` 复用 401 根回退路径；`logout_isolation_test.dart`。
+11. **提醒自愈与全量对账（第 11 项，F3）**：`expire_scheduled_ids` 记录上次排程 id，`expireIdsToCancel` 差分取消过期提醒；逾期补发仅 30 天内；借出重排抽纯数据 `loanReminderPlan`，启动时 `refreshLoanReminders` 真正被调用（此前仅定义无调用方）；`reminder_reconcile_test.dart`。
+12. **无障碍补全（第 12 项，a11y）**：全库 93 处 `IconButton` 补齐 tooltip、4 处 FAB 补 tooltip；5 处小触达目标扩到 48×48（OverflowBox / Align 外扩）；分类色板 11 色 + 兜底色调整到浅页底 ≥3.4:1、纯白 ≥3.8:1、深底 ≥3.0:1；新增 `utils/a11y.dart` 把 textScaler 钳到 1.3 倍并透传 `boldText` / `highContrast`；`a11y_tooltip_test.dart`。
+13. **扫码 / 图书资损收口（第 13 项，F2 切片）**：客户端 `image_url` 仅接受 https 公网地址 + 5MB 上限 + JPEG/PNG/WebP 魔数，命中后先落本地、保存时才上传（`utils/remote_image_guard.dart`）；`isbn.py` 清洗收紧为只去空白与连字符并补 ISBN-10 mod-11 校验位；图书 search / subject 计入服务端日配额（超限 `429`），lookup 配额改为 `min(客户端值, 服务端 env)`；扫码 proxy 增加 `TIDY_BARCODE_DAILY_LIMIT` 日配额（默认 200，超限 `429`）；`test_z61_scan_book_quota.py` + `remote_image_guard_test.dart`。
+
 ## v1.13.10
 
 图片三档归属闸、AI 上游内网闸、借还与数量语义收口、写事务入口统一、改密限速与登录时延对齐、分类历史数据批量修复：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11）**，NAS 需 pull 新镜像并重启；旧服务端配新 APK 时图片归属闸、AI 内网闸、借出/移动/数量新口径与分类批量修复端点均不生效，请同批升级。

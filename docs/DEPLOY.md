@@ -81,7 +81,8 @@ services:
   - `AI_DAILY_QUOTA`：家庭 AI **每家庭每日**默认调用上限（全家共用一份配额），默认 100；0 = 不限。家庭可在 App 内单独覆盖（NULL 用此默认值、0 不限、>0 上限）。需 schema v9（v1.11.8+）；v1.13.0 起配额日界按家庭配置时区（`house_ai_config.tz_offset_minutes`，schema v11）计算，缺省跟随客户端请求偏移；转发前 `_reserve_quota` 原子预占、上游失败或解析失败 `_release_quota` 扣回，429 由预占 rowcount=0 触发。
   - `BOOKSVC_DATA_DIR`：图书查询缓存与封面目录，默认落在 `TIDY_DATA_DIR/booksvc`（即持久卷下的 `booksvc/`），一般不用改；独立部署才需要单独指定。
   - `BOOKSVC_OFFLINE`：离线模式开关，默认 `0`；设为 `1`/`true` 时只查本地缓存、不请求外部图书 API。
-  - `BOOKSVC_DAILY_LIMIT`：图书查询每日上限，默认 300；0 = 不限。也可由 App 请求头按家庭临时覆盖。
+  - `BOOKSVC_DAILY_LIMIT`：图书查询每日上限，默认 300；0 = 不限。App 请求头（`X-Book-Config` 的 `limit`）只能**下调**——服务端取 `min(客户端值, 本变量)`（v1.13.11 第 13 项）；search / subject 同样计入该日配额，超限 `429`。
+  - `TIDY_BARCODE_DAILY_LIMIT`：扫码代理（`POST /api/barcode/proxy`）每日上限，默认 **200**，非法/非正值回退默认（v1.13.11 第 13 项）；进程内按 UTC 自然日计数（单 worker 有效、重启清零），闸在打上游之前，超限 `429`。
   - `BOOKSVC_SHOWAPI_APPID` / `BOOKSVC_SHOWAPI_SECRET`：_showapi_ 图书 API 凭据（可选，不填则跳过该数据源）。
   - `BOOKSVC_ISBNWORK_KEY`：ISBNWork 数据源 Key（可选）。
   - `BOOKSVC_JUHE_KEY`：聚合数据图书 API Key（可选）。

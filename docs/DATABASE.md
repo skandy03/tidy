@@ -1,6 +1,6 @@
 # tidy 数据库说明
 
-后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，当前 **schema v11，共 25 张表**：`users` + 10 张 NestBack Drift schema v17 业务表（houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications；AiProviders / AiModels 留在客户端不上服务端）+ 服务端陆续新增的 `quantity_logs`（v4 流水）、`house_memberships` / `house_invites` / `house_activity_logs`（v6 家庭协作）、`house_ai_config`（v7 家庭 AI 配置）、`inventory_sessions` / `inventory_assignments` / `inventory_checks`（v8 分工盘点）、`item_loans` / `loan_lines` / `loan_events`（v8 借出归还）、`ai_daily_usage`（v9 家庭 AI 日用量）、`item_documents`（v10 物品文档附件）、`house_barcode_config`（v10 家庭公用扫码源配置）。
+后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，当前 **schema v11，共 26 张表**：`users` + 10 张 NestBack Drift schema v17 业务表（houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications；AiProviders / AiModels 留在客户端不上服务端）+ 服务端陆续新增的 `quantity_logs`（v4 流水）、`house_memberships` / `house_invites` / `house_activity_logs`（v6 家庭协作）、`house_ai_config`（v7 家庭 AI 配置）、`inventory_sessions` / `inventory_assignments` / `inventory_checks`（v8 分工盘点）、`item_loans` / `loan_lines` / `loan_events`（v8 借出归还）、`ai_daily_usage`（v9 家庭 AI 日用量）、`item_documents`（v10 物品文档附件）、`house_barcode_config`（v10 家庭公用扫码源配置）、`idempotency_keys`（v1.13.11 幂等键）。
 
 ## 连接与 PRAGMA 配置
 
@@ -364,6 +364,19 @@
 | updated_by | String(36) | 最后修改者 |
 
 读端点所有 Key 脱敏为 `"******"`；**`house_barcode_config` 与 `house_ai_config` 均永不进导出包**。
+
+### 26. idempotency_keys（幂等键，v1.13.11 新增）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| id | **PK** String(36) | UUID |
+| user_id | String(36) | 调用者用户 id（幂等域维度之一） |
+| endpoint | String(60) | 端点标识（含资源维度，如 `items.quantity:<item_id>`） |
+| key | String(64) | 客户端 `Idempotency-Key`（去空白后 1~64 位可见 ASCII） |
+| response_snapshot | Text | 首次响应的 JSON 快照（含状态码），重放直接回放 |
+| created_at | DateTime | 写入时间；TTL 7 天，下次写入时顺手清理过期行 |
+
+唯一约束 `uq_idem_user_ep_key (user_id, endpoint, key)`；索引 `idx_idem_created (created_at)`。表由 `create_all` 首启自动补建（旧库零迁移）；**不进导出包**。
 
 ## 外键与级联汇总
 

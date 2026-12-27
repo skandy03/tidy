@@ -1,6 +1,6 @@
 # tidy REST API 参考
 
-适用版本：当前客户端 v1.13.10，服务端 schema **v11**（tag 与构建记录见 `docs/RELEASE_STATE.md`；v1.13.8 起 `/api/health` 返回 `version`/`schema_version`/`min_client_version`，`/docs` 与 `/openapi.json` 默认关闭，需 `TIDY_DOCS_ENABLED=1` 开启）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI，需显式开启）。
+适用版本：当前客户端 v1.13.11，服务端 schema **v11**（tag 与构建记录见 `docs/RELEASE_STATE.md`；v1.13.8 起 `/api/health` 返回 `version`/`schema_version`/`min_client_version`，`/docs` 与 `/openapi.json` 默认关闭，需 `TIDY_DOCS_ENABLED=1` 开启）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI，需显式开启）。
 
 > 镜像 tag 自 S0-B2 起不再固定为 `0.1.0`：正式发版由版本 tag 驱动，镜像 tag = 去掉 `v` 的发布版本号（如 `1.10.0`）；仅手动 dispatch 触发时回退到 `main.py` 的 `version` 字段。tag-first 流水线：版本 tag 经真容器冒烟通过后才提升为 `latest`。
 
@@ -30,7 +30,7 @@ Authorization: Bearer <access_token>
 
 ## 首用户注册制
 
-`POST /api/auth/register` 仅当 `users` 表为空时放行（第一个注册的用户即管理员）。之后一律返回 `403 {"detail": "系统已初始化，注册已关闭"}`。后续新增账号走邀请制（v6 起）：未登录用户凭码 `POST /api/auth/join`（建号 + 入家庭一步完成），已登录用户凭码 `POST /api/houses/{house_id}/join`。邀请码由屋主在家庭页生成；校验失败按 IP 限速（5 次锁定 5 分钟）。
+`POST /api/auth/register` 仅当 `users` 表为空时放行（第一个注册的用户即管理员）。之后一律返回 `403 {"detail": "系统已初始化，注册已关闭"}`。后续新增账号走邀请制（v6 起）：未登录用户凭码 `POST /api/auth/join`（建号 + 入家庭一步完成），已登录用户凭码 `POST /api/houses/{house_id}/join`。邀请码由屋主在家庭页生成；校验失败按 IP 限速（5 次锁定 5 分钟）。**v1.13.11 用户名归一化（第 7 项）**：注册与邀请码注册先 strip 再判长度与唯一性，唯一性/登录查找精确匹配优先、未命中按 casefold 兜底，撞归一化重名 → `400 用户名已被使用`。
 
 ---
 
@@ -38,7 +38,7 @@ Authorization: Bearer <access_token>
 
 | 方法 | 路径 | 认证 | 说明 |
 | --- | --- | --- | --- |
-| GET / HEAD | `/api/health` | 否 | 健康检查，返回 `{"status": "ok", "version": "1.13.10", "schema_version": 11, "min_client_version": "1.13.6"}`。容器 HEALTHCHECK 与 HEAD 型监控均可打此端点。 |
+| GET / HEAD | `/api/health` | 否 | 健康检查，返回 `{"status": "ok", "version": "1.13.11", "schema_version": 11, "min_client_version": "1.13.6"}`。容器 HEALTHCHECK 与 HEAD 型监控均可打此端点。 |
 
 ## auth（认证）
 
@@ -244,6 +244,8 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 - 服务端单事务内计算 `quantity + delta`，**防多端并发丢失更新**；PUT 全量编辑不计流水，只有本端点写 `quantity_logs`。
 - **负向增减且结果 ≤ 0 时**：物品自动移入该家庭的垃圾桶空间（trash），且 `quantity` 重置为 `1`（对齐 NestBack 语义）。垃圾桶空间缺失时只重置数量。
 - **v1.13.10 借出下限（第 6 项）**：`delta<0` 时先算未归还借出量 `used`，若 `0 < 现存量+delta < used` → `409 库存低于未归还借出数量（在库 X，借出中 Y）`；显式清零（结果 = 0）豁免。
+- **v1.13.11 幂等键（第 2 项）**：可选请求头 `Idempotency-Key`（1~64 位可见 ASCII，去空白后判；非法 `400 幂等键非法（需 1~64 位可见 ASCII 字符）`）。同 `(用户, 端点, key)` 重放首次响应（含状态码），不重复增减；幂等域含物品 id（同 key 换物品不串响应）；TTL 7 天。不传 header 行为不变。
+- **v1.13.11 PUT 闸（第 1 项）**：`PUT /api/items/{id}` 改 `quantity` 与库内值不同且低于未归还借出量 → `409`；PUT 允许落 0（纯编辑语义，不移垃圾桶）；存在未归还借单时 `tracking_mode` 互切 → `409`。
 
 **GET /api/items/{item_id}/quantity-logs** → `[{"id","item_id","delta","before","after","source","created_at"}]`，按 created_at 倒序；只追加不修改。
 
@@ -307,6 +309,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 **POST .../loans** 请求体：`{"item_id", "borrower_user_id"?: "…", "borrower_name"?: "…", "quantity": 1, "due_date"?: "YYYY-MM-DD", "note"?}`。借用人二选一：家庭成员传 `borrower_user_id`，**外部借用人仅填 `borrower_name`**（服务端快照到 `borrower_name_snapshot`）。
 - **v1.13.10 特殊空间闸（第 5 项）**：物品所在空间为 `pending`/`trash`/`recycle` 时 `409 该物品已在特殊空间，无法借出`。
 - **v1.13.10 日期校验（第 11 项）**：`due_date` 必须是真实存在的日历日期（`2026-02-31` 等 → `422 到期日不存在`），创建与延期同口径。
+- **v1.13.11 幂等键（第 3 项）**：`create_loan` / `return` / `extend` 三个端点均接可选 `Idempotency-Key`，重放回首次响应快照（建单不重复、归还含 `lost` 不二次扣库存、延期不改到期日且不追加事件）；不传 header 行为不变。
 
 **POST .../return** 请求体：`{"line_id", "quantity", "result": "returned|damaged|lost", "note"?}`。qty 型部分归还出现混合结果时按结果拆行，单行 `status` 只承载一种结果。
 
@@ -347,6 +350,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 
 - 查询链：主国内源 → 备国内源 → Open Food Facts 四库 → UPCitemdb；响应 `{"found", "source", "name", ...}` 供客户端映射，不返回内部 `_err` / `_upstream_failed`。
 - 限流：`barcode_limiter = FailureLimiter(max_failures=5, lock_seconds=300)`；连续上游异常/未配置计失败，正常未命中与 UPC 失败不计失败；锁定期内 proxy 返回 `429`。
+- **v1.13.11 日配额（第 13 项）**：新增进程内日配额 `TIDY_BARCODE_DAILY_LIMIT`（默认 200 次/日，UTC 自然日，单 worker 有效）；闸在打上游之前，被拦请求不消耗上游额度，超限 `429 今日扫码查询已达上限（N 次），请明天再试`。
 
 ## codes（扫码短码，v5 起）
 
@@ -469,6 +473,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 - `dry_run=true`（默认）：走完整导入流程后 **rollback**，不写任何数据，**图片也不落盘**，只返回"会发生什么"；要真写必须**显式**传 `dry_run=false`。App 的「导入预览」走此模式。
 - 整个导入是**一个事务**，任何错误整体回滚（`400 导入失败已回滚：...`）。
 - **幂等**：houses/spaces/items 等 18 张表按主键识别已存在的记录（复用不重建），重复导入不会翻倍；复合主键表（如 `item_attributes`）缺任一主键列的行计入 `skipped`，不插入。新 6 表按 `TABLES` 定义序**逐表 flush**（表间无 relationship，避免 `inventory_assignments` 先于 `inventory_sessions` 撞 FOREIGN KEY）。
+- **v1.13.11 语义收口（第 6 项）**：包内 `schema_version` 高于服务端备份格式版本（5）→ `400` 拒绝（缺字段/非数字放行兼容旧包）；同名字典（分类 / 二级分类 / 标签 / 属性）按自然键复用库里现存行，复用行不覆盖现值；导入前先建好 id 重映射，物品 / 属性引用列改写为复用后的真实 id。
 - zip 导入时图片与附件按**去掉目录前缀后**的文件名白名单（`[\w.\-]+`）校验并落盘到对应目录（`images/`、`medium/`、`thumbs/`、`documents/`）；非法名字跳过。
 - 响应：`{"ok": true, "dry_run", "file", "format": "json|zip", "created": {表: 数}, "reused": {表: 数}, "skipped": {表: 数}, "totals": {表: 数}, "images_written": 数}`（`dry_run=true` 时 `images_written` 是"将会写入"的数量）。
 
@@ -504,9 +509,9 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/api/books/health` | 无鉴权健康检查，返回 `{"status": "ok", "offline": bool}`（CI smoke 与 NAS 探活用；`offline=true` 表示强制离线） |
-| GET | `/api/books/lookup?isbn=&refresh=0` | ISBN-13 查书（书名/作者/出版社/封面/简介），多源合并 + 缓存；非法 ISBN `400 invalid ISBN-13`；`refresh=1` 跳过缓存 |
-| GET | `/api/books/search?q=&limit=20` | 关键词搜书 |
-| GET | `/api/books/subject/{subject_id}` | 书目详情，不存在 `404` |
+| GET | `/api/books/lookup?isbn=&refresh=0` | ISBN-13 查书（书名/作者/出版社/封面/简介），多源合并 + 缓存；**v1.13.11**：清洗只去空白与连字符，ISBN-10 需过 mod-11 校验位才重算 13 位，非法 `400 invalid ISBN-13`；`refresh=1` 跳过缓存；配额上限取 `min(客户端 X-Book-Config limit, 服务端 BOOKSVC_DAILY_LIMIT)` |
+| GET | `/api/books/search?q=&limit=20` | 关键词搜书；**v1.13.11**：计入服务端日配额（`BOOKSVC_DAILY_LIMIT`），超限 `429 今日图书查询已达上限，请明天再试` |
+| GET | `/api/books/subject/{subject_id}` | 书目详情，不存在 `404`；**v1.13.11**：命中缓存不计配额，打上游前占一次日配额，超限 `429` |
 | GET | `/api/books/covers/{name}` | 图书封面文件，不存在 `404` |
 
 缓存与下载的封面落在数据卷 `booksvc/` 子目录（随数据卷一起备份，见 `docs/DATABASE.md`）。
