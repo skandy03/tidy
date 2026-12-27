@@ -331,6 +331,13 @@ def move_space_house(
             .filter(models.Space.id.in_(subtree))
             .update({models.Space.house_id: body.house_id}, synchronize_session=False)
         )
+        # v1.13.11 第 5 项（M-4）：根空间换家庭后不能仍指向源家庭的父节点
+        # （否则目标家庭树形里挂着一个不存在的 parent，层级显示错乱）。
+        # 子树内部的 parent 关系随 id 一起搬，无需处理；历史流水/借单事件按定稿
+        # 不迁移（保留源家庭历史真实性，目标家庭统计从转移时点起算，见 docs/API.md）。
+        db.query(models.Space).filter(models.Space.id == space.id).update(
+            {models.Space.parent_id: None}, synchronize_session=False
+        )
         if item_ids:
             # v10：整树跨家庭转移时，附件冗余归属随物品同步（文件按 uuid 落盘，不搬盘）
             db.query(models.ItemDocument).filter(
