@@ -54,21 +54,28 @@ class ItemProvider extends ChangeNotifier {
     _items = items;
 
     // 自动修复旧数据：categoryId 为 null 但 category 有值时，补全 categoryId
-    await _fixMissingCategoryIds(houseId);
+    await _fixMissingCategoryIds(houseId, gen);
     if (gen != _generation || houseId != _loadedHouseId) return;
 
     // 加载所有物品的扩展属性
-    await _loadItemAttributes(houseId);
+    await _loadItemAttributes(houseId, gen);
     if (gen != _generation || houseId != _loadedHouseId) return;
 
     _applyFilters();
   }
 
+  /// v1.13.10 第 4 项（H-8 残留）：内部写入点也要过代次+家庭双复核。
+  /// 这两个方法由 loadItems 调用，但自身也含 await——旧家庭响应回来时
+  /// 新家庭的 _items / _itemAttributes 已经被写入，必须丢弃旧结果。
+  bool _stale(int gen, String houseId) =>
+      gen != _generation || houseId != _loadedHouseId;
+
   /// 修复旧数据中 categoryId 为 null 的情况。
   /// 历史迁移逻辑：成功跑过一次（无论是否需要修复）后按家庭持久化标记，
   /// 之后 loadItems 直接跳过，避免每次刷新都全库扫描。
-  Future<void> _fixMissingCategoryIds(String houseId) async {
+  Future<void> _fixMissingCategoryIds(String houseId, int gen) async {
     final prefs = await SharedPreferences.getInstance();
+    if (_stale(gen, houseId)) return;
     const flagPrefix = 'category_fix_done_';
     if (prefs.getBool('$flagPrefix$houseId') ?? false) return;
 
@@ -86,6 +93,7 @@ class ItemProvider extends ChangeNotifier {
 
     // 获取当前家庭的所有分类（服务端全局共享）
     final categories = await _metaApi.listCategories();
+    if (_stale(gen, houseId)) return;
 
     final categoryNameToId = <String, String>{};
     for (final cat in categories) {
@@ -99,6 +107,8 @@ class ItemProvider extends ChangeNotifier {
       if (matchedId != null) {
         try {
           await _itemsApi.update(item.id, item.copyWith(categoryId: matchedId));
+          // 旧家庭的回写结果不得落到新家庭的 _items 上
+          if (_stale(gen, houseId)) return;
           // 更新内存中的数据
           final index = _items.indexWhere((i) => i.id == item.id);
           if (index >= 0) {
@@ -111,15 +121,17 @@ class ItemProvider extends ChangeNotifier {
       }
     }
 
+    if (_stale(gen, houseId)) return;
     if (allOk) {
       await prefs.setBool('$flagPrefix$houseId', true);
     }
   }
 
   // 加载物品扩展属性：一次批量请求带回整个家庭的属性（替代旧的逐物品 N+1 请求）
-  Future<void> _loadItemAttributes(String houseId) async {
+  Future<void> _loadItemAttributes(String houseId, int gen) async {
     try {
       final attrs = await _itemsApi.listAllAttributes(houseId: houseId);
+      if (_stale(gen, houseId)) return; // 旧家庭的属性响应整份丢弃
       final map = <String, Map<String, String>>{};
       for (final attr in attrs) {
         if (attr.itemId.isEmpty) continue;
@@ -131,6 +143,8 @@ class ItemProvider extends ChangeNotifier {
       _itemAttributes = map;
       _attributesHouseId = houseId;
     } catch (_) {
+      // 旧家庭的失败也不能清掉新家庭已写入的缓存
+      if (_stale(gen, houseId)) return;
       // 批量加载失败不阻塞列表展示；详情页仍会按需拉取
       _itemAttributes = {};
       _attributesHouseId = null;
