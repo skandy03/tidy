@@ -313,6 +313,19 @@ def _validate_import_refs(name: str, row: dict, db: Session, allowed_house_ids: 
     return row
 
 
+def _remap_dict_refs(row: dict, ref_columns: dict, remap: dict) -> dict:
+    """v1.13.11 第 6 项：把包内字典 id 改写成库里实际复用的行 id（无变化则原样返回）。"""
+    out = row
+    for col, table in ref_columns.items():
+        old = row.get(col)
+        if not old:
+            continue
+        new = remap.get(table, {}).get(old)
+        if new and new != old:
+            out = dict(out, **{col: new})
+    return out
+
+
 def _apply_import(
     db: Session,
     manifest: dict,
@@ -328,6 +341,43 @@ def _apply_import(
     created = {name: 0 for name, _ in TABLES}
     reused = {name: 0 for name, _ in TABLES}
     skipped = {name: 0 for name, _ in TABLES}
+    # v1.13.11 第 6 项（M-11）：全局字典按**自然键**复用。
+    # 换机器恢复时同名字典（分类/二级分类/标签/属性）id 不同：按主键查重查不到，
+    # 插入又撞 name 唯一约束 → 整包 500。改为命中自然键即复用库里现存行，
+    # 并把包内旧 id 重映射到现存 id（后续引用列随之改写，不留悬空引用）。
+    DICT_NATURAL_KEYS = {
+        "categories": ("name",),
+        "subcategories": ("category_id", "name"),
+        "tags": ("name",),
+        "attributes": ("name",),
+    }
+    DICT_REF_COLUMNS = {
+        "category_id": "categories",
+        "default_category_id": "categories",
+        "subcategory_id": "subcategories",
+        "attribute_id": "attributes",
+    }
+    dict_remap: dict[str, dict[str, str]] = {}
+    # v1.13.11 第 6 项：重映射必须在主循环之前先建好——items 在 TABLES 里排在
+    # categories 之前，若等字典行处理时才登记「包内 id → 库里 id」，先导入的物品
+    # 仍会留下悬空的 category_id/subcategory_id。字典表顺序按父先子后（二级分类
+    # 依赖分类），与 TABLES 一致。
+    for _dname in ("categories", "subcategories", "tags", "attributes"):
+        _dmodel = dict(TABLES)[_dname]
+        _natural = DICT_NATURAL_KEYS[_dname]
+        for _drow in manifest.get("tables", {}).get(_dname) or []:
+            if not isinstance(_drow, dict):
+                continue
+            _drow = _remap_dict_refs(_drow, DICT_REF_COLUMNS, dict_remap)
+            if not all(_drow.get(k) is not None for k in _natural):
+                continue
+            _hit = (
+                db.query(_dmodel)
+                .filter(*[getattr(_dmodel, k) == _drow[k] for k in _natural])
+                .first()
+            )
+            if _hit is not None and _drow.get("id") and _hit.id != _drow["id"]:
+                dict_remap.setdefault(_dname, {})[_drow["id"]] = _hit.id
     # v1.13.8 第 9 项 9.1（H-4）：导入不得写入他人已有家庭；新建家庭随本次导入放行（零家庭恢复）
     owned_house_ids = set(user_owned_house_ids(db, user.id)) if user is not None else set()
     imported_house_ids = {
@@ -377,6 +427,7 @@ def _apply_import(
             # 清掉不属于表结构的键；审计字段（创建/修改人）不信任导入数据，
             # 由服务端统一覆写为当前操作用户——防止导入文件伪造身份
             cols = {c.name for c in model.__table__.columns}
+            row = _remap_dict_refs(row, DICT_REF_COLUMNS, dict_remap)
             hid = row.get("house_id")
             if user is not None:
                 # v1.13.8 第 9 项 9.1 / 第 5 项：归属闸必须在 reuse 短路之前，
@@ -411,6 +462,19 @@ def _apply_import(
                                 status_code=403,
                                 detail="导入数据与已有记录家庭归属冲突，已拒绝",
                             )
+                    reused[name] += 1
+                    continue
+            # 字典表：主键未命中时按自然键查重，命中即复用（不覆盖库里现值）
+            natural = DICT_NATURAL_KEYS.get(name)
+            if natural and all(row.get(k) is not None for k in natural):
+                hit = (
+                    db.query(model)
+                    .filter(*[getattr(model, k) == row[k] for k in natural])
+                    .first()
+                )
+                if hit is not None:
+                    if row.get("id") and hit.id != row["id"]:
+                        dict_remap.setdefault(name, {})[row["id"]] = hit.id
                     reused[name] += 1
                     continue
             payload = {
@@ -547,6 +611,21 @@ async def import_data(
 
     if not isinstance(manifest, dict) or "tables" not in manifest:
         raise HTTPException(status_code=400, detail="manifest.json 缺少 tables 字段")
+
+    # v1.13.11 第 6 项（M-11）：版本闸——备份包格式比服务端新时直接拒绝。
+    # 半兼容导入会把新字段静默丢掉，宁可让用户先升级服务端。
+    # 注意这里比的是「备份包格式版本」（本文件 SCHEMA_VERSION，当前 5），
+    # 与 migrations.py 的 DB schema 版本（11）不是同一个号。
+    manifest_version = manifest.get("schema_version")
+    try:
+        manifest_version_int = int(manifest_version) if manifest_version is not None else None
+    except (TypeError, ValueError):
+        manifest_version_int = None
+    if manifest_version_int is not None and manifest_version_int > SCHEMA_VERSION:
+        raise HTTPException(
+            status_code=400,
+            detail=f"备份版本过新（v{manifest_version_int}），请升级服务端后再导入",
+        )
 
     try:
         report = _apply_import(db, manifest, image_files, dry_run=dry_run, user=user)
