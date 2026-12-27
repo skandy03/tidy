@@ -6,7 +6,7 @@ v1.10.0 时间规范化 C2：
 - 输入模型（ItemIn 等）不动，沿用原有 datetime 解析。
 """
 import math
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator
@@ -604,13 +604,34 @@ class InventorySessionDiffOut(BaseModel):
 
 # ---------- v8 loans（借出归还，B 组） ----------
 
+
+def _validate_due_date(value: Optional[str]) -> Optional[str]:
+    """v1.13.10 第 11 项（M-12 切片）：due_date 必须是真实存在的日历日期。
+
+    此前只有格式注释（YYYY-MM-DD），`2026-02-31` 能入库并在提醒计算里被静默钳制。
+    空串/缺省不校验（旧客户端兼容），非法日历日期由 Pydantic 转 422。
+    """
+    if not value:
+        return value
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        raise ValueError("到期日不存在")
+    return value
+
+
 class LoanCreateIn(BaseModel):
     item_id: str
     borrower_user_id: Optional[str] = None  # 家庭成员；与 borrower_name 二选一（B9）
     borrower_name: Optional[str] = None  # 外部借用人仅填名字
     quantity: int = 1
-    due_date: Optional[str] = None  # YYYY-MM-DD
+    due_date: Optional[str] = None  # YYYY-MM-DD（真实日历日期，非法值 422）
     note: Optional[str] = None
+
+    @field_validator("due_date")
+    @classmethod
+    def _due_date_real(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_due_date(v)
 
 
 class LoanOut(ORMModel):
@@ -667,12 +688,18 @@ class LoanReturnIn(BaseModel):
 
 
 class LoanExtendIn(BaseModel):
-    due_date: str  # YYYY-MM-DD
+    due_date: str  # YYYY-MM-DD（真实日历日期，非法值 422）
     note: Optional[str] = None
     # v1.11.8 B1：客户端本地时区偏移（分钟，-840~840）——服务端据此算「今天」下限，
     # 否则 UTC 日期下限会让东八区用户在当地凌晨把「今天」延到 UTC 日期上被 400。
     # 默认 0：旧客户端不传时行为与 v1.11.7 完全一致（向后兼容）。
     tz_offset_minutes: int = Field(0, ge=-840, le=840)
+
+    @field_validator("due_date")
+    @classmethod
+    def _due_date_real(cls, v: str) -> str:
+        _validate_due_date(v)
+        return v
 
 
 class LoanCancelIn(BaseModel):
