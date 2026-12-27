@@ -8,10 +8,13 @@
   成功 clear，连续失败锁定后 429。非流式（现有 5 处调用均一次性 POST）
 """
 import json
+import ipaddress
 import logging
 import os
+import socket
 import uuid
 from datetime import timedelta
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -322,8 +325,9 @@ def test_ai_config(
         return schemas.AiTestOut(ok=False, message="尚未配置 Key，请先填写并保存")
     base = (provider.get("api_base_url") or "").rstrip("/")
     path = provider.get("api_path") or "/chat/completions"
-    if not base.startswith("http"):
-        return schemas.AiTestOut(ok=False, message="接口地址无效，请检查 Base URL")
+    problem = _upstream_base_problem(base)  # v1.13.10 第 2 项：SSRF 闸
+    if problem:
+        return schemas.AiTestOut(ok=False, message=problem)
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     headers.update(_custom_headers(provider))
     payload = {"model": body.model_id, "messages": [{"role": "user", "content": "hi"}], "max_tokens": 5}
@@ -339,13 +343,76 @@ def test_ai_config(
 
 # ---------- 推理代理 ----------
 
+# ---------- v1.13.10 第 2 项（E-5）：上游地址 SSRF 闸 ----------
+# 屋主可配置 api_base_url；此前仅 startswith("http") 即放行，可指向内网/回环探测或打内网服务。
+# 默认拒绝私网/回环/链路本地（含域名解析结果）；本地 Ollama/LM Studio 用显式开关放行。
+_ALLOW_PRIVATE_ENV = "TIDY_AI_ALLOW_PRIVATE_NETWORK"
+_BLOCKED_CUSTOM_HEADERS = {"authorization", "host", "content-length", "transfer-encoding"}
+_LOCAL_HOST_SUFFIXES = (".local", ".localhost", ".internal", ".lan")
+_LOCAL_HOSTS = {"localhost", "localhost.localdomain", "ip6-localhost", "0.0.0.0", "::", "::1"}
+
+
+def _private_network_allowed() -> bool:
+    return (os.environ.get(_ALLOW_PRIVATE_ENV) or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _ip_is_blocked(ip) -> bool:
+    return bool(
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_multicast
+        or ip.is_unspecified
+    )
+
+
+def _upstream_base_problem(base: str) -> str | None:
+    """返回上游地址的问题描述；None = 可用。供 test_ai_config（转 message）与 proxy（转 400）。"""
+    parts = urlsplit(base or "")
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return "接口地址无效，请检查 Base URL"
+    if _private_network_allowed():
+        return None
+    host = parts.hostname.strip().lower()
+    if host in _LOCAL_HOSTS or host.endswith(_LOCAL_HOST_SUFFIXES):
+        return "接口地址不允许指向内网"
+    try:
+        literal = ipaddress.ip_address(host)
+    except ValueError:
+        literal = None
+    if literal is not None:
+        return "接口地址不允许指向内网" if _ip_is_blocked(literal) else None
+    # 域名：解析后校验，防 DNS 指向内网。解析失败**不拦截**——本机离线/测试用假域名时
+    # httpx 会自然失败；不因 DNS 不可用把配置错误伪装成「地址无效」。
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except OSError:
+        return None
+    for info in infos:
+        addr = info[4][0]
+        try:
+            ip = ipaddress.ip_address(addr)
+        except ValueError:
+            continue
+        if _ip_is_blocked(ip):
+            return "接口地址不允许指向内网"
+    return None
+
+
 def _custom_headers(provider: dict) -> dict:
     raw = provider.get("custom_headers") or "{}"
     try:
         parsed = json.loads(raw) if isinstance(raw, str) else raw
-        return parsed if isinstance(parsed, dict) else {}
+        headers = parsed if isinstance(parsed, dict) else {}
     except json.JSONDecodeError:
         return {}
+    # v1.13.10 第 2 项：禁止自定义头覆盖鉴权/宿主头（大小写不敏感）
+    return {
+        k: v
+        for k, v in headers.items()
+        if isinstance(k, str) and k.strip().lower() not in _BLOCKED_CUSTOM_HEADERS
+    }
 
 
 def _upstream_message(resp: httpx.Response) -> str:
@@ -430,9 +497,12 @@ def ai_proxy(
             )
 
     base = (provider.get("api_base_url") or "").rstrip("/")
-    if not base.startswith("http"):
+    problem = _upstream_base_problem(base)  # v1.13.10 第 2 项：SSRF 闸
+    if problem:
         # P2-8：配置类确定性错误不计入失败限流
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="家庭 AI 接口地址无效")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=f"家庭 AI {problem}"
+        )
     path = provider.get("api_path") or "/chat/completions"
 
     # 构造转发 body：剔除 house_id 与本地日界参数，其余原样透传（含 extra allow 的 top_p 等）。
