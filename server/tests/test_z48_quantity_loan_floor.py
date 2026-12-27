@@ -70,13 +70,14 @@ def test_02_zero_out_branch_exempt_and_moves_to_trash():
     assert body["space_id"] == trash, body
 
 
-def test_03_no_loan_unaffected_and_put_not_gated():
+def test_03_no_loan_unaffected_and_put_now_gated():
     owner_h, house, room, _ = _setup("noloan")
     item = new_item(owner_h, house, room, _tag("i"), quantity=10)
     r = _delta(owner_h, item, -8)
     assert r.status_code == 200 and r.json()["quantity"] == 2, r.text
 
-    # PUT 全量编辑侧不设下限闸（本项只收紧 quantity 端点）
+    # v1.13.11 第 1 项（M-1）：PUT 全量编辑侧也补上同一道下限闸
+    # （v1.13.10 本项只收紧 quantity 端点时此处为「不设闸」，现随第 1 项收口）
     item2 = new_item(owner_h, house, room, _tag("j"), quantity=10)
     _loan(owner_h, house, item2, 3)
     r = client.put(
@@ -84,5 +85,5 @@ def test_03_no_loan_unaffected_and_put_not_gated():
         json={"house_id": house, "space_id": room, "name": _tag("j"), "quantity": 1},
         headers=owner_h,
     )
-    assert r.status_code == 200, r.text
-    assert r.json()["quantity"] == 1
+    assert r.status_code == 409, r.text
+    assert "未归还借出数量" in r.json()["detail"], r.json()

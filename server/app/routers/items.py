@@ -253,7 +253,9 @@ def update_item(
     expected_updated_at: str | None = Query(None, description="CAS：预期更新时间，不一致 409"),
     is_undo: bool = Query(False, description="撤销产生的反向写，动态条目不再显示撤销按钮"),
     user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    # v1.13.11 第 1 项（M-1）：PUT 改数量/切换计数方式都要先读借出量再判，
+    # 与 change_quantity 同用写事务，读前持写锁与借出创建串行（对齐 v1.13.10 第 8 项 T419）。
+    db: Session = Depends(get_db_write),
 ):
     item = _get_item_or_404(db, item_id)
     _gate_item(db, user, item, min_role="editor")
@@ -261,6 +263,17 @@ def update_item(
     _validate_item_refs(db, body)
     changes = activity.key_changes(item, body)
     _parse_cas(expected_updated_at, item.updated_at)
+    # v1.13.11 第 1 项（M-1）：PUT 是「编辑」语义，但数量仍与 quantity 端点同口径——
+    # 不得把在库数量改到低于未归还借出量（借出 3/10 改成 1 会账实不符）。
+    # 与 quantity 端点的差异：PUT 允许落到 0（纯数值编辑，不触发「移垃圾桶 + 重置 1」）。
+    # PUT 仍不写 quantity_logs（流水只由 quantity 端点记，契约不变）。
+    if body.quantity != item.quantity:
+        used = _unreturned_loan_qty(db, item_id)
+        if used > 0 and body.quantity < used:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"库存低于未归还借出数量（改为 {body.quantity}，借出中 {used}）",
+            )
     # last-write-wins：以 updatedAt 判新（V1 约定，家庭场景冲突概率低）
     for field in (
         "name", "quantity", "unit", "price", "production_date", "shelf_life",
@@ -285,6 +298,12 @@ def update_item(
         if body.tracking_mode not in ("qty", "serial"):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST, detail="计数方式只能是 qty 或 serial"
+            )
+        # v1.13.11 第 1 项（M-1）：有未归还借单时互切计数方式会让借出数量口径失效
+        if body.tracking_mode != item.tracking_mode and _unreturned_loan_qty(db, item_id) > 0:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="物品存在未归还借单，不能切换计数方式",
             )
         item.tracking_mode = body.tracking_mode
     item.modifier_id = user.id
