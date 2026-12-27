@@ -7,6 +7,7 @@
 - v6 CAS：PUT/move 支持 expected_updated_at，不一致 409（撤销与并发编辑同口径，决策 8）
 """
 from datetime import datetime, timezone
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select, update
@@ -161,6 +162,16 @@ def create_item(
 ):
     if not body.name.strip():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="名称不能为空")
+    if body.id:
+        # v1.13.10 第 3 项（F1）：客户端可自带 id（本地 Uuid().v4()），但必须是合法 UUID。
+        # 此前任意字符串都能当主键（实测 predictable-1 创建成功、可抢注他人 id），
+        # 空/缺省仍走服务端 _uuid()。
+        try:
+            uuid.UUID(str(body.id))
+        except (ValueError, AttributeError, TypeError):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail="物品 id 非法"
+            )
     _validate_image_file(body.image_file)
     get_membership(db, user, body.house_id)
     m = (
