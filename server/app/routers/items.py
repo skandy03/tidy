@@ -408,6 +408,53 @@ def change_quantity(
     return item
 
 
+@router.post("/fix-missing-categories", response_model=schemas.FixMissingCategoriesOut)
+def fix_missing_categories(
+    body: list[schemas.FixCategoryIn],
+    user: models.User = Depends(get_current_user),
+    # v1.13.10 第 12 项（v1137 §6.1 遗留）：客户端首载逐条 PUT 修复旧数据会打 N 次 HTTP，
+    # 改为一次批量提交、单事务更新。
+    db: Session = Depends(get_db_write),
+):
+    """批量补 category_id（旧数据 category 有值但 category_id 为空）。
+
+    家庭作用域：本次提交的 item_id 必须同属一个家庭且当前用户在该家庭 editor+；
+    他家 item_id 一律 403（不区分「不存在」与「不属于你」，避免存在性探测）。
+    """
+    if not body:
+        return schemas.FixMissingCategoriesOut(fixed=0)
+    ids = list({r.item_id for r in body})
+    rows = db.query(models.Item).filter(models.Item.id.in_(ids)).all()
+    by_id = {it.id: it for it in rows}
+    if len(by_id) != len(ids):
+        # 含不存在或他家的 id：统一 403，不泄露具体哪个 id 有问题
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权修复该物品")
+    houses = {it.house_id for it in rows}
+    if len(houses) != 1:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="只能修复同一家庭的物品")
+    house_id = houses.pop()
+    m = get_membership(db, user, house_id)
+    if ROLE_ORDER.get(m.role, -1) < ROLE_ORDER["editor"]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
+    # 分类必须存在（与 _validate_item_refs 同口径，防悬空引用落库）
+    cat_ids = {r.category_id for r in body}
+    known = {
+        c[0]
+        for c in db.query(models.Category.id).filter(models.Category.id.in_(cat_ids)).all()
+    }
+    if cat_ids - known:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="分类不存在")
+    fixed = 0
+    for r in body:
+        it = by_id[r.item_id]
+        if it.category_id != r.category_id:
+            it.category_id = r.category_id
+            it.modifier_id = user.id
+            fixed += 1
+    db.commit()
+    return schemas.FixMissingCategoriesOut(fixed=fixed)
+
+
 @router.get("/{item_id}/quantity-logs", response_model=list[schemas.QuantityLogOut])
 def list_quantity_logs(
     item_id: str,

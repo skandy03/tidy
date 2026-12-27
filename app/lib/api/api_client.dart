@@ -298,6 +298,16 @@ class ApiClient {
     return _check(r);
   }
 
+  /// v1.13.10 第 12 项：批量修复端点 body 是 JSON 数组，post 只收 Map，故补原始体入口。
+  Future<dynamic> postJson(String path, Object body) async {
+    final r = await _guard(_client.post(
+      _uri(path),
+      headers: _headers(extra: {'Content-Type': 'application/json'}),
+      body: jsonEncode(body),
+    ));
+    return _check(r);
+  }
+
   Future<dynamic> postForm(String path, Map<String, String> fields) async {
     final r = await _guard(_client.post(_uri(path), headers: _headers(), body: fields));
     return _check(r);

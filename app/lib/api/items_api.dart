@@ -42,6 +42,13 @@ class ItemsApi {
     return Item.fromJson(data);
   }
 
+  /// v1.13.10 第 12 项：批量补 category_id（一次请求替代首载逐条 update 的 N 次 HTTP）。
+  Future<int> fixMissingCategories(List<Map<String, String>> items) async {
+    final data =
+        await client.postJson('/api/items/fix-missing-categories', items);
+    return (data is Map ? (data['fixed'] as int?) : null) ?? 0;
+  }
+
   /// 服务端原子增减；减至 0 自动移入垃圾桶并重置为 1。
   Future<Item> changeQuantity(String id, int delta) async {
     final data = await client.post('/api/items/$id/quantity', {'delta': delta});

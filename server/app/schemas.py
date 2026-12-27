@@ -307,6 +307,17 @@ class MoveIn(BaseModel):
     house_id: Optional[str] = None
 
 
+# ---------- v1.13.10 第 12 项：分类历史数据批量修复 ----------
+
+class FixCategoryIn(BaseModel):
+    item_id: str
+    category_id: str
+
+
+class FixMissingCategoriesOut(BaseModel):
+    fixed: int
+
+
 # ---------- v7 家庭 AI 配置 ----------
 
 class AiConfigIn(BaseModel):

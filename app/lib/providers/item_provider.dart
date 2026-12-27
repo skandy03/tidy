@@ -100,31 +100,36 @@ class ItemProvider extends ChangeNotifier {
       categoryNameToId[cat.name] = cat.id;
     }
 
-    var allOk = true;
+    // v1.13.10 第 12 项：一次批量提交替代逐条 PUT（200 件待修 → 1 次 HTTP，单事务）
+    final fixes = <Map<String, String>>[];
     for (final item in itemsNeedFix) {
-      final categoryName = item.category!;
-      final matchedId = categoryNameToId[categoryName];
+      final matchedId = categoryNameToId[item.category!];
       if (matchedId != null) {
-        try {
-          await _itemsApi.update(item.id, item.copyWith(categoryId: matchedId));
-          // 旧家庭的回写结果不得落到新家庭的 _items 上
-          if (_stale(gen, houseId)) return;
-          // 更新内存中的数据
-          final index = _items.indexWhere((i) => i.id == item.id);
-          if (index >= 0) {
-            _items[index] = _items[index].copyWith(categoryId: matchedId);
-          }
-        } catch (_) {
-          // 单个失败不落标记，下次刷新继续重试
-          allOk = false;
-        }
+        fixes.add({'item_id': item.id, 'category_id': matchedId});
       }
     }
-
-    if (_stale(gen, houseId)) return;
-    if (allOk) {
+    if (fixes.isEmpty) {
+      // 没有可匹配的分类也算验证通过，同样落标记（与原逐条逻辑一致）
       await prefs.setBool('$flagPrefix$houseId', true);
+      return;
     }
+    try {
+      await _itemsApi.fixMissingCategories(fixes);
+    } catch (_) {
+      // 批量失败不落标记，下次刷新继续重试
+      return;
+    }
+    if (_stale(gen, houseId)) return;
+    final fixedById = {
+      for (final f in fixes) f['item_id']!: f['category_id']!,
+    };
+    for (var i = 0; i < _items.length; i++) {
+      final cid = fixedById[_items[i].id];
+      if (cid != null) {
+        _items[i] = _items[i].copyWith(categoryId: cid);
+      }
+    }
+    await prefs.setBool('$flagPrefix$houseId', true);
   }
 
   // 加载物品扩展属性：一次批量请求带回整个家庭的属性（替代旧的逐物品 N+1 请求）
