@@ -109,6 +109,10 @@ login_limiter = FailureLimiter(max_failures=5, lock_seconds=300)
 # v1.13.7：账号维度登录限速（同一账号 5 次失败后换 IP 仍锁；文案与 IP 锁完全一致）
 login_account_limiter = FailureLimiter(max_failures=5, lock_seconds=300)
 
+# v1.13.10 第 10 项（M-7 切片）：改密旧密码校验限速（按用户维度，独立于登录计数——
+# 避免攻击者用登录失败锁住受害者账号，也避免改密爆破污染登录计数）
+password_limiter = FailureLimiter(max_failures=5, lock_seconds=300)
+
 
 def _trust_proxy_enabled() -> bool:
     return os.environ.get("TIDY_TRUST_PROXY", "").strip().lower() in ("1", "true", "yes")

@@ -7,6 +7,7 @@
 - /api/auth/join 邀请码注册：建号 + 入家庭一步完成（决策 2），邀请码校验失败按 IP 限速（决策 6）
 """
 from datetime import datetime
+from functools import lru_cache
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
@@ -18,7 +19,13 @@ from .. import auth, models, schemas
 from ..database import IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR
 from ..deps import bump_token_version, get_current_user, get_db
 from ..images_utils import is_safe_filename
-from ..rate_limit import client_ip, invite_limiter, login_account_limiter, login_limiter
+from ..rate_limit import (
+    client_ip,
+    invite_limiter,
+    login_account_limiter,
+    login_limiter,
+    password_limiter,
+)
 from ..services.invites import claim_invite, clear_failures, validate_invite, _check_not_locked
 from ..timeutil import utc_now_naive
 
@@ -27,6 +34,13 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 def _now() -> datetime:
     return utc_now_naive()
+
+
+@lru_cache(maxsize=1)
+def _dummy_password_hash() -> str:
+    """v1.13.10 第 10 项（M-7 切片）：账号不存在时也跑一次 bcrypt 的占位哈希，
+    让「用户名存在/不存在」两条失败路径开销一致，消除时延枚举。惰性生成，不在导入期付 bcrypt 成本。"""
+    return auth.hash_password("tidy-timing-equalizer-not-a-real-password")
 
 
 def _validate_password(password: str) -> None:
@@ -99,7 +113,13 @@ def login(
             detail="尝试次数过多，请 5 分钟后再试",
         )
     user = db.query(models.User).filter(models.User.username == form.username).first()
-    if not user or not auth.verify_password(form.password, user.hashed_password):
+    if not user:
+        # v1.13.10 第 10 项：不存在的账号同样做一次 bcrypt 校验，两条失败路径耗时对齐
+        auth.verify_password(form.password, _dummy_password_hash())
+        login_limiter.record_failure(ip)
+        login_account_limiter.record_failure(account_key)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误")
+    if not auth.verify_password(form.password, user.hashed_password):
         login_limiter.record_failure(ip)
         login_account_limiter.record_failure(account_key)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误")
@@ -110,13 +130,26 @@ def login(
 
 @router.put("/password")
 def change_password(
+    request: Request,
     body: schemas.PasswordChangeIn,
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """v1.13.6：自助改密。复用 token_version 撤销全部旧 token，不签发新 token。"""
+    """v1.13.6：自助改密。复用 token_version 撤销全部旧 token，不签发新 token。
+
+    v1.13.10 第 10 项（M-7 切片）：旧密码校验加用户维度限速（5 次错锁 5 分钟），
+    防止 token 泄露后对旧密码无限爆破；计数独立于登录限速，互不污染。
+    """
+    pwd_key = f"pwd:{user.id}"
+    if password_limiter.remaining_lock(pwd_key) > 0:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="原密码错误次数过多，请 5 分钟后再试",
+        )
     if not auth.verify_password(body.old_password, user.hashed_password):
+        password_limiter.record_failure(pwd_key)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="原密码错误")
+    password_limiter.clear(pwd_key)
     _validate_password(body.new_password)
     if body.new_password == body.old_password:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="新密码不能与原密码相同")
