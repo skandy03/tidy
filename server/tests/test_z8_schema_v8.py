@@ -35,7 +35,9 @@ NEW_TABLES = [
     "loan_lines",
     "loan_events",
 ]
-EXPECTED_TOTAL_TABLES = 25  # 19 旧表（v10 起含 item_documents/house_barcode_config）+ 6 新表
+# 25 = 19 旧表（v10 起含 item_documents/house_barcode_config）+ 6 新表；
+# +1 = v1.13.11 第 2 项新增 idempotency_keys（幂等键，create_all 自动补建）
+EXPECTED_TOTAL_TABLES = 26
 
 
 # ---------- 1. v7→v8 迁移回放 + 幂等 ----------
@@ -103,8 +105,8 @@ def test_migration_v7_to_v8_replay_and_idempotent(monkeypatch):
         conn.close()
 
 
-def test_fresh_create_all_yields_25_tables():
-    """全新库 create_all 后表数 = 25（19 旧 + 6 新）。"""
+def test_fresh_create_all_yields_26_tables():
+    """全新库 create_all 后表数 = 26（19 旧 + 6 新 + idempotency_keys）。"""
     tmp = tempfile.mkdtemp(prefix="tidy-mig8b-")
     db_path = os.path.join(tmp, "tidy.db")
     engine = create_engine(f"sqlite:///{db_path}")
