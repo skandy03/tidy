@@ -116,4 +116,5 @@ def test_04_check_item_rejects_item_from_other_house():
         db.commit()
     r = _check("missing")
     assert r.status_code == 404, r.text
-    assert r.json()["detail"] == "物品不存在", r.json()
+    from app.deps import RESOURCE_NOT_FOUND_DETAIL
+    assert r.json()["detail"] == RESOURCE_NOT_FOUND_DETAIL, r.json()

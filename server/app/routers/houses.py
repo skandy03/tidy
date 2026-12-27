@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from .. import auth, models, schemas
 from ..deps import (
+    RESOURCE_NOT_FOUND_DETAIL,
     bump_token_version,
     get_current_user,
     get_db,
@@ -205,7 +206,7 @@ def get_house(
 ):
     house = db.get(models.House, house_id)
     if not house:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="家庭不存在")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=RESOURCE_NOT_FOUND_DETAIL)
     get_membership(db, user, house_id)  # 非成员 404
     return _house_out(db, house, user)
 
@@ -219,7 +220,7 @@ def update_house(
 ):
     house = db.get(models.House, house_id)
     if not house:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="家庭不存在")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=RESOURCE_NOT_FOUND_DETAIL)
     m = get_membership(db, user, house_id)
     if m.role != "owner":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以修改家庭")
@@ -243,7 +244,7 @@ def delete_house(
 ):
     house = db.get(models.House, house_id)
     if not house:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="家庭不存在")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=RESOURCE_NOT_FOUND_DETAIL)
     m = get_membership(db, user, house_id)
     if m.role != "owner":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以删除家庭")

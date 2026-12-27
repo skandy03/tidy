@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
 from .. import models, schemas
-from ..deps import get_db, get_db_write, require_house_role
+from ..deps import RESOURCE_NOT_FOUND_DETAIL, get_db, get_db_write, require_house_role
 from ..services import activity
 from ..timeutil import utc_now_naive
 
@@ -152,7 +152,7 @@ def create_session(
     """建任务 + 批量分派。"自领"= 把自己 id 放进 assignee_user_ids（§2.2 B11）。"""
     space = db.get(models.Space, body.space_id)
     if not space or space.house_id != house_id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="空间不存在")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=RESOURCE_NOT_FOUND_DETAIL)
 
     assignees = sorted(set(body.assignee_user_ids))
     if not assignees:
@@ -554,7 +554,7 @@ def check_item(
     # （test_z29::test_05_snapshot_item_moved_recycled_deleted_regression）。
     _item = db.get(models.Item, body.item_id)
     if _item is not None and _item.house_id != house_id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="物品不存在")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=RESOURCE_NOT_FOUND_DETAIL)
 
     chk = (
         db.query(models.InventoryCheck)

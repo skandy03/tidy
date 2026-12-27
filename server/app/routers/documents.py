@@ -18,7 +18,14 @@ from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..database import DOCUMENTS_DIR, SessionLocal
-from ..deps import ROLE_ORDER, get_current_user, get_db, get_db_write, get_membership
+from ..deps import (
+    RESOURCE_NOT_FOUND_DETAIL,
+    ROLE_ORDER,
+    get_current_user,
+    get_db,
+    get_db_write,
+    get_membership,
+)
 
 router = APIRouter(prefix="/api", tags=["documents"])
 logger = logging.getLogger(__name__)
@@ -54,7 +61,7 @@ def _clean_name(raw: str, *, max_len: int = 100) -> str:
 def _get_item_gated(db: Session, user: models.User, item_id: str, min_role: str) -> models.Item:
     item = db.get(models.Item, item_id)
     if not item:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="物品不存在")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=RESOURCE_NOT_FOUND_DETAIL)
     m = get_membership(db, user, item.house_id)  # 非成员 404（不透露存在性）
     if ROLE_ORDER.get(m.role, -1) < ROLE_ORDER[min_role]:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")

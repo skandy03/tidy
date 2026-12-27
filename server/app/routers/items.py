@@ -19,6 +19,7 @@ from ..deps import (
     get_db,
     get_db_write,
     get_membership,
+    RESOURCE_NOT_FOUND_DETAIL,
     ROLE_ORDER,
     user_house_ids,
 )
@@ -39,7 +40,9 @@ def _validate_image_file(image_file: str | None) -> None:
 def _get_item_or_404(db: Session, item_id: str) -> models.Item:
     item = db.get(models.Item, item_id)
     if not item:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="物品不存在")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=RESOURCE_NOT_FOUND_DETAIL
+        )
     return item
 
 
@@ -196,7 +199,9 @@ def create_item(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
     space = db.get(models.Space, body.space_id)
     if not space:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="空间不存在")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=RESOURCE_NOT_FOUND_DETAIL
+        )
     if space.house_id != body.house_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="目标空间不属于该家庭")
     _validate_item_refs(db, body)
@@ -531,7 +536,9 @@ def move_item(
     _parse_cas(expected_updated_at, item.updated_at)
     target = db.get(models.Space, body.space_id)
     if not target:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="目标空间不存在")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=RESOURCE_NOT_FOUND_DETAIL
+        )
     # v1.13.8 第 3 项（H-1）：目标家庭必须同成员且 editor+（不查则源家庭 editor
     # 可把物品移入他家空间）；同一用户自有双家庭的合法跨户移动仍保留（v10 语义）
     target_m = get_membership(db, user, target.house_id)

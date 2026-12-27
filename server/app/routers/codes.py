@@ -12,7 +12,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..deps import get_current_user, get_db, get_membership, user_house_ids
+from ..deps import (
+    RESOURCE_NOT_FOUND_DETAIL,
+    get_current_user,
+    get_db,
+    get_membership,
+    user_house_ids,
+)
 from ..services import activity
 
 router = APIRouter(prefix="/api", tags=["codes"])
@@ -92,7 +98,7 @@ def bind_space_code(
 ):
     space = db.get(models.Space, space_id)
     if not space:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="空间不存在")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=RESOURCE_NOT_FOUND_DETAIL)
     m = get_membership(db, user, space.house_id)  # 按码归属反查家庭过闸
     if _ROLE_ORDER.get(m.role, -1) < _ROLE_ORDER["editor"]:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
@@ -122,7 +128,7 @@ def gen_box_no(
     """
     space = db.get(models.Space, space_id)
     if not space:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="空间不存在")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=RESOURCE_NOT_FOUND_DETAIL)
     m = get_membership(db, user, space.house_id)
     if _ROLE_ORDER.get(m.role, -1) < _ROLE_ORDER["editor"]:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
@@ -161,7 +167,7 @@ def bind_item_code(
 ):
     item = db.get(models.Item, item_id)
     if not item:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="物品不存在")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=RESOURCE_NOT_FOUND_DETAIL)
     m = get_membership(db, user, item.house_id)
     if _ROLE_ORDER.get(m.role, -1) < _ROLE_ORDER["editor"]:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")

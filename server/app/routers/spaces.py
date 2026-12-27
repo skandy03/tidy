@@ -17,6 +17,7 @@ from ..deps import (
     get_db,
     get_db_write,
     get_membership,
+    RESOURCE_NOT_FOUND_DETAIL,
     user_house_ids,
 )
 from ..images_utils import is_safe_filename
@@ -51,7 +52,9 @@ def _validate_box_no(box_no: str | None) -> None:
 def _get_space_or_404(db: Session, space_id: str) -> models.Space:
     space = db.get(models.Space, space_id)
     if not space:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="空间不存在")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=RESOURCE_NOT_FOUND_DETAIL
+        )
     return space
 
 
@@ -98,7 +101,9 @@ def create_space(
     if _ROLE_ORDER.get(m.role, -1) < _ROLE_ORDER["editor"]:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
     if not db.get(models.House, body.house_id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="家庭不存在")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=RESOURCE_NOT_FOUND_DETAIL
+        )
     _validate_image_file(body.image_file)
     if body.type in models.Space.SPECIAL_TYPES:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="不能手动创建特殊空间")
@@ -211,7 +216,8 @@ def move_space_house(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="目标家庭与当前家庭相同"
         )
-    get_membership(db, user, body.house_id)
+    # v1.13.12 第 5 项（F1）：目标家庭「不存在」与「非成员」同文案 404
+    # （此前 get_membership 先抛「家庭不存在」，与目标家庭 404 文案不一）
     tm = (
         db.query(models.HouseMembership)
         .filter(
@@ -220,10 +226,12 @@ def move_space_house(
         )
         .first()
     )
+    if tm is None or not db.get(models.House, body.house_id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=RESOURCE_NOT_FOUND_DETAIL
+        )
     if _ROLE_ORDER.get(tm.role, -1) < _ROLE_ORDER["editor"]:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
-    if not db.get(models.House, body.house_id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="目标家庭不存在")
     subtree = _descendant_ids(db, space_id, space.house_id)
     special = (
         db.query(models.Space)

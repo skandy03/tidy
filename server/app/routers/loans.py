@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from .. import idempotency, models, schemas
-from ..deps import get_db, get_db_write, require_house_role
+from ..deps import RESOURCE_NOT_FOUND_DETAIL, get_db, get_db_write, require_house_role
 from ..services import activity
 from ..services.loan_lifecycle import add_loan_notification, cancel_active_loans_for_item
 from ..timeutil import to_date_string, utc_now_naive
@@ -47,7 +47,7 @@ def _get_loan_or_404(db: Session, loan_id: str, house_id: str) -> models.ItemLoa
 def _get_item_or_404(db: Session, item_id: str, house_id: str) -> models.Item:
     item = db.get(models.Item, item_id)
     if not item or item.house_id != house_id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="物品不存在")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=RESOURCE_NOT_FOUND_DETAIL)
     return item
 
 

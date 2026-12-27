@@ -22,6 +22,10 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=Fals
 
 ROLE_ORDER = {"viewer": 0, "editor": 1, "owner": 2}
 
+# v1.13.12 第 5 项（F1）：资源不存在与无权访问统一文案（物品/空间/目标家庭级）。
+# 不再区分「不存在 / 跨家庭 / 无权」，消除存在性预言机。
+RESOURCE_NOT_FOUND_DETAIL = "资源不存在或无权访问"
+
 
 def get_db():
     db = SessionLocal()
@@ -111,7 +115,7 @@ def get_membership(
         .first()
     )
     if not m:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="家庭不存在")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=RESOURCE_NOT_FOUND_DETAIL)
     return m
 
 
