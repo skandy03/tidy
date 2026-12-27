@@ -5,6 +5,7 @@
 - 只做只读查询，所有上游异常内部吞掉，proxy 响应不带上游原文/Key。
 """
 import json
+import os
 import re
 
 import httpx
@@ -13,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..deps import get_current_user, get_db, get_membership
-from ..rate_limit import FailureLimiter
+from ..rate_limit import DailyCounter, FailureLimiter
 from ..timeutil import utc_now_naive
 
 router = APIRouter(prefix="/api", tags=["barcode"])
@@ -36,6 +37,21 @@ _FACTS_ORDER = ("food", "beauty", "product", "petfood")
 _OFF_FIELDS = "product_name,brands,quantity,categories,image_front_url,image_url"
 
 barcode_limiter = FailureLimiter(max_failures=5, lock_seconds=300)
+
+# v1.13.11 第 13 项（F2 资损）：扫码 proxy 的日配额（默认 200 次/日）。
+# 此前只有「连续失败」限速，没有总量闸——反复扫不同条码可无限消耗上游 Key 额度。
+barcode_daily = DailyCounter()
+_BARCODE_DAILY_DEFAULT = 200
+
+
+def barcode_daily_limit() -> int:
+    """TIDY_BARCODE_DAILY_LIMIT（默认 200）；非法/非正值回退默认。"""
+    raw = os.environ.get("TIDY_BARCODE_DAILY_LIMIT", "").strip()
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return _BARCODE_DAILY_DEFAULT
+    return value if value > 0 else _BARCODE_DAILY_DEFAULT
 
 
 def _new_client() -> httpx.Client:
@@ -383,6 +399,13 @@ def barcode_proxy(
     if not (any(bool(v) for v in cfg["keys"].values()) or cfg["intl_enabled"] or cfg["upc_enabled"]):
         barcode_limiter.record_failure(key)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="该家庭尚未配置公用扫码源")
+    # v1.13.11 第 13 项：日配额闸放在真正打上游之前，被拦的请求不再消耗上游额度。
+    daily_limit = barcode_daily_limit()
+    if barcode_daily.hit() > daily_limit:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"今日扫码查询已达上限（{daily_limit} 次），请明天再试",
+        )
     try:
         res = _run_chain(cfg, body.barcode)
         failed = bool(res.pop("_upstream_failed", False))

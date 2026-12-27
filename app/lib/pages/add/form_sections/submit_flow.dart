@@ -318,6 +318,23 @@ mixin ItemFormSubmitFlow on State<ItemFormPage> {
     return errors;
   }
 
+  /// v1.13.11 第 13 项：封面下载图先落本地、保存动作触发时才上传服务端。
+  /// 已有服务端文件直接复用；上传失败不阻断保存（图片是可选字段），本次不带图。
+  Future<String?> _ensureCoverUploaded() async {
+    final existing = _imagePath;
+    if (existing != null && existing.isNotEmpty) return existing;
+    final local = _localPickedFile;
+    if (local == null) return null;
+    try {
+      final serverFile = await ImagesApi(ApiClient.instance).uploadImage(local);
+      _imagePath = serverFile;
+      return serverFile;
+    } catch (e) {
+      debugPrint('封面上传失败: $e');
+      return null;
+    }
+  }
+
   Future<void> _submitForm({required bool stayOnPage}) async {
     // 防止连点/异步期间二次提交：整段提交过程持锁，结束（含异常）后释放。
     if (_isSubmitting) return;
@@ -429,6 +446,9 @@ mixin ItemFormSubmitFlow on State<ItemFormPage> {
       }
     }
 
+    // v1.13.11 第 13 项：封面图在保存这一刻才上传（此前下载即上传，白占存储）
+    final coverImagePath = await _ensureCoverUploaded();
+
     await itemProvider.addItem(
       houseId: currentHouse.id,
       spaceId: _selectedSpaceId!,
@@ -444,7 +464,7 @@ mixin ItemFormSubmitFlow on State<ItemFormPage> {
       categoryId: _selectedCategoryId,
       subcategoryId: _selectedSubcategoryId,
       tags: _selectedTags.isNotEmpty ? _selectedTags : null,
-      imagePath: _imagePath,
+      imagePath: coverImagePath,
       note: _noteController.text.isNotEmpty ? _noteController.text : null,
       expireDate: finalExpireDate,
       customAttributes: _customAttributes.isNotEmpty ? _customAttributes : null,

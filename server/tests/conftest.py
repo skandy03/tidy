@@ -22,7 +22,7 @@ from app.rate_limit import (  # noqa: E402
     password_limiter,
 )
 from app.routers.ai import proxy_limiter  # noqa: E402
-from app.routers.barcode import barcode_limiter  # noqa: E402
+from app.routers.barcode import barcode_daily, barcode_limiter  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -33,6 +33,7 @@ def _reset_rate_limiters():
     password_limiter.reset()
     proxy_limiter.reset()
     barcode_limiter.reset()
+    barcode_daily.reset()
     yield
     invite_limiter.reset()
     login_limiter.reset()
@@ -40,3 +41,4 @@ def _reset_rate_limiters():
     password_limiter.reset()
     proxy_limiter.reset()
     barcode_limiter.reset()
+    barcode_daily.reset()

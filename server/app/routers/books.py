@@ -38,7 +38,11 @@ async def search(
     limit: str = "20",
     user: models.User = Depends(deps.get_current_user),
 ):
-    return await runtime.search(request.headers, q, limit)
+    try:
+        return await runtime.search(request.headers, q, limit)
+    except runtime.QuotaExceeded:
+        # v1.13.11 第 13 项：搜索/主题此前完全无配额，改包可无限刷上游。
+        raise HTTPException(status_code=429, detail="今日图书查询已达上限，请明天再试")
 
 
 @router.get("/subject/{subject_id}")
@@ -46,7 +50,10 @@ async def subject(
     subject_id: str,
     user: models.User = Depends(deps.get_current_user),
 ):
-    result = await runtime.subject(subject_id)
+    try:
+        result = await runtime.subject(subject_id)
+    except runtime.QuotaExceeded:
+        raise HTTPException(status_code=429, detail="今日图书查询已达上限，请明天再试")
     if result is None:
         raise HTTPException(status_code=404, detail="subject not found")
     return result

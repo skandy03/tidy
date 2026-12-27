@@ -100,6 +100,48 @@ class FailureLimiter:
             self._locked_until.clear()
 
 
+class DailyCounter:
+    """按 UTC 自然日计数的进程内配额（v1.13.11 第 13 项：扫码 proxy 日配额）。
+
+    - 与 FailureLimiter 同假设：单 worker 部署有效（docker-entrypoint 用
+      --workers 1），重启清零；
+    - clock 可注入，pytest 不依赖 sleep 即可断言跨日重置；
+    - 口径用 UTC 日，与 booksvc 的日配额（quota 表按 UTC 日）保持一致。
+    """
+
+    def __init__(self, clock=time.time) -> None:
+        self._clock = clock
+        self._day = ""
+        self._count = 0
+        self._mutex = threading.Lock()
+
+    @staticmethod
+    def _day_of(now: float) -> str:
+        return time.strftime("%Y-%m-%d", time.gmtime(now))
+
+    def hit(self) -> int:
+        """记一次调用并返回当日累计次数；调用方自行与上限比较。"""
+        day = self._day_of(self._clock())
+        with self._mutex:
+            if day != self._day:
+                self._day = day
+                self._count = 0
+            self._count += 1
+            return self._count
+
+    def count(self) -> int:
+        """当日累计次数（跨日自动归零）。"""
+        day = self._day_of(self._clock())
+        with self._mutex:
+            return self._count if day == self._day else 0
+
+    def reset(self) -> None:
+        """清空全部状态（测试用）。"""
+        with self._mutex:
+            self._day = ""
+            self._count = 0
+
+
 # 全局实例：邀请码校验限速（/api/auth/join 与 /api/houses/join 共用）
 invite_limiter = FailureLimiter(max_failures=5, lock_seconds=300)
 

@@ -439,52 +439,44 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
       // 图书封面来自主服务 /api/books/covers/（JWT 鉴权）；
       // 仅当 URL 属于主服务时附加 token，绝不把 token 发给第三方图床。
       // v1.12.2：主服务 URL 附 token；豆瓣封面直链补 Referer（否则 403）。
+      // v1.13.11 第 13 项：改为「守卫下载 → 先落本地 → 保存时才上传」——
+      // 仅 https 公网、≤5MB、JPEG/PNG/WebP 魔数；命中后只做本地预览，
+      // 不再抢先上传服务端（上传由保存动作触发，见 submit_flow）。
       final headers = bookCoverDownloadHeaders(
         imageUrl,
         baseUrl: ApiClient.instance.baseUrl,
         token: ApiClient.instance.token,
       );
-      final response = await http
-          .get(Uri.parse(imageUrl), headers: headers)
-          .timeout(const Duration(seconds: 15));
-      if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
-        final appDir = await getApplicationDocumentsDirectory();
-        final tempFileName = 'temp_${DateTime.now().millisecondsSinceEpoch}.jpg';
-        final tempPath = '${appDir.path}/$tempFileName';
-        final tempFile = File(tempPath);
-        await tempFile.writeAsBytes(response.bodyBytes);
+      final GuardedImage image;
+      try {
+        image = await fetchRemoteImage(imageUrl, headers: headers);
+      } on RemoteImageRejected catch (e) {
+        debugPrint('图片下载被拒: $imageUrl -> ${e.reason}');
+        return;
+      }
+      final appDir = await getApplicationDocumentsDirectory();
+      final stamp = DateTime.now().millisecondsSinceEpoch;
+      final tempPath = '${appDir.path}/temp_$stamp.${image.ext}';
+      final tempFile = File(tempPath);
+      await tempFile.writeAsBytes(image.bytes);
 
-        final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
-        final targetPath = '${appDir.path}/$fileName';
-        await _compressAndSaveImage(tempPath, targetPath);
+      final targetPath = '${appDir.path}/$stamp.jpg';
+      await _compressAndSaveImage(tempPath, targetPath);
 
-        if (await tempFile.exists()) {
-          await tempFile.delete();
-        }
+      if (await tempFile.exists()) {
+        await tempFile.delete();
+      }
 
-        final targetFile = File(targetPath);
-        final exists = await targetFile.exists();
-        final length = exists ? await targetFile.length() : 0;
-        debugPrint('图片下载压缩: $imageUrl -> $targetPath (exists=$exists, size=$length)');
-        if (mounted && exists && length > 0) {
-          // 先本地预览，再上传服务器
-          setState(() {
-            _localPickedFile = targetFile;
-          });
-          try {
-            final imagesApi = ImagesApi(ApiClient.instance);
-            final serverFile = await imagesApi.uploadImage(targetFile);
-            if (mounted) {
-              setState(() {
-                _imagePath = serverFile;
-              });
-            }
-          } catch (e) {
-            debugPrint('图片上传失败: $e');
-          }
-        }
-      } else {
-        debugPrint('图片下载失败: statusCode=${response.statusCode}, bodyLength=${response.bodyBytes.length}');
+      final targetFile = File(targetPath);
+      final exists = await targetFile.exists();
+      final length = exists ? await targetFile.length() : 0;
+      debugPrint('图片下载压缩: $imageUrl -> $targetPath (exists=$exists, size=$length)');
+      if (mounted && exists && length > 0) {
+        setState(() {
+          _localPickedFile = targetFile;
+          // 不预先上传：保存动作里再传（见 submit_flow 的 _ensureCoverUploaded）
+          _imagePath = null;
+        });
       }
     } catch (e) {
       debugPrint('图片下载异常: $e');

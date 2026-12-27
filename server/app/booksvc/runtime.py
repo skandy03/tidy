@@ -21,6 +21,13 @@ TOTAL_BUDGET = 8.0
 TTL_FOUND = 30 * 24 * 3600
 TTL_MISS = 24 * 3600
 
+
+class QuotaExceeded(Exception):
+    """当日图书上游配额用尽（v1.13.11 第 13 项：search / subject 也计入配额）。
+
+    路由层捕获后转 429；lookup 保持原有「返回 quota miss 报文」口径不变。
+    """
+
 settings = config.load_settings()
 store = store_mod.BookStore(settings.db_path)
 covers = cover_mod.LocalCoverStore(settings.covers_dir)
@@ -169,6 +176,14 @@ def cover_file(name: str):
     return path
 
 
+async def _consume_quota() -> None:
+    """占用一次当日上游配额；超限抛 [QuotaExceeded]（口径一律以服务端 env 为准）。"""
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    count = await store.bump_quota(day)
+    if count > settings.daily_limit:
+        raise QuotaExceeded(f"daily quota exceeded: {settings.daily_limit}")
+
+
 async def lookup(
     headers: Mapping[str, str], isbn: str, refresh: str = "0"
 ) -> dict[str, Any]:
@@ -198,8 +213,11 @@ async def lookup(
 
             day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
             count = await store.bump_quota(day)
-            # App 经 X-Book-Config 下发的每日配额优先，未下发时用服务端 env
-            limit = cfg.daily_limit if cfg.daily_limit is not None else settings.daily_limit
+            # App 经 X-Book-Config 下发的每日配额只能下调、不能上调（v1.13.11 第 13 项）：
+            # 取 min(客户端值, 服务端 env)，防止改包把配额顶到 100000 刷爆上游额度。
+            limit = settings.daily_limit
+            if cfg.daily_limit is not None:
+                limit = min(cfg.daily_limit, limit)
             if count > limit:
                 return lookup_miss(code, "quota")
 
@@ -259,6 +277,8 @@ async def search(
     # Search is Douban-only; if the App disables Douban there is nothing to query.
     if not cfg.enabled.get("douban", True):
         return {"items": []}
+    # v1.13.11 第 13 项：搜索此前完全不计配额（改包可无限刷上游），补服务端日配额。
+    await _consume_quota()
     items = await sources.search_douban(_http(), query, size, 4.0)
     return {"items": [BookCandidate(**item).to_dict() for item in items]}
 
@@ -273,6 +293,8 @@ async def subject(subject_id: str) -> dict[str, Any] | None:
     if settings.offline:
         return lookup_miss("", "offline")
 
+    # v1.13.11 第 13 项：命中缓存不计配额，真正打上游前才占用一次。
+    await _consume_quota()
     deadline = time.monotonic() + TOTAL_BUDGET
     result = await bounded(
         lambda t: sources.fetch_douban_subject(_http(), subject_id, t), 4.0, deadline
