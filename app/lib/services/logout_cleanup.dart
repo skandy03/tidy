@@ -43,10 +43,11 @@ class LogoutCleanup {
     'book_svc_url',
     'book_source_config',
     'book_local_fallback',
-    // 提醒：即时提醒去重日期 + 每日汇总去重体 / 时区版本
+    // 提醒：即时提醒去重日期 + 每日汇总去重体 / 时区版本 + 过期提醒对账表
     'last_immediate_notification_date',
     'daily_summary_last_body',
     'daily_summary_tz_version',
+    'expire_scheduled_ids',
     // 搜索历史 / 购物清单 / 上次家庭
     'home_search_history',
     'shopping_list_manual_items',

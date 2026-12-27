@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -236,7 +237,35 @@ class NotificationService {
 
   /// 借出提醒 notificationId 派生：与过期提醒同思路（id.hashCode + offset）；
   /// loan 与 item 的 id 空间不同，碰撞概率可忽略。
-  int _loanNotificationId(String loanId, int offset) => loanId.hashCode + offset;
+  static int _loanNotificationId(String loanId, int offset) => loanId.hashCode + offset;
+
+  /// 借出到期提醒排程计划（v1.13.11 第 11 项：从 `rescheduleLoanReminder` 抽出的纯数据，
+  /// 让「重装后按服务端借单自愈重排」与文案可单测）。
+  /// 只对「active 且有到期日」的借单出计划——已归还/已取消/无到期日不排。
+  static List<LoanReminderPlan> loanReminderPlan(
+    ItemLoan loan, {
+    List<int> offsets = loanReminderOffsets,
+    required TimeOfDay time,
+  }) {
+    final due = loan.dueDate;
+    if (due == null || !loan.isActive) return const <LoanReminderPlan>[];
+    final itemName = loan.itemName ?? '借出物品';
+    final plans = <LoanReminderPlan>[];
+    for (final offset in offsets) {
+      final d = due.subtract(Duration(days: offset));
+      plans.add(LoanReminderPlan(
+        id: _loanNotificationId(loan.id, offset),
+        when: DateTime(d.year, d.month, d.day, time.hour, time.minute),
+        body: loanReminderBody(
+          itemName: itemName,
+          borrowerName: loan.borrowerNameSnapshot,
+          due: due,
+          daysAhead: due.difference(d).inDays,
+        ),
+      ));
+    }
+    return plans;
+  }
 
   /// 排一条借出到期提醒（复用 zonedSchedule 与精确闹钟降级；失败不阻塞主流程）。
   Future<void> scheduleLoanReminder(
@@ -297,19 +326,9 @@ class NotificationService {
   Future<void> rescheduleLoanReminder(ItemLoan loan, SettingsProvider settings) async {
     await cancelLoanReminder(loan.id);
     if (!settings.enableExpireNotification) return;
-    final due = loan.dueDate;
-    if (due == null || loan.status != 'active') return;
-    final t = settings.expireNotificationTime;
-    final itemName = loan.itemName ?? '借出物品';
-    for (final offset in loanReminderOffsets) {
-      final d = due.subtract(Duration(days: offset));
-      final when = DateTime(d.year, d.month, d.day, t.hour, t.minute);
-      final daysAhead = due.difference(d).inDays;
-      final body = daysAhead == 0
-          ? '「$itemName」今天到期，请提醒 ${loan.borrowerNameSnapshot} 归还'
-          : '「$itemName」将在 $daysAhead 天后到期（${d.month}月${d.day}日）';
-      await scheduleLoanReminder(
-          _loanNotificationId(loan.id, offset), '借出到期提醒', when, body);
+    for (final plan in loanReminderPlan(loan,
+        time: settings.expireNotificationTime)) {
+      await scheduleLoanReminder(plan.id, '借出到期提醒', plan.when, plan.body);
     }
   }
 
@@ -372,6 +391,8 @@ class NotificationService {
     try {
       if (!settingsProvider.enableExpireNotification) {
         await cancelAllNotifications();
+        // 总开关关掉时排程全撤，对账表也清空（否则下次打开会误 cancel 新排的 id）
+        await _reconcileExpireSchedule(const <int>{});
         return;
       }
 
@@ -379,6 +400,7 @@ class NotificationService {
       await init();
 
       final now = DateTime.now();
+      final scheduled = <int>{};
       final notificationTime = TimeOfDay(
         hour: settingsProvider.expireNotificationTime.hour,
         minute: settingsProvider.expireNotificationTime.minute,
@@ -437,9 +459,14 @@ class NotificationService {
               notificationDateTime,
               body,
             );
+            scheduled.add(notificationId);
           }
         }
       }
+
+      // v1.13.11 第 11 项（F3）：全量对账——上次排过、这次不再需要的 id 一律 cancel
+      // （物品已删 / 偏移被关掉 / 到期日改到更远），旧提醒不再照响旧文案。
+      await _reconcileExpireSchedule(scheduled);
 
     } catch (_) {
     // 失败不阻塞主流程
@@ -462,7 +489,7 @@ class NotificationService {
 
       final prefs = await SharedPreferences.getInstance();
       final lastSentDate = prefs.getString(_keyLastImmediateNotificationDate);
-      if (lastSentDate == todayStr) {
+      if (!shouldSendImmediateReminders(lastSentDate, todayStr)) {
         return;
       }
 
@@ -507,6 +534,21 @@ class NotificationService {
               notificationCount++;
             }
           }
+
+          // v1.13.11 第 11 项（F3）：逾期补发——到期日已过、但当天没开 App 没收到
+          // 任何即时提醒的物品，启动时补一条「已逾期 N 天」；沿用当天去重标记，
+          // 同一天二次启动不会重复弹。id 用负偏移避开与排程 id 撞车。
+          final overdue = overdueDays(item.expireDate!, now);
+          if (overdue != null) {
+            final isWarranty = item.customAttributes == 'warranty';
+            final suffix = isWarranty ? '过保' : '过期';
+            await showNotification(
+              _generateNotificationId(item.id, -1),
+              item.name,
+              '已$suffix $overdue 天，请及时处理',
+            );
+            notificationCount++;
+          }
         }
       }
 
@@ -527,6 +569,77 @@ class NotificationService {
 
   int _generateNotificationId(String itemId, int offset) {
     return itemId.hashCode + offset;
+  }
+
+  // ==================== v1.13.11 第 11 项（F3）：提醒自愈与全量对账 ====================
+
+  /// 上次排过的过期提醒 id（对账用：只留需要的，其余 cancel）。
+  static const String keyScheduledExpireIds = 'expire_scheduled_ids';
+
+  /// 逾期补发窗口：到期日 < 今天且逾期不超过 30 天才补一条「已逾期 N 天」。
+  /// 更老的过期物品只在每日汇总里计数——否则一次启动会把几百件陈年过期全弹一遍。
+  static const int overdueReissueMaxDays = 30;
+
+  /// 对账：上次排过、这次不再需要的 id（物品已删 / 偏移被关掉 / 到期日改到更远）→ 取消。
+  static List<int> expireIdsToCancel(
+    Iterable<int> previous,
+    Iterable<int> desired,
+  ) {
+    final keep = desired.toSet();
+    return previous.where((id) => !keep.contains(id)).toSet().toList();
+  }
+
+  /// 逾期天数（>0 且在补发窗口内返回 N，否则 null）。
+  static int? overdueDays(DateTime expireDate, DateTime today) {
+    final d = DateTime(expireDate.year, expireDate.month, expireDate.day);
+    final t = DateTime(today.year, today.month, today.day);
+    final n = t.difference(d).inDays;
+    if (n <= 0 || n > overdueReissueMaxDays) return null;
+    return n;
+  }
+
+  /// 即时提醒当天去重（沿用 `last_immediate_notification_date`）。
+  static bool shouldSendImmediateReminders(String? lastSentDate, String today) =>
+      lastSentDate != today;
+
+  /// 借出到期提醒文案。
+  /// v1.13.11 修正：括号里此前是「提醒日」（到期日 − 偏移），到期前 2 天那条会写
+  /// 「将在 2 天后到期（12月25日）」而实际到期是 12月27日 —— 改成到期日本身。
+  static String loanReminderBody({
+    required String itemName,
+    required String? borrowerName,
+    required DateTime due,
+    required int daysAhead,
+  }) {
+    if (daysAhead <= 0) {
+      return '「$itemName」今天到期，请提醒 ${borrowerName ?? '借用人'} 归还';
+    }
+    return '「$itemName」将在 $daysAhead 天后到期（${due.month}月${due.day}日），'
+        '请提醒 ${borrowerName ?? '借用人'} 归还';
+  }
+
+  /// 全量对账过期提醒排程：只 cancel 不再需要的 id，不动借出提醒与每日汇总。
+  Future<void> _reconcileExpireSchedule(Set<int> desired) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final previous = <int>[];
+      final raw = prefs.getString(keyScheduledExpireIds);
+      if (raw != null && raw.isNotEmpty) {
+        final list = jsonDecode(raw);
+        if (list is List) {
+          for (final e in list) {
+            final v = e is int ? e : int.tryParse('$e');
+            if (v != null) previous.add(v);
+          }
+        }
+      }
+      for (final id in expireIdsToCancel(previous, desired)) {
+        await cancelNotification(id);
+      }
+      await prefs.setString(keyScheduledExpireIds, jsonEncode(desired.toList()));
+    } catch (_) {
+      // 对账失败不阻塞主流程
+    }
   }
 
   /// v1.7.26 D-6：由购买日期 + 保修月数算保修到期日（纯客户端，无服务端改动）。
@@ -816,4 +929,18 @@ class NotificationService {
       // 失败不阻塞主流程
     }
   }
+}
+
+/// 借出到期提醒的一条排程（v1.13.11 第 11 项）。
+/// 从 `rescheduleLoanReminder` 抽出纯数据，让「重装后自愈重排」与文案可单测。
+class LoanReminderPlan {
+  final int id;
+  final DateTime when;
+  final String body;
+
+  const LoanReminderPlan({
+    required this.id,
+    required this.when,
+    required this.body,
+  });
 }

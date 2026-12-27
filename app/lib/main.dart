@@ -359,7 +359,12 @@ class _BootFlowState extends State<_BootFlow> {
       ]);
       // v1.11.0 C1：协作模块初始加载——借出/分派角标随启动刷新，
       // best-effort（失败静默），不阻塞进入主界面。
-      unawaited(loanProvider.loadForHouse(houseId).catchError((e) {
+      unawaited(loanProvider.loadForHouse(houseId).then((_) {
+        // v1.13.11 第 11 项（F3）：借出提醒自愈——换设备/重装/改设置后本地排程全丢，
+        // 启动时按服务端 active 借单全量重排（best-effort，失败静默）。
+        final active = loanProvider.loans.where((l) => l.isActive).toList();
+        return NotificationService().refreshLoanReminders(active, settingsProvider);
+      }).catchError((e) {
         debugPrint('启动加载借出失败: $e');
       }));
       unawaited(inventoryProvider.loadForHouse(houseId).catchError((e) {
