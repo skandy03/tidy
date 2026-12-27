@@ -77,7 +77,8 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
     final confirmed = await showActionConfirmDialog(
       context: context,
       title: '退出登录',
-      message: '将清除本机的登录凭证，业务数据仍保留在服务器上。确定退出？',
+      message: '将清除本机的登录凭证与本机个人设置（AI/扫码 Key、搜索历史、购物清单勾选等），'
+          '业务数据仍保留在服务器上。确定退出？',
       confirmLabel: '退出',
     );
     if (confirmed != true) return;

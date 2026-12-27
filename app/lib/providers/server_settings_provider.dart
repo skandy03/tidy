@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
 import '../models/models.dart';
+import '../services/logout_cleanup.dart';
 import '../services/prefs_store.dart';
 
 /// v1.9.9 A4：登录/注册/邀请码加入失败时的连接态回滚快照。
@@ -49,6 +50,16 @@ class ServerSettingsProvider extends ChangeNotifier {
   List<ServerProfile> _profiles = [];
   ServerProfile? _currentProfile;
 
+  /// v1.13.11 第 10 项（F7）：登出完成信号。根状态机（`_AuthGate`）监听后走与
+  /// 401 同一条回退路径——卸载主界面树、落回登录页；否则登出后仍停在主界面。
+  final ValueNotifier<int> onLoggedOut = ValueNotifier<int>(0);
+
+  @override
+  void dispose() {
+    onLoggedOut.dispose();
+    super.dispose();
+  }
+
   String get serverUrl => _serverUrl;
   String get username => _username;
   String get nickname => _nickname.isNotEmpty ? _nickname : _username;
@@ -65,24 +76,35 @@ class ServerSettingsProvider extends ChangeNotifier {
     _username = await _prefs.getUsername();
     // v1.9.4 I10：迁移旧单地址为首条档案，并定位当前使用的档案
     _profiles = await _prefs.migrateLegacyServer();
-    _currentProfile = _findProfileByUrl(_serverUrl);
+    _currentProfile = _findProfile(_serverUrl, _username);
     _initialized = true;
     notifyListeners();
   }
 
-  ServerProfile? _findProfileByUrl(String url) {
-    final key = _normalizeKey(url);
+  /// v1.13.11 第 10 项（F7）：档案键带上账号（同服务器双账号各一条档案）。
+  /// `username` 为空表示「未登录占位档案」（手工添加、尚未登录过），键退化为仅地址。
+  ServerProfile? _findProfile(String url, String username) {
+    final key = _normalizeKey(url, username);
     if (key.isEmpty) return null;
     for (final p in _profiles) {
       if (p.key == key) return p;
     }
-    return null;
+    // 兼容：同地址只有一条档案（未带账号 / 账号已清）时仍视为同一条，
+    // 避免登出后 currentProfile 变 null、界面丢失「当前服务器」提示。
+    final base = _normalizeKey(url);
+    if (base.isEmpty) return null;
+    final sameUrl = _profiles.where((p) => _normalizeKey(p.url) == base).toList();
+    return sameUrl.length == 1 ? sameUrl.first : null;
   }
 
-  String _normalizeKey(String url) {
+  String _normalizeKey(String url, [String username = '']) {
     var u = url.trim();
-    while (u.endsWith('/')) u = u.substring(0, u.length - 1);
-    return u.toLowerCase();
+    while (u.endsWith('/')) {
+      u = u.substring(0, u.length - 1);
+    }
+    final base = u.toLowerCase();
+    final acct = username.trim().toLowerCase();
+    return acct.isEmpty ? base : '$base|$acct';
   }
 
   // ---- v1.9.9 A4：登录类操作失败回滚 ----
@@ -126,13 +148,14 @@ class ServerSettingsProvider extends ChangeNotifier {
       token: _token,
       touch: false,
     );
-    final target = _findProfileByUrl(profile.url) ?? profile;
+    final target =
+        _profiles.firstWhere((p) => p.key == profile.key, orElse: () => profile);
     await _api.switchServer(
-      url: target.url, token: target.token, username: target.username);
+        url: target.url, token: target.token, username: target.username);
     _serverUrl = _api.baseUrl;
     _token = target.token;
     _username = target.username;
-    _currentProfile = _findProfileByUrl(_serverUrl);
+    _currentProfile = _findProfile(_serverUrl, _username);
     // 最近使用时间更新
     if (_currentProfile != null) {
       final idx = _profiles.indexWhere((p) => p.key == _currentProfile!.key);
@@ -144,7 +167,7 @@ class ServerSettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 新增或按地址更新档案（登录成功后调用，token 按地址隔离）。
+  /// 新增或按「地址 + 账号」更新档案（登录成功后调用，token 按账号隔离）。
   Future<void> _upsertProfile({
     required String label,
     required String url,
@@ -152,9 +175,19 @@ class ServerSettingsProvider extends ChangeNotifier {
     required String token,
     bool touch = true,
   }) async {
-    final key = _normalizeKey(url);
+    final key = _normalizeKey(url, username);
     if (key.isEmpty) return;
-    final idx = _profiles.indexWhere((p) => p.key == key);
+    // 无账号也无 token 的写回是空操作（登出后切档会走到这里），
+    // 若照常新增会留下一条只有地址的空档案。
+    if (username.trim().isEmpty && token.trim().isEmpty) return;
+    var idx = _profiles.indexWhere((p) => p.key == key);
+    if (idx < 0 && username.trim().isNotEmpty) {
+      // 手工添加的占位档案（只有地址、从未登录）→ 升级成带账号的档案，
+      // 不再残留一条「地址」空档案与登录后的账号档案并存。
+      idx = _profiles.indexWhere((p) =>
+          _normalizeKey(p.url) == _normalizeKey(url) &&
+          p.username.trim().isEmpty);
+    }
     final profile = ServerProfile(
       label: label,
       url: _api.baseUrl.isNotEmpty ? _api.baseUrl : url,
@@ -175,7 +208,8 @@ class ServerSettingsProvider extends ChangeNotifier {
   Future<void> addProfile(String label, String url) async {
     final key = _normalizeKey(url);
     if (key.isEmpty) return;
-    if (_findProfileByUrl(url) != null) return; // 已存在则不重复
+    // 已存在同地址档案则不重复（手工档案没有账号，按地址判重）
+    if (_profiles.any((p) => _normalizeKey(p.url) == key)) return;
     _profiles.add(ServerProfile(
       label: label.trim().isEmpty ? '未命名服务器' : label.trim(),
       url: url.trim(),
@@ -360,20 +394,30 @@ class ServerSettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 登出：清除 token，保留 serverUrl。
+  /// 登出：清除 token 与个人态本地数据，保留 serverUrl 与档案列表。
+  /// v1.13.11 第 10 项（F7）：
+  /// - 清本机个人态键（AI/扫码 Key、已读状态、搜索历史、购物清单…）+ 撤销排程通知；
+  /// - 档案只清 token、保留账号标识（档案键带账号，同服务器双账号各自一条）；
+  /// - 结束时发 onLoggedOut，根状态机卸载主界面树并落回登录页。
   Future<void> logout() async {
     await _api.clearToken();
     await _prefs.clearAuth();
     _token = '';
     _username = '';
+    try {
+      await LogoutCleanup.run();
+    } catch (e) {
+      debugPrint('登出清理本地数据失败: $e');
+    }
     // v1.9.4 I10：档案里的 token 也清掉，地址与列表保留
     if (_currentProfile != null) {
       final idx = _profiles.indexWhere((p) => p.key == _currentProfile!.key);
       if (idx >= 0) {
-        _profiles[idx] = _profiles[idx].copyWith(token: '', username: '');
+        _profiles[idx] = _profiles[idx].copyWith(token: '');
         await _prefs.saveServerProfiles(_profiles);
       }
     }
+    onLoggedOut.value = onLoggedOut.value + 1;
     notifyListeners();
   }
 

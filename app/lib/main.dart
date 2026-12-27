@@ -664,6 +664,8 @@ class NestBackApp extends StatelessWidget {
       child: _AuthGate(
         // v1.7.18 P7：401 处理回调由根状态机（_BootFlowState）传入。
         onUnauthorized: onUnauthorized,
+        // v1.13.11 第 10 项（F7）：登出也走同一条回退路径（卸载主界面树 → 登录页）
+        serverProvider: serverProvider,
         child: MaterialApp(
           navigatorKey: navigatorKey,
           title: '简物-收纳提醒',
@@ -723,7 +725,14 @@ class _AuthGate extends StatefulWidget {
   final Widget child;
   final VoidCallback onUnauthorized;
 
-  const _AuthGate({required this.child, required this.onUnauthorized});
+  /// v1.13.11 第 10 项（F7）：监听登出信号，与 401 同一条回退路径
+  final ServerSettingsProvider serverProvider;
+
+  const _AuthGate({
+    required this.child,
+    required this.onUnauthorized,
+    required this.serverProvider,
+  });
 
   @override
   State<_AuthGate> createState() => _AuthGateState();
@@ -737,12 +746,15 @@ class _AuthGateState extends State<_AuthGate> {
   void initState() {
     super.initState();
     ApiClient.instance.onUnauthorized.addListener(_onUnauthorized);
+    // v1.13.11 第 10 项（F7）：登出后必须回到登录页，复用 401 的根回退路径
+    widget.serverProvider.onLoggedOut.addListener(_onLoggedOut);
     _initJoinLinks();
   }
 
   @override
   void dispose() {
     ApiClient.instance.onUnauthorized.removeListener(_onUnauthorized);
+    widget.serverProvider.onLoggedOut.removeListener(_onLoggedOut);
     _linkSub?.cancel();
     super.dispose();
   }
@@ -782,6 +794,11 @@ class _AuthGateState extends State<_AuthGate> {
     // 旧实现 pushAndRemoveUntil 压登录页清空全栈，而登录成功的回调只做
     // popUntil(isFirst)——清栈后登录页自己已是第一页，popUntil 无处可退，
     // 真机卡死在登录页；且旧主界面树未卸载、数据是旧凭证加载的。
+    widget.onUnauthorized();
+  }
+
+  /// v1.13.11 第 10 项（F7）：登出后与 401 一样卸载主界面树、落回登录页
+  void _onLoggedOut() {
     widget.onUnauthorized();
   }
 

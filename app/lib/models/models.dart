@@ -1065,11 +1065,15 @@ class ServerProfile {
     required this.lastUsed,
   });
 
-  /// 地址规范化比较键：去首尾空格、去尾部斜杠（与 ApiClient._normalize 对齐）
+  /// 地址 + 账号规范化比较键：去首尾空格、去尾部斜杠（与 ApiClient._normalize 对齐）。
+  /// v1.13.11 第 10 项（F7）：带上账号——同服务器双账号各自一条档案，
+  /// 不再以地址为唯一键互相覆盖；未登录的占位档案（无账号）退化为仅地址键。
   String get key {
     var u = url.trim();
     while (u.endsWith('/')) u = u.substring(0, u.length - 1);
-    return u.toLowerCase();
+    final base = u.toLowerCase();
+    final acct = username.trim().toLowerCase();
+    return acct.isEmpty ? base : '$base|$acct';
   }
 
   ServerProfile copyWith({
