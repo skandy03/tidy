@@ -1,7 +1,8 @@
 """家庭 AI 配置 + 推理代理（v7 / 计划 D 组）。
 
 - Key 只存服务端 house_ai_config.config_json，永不下发；成员读脱敏版，屋主读占位版
-- proxy：成员可用，house_id 必须过 membership 闸（A 家庭配置不能给 B 家庭用）；
+- proxy：editor 及以上成员可用（viewer 403，v1.13.12 第 2 项），house_id 必须过
+  membership 闸（A 家庭配置不能给 B 家庭用）；
   按 body.model（上游 modelId）匹配 config.models[].model_id 找 provider，
   注入 api_key + custom_headers 后 httpx 转发，原样回传；上游错误只透 message（脱敏）
 - 限流：进程内按 user_id 记连续失败（沿用 FailureLimiter 模式，单 worker 假设）；
@@ -479,7 +480,12 @@ def ai_proxy(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="请求过于频繁，请稍后再试",
         )
-    get_membership(db, user, body.house_id)  # 家庭隔离：非成员 404
+    membership = get_membership(db, user, body.house_id)  # 家庭隔离：非成员 404
+    # v1.13.12 第 2 项：只读成员（viewer）不可使用家庭 AI —— 防止只读成员烧家庭 Key 与配额
+    if ROLE_ORDER.get(membership.role, -1) < ROLE_ORDER["editor"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="只读成员不可使用家庭 AI"
+        )
     data = _config_dict(_load_config(db, body.house_id))
 
     # 按 model（modelId）在 models 里找 provider_id，再取 provider。
@@ -502,6 +508,17 @@ def ai_proxy(
     if not key:
         # P2-8：配置类确定性错误不计入失败限流
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="家庭 AI 尚未配置 Key")
+
+    # v1.13.12 第 2 项：配置类确定性错误（SSRF/Base URL 非法等）全部前置到配额预占之前。
+    # 此前预占先于校验：400 直接返回时 reserved=True 的预占不会扣回，重复触发可耗尽家庭配额
+    base = (provider.get("api_base_url") or "").rstrip("/")
+    problem = _upstream_base_problem(base)  # v1.13.10 第 2 项：SSRF 闸
+    if problem:
+        # P2-8：配置类确定性错误不计入失败限流
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=f"家庭 AI {problem}"
+        )
+    path = provider.get("api_path") or "/chat/completions"
 
     # v1.11.8 D2 家庭 AI 每日配额：转发上游前**原子预占**（P2-7，v1.13.0 B 批）。
     # 语义：0=不限；>0=条件 UPSERT（used < limit 才 +1）预占，rowcount=0 即已达上限 → 429。
@@ -528,15 +545,6 @@ def ai_proxy(
                     "Retry-After": str(retry_after),
                 },
             )
-
-    base = (provider.get("api_base_url") or "").rstrip("/")
-    problem = _upstream_base_problem(base)  # v1.13.10 第 2 项：SSRF 闸
-    if problem:
-        # P2-8：配置类确定性错误不计入失败限流
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=f"家庭 AI {problem}"
-        )
-    path = provider.get("api_path") or "/chat/completions"
 
     # 构造转发 body：剔除 house_id 与本地日界参数，其余原样透传（含 extra allow 的 top_p 等）。
     payload = body.model_dump(exclude={"house_id", "tz_offset_minutes"}, exclude_none=True)

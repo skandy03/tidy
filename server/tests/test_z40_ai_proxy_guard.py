@@ -55,8 +55,11 @@ def test_01_models_no_key_leak_and_proxy_field_whitelist(monkeypatch):
     monkeypatch.setattr(ai_router, "_server_tz_offset", lambda: 0)
     owner_h, _ = make_user(_tag("owner"))
     viewer_h, viewer_id = make_user(_tag("viewer"))
+    editor_h, editor_id = make_user(_tag("editor"))
     house = new_house(owner_h, _tag("h"))
     add_member(house, viewer_id, "viewer")
+    # v1.13.12 第 2 项：proxy 仅 editor 及以上可用（viewer 403），故另建 editor 跑转发路径
+    add_member(house, editor_id, "editor")
 
     secret = _tag("sk-secret")
     payload = _config(
@@ -92,7 +95,7 @@ def test_01_models_no_key_leak_and_proxy_field_whitelist(monkeypatch):
         "max_tokens": 4096,
     }
     for _ in range(10):  # 配额 3：不能有 stream 绕过
-        r = client.post("/api/ai/proxy", json=body, headers=viewer_h)
+        r = client.post("/api/ai/proxy", json=body, headers=editor_h)
     assert r.status_code == 429, r.text
     # v1.13.9 第 4 项：配额类 429 的 Retry-After 指向家庭本地次日 0 点，不再是 300 一刀切
     assert r.headers.get("X-Tidy-Rate-Reason") == "quota"
@@ -109,5 +112,5 @@ def test_01_models_no_key_leak_and_proxy_field_whitelist(monkeypatch):
     assert sent["max_tokens"] == 4096
 
     # max_tokens 越界 → 422
-    r = client.post("/api/ai/proxy", json=dict(body, max_tokens=999999), headers=viewer_h)
+    r = client.post("/api/ai/proxy", json=dict(body, max_tokens=999999), headers=editor_h)
     assert r.status_code == 422, r.text

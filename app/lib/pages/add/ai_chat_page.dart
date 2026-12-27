@@ -106,6 +106,18 @@ class _AiChatPageState extends State<AiChatPage> {
       return;
     }
 
+    // v1.13.12 第 2 项：只读成员不可使用家庭公用线路（服务端 /api/ai/proxy 403 的前置提示）
+    if (AiCandidateChain.viewerBlockedByFamilyRoute(
+      candidates,
+      context.read<HouseProvider>().myRole,
+    )) {
+      setState(() {
+        _addAiMessage('只读成员不可使用家庭 AI，请让屋主将你设为「成员（可编辑）」后再试');
+      });
+      _scrollToBottom();
+      return;
+    }
+
     // 聊天模型（非识图模型）下，不能只发图片不发文字。
     // 坑 E#2：按候选链首项 type 判（家庭模型不再被误判为文字模型而拦截）。
     if (hasImage && text.isEmpty && candidates.first.type != 'vision') {
@@ -1201,6 +1213,17 @@ class _AiChatPageState extends State<AiChatPage> {
   @override
   Widget build(BuildContext context) {
     final aiProvider = context.watch<AiProviderProvider>();
+    final houseProvider = context.watch<HouseProvider>();
+    final familyProvider = context.watch<FamilyAiProvider>();
+    // v1.13.12 第 2 项：只读成员走家庭公用线路（/api/ai/proxy）时隐藏发送入口
+    final viewerBlocked = AiCandidateChain.viewerBlockedByFamilyRoute(
+      AiCandidateChain.build(
+        task: AiCandidateTask.chat,
+        aiProvider: aiProvider,
+        family: familyProvider,
+      ),
+      houseProvider.myRole,
+    );
     final currentModel = aiProvider.effectiveChatModelId.isNotEmpty
         ? aiProvider.getModel(aiProvider.effectiveChatModelId)
         : null;
@@ -1232,7 +1255,7 @@ class _AiChatPageState extends State<AiChatPage> {
         children: [
           Expanded(child: _buildChatList()),
           if (_extractedResult != null) _buildConfirmBar(),
-          _buildInputBar(),
+          if (viewerBlocked) _buildViewerBlockBar() else _buildInputBar(),
         ],
       ),
     );
@@ -1403,6 +1426,32 @@ class _AiChatPageState extends State<AiChatPage> {
                   ),
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// v1.13.12 第 2 项：只读成员的提示条（替代输入栏，隐藏发送入口）。
+  Widget _buildViewerBlockBar() {
+    return SafeArea(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          border: Border(top: BorderSide(color: Theme.of(context).colorScheme.surfaceContainerLow)),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.lock_outline,
+              size: AppIconSize.sm,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text('只读成员不可使用家庭 AI', style: AppText.bodySmall(context)),
             ),
           ],
         ),

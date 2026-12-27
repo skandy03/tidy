@@ -246,6 +246,18 @@ class AiCandidateChain {
         .toList();
   }
 
+  /// v1.13.12 第 2 项：只读成员（viewer）在候选链含家庭公用线路时禁止使用。
+  ///
+  /// 家庭公用线路的 provider 由 [_familyProxyProvider] 构造（apiKey 为空，转发走
+  /// `/api/ai/proxy`，服务端 403）；本机自填 Key 直连的候选 apiKey 非空，不受影响。
+  static bool viewerBlockedByFamilyRoute(
+    List<AiCandidate> candidates,
+    String? role,
+  ) {
+    if (role != 'viewer') return false;
+    return candidates.any((c) => c.provider.apiKey.isEmpty);
+  }
+
   /// 家庭代理轻量 provider：apiKey 空 → [AiGateway] 走 `/api/ai/proxy`（Key 留服务端）。
   static AiProvider _familyProxyProvider() {
     final now = DateTime.now();
