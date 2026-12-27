@@ -56,6 +56,30 @@ def _validate_password(password: str) -> None:
         )
 
 
+def _norm_username(raw: str) -> str:
+    """v1.13.11 第 7 项（M-7）：用户名归一化——去首尾空白，保留用户书写的大小写。
+
+    长度闸也改在归一化之后判定，避免 `"  ab  "` 这类前后空串绕过 2~50 字符口径。
+    """
+    return (raw or "").strip()
+
+
+def _find_user_by_username(db: Session, name: str):
+    """按归一化用户名查用户：先精确匹配（存量库里可能已并存 alice/ALICE 两条），
+    未命中再按 casefold 唯一化查找（SQLite lower() 仅折 ASCII，故两个变体都带上）。"""
+    if not name:
+        return None
+    user = db.query(models.User).filter(models.User.username == name).first()
+    if user is not None:
+        return user
+    folded = sorted({name.lower(), name.casefold()})
+    return (
+        db.query(models.User)
+        .filter(func.lower(models.User.username).in_(folded))
+        .first()
+    )
+
+
 @router.get("/status", response_model=schemas.AuthStatusOut)
 def auth_status(db: Session = Depends(get_db)):
     """公开端点：系统是否已初始化（有无用户）。
@@ -71,18 +95,21 @@ def register(body: schemas.RegisterIn, db: Session = Depends(get_db)):
     # 快路径（非原子）：已初始化时直接 403，保持「关闭优先于参数校验」的原报错语义
     if db.query(models.User).count() > 0:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="系统已初始化，注册已关闭")
-    if len(body.username) < 2 or len(body.username) > 50:
+    uname = _norm_username(body.username)
+    if len(uname) < 2 or len(uname) > 50:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="用户名长度需在 2~50 字符")
     _validate_password(body.password)
+    if _find_user_by_username(db, uname) is not None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="用户名已存在")
     # T1 原子抢占：先查后插在并发下可能双写两个首用户，
     # 用 INSERT...SELECT...WHERE NOT EXISTS 单语句（SQLite 下原子）兜底。
     stmt = sa_insert(models.User.__table__).from_select(
         ["id", "username", "email", "nickname", "hashed_password", "created_at"],
         select(
             literal(models._uuid()),
-            literal(body.username),
+            literal(uname),
             literal(body.email),
-            literal(body.nickname or body.username),
+            literal(body.nickname or uname),
             literal(auth.hash_password(body.password)),
             literal(_now()),
         ).where(
@@ -93,7 +120,7 @@ def register(body: schemas.RegisterIn, db: Session = Depends(get_db)):
     if result.rowcount == 0:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="系统已初始化，注册已关闭")
     db.commit()
-    user = db.query(models.User).filter(models.User.username == body.username).first()
+    user = db.query(models.User).filter(models.User.username == uname).first()
     return schemas.TokenOut(access_token=auth.create_access_token(user.id, user.token_version))
 
 
@@ -106,13 +133,16 @@ def login(
     # v1.13.6：按 IP 失败限流，5 次锁 5 分钟；文案与 401 语义均不变（不泄露账号存在性）
     # v1.13.7：增加账号维度限流（同文案 429，不泄露账号是否存在），IP 由 client_ip 安全解析
     ip = client_ip(request)
-    account_key = "acct:" + form.username.strip().lower()
+    uname = _norm_username(form.username)
+    account_key = "acct:" + uname.casefold()
     if login_limiter.remaining_lock(ip) > 0 or login_account_limiter.remaining_lock(account_key) > 0:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="尝试次数过多，请 5 分钟后再试",
         )
-    user = db.query(models.User).filter(models.User.username == form.username).first()
+    # v1.13.11 第 7 项（M-7）：用户名查找与注册口径统一——去空白 + casefold，
+    # 登录大小写变体也能命中（存量精确匹配优先，老账号不受影响）
+    user = _find_user_by_username(db, uname)
     if not user:
         # v1.13.10 第 10 项：不存在的账号同样做一次 bcrypt 校验，两条失败路径耗时对齐
         auth.verify_password(form.password, _dummy_password_hash())
@@ -224,10 +254,11 @@ def join(body: schemas.JoinIn, request: Request, db: Session = Depends(get_db)):
     _check_not_locked(request)
     invite = validate_invite(db, body.invite_code, request)
 
-    if len(body.username) < 2 or len(body.username) > 50:
+    uname = _norm_username(body.username)
+    if len(uname) < 2 or len(uname) > 50:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="用户名长度需在 2~50 字符")
     _validate_password(body.password)
-    if db.query(models.User).filter(models.User.username == body.username).count() > 0:
+    if _find_user_by_username(db, uname) is not None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="用户名已被使用，换一个试试；已是注册用户请登录后在家庭页凭码加入",
@@ -244,9 +275,9 @@ def join(body: schemas.JoinIn, request: Request, db: Session = Depends(get_db)):
 
     try:
         user = models.User(
-            username=body.username,
+            username=uname,
             hashed_password=auth.hash_password(body.password),
-            nickname=body.nickname or body.username,
+            nickname=body.nickname or uname,
         )
         db.add(user)
         db.flush()
@@ -255,7 +286,7 @@ def join(body: schemas.JoinIn, request: Request, db: Session = Depends(get_db)):
                 house_id=invite.house_id,
                 user_id=user.id,
                 role=invite.role,
-                display_name=body.nickname or body.username,
+                display_name=body.nickname or uname,
             )
         )
         invite.used_at = _now()
