@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
+import '../../api/family_api.dart';
 import '../../api/loans_api.dart';
 import '../../models/models.dart';
 import '../../providers/house_provider.dart';
@@ -29,6 +30,8 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
   bool _loading = true;
   String? _error;
   bool _busy = false;
+  /// v1.13.11 第 8 项（T441）：成员 id → 显示名，事件流水操作者署名用
+  Map<String, String> _memberNames = {};
 
   String get _houseId =>
       context.read<HouseProvider>().currentHouse?.id ?? '';
@@ -39,6 +42,30 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
     _load();
   }
 
+  /// 拉成员名映射；失败不阻塞详情渲染（退化为「已离组成员」）
+  Future<Map<String, String>> _loadMemberNames() async {
+    try {
+      final members = await FamilyApi(ApiClient.instance).members(_houseId);
+      final out = <String, String>{};
+      for (final m in members) {
+        final id = m['user_id'];
+        if (id is! String || id.isEmpty) continue;
+        final display = m['display_name'];
+        final nickname = m['nickname'];
+        final username = m['username'];
+        final name = (display is String && display.isNotEmpty)
+            ? display
+            : (nickname is String && nickname.isNotEmpty)
+                ? nickname
+                : (username is String ? username : '');
+        if (name.isNotEmpty) out[id] = name;
+      }
+      return out;
+    } catch (_) {
+      return {};
+    }
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -47,7 +74,13 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
     try {
       final data =
           await LoansApi(ApiClient.instance).detail(_houseId, widget.loanId);
-      if (mounted) setState(() => _detail = LoanDetail.fromJson(data));
+      final names = await _loadMemberNames();
+      if (mounted) {
+        setState(() {
+          _detail = LoanDetail.fromJson(data);
+          _memberNames = names;
+        });
+      }
     } catch (e) {
       // v1.11.8 F1：整页错误态 detail 也走友好化
       if (mounted) setState(() => _error = friendlyErrorDetail(e.toString()));
@@ -354,33 +387,11 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
           const SizedBox(height: AppSpacing.lg),
           Text('事件流水', style: AppText.titleMedium(context)),
           const SizedBox(height: AppSpacing.sm),
-          ...detail.events.map((e) => ListTile(
-                dense: true,
-                leading: const Icon(Icons.history_outlined, size: AppIconSize.md),
-                title: Text(_eventLabel(e.eventType)),
-                subtitle: Text(
-                    '${e.quantity} 件 · ${_timeStr(e.createdAt)}'),
-              )),
+          ...detail.events.map(
+              (e) => LoanEventTile(event: e, memberNames: _memberNames)),
         ],
       ),
     );
-  }
-
-  String _eventLabel(String type) {
-    switch (type) {
-      case 'created':
-        return '创建借出';
-      case 'returned':
-        return '归还';
-      case 'extended':
-        return '延期';
-      case 'cancelled':
-        return '取消';
-      case 'lost':
-        return '丢失';
-      default:
-        return type;
-    }
   }
 
   Widget _infoRow(BuildContext context, String label, String value) {
@@ -400,6 +411,58 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
             child: Text(value, style: AppText.bodyMedium(context)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// v1.13.11 第 8 项（T441）：借出事件流水的操作者署名。
+/// 成员名查不到（已移除 / 已退出 / 成员列表拉取失败）→「已离组成员」。
+String loanActorName(String actorUserId, Map<String, String> memberNames) {
+  if (actorUserId.isEmpty) return '系统';
+  final name = memberNames[actorUserId];
+  if (name == null || name.isEmpty) return '已离组成员';
+  return name;
+}
+
+String loanEventLabel(String type) {
+  switch (type) {
+    case 'created':
+      return '创建借出';
+    case 'returned':
+      return '归还';
+    case 'extended':
+      return '延期';
+    case 'cancelled':
+      return '取消';
+    case 'lost':
+      return '丢失';
+    default:
+      return type;
+  }
+}
+
+String _eventTimeLabel(DateTime? d) {
+  if (d == null) return '';
+  final l = d.toLocal();
+  return '${l.month}月${l.day}日 ${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+}
+
+/// 单条借出事件（T441：补操作者署名）。抽成独立 widget 便于页面测试直接断言。
+class LoanEventTile extends StatelessWidget {
+  final LoanEvent event;
+  final Map<String, String> memberNames;
+  const LoanEventTile({super.key, required this.event, required this.memberNames});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      dense: true,
+      leading: const Icon(Icons.history_outlined, size: AppIconSize.md),
+      title: Text(loanEventLabel(event.eventType)),
+      subtitle: Text(
+        '${event.quantity} 件 · ${loanActorName(event.actorUserId, memberNames)}'
+        ' · ${_eventTimeLabel(event.createdAt)}',
       ),
     );
   }

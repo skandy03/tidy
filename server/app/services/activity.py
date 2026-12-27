@@ -141,6 +141,29 @@ def summary_member_leave(db, user_id: str, house_id: str, leaver_name: str | Non
     return f"{who} 退出了家庭"
 
 
+ROLE_LABELS = {"owner": "屋主", "editor": "可编辑", "viewer": "只读"}
+
+
+def summary_member_remove(db, actor_id: str, target_id: str, house_id: str,
+                          target_name: str | None = None) -> str:
+    """v1.13.11 第 8 项（T427）：屋主移除成员。target_name 由调用方在删除前快照。"""
+    who = _display_name(db, actor_id, house_id)
+    victim = target_name or _display_name(db, target_id, house_id)
+    return f"{who} 把 {victim} 移出了家庭"
+
+
+def summary_member_role_change(db, actor_id: str, target_id: str, house_id: str,
+                               old_role: str, new_role: str,
+                               target_name: str | None = None) -> str:
+    """v1.13.11 第 8 项（T428）：角色变更。两人显示名由调用方在改角色前快照。"""
+    who = _display_name(db, actor_id, house_id)
+    victim = target_name or _display_name(db, target_id, house_id)
+    return (
+        f"{who} 把 {victim} 的角色由「{ROLE_LABELS.get(old_role, old_role)}」"
+        f"改为「{ROLE_LABELS.get(new_role, new_role)}」"
+    )
+
+
 def summary_owner_transfer(db, old_id: str, new_id: str, house_id: str,
                            old_name: str | None = None, new_name: str | None = None) -> str:
     """v1.9.1：屋主转移。两人显示名由调用方在改角色前快照。"""

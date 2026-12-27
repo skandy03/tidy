@@ -363,6 +363,23 @@ def list_members(
     ]
 
 
+def _active_borrowed_loans(db: Session, house_id: str, user_id: str) -> int:
+    """v1.13.11 第 8 项（T427/T430）：该成员在本家庭名下仍未归还的借单数。
+
+    只认 borrower_user_id（成员本人借的）；外部借用人（borrower_user_id 为空、
+    仅 borrower_name_snapshot 留名）不受成员增删影响，不在此计数。
+    """
+    return (
+        db.query(models.ItemLoan)
+        .filter(
+            models.ItemLoan.house_id == house_id,
+            models.ItemLoan.borrower_user_id == user_id,
+            models.ItemLoan.status == "active",
+        )
+        .count()
+    )
+
+
 @router.patch("/{house_id}/members/{user_id}", response_model=schemas.MemberOut)
 def patch_member(
     house_id: str,
@@ -394,6 +411,7 @@ def patch_member(
     )
     if not target:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="成员不存在")
+    old_role = target.role  # 改角色前快照（T428 前后对比用）
     if body.role is not None:
         if user_id == user.id:
             raise HTTPException(
@@ -408,8 +426,20 @@ def patch_member(
         bump_token_version(db, user_id)  # 降级/升级后旧 token 立即 401
     if body.display_name is not None:
         target.display_name = body.display_name.strip() or None
+    # v1.13.11 第 8 项（T428）：改角色留痕，前后快照写进 meta
+    target_name = activity_svc._display_name(db, user_id, house_id)
     db.commit()
     u = db.get(models.User, target.user_id)
+    new_role = target.role
+    if new_role != old_role:
+        log_activity(
+            house_id, user.id, "member_role_change", "member", target_name,
+            activity_svc.summary_member_role_change(
+                db, user.id, user_id, house_id, old_role, new_role, target_name
+            ),
+            target_id=user_id,
+            meta={"before": {"role": old_role}, "after": {"role": new_role}},
+        )
     return schemas.MemberOut(
         user_id=target.user_id,
         username=u.username,
@@ -447,9 +477,24 @@ def remove_member(
     )
     if not target:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="成员不存在")
+    # v1.13.11 第 8 项（T427）：名下有未归还借单的成员不能直接移除，
+    # 否则借单失去责任人（借用人账号已不在家庭里，归还/转交都无从操作）
+    active = _active_borrowed_loans(db, house_id, user_id)
+    if active:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"该成员名下有 {active} 笔未归还借单，请先归还或转移借用人",
+        )
+    removed_name = activity_svc._display_name(db, user_id, house_id)
     db.delete(target)
     bump_token_version(db, user_id)
     db.commit()
+    log_activity(
+        house_id, user.id, "member_remove", "member", removed_name,
+        activity_svc.summary_member_remove(db, user.id, user_id, house_id, removed_name),
+        target_id=user_id,
+        meta={"removed_user_id": user_id, "display_name": removed_name},
+    )
     return None
 
 
@@ -468,6 +513,13 @@ def leave_house(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="屋主请先转移屋主或删除家庭",
+        )
+    # v1.13.11 第 8 项（T430）：名下有未归还借单不能退出（同上，借单需要责任人）
+    active = _active_borrowed_loans(db, house_id, user.id)
+    if active:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"你名下还有 {active} 笔未归还借单，请先归还后再退出",
         )
     # 删除前快照家庭内显示名，否则 _display_name 删除后回退 nickname/username
     leaver_name = activity_svc._display_name(db, user.id, house_id)
