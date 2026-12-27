@@ -67,4 +67,9 @@ async def cover(
     path = runtime.cover_file(name)
     if path is None:
         raise HTTPException(status_code=404, detail="not found")
-    return FileResponse(path, media_type="image/jpeg")
+    # v1.13.12 第 3 项：封面按真实格式落 .jpg/.png/.webp，媒体类型随之变化
+    media_type = {
+        ".png": "image/png",
+        ".webp": "image/webp",
+    }.get(path.suffix.lower(), "image/jpeg")
+    return FileResponse(path, media_type=media_type)
