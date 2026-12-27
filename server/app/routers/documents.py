@@ -6,6 +6,7 @@
 - 不进图片三档链路；GC/导出另行扩展（见 image_gc.py、export.py）。
 """
 import io
+import logging
 import os
 import re
 import uuid
@@ -16,10 +17,11 @@ from PIL import Image, UnidentifiedImageError
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..database import DOCUMENTS_DIR
+from ..database import DOCUMENTS_DIR, SessionLocal
 from ..deps import ROLE_ORDER, get_current_user, get_db, get_db_write, get_membership
 
 router = APIRouter(prefix="/api", tags=["documents"])
+logger = logging.getLogger(__name__)
 
 MAX_DOCUMENT_BYTES = 20 * 1024 * 1024  # 20MB（不动 images.MAX_UPLOAD_BYTES 的 10MB）
 MAX_DOCS_PER_ITEM = 3
@@ -151,10 +153,25 @@ async def upload_document(
         db.add(doc)
         db.commit()
         db.refresh(doc)
-        os.replace(tmp_path, path)
     except Exception:
         db.rollback()
         tmp_path.unlink(missing_ok=True)
+        raise
+    try:
+        os.replace(tmp_path, path)
+    except Exception:
+        # v1.13.10 第 9 项（T451）：commit 成功但 replace 失败时，rollback 撤不掉已提交行，
+        # 会留下「有记录无文件」的附件并白占每件 3 个名额。用**独立事务**删行补偿
+        # （原 session 已提交/不可用），补偿失败只记 warning，不掩盖原始异常。
+        tmp_path.unlink(missing_ok=True)
+        try:
+            with SessionLocal() as comp:
+                comp.query(models.ItemDocument).filter(
+                    models.ItemDocument.id == stem
+                ).delete(synchronize_session=False)
+                comp.commit()
+        except Exception:  # pragma: no cover - 仅兜底日志
+            logger.warning("附件落盘失败后补偿删行失败 doc_id=%s", stem, exc_info=True)
         raise
     return doc
 

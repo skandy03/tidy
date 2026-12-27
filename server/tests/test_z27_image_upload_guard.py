@@ -11,6 +11,7 @@
 7. PDF 下载响应含 Content-Disposition: attachment 且中文原名 RFC 5987 编码正确，图片附件下载保持 inline 预览。
 """
 import io
+import os
 import urllib.parse
 import uuid
 
@@ -213,3 +214,54 @@ def test_07_pdf_attachment_and_image_inline_header():
     assert cd2.lower().startswith("inline"), cd2
     # 仍带 filename 参数
     assert "filename" in cd2.lower()
+
+
+def test_08_documents_replace_failure_rolls_back_row(monkeypatch):
+    """v1.13.10 第 9 项（T451）：commit 成功后 os.replace 失败 → 独立事务删行补偿。
+
+    覆盖 test_06 的相反方向：commit 失败可由 rollback 撤回，replace 失败不能——
+    不补偿就留「有记录无文件」附件并白占每件 3 个名额。
+    """
+    h, _uid = make_user("z27_doc_replace_fail")
+    house = new_house(h, "附件替换失败家")
+    space = new_space(h, house, "书房")
+    item = new_item(h, house, space, "相机")
+
+    before = set(DOCUMENTS_DIR.iterdir())
+    orig_replace = os.replace
+
+    def bad_replace(src, dst):
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr(os, "replace", bad_replace)
+    try:
+        r = client.post(
+            f"/api/items/{item}/documents",
+            files={"file": ("说明书.pdf", PDF, "application/octet-stream")},
+            headers=h,
+        )
+    except OSError:
+        r = None  # raise_server_exceptions=True 时异常直接抛出
+    monkeypatch.setattr(os, "replace", orig_replace)
+
+    assert r is None or r.status_code == 500
+    after = set(DOCUMENTS_DIR.iterdir())
+    assert not [p for p in after if p.name.endswith(".tmp")], after - before
+    assert after == before, after - before
+    # 已提交的附件行必须被补偿删除（否则「有记录无文件」）
+    lst = client.get(f"/api/items/{item}/documents", headers=h)
+    assert lst.status_code == 200 and lst.json() == [], lst.text
+    # 名额未被占用：3 个附件仍可全部上传成功
+    for i in range(3):
+        rr = client.post(
+            f"/api/items/{item}/documents",
+            files={"file": (f"说明{i}.pdf", PDF, "application/octet-stream")},
+            headers=h,
+        )
+        assert rr.status_code == 201, (i, rr.text)
+    rr = client.post(
+        f"/api/items/{item}/documents",
+        files={"file": ("超限.pdf", PDF, "application/octet-stream")},
+        headers=h,
+    )
+    assert rr.status_code in (400, 409), rr.text
