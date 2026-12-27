@@ -5,6 +5,8 @@
   exif_transpose 兜底方向，再出 medium 1080px webp q75 / thumbs 200px webp q70
   （重编码天然剥离 EXIF/GPS）
 - 读取接口带鉴权（Flutter CachedNetworkImage 用 httpHeaders 传 Bearer）
+- v1.13.10 第 1 项（M-8）：三档读取加 stem 归属闸（_stem_visible）——物品/空间 image_file
+  引用家庭、头像（本人或同家庭）、上传者本人的未绑定预览窗口；不满足统一 404 不透露存在性。
 - v6 归属闸说明：上传时文件尚无 item/space 引用（客户端先传图再绑定 image_file），
   故 upload 保持"登录即可"；绑定走的 items/spaces 端点已过 membership 闸；
   文件名为 uuid4 无法枚举，孤儿图由 image GC 兜底清理。无删除端点（GC 负责）。
@@ -14,16 +16,18 @@
 """
 import io
 import os
+import time
 import uuid
 
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 from PIL import Image, ImageOps
+from sqlalchemy.orm import Session
 
 from .. import models
 from ..database import IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR
 from ..images_utils import publish_image_bundle, remove_quiet  # v1.13.7
-from ..deps import get_current_user
+from ..deps import get_current_user, get_db, user_house_ids
 
 router = APIRouter(prefix="/api/images", tags=["images"])
 
@@ -124,6 +128,7 @@ async def upload_image(
         preserve_exif=preserve_exif and original_ext != ORIGINAL_EXT,
         derive=_derive,
     )
+    _register_upload(stem, user.id)  # v1.13.10 第 1 项：未绑定预览窗口
     return {"original": original_name, "medium": f"{stem}_m.webp", "thumb": f"{stem}_t.webp"}
 
 
@@ -139,6 +144,86 @@ def _stem(filename: str) -> str:
     if stem.endswith("_m") or stem.endswith("_t"):
         stem = stem[:-2]
     return stem
+
+
+# ---------- v1.13.10 第 1 项（M-8）：读取归属闸 ----------
+# 背景：上传时文件尚无 item/space 引用（客户端先传图再绑定 image_file），故上传保持
+# 「登录即可」；读取必须按 stem 反查引用归属，否则凭已知文件名可跨家庭读原图（含 GPS EXIF）。
+#
+# 未绑定预览窗口：相机来源上传后客户端会删本地副本、回退服务器图预览，此时图尚未绑定
+# 任何物品/空间。故登记「上传者 + 时间」的进程内窗口（TTL 24h），仅上传者本人可读。
+# 单进程部署（docker-entrypoint.sh: uvicorn --workers 1）下成立；进程重启丢失登记只会让
+# 编辑中的新图预览失效（重新选图即可），不影响任何已绑定图片的读取。
+_UPLOAD_TTL_SECONDS = 24 * 3600
+_recent_uploads: dict[str, tuple[str, float]] = {}
+
+
+def _register_upload(stem: str, user_id: str) -> None:
+    now = time.time()
+    for k, (_, ts) in list(_recent_uploads.items()):
+        if now - ts > _UPLOAD_TTL_SECONDS:
+            _recent_uploads.pop(k, None)
+    _recent_uploads[stem] = (user_id, now)
+
+
+def _recent_upload_owner(stem: str) -> str | None:
+    hit = _recent_uploads.get(stem)
+    if not hit:
+        return None
+    user_id, ts = hit
+    if time.time() - ts > _UPLOAD_TTL_SECONDS:
+        _recent_uploads.pop(stem, None)
+        return None
+    return user_id
+
+
+def _stem_visible(db: Session, user: models.User, stem: str) -> bool:
+    """stem 对请求者可见？① 本人近期上传（未绑定预览窗口）；② 头像（本人或同家庭）；
+    ③ 物品/空间 image_file 引用（任一引用家庭 ∈ 请求者家庭）。
+
+    精确文件名 IN 匹配，不用 LIKE——stem 未做字符集收紧（_safe_stem 只挡路径分隔符），
+    LIKE 会被 % / _ 通配注入。
+    """
+    if _recent_upload_owner(stem) == user.id:
+        return True
+    names = [f"{stem}{ext}" for ext in (ORIGINAL_EXT,) + LEGACY_ORIGINAL_EXTS]
+    mine = set(user_house_ids(db, user.id))
+    # 头像：本人或同家庭成员（member_avatar 用网络 URL 展示其他成员头像）
+    avatar_owners = [
+        r[0] for r in db.query(models.User.id).filter(models.User.avatar_file.in_(names)).all()
+    ]
+    if avatar_owners:
+        if user.id in avatar_owners:
+            return True
+        if mine and db.query(models.HouseMembership.id).filter(
+            models.HouseMembership.user_id.in_(avatar_owners),
+            models.HouseMembership.house_id.in_(mine),
+        ).first():
+            return True
+    # 物品 / 空间封面引用
+    house_ids = {
+        r[0]
+        for r in db.query(models.Item.house_id)
+        .filter(models.Item.image_file.in_(names))
+        .distinct()
+        .all()
+    }
+    house_ids |= {
+        r[0]
+        for r in db.query(models.Space.house_id)
+        .filter(models.Space.image_file.in_(names))
+        .distinct()
+        .all()
+    }
+    if not house_ids:
+        return False
+    return bool(house_ids & mine)
+
+
+def _gate_stem(db: Session, user: models.User, stem: str) -> None:
+    """统一 404 文案：不区分「文件不存在」与「无权访问」，不透露存在性。"""
+    if not _stem_visible(db, user, stem):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="图片不存在")
 
 
 def _find_original(stem: str):
@@ -163,10 +248,33 @@ def _ensure_derived(stem: str, long_edge: int, out_path, quality: int) -> bool:
     return True
 
 
+def _serve_medium(filename: str) -> FileResponse:
+    """内部取文件（medium 档，不含归属闸）：路由与孤儿图端点共用，调用方负责鉴权。"""
+    stem = _stem(filename)
+    path = MEDIUM_DIR / f"{stem}_m.webp"
+    if not _ensure_derived(stem, 1080, path, 75):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="图片不存在")
+    return FileResponse(path, media_type="image/webp")
+
+
+def _serve_thumb(filename: str) -> FileResponse:
+    """内部取文件（thumb 档，不含归属闸）：路由与孤儿图端点共用，调用方负责鉴权。"""
+    stem = _stem(filename)
+    path = THUMBS_DIR / f"{stem}_t.webp"
+    if not _ensure_derived(stem, 200, path, 70):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="图片不存在")
+    return FileResponse(path, media_type="image/webp")
+
+
 @router.get("/original/{filename}")
-def get_original(filename: str, user: models.User = Depends(get_current_user)):
+def get_original(
+    filename: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     if not _safe_stem(filename):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="非法文件名")
+    _gate_stem(db, user, _stem(filename))  # v1.13.10 第 1 项：归属闸
     lower = filename.lower()
     if lower.endswith(".webp"):
         media = "image/webp"
@@ -178,22 +286,24 @@ def get_original(filename: str, user: models.User = Depends(get_current_user)):
 
 
 @router.get("/medium/{filename}")
-def get_medium(filename: str, user: models.User = Depends(get_current_user)):
+def get_medium(
+    filename: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     if not _safe_stem(filename):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="非法文件名")
-    stem = _stem(filename)
-    path = MEDIUM_DIR / f"{stem}_m.webp"
-    if not _ensure_derived(stem, 1080, path, 75):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="图片不存在")
-    return FileResponse(path, media_type="image/webp")
+    _gate_stem(db, user, _stem(filename))  # 先过闸再懒生成，避免为无权 stem 派生落盘
+    return _serve_medium(filename)
 
 
 @router.get("/thumb/{filename}")
-def get_thumb(filename: str, user: models.User = Depends(get_current_user)):
+def get_thumb(
+    filename: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     if not _safe_stem(filename):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="非法文件名")
-    stem = _stem(filename)
-    path = THUMBS_DIR / f"{stem}_t.webp"
-    if not _ensure_derived(stem, 200, path, 70):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="图片不存在")
-    return FileResponse(path, media_type="image/webp")
+    _gate_stem(db, user, _stem(filename))  # 先过闸再懒生成
+    return _serve_thumb(filename)

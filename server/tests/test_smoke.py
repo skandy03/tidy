@@ -75,6 +75,13 @@ def test_full_flow():
     Image.new("RGB", (300, 200), (200, 60, 60)).save(
         IMAGES_DIR / f"{legacy_stem}.jpg", format="JPEG"
     )
+    # v1.13.10 第 1 项：三档读取有归属闸，未绑定文件对任何人都 404；
+    # 真实历史数据总被物品/空间引用，故按真实形态把 legacy 文件绑到本家庭空间封面。
+    from app import models  # noqa: E402
+    from app.database import SessionLocal  # noqa: E402
+    with SessionLocal() as db:
+        db.get(models.Space, room["id"]).image_file = f"{legacy_stem}.jpg"
+        db.commit()
     for derived in (
         MEDIUM_DIR / f"{legacy_stem}_m.webp",
         THUMBS_DIR / f"{legacy_stem}_t.webp",

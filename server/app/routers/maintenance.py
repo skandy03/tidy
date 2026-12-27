@@ -52,8 +52,10 @@ def get_orphan_image(
     """孤儿图只读预览（v1.9.7 O 组）：仅屋主可读，且文件名必须在当前孤儿清单内。
 
     双闸：_require_owner（屋主）+ 孤儿白名单（防屋主借端点探测任意 uuid 图片）。
-    取文件委托 images 路由的 get_thumb/get_medium——它们已含 _safe_stem 校验、
-    _stem 归一化、_ensure_derived 懒生成、FileResponse media_type，不重复造轮子。
+    取文件委托 images 路由的内部取文件函数（_serve_medium/_serve_thumb）——孤儿图按定义
+    无任何物品/空间引用，走三档路由的归属闸（v1.13.10 第 1 项）会被 404；本端点自带
+    「屋主 + 白名单」双闸，故走不含归属闸的内部取文件函数（仍含 _safe_stem、_stem
+    归一化、_ensure_derived 懒生成与 FileResponse media_type），不重复造轮子。
     """
     _require_owner(user, db)
     report = scan_orphans(db, grace_hours=24, dry_run=True)
@@ -62,5 +64,5 @@ def get_orphan_image(
             status_code=status.HTTP_404_NOT_FOUND, detail="图片不存在或已被清理"
         )
     if tier == "medium":
-        return images_router.get_medium(name, user)
-    return images_router.get_thumb(name, user)
+        return images_router._serve_medium(name)
+    return images_router._serve_thumb(name)
