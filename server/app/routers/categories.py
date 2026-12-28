@@ -1,9 +1,15 @@
 """分类 + 二级分类路由（v17：分类 name 全局唯一）。"""
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..deps import get_current_user, get_db, require_instance_admin
+from ..deps import (
+    conflict_http_error,
+    get_current_user,
+    get_db,
+    require_instance_admin,
+)
 
 router = APIRouter(prefix="/api/categories", tags=["categories"])
 
@@ -48,7 +54,12 @@ def create_category(
         sort_order=body.sort_order,
     )
     db.add(cat)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # v1.13.13 第 11 项：并发同名撞唯一索引 → 409（旧实现裸奔 500）
+        db.rollback()
+        raise conflict_http_error()
     db.refresh(cat)
     return cat
 
@@ -145,7 +156,12 @@ def create_subcategory(
         category_id=body.category_id, name=body.name, sort_order=body.sort_order
     )
     db.add(sub)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # v1.13.13 第 11 项：并发同名撞唯一索引 → 409（旧实现裸奔 500）
+        db.rollback()
+        raise conflict_http_error()
     db.refresh(sub)
     return sub
 

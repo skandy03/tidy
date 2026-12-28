@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..deps import (
+    conflict_http_error,
     get_current_user,
     get_db,
     get_db_write,
@@ -132,7 +133,12 @@ def create_space(
         else None,
     )
     db.add(space)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # v1.13.13 第 11 项：短码/唯一索引撞车 → 409（旧实现裸奔 500）
+        db.rollback()
+        raise conflict_http_error()
     db.refresh(space)
     summary = activity.summary_space_add(db, user.id, space)
     activity.log_activity(

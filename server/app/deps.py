@@ -37,6 +37,14 @@ BUSY_DETAIL = "服务繁忙，请稍后重试"
 BUSY_RETRY_AFTER = "2"
 
 
+CONFLICT_DETAIL = "资源已存在或名称冲突"
+
+
+def conflict_http_error(detail: str = CONFLICT_DETAIL) -> HTTPException:
+    """409 统一构造（v1.13.13 第 11 项）：唯一索引冲突（重复 id / 同名 / 短码撞车）同口径。"""
+    return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
+
+
 def busy_http_error() -> HTTPException:
     """503 + Retry-After 统一构造（锁等待超时 / 连接池等待超时同口径）。"""
     return HTTPException(

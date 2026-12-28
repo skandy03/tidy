@@ -11,10 +11,12 @@ import uuid
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import idempotency, models, schemas
 from ..deps import (
+    conflict_http_error,
     get_current_user,
     get_db,
     get_db_write,
@@ -244,7 +246,12 @@ def create_item(
         modifier_id=user.id,
     )
     db.add(item)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # v1.13.13 第 11 项：重复 id / 唯一索引冲突 → 409（旧实现裸奔 500）
+        db.rollback()
+        raise conflict_http_error()
     db.refresh(item)
     house_id = item.house_id
     summary = activity.summary_item_add(db, user.id, item)

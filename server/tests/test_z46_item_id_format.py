@@ -6,9 +6,6 @@
 """
 import uuid
 
-import pytest
-from sqlalchemy.exc import IntegrityError
-
 from tests.collab_helpers import client, make_user, new_house, new_space
 
 
@@ -62,12 +59,13 @@ def test_03_cross_house_id_squat_not_reachable():
     assert r.status_code == 201, r.text
 
     b_h, b_house, b_space = _setup("b")
-    # 既有唯一约束路径（本项不改语义）：PK 冲突未被捕获 → 线上 500（TestClient 直接抛出）。
-    # 存在性预言机（500 与 201 的差异）留待 F1/M-6 合并设计，见计划 §2.3。
-    with pytest.raises(IntegrityError):
-        client.post(
-            "/api/items", json=_body(b_house, b_space, _tag("n"), victim_id), headers=b_h
-        )
+    # v1.13.13 第 11 项（3-D.5）：PK 冲突不再落 500，统一映射 409「资源已存在或名称冲突」。
+    # 仍不回显「哪个家庭占用」：B 拿到的是与重名/短码撞车完全一致的通用文案。
+    r = client.post(
+        "/api/items", json=_body(b_house, b_space, _tag("n"), victim_id), headers=b_h
+    )
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"] == "资源已存在或名称冲突", r.json()
     # 抢注失败后原物品仍属原家庭，B 读不到（家庭闸 404）
     r = client.get(f"/api/items/{victim_id}", headers=b_h)
     assert r.status_code == 404, r.text

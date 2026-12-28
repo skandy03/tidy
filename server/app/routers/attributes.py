@@ -1,9 +1,15 @@
 """自定义属性路由 + 分类绑定。"""
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..deps import get_current_user, get_db, require_instance_admin
+from ..deps import (
+    conflict_http_error,
+    get_current_user,
+    get_db,
+    require_instance_admin,
+)
 
 router = APIRouter(prefix="/api/attributes", tags=["attributes"])
 
@@ -43,7 +49,12 @@ def create_attribute(
         sort_order=body.sort_order,
     )
     db.add(attr)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # v1.13.13 第 11 项：并发同名撞唯一索引 → 409（旧实现裸奔 500）
+        db.rollback()
+        raise conflict_http_error()
     db.refresh(attr)
     return attr
 

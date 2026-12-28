@@ -25,10 +25,18 @@ CREATE TABLE IF NOT EXISTS quota(
 """
 
 
-def _connect(path: Path) -> sqlite3.Connection:
+def _connect(path: Path, *, init_wal: bool = False) -> sqlite3.Connection:
+    """v1.13.13 第 11 项：WAL 是库级持久属性，只在首次初始化时设一次。
+
+    旧实现每次短连接都重跑 `PRAGMA journal_mode=WAL`（每次都要拿库级写锁，
+    并发查询时平白多一次争用）；后续连接只设 busy_timeout / synchronous。
+    WAL can fail on SMB/NFS mounts; degrade silently instead of raising.
+    """
     conn = sqlite3.connect(str(path), timeout=2)
-    # WAL can fail on SMB/NFS mounts; degrade silently instead of raising.
-    for pragma in ("journal_mode=WAL", "busy_timeout=2000", "synchronous=NORMAL"):
+    pragmas = ("busy_timeout=2000", "synchronous=NORMAL")
+    if init_wal:
+        pragmas = ("journal_mode=WAL",) + pragmas
+    for pragma in pragmas:
         try:
             conn.execute(f"PRAGMA {pragma}")
         except sqlite3.Error:
@@ -39,22 +47,26 @@ def _connect(path: Path) -> sqlite3.Connection:
 class BookStore:
     def __init__(self, db_path: Path):
         self.db_path = Path(db_path)
+        self._wal_ready = False
 
-    def _db(self, fn: Callable[[sqlite3.Connection], T]) -> T:
-        conn = _connect(self.db_path)
+    def _db(self, fn: Callable[[sqlite3.Connection], T], *, init_wal: bool = False) -> T:
+        conn = _connect(self.db_path, init_wal=init_wal)
         try:
             return fn(conn)
         finally:
             conn.close()
 
     async def init_schema(self) -> None:
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        # v1.13.13 第 11 项：建目录挪到工作线程（旧实现在事件循环里同步 mkdir），
+        # WAL 只在首次初始化时设一次（_wal_ready 幂等：重复调用不重跑）
+        await asyncio.to_thread(self.db_path.parent.mkdir, parents=True, exist_ok=True)
 
         def work(conn: sqlite3.Connection) -> None:
             conn.executescript(SCHEMA)
             conn.commit()
 
-        await asyncio.to_thread(self._db, work)
+        await asyncio.to_thread(self._db, work, init_wal=not self._wal_ready)
+        self._wal_ready = True
 
     async def get(self, key: str, ttl_found: int, ttl_miss: int) -> dict[str, Any] | None:
         """Return a fresh cached payload, or None when absent/expired."""

@@ -1,9 +1,15 @@
 """标签路由（v17：name 全局唯一）。"""
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
-from ..deps import get_current_user, get_db, require_instance_admin
+from ..deps import (
+    conflict_http_error,
+    get_current_user,
+    get_db,
+    require_instance_admin,
+)
 
 router = APIRouter(prefix="/api/tags", tags=["tags"])
 
@@ -32,7 +38,12 @@ def create_tag(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="标签已存在")
     tag = models.Tag(name=body.name, sort_order=body.sort_order)
     db.add(tag)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # v1.13.13 第 11 项：并发同名撞唯一索引 → 409（旧实现裸奔 500）
+        db.rollback()
+        raise conflict_http_error()
     db.refresh(tag)
     return tag
 
