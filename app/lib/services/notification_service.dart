@@ -14,6 +14,7 @@ import '../api/houses_api.dart';
 import '../api/items_api.dart';
 import '../api/loans_api.dart';
 import '../api/meta_api.dart';
+import '../api/spaces_api.dart';
 import '../models/models.dart';
 import '../providers/settings_provider.dart';
 import '../utils/maintenance_cycle.dart';
@@ -169,14 +170,16 @@ class NotificationService {
     }
   }
 
-  Future<void> showNotification(int notificationId, String title, String body) async {
+  /// v1.13.14 第 9 项：返回「是否真的发出去」——未授通知权限时返回 false，
+  /// 调用方据此不写「今天发过了」标记，补授权后当天仍能补发。
+  Future<bool> showNotification(int notificationId, String title, String body) async {
     try {
       if (!_initialized) {
         await init();
       }
 
       if (!_initialized) {
-        return;
+        return false;
       }
 
       const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
@@ -199,7 +202,7 @@ class NotificationService {
 
       // Android 13+ 发送通知前检查权限，未授权时静默跳过避免异常
       if (!await _canPostNotifications()) {
-        return;
+        return false;
       }
 
       await _notificationsPlugin.show(
@@ -210,9 +213,11 @@ class NotificationService {
       );
 
       onNotificationSent?.call(title, body, 'expire', null);
+      return true;
 
     } catch (_) {
     // 失败不阻塞主流程
+      return false;
     }
   }
 
@@ -430,13 +435,20 @@ class NotificationService {
       final housesApi = HousesApi(api);
       final itemsApi = ItemsApi(api);
       final metaApi = MetaApi(api);
+      final spacesApi = SpacesApi(api);
       final houses = await housesApi.list();
 
       final expireReminderAttributeId = await _findExpireReminderAttributeId(metaApi);
 
       for (final house in houses) {
-        final allItems = await itemsApi.list(houseId: house.id);
+        // v1.13.14 第 9 项：垃圾桶 / 回收站里的物品不排提醒
+        final trashIds = trashSpaceIdsOf(await spacesApi.list(houseId: house.id));
+        final allItems = (await itemsApi.list(houseId: house.id))
+            .where((item) => !isTrashedItem(item, trashIds))
+            .toList();
         final items = allItems.where((item) => item.expireDate != null).toList();
+        // 保修 / 维护计划要用的动态属性：整屋一次拉取，避免逐物品 N+1
+        final attrsByItem = await _loadHouseAttrs(itemsApi, house.id);
 
 
         for (final item in items) {
@@ -483,6 +495,41 @@ class NotificationService {
             scheduled.add(notificationId);
           }
         }
+
+        // v1.13.14 第 9 项：保修到期 / 周期维护到期——同一套偏移、文案与稳定 id，
+        // 与过期提醒共用同一份对账表（取消/改期同样走全量对账）。
+        for (final item in allItems) {
+          final warrantyPlans = warrantyReminderPlan(
+            item,
+            offsets: settingsProvider.expireWarningOffsets,
+            time: notificationTime,
+          );
+          final warrantyDays = <DateTime>{
+            for (final p in warrantyPlans)
+              DateTime(p.when.year, p.when.month, p.when.day),
+          };
+          for (final plan in warrantyPlans) {
+            if (plan.when.isBefore(now)) continue;
+            await scheduleExpireNotification(
+                plan.id, plan.title, plan.when, plan.body);
+            scheduled.add(plan.id);
+          }
+          final maintenancePlans = maintenanceReminderPlan(
+            item,
+            attrsByItem[item.id] ?? const <String, String>{},
+            offsets: settingsProvider.expireWarningOffsets,
+            time: notificationTime,
+          );
+          for (final plan in maintenancePlans) {
+            // 去重：同一物品同一天已排保修提醒时不再排维护提醒
+            final day = DateTime(plan.when.year, plan.when.month, plan.when.day);
+            if (warrantyDays.contains(day)) continue;
+            if (plan.when.isBefore(now)) continue;
+            await scheduleExpireNotification(
+                plan.id, plan.title, plan.when, plan.body);
+            scheduled.add(plan.id);
+          }
+        }
       }
 
       // v1.13.11 第 11 项（F3）：全量对账——上次排过、这次不再需要的 id 一律 cancel
@@ -518,6 +565,7 @@ class NotificationService {
       final housesApi = HousesApi(api);
       final itemsApi = ItemsApi(api);
       final metaApi = MetaApi(api);
+      final spacesApi = SpacesApi(api);
       final houses = await housesApi.list();
 
       final expireReminderAttributeId = await _findExpireReminderAttributeId(metaApi);
@@ -525,8 +573,13 @@ class NotificationService {
       int notificationCount = 0;
 
       for (final house in houses) {
-        final allItems = await itemsApi.list(houseId: house.id);
+        // v1.13.14 第 9 项：垃圾桶 / 回收站里的物品不再弹提醒
+        final trashIds = trashSpaceIdsOf(await spacesApi.list(houseId: house.id));
+        final allItems = (await itemsApi.list(houseId: house.id))
+            .where((item) => !isTrashedItem(item, trashIds))
+            .toList();
         final items = allItems.where((item) => item.expireDate != null).toList();
+        final attrsByItem = await _loadHouseAttrs(itemsApi, house.id);
 
 
         for (final item in items) {
@@ -551,8 +604,10 @@ class NotificationService {
                   ? '今天$suffix，请及时处理'
                   : '将在 $offset 天后$suffix';
 
-              await showNotification(notificationId, item.name, body);
-              notificationCount++;
+              // v1.13.14 第 9 项：只有真的弹出去才计数（未授权时不计）
+              if (await showNotification(notificationId, item.name, body)) {
+                notificationCount++;
+              }
             }
           }
 
@@ -563,16 +618,45 @@ class NotificationService {
           if (overdue != null) {
             final isWarranty = item.customAttributes == 'warranty';
             final suffix = isWarranty ? '过保' : '过期';
-            await showNotification(
+            if (await showNotification(
               _generateNotificationId(item.id, -1),
               item.name,
               '已$suffix $overdue 天，请及时处理',
-            );
-            notificationCount++;
+            )) {
+              notificationCount++;
+            }
+          }
+        }
+
+        // v1.13.14 第 9 项：保修 / 维护当天提醒（同一物品同一天只发一条）
+        final notificationTime = TimeOfDay(
+          hour: settingsProvider.expireNotificationTime.hour,
+          minute: settingsProvider.expireNotificationTime.minute,
+        );
+        for (final item in allItems) {
+          final plans = <ReminderPlan>[
+            ...warrantyReminderPlan(item,
+                offsets: settingsProvider.expireWarningOffsets,
+                time: notificationTime),
+            ...maintenanceReminderPlan(
+                item, attrsByItem[item.id] ?? const <String, String>{},
+                offsets: settingsProvider.expireWarningOffsets,
+                time: notificationTime),
+          ];
+          final seenDays = <DateTime>{};
+          for (final plan in plans) {
+            if (!_isSameDay(plan.when, now)) continue;
+            final day = DateTime(plan.when.year, plan.when.month, plan.when.day);
+            if (!seenDays.add(day)) continue;
+            if (await showNotification(plan.id, plan.title, plan.body)) {
+              notificationCount++;
+            }
           }
         }
       }
 
+      // v1.13.14 第 9 项：只有真的发出去才写「今天发过了」——未授通知权限时
+      // 不吞掉当天的补发机会（补授权后同日重启仍会补发）。
       if (notificationCount > 0) {
         await prefs.setString(_keyLastImmediateNotificationDate, todayStr);
       }
@@ -666,7 +750,7 @@ class NotificationService {
 
   /// v1.7.26 D-6：由购买日期 + 保修月数算保修到期日（纯客户端，无服务端改动）。
   /// 未填全两项或物品本身走了 expireDate 保修标记时不返回，避免重复计数。
-  DateTime? _warrantyExpiry(Item item) {
+  static DateTime? _warrantyExpiry(Item item) {
     final purchase = item.purchaseDate;
     final months = item.warrantyMonths;
     if (purchase == null || months == null || months <= 0) return null;
@@ -679,6 +763,96 @@ class NotificationService {
         ? 28 // 规避大小月溢出（2 月 30 日等），与常见保修口径一致
         : purchase.day;
     return DateTime(year, month, day);
+  }
+
+  // ==================== v1.13.14 第 9 项：保修 / 维护提醒计划 ====================
+
+  /// 垃圾桶 / 回收站空间 id 集合（里面的物品不再排提醒）。
+  static Set<String> trashSpaceIdsOf(Iterable<Space> spaces) => {
+        for (final s in spaces)
+          if (s.type == 'trash' || s.type == 'recycle') s.id,
+      };
+
+  /// 物品是否躺在垃圾桶 / 回收站里。
+  static bool isTrashedItem(Item item, Set<String> trashSpaceIds) =>
+      trashSpaceIds.contains(item.spaceId);
+
+  /// 保修到期提醒计划：沿用过期提醒的偏移与稳定 id 派生，
+  /// 键加 `warranty:` 前缀，避免与 `item:` / `loan:` 撞车。
+  static List<ReminderPlan> warrantyReminderPlan(
+    Item item, {
+    required List<int> offsets,
+    required TimeOfDay time,
+  }) {
+    final end = _warrantyExpiry(item);
+    if (end == null) return const <ReminderPlan>[];
+    return _dateReminderPlans(
+      item: item,
+      dueDate: end,
+      offsets: offsets,
+      time: time,
+      keyPrefix: 'warranty',
+      label: '保修',
+    );
+  }
+
+  /// 周期维护提醒计划：下次维护日 = 上次完成日（或购买日 / 创建日）+ 周期。
+  static List<ReminderPlan> maintenanceReminderPlan(
+    Item item,
+    Map<String, String> attrs, {
+    required List<int> offsets,
+    required TimeOfDay time,
+  }) {
+    final next = nextMaintenanceDate(item, attrs);
+    if (next == null) return const <ReminderPlan>[];
+    final label = maintenanceIntervalLabel(attrs[maintenanceIntervalKey]);
+    return _dateReminderPlans(
+      item: item,
+      dueDate: next,
+      offsets: offsets,
+      time: time,
+      keyPrefix: 'maintenance',
+      label: '维护（$label）',
+    );
+  }
+
+  static List<ReminderPlan> _dateReminderPlans({
+    required Item item,
+    required DateTime dueDate,
+    required List<int> offsets,
+    required TimeOfDay time,
+    required String keyPrefix,
+    required String label,
+  }) {
+    final plans = <ReminderPlan>[];
+    for (final offset in offsets) {
+      final d = dueDate.subtract(Duration(days: offset));
+      plans.add(ReminderPlan(
+        id: notificationIdFor('$keyPrefix:${item.id}', offset),
+        title: item.name,
+        body: offset == 0 ? '今天$label到期，请及时处理' : '将在 $offset 天后$label到期',
+        when: DateTime(d.year, d.month, d.day, time.hour, time.minute),
+      ));
+    }
+    return plans;
+  }
+
+  /// 整屋动态属性一次拉取（失败返回空表，不阻塞排程）。
+  Future<Map<String, Map<String, String>>> _loadHouseAttrs(
+    ItemsApi itemsApi,
+    String houseId,
+  ) async {
+    final out = <String, Map<String, String>>{};
+    try {
+      final rows = await itemsApi.listAllAttributes(houseId: houseId);
+      for (final a in rows) {
+        out.putIfAbsent(a.itemId, () => <String, String>{})[a.attributeId] =
+            a.value ?? '';
+      }
+    } catch (_) {
+      // 批量属性失败时退化为「无维护计划」，不影响过期提醒
+    }
+    return out;
   }
 
   // ==================== C 项：每日巡检汇总推送（v1.7.14） ====================
@@ -819,6 +993,7 @@ class NotificationService {
 
       final housesApi = HousesApi(api);
       final itemsApi = ItemsApi(api);
+      final spacesApi = SpacesApi(api);
       final houses = await housesApi.list();
 
       int expiring = 0;
@@ -832,7 +1007,11 @@ class NotificationService {
       final today = DateTime(now.year, now.month, now.day);
 
       for (final house in houses) {
-        final items = await itemsApi.list(houseId: house.id);
+        // v1.13.14 第 9 项：垃圾桶 / 回收站里的物品不计入巡检汇总
+        final trashIds = trashSpaceIdsOf(await spacesApi.list(houseId: house.id));
+        final items = (await itemsApi.list(houseId: house.id))
+            .where((it) => !isTrashedItem(it, trashIds))
+            .toList();
         // 物品过多时跳过动态属性统计（属性为逐物品请求，N+1 成本高）：
         // 通知文案自动省略该段，其余计数不受影响。
         // v1.8.1 F4：内容开关关掉的维度同样跳过统计；v1.12.0 D2 维护不依赖库存开关。
@@ -951,6 +1130,21 @@ class NotificationService {
       // 失败不阻塞主流程
     }
   }
+}
+
+/// v1.13.14 第 9 项：一条本地提醒的计划（纯数据，便于单测）。
+class ReminderPlan {
+  const ReminderPlan({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.when,
+  });
+
+  final int id;
+  final String title;
+  final String body;
+  final DateTime when;
 }
 
 /// 借出到期提醒的一条排程（v1.13.11 第 11 项）。

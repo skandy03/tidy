@@ -521,7 +521,10 @@ class BindIn(BaseModel):
 
 # v1.13.12 第 4 项：通知创建入参加长度上限与类型白名单
 # （此前 title/body/type 全无约束，可塞任意长度与任意类型文案）
-NotificationType = Literal["expire", "low_stock", "update", "loan_due"]
+# v1.13.14 第 9 项：保修到期 / 周期维护到期进同一套通知（客户端排程，服务端只管白名单）
+NotificationType = Literal[
+    "expire", "low_stock", "update", "loan_due", "warranty_due", "maintenance_due"
+]
 
 
 class NotificationIn(BaseModel):

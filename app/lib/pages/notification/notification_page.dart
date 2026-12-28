@@ -254,6 +254,12 @@ class NotificationPage extends StatelessWidget {
       case 'loan_due':
         // v1.11.0 §2.2 B10：借出箭头图标
         return Icons.arrow_outward_outlined;
+      case 'warranty_due':
+        // v1.13.14 第 9 项：保修到期
+        return Icons.verified_user_outlined;
+      case 'maintenance_due':
+        // v1.13.14 第 9 项：周期维护到期
+        return Icons.build_outlined;
       default:
         return Icons.notifications_outlined;
     }
@@ -270,6 +276,10 @@ class NotificationPage extends StatelessWidget {
         return scheme.error;
       case 'loan_due':
         return scheme.tertiary;
+      case 'warranty_due':
+        return AppColors.of(context).warning;
+      case 'maintenance_due':
+        return scheme.secondary;
       case 'update':
       default:
         return scheme.primary;

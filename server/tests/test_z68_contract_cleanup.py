@@ -113,6 +113,9 @@ def test_04_type_whitelists_match_models():
         "low_stock",
         "update",
         "loan_due",
+        # v1.13.14 第 9 项：保修 / 周期维护到期提醒（客户端排程，服务端只收白名单）
+        "warranty_due",
+        "maintenance_due",
     }
 
 
