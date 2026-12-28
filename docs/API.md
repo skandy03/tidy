@@ -423,6 +423,11 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 `type` 白名单 `expire`/`low_stock`/`update`/`loan_due`（默认 `expire`），非法 `422`；`title` 1~120 字符、`body` ≤500 字符（v1.13.12 第 4 项）。`item_id` 为纯字符串引用（无外键，对齐原设计）。`type` 除默认 `expire` 外，**v1.11.0 新增 `loan_due`（借出到期提醒）**——由借出创建时预写，归还 / 取消 / 延期后服务端把该借用人未读的 `loan_due` 标记已读，避免陈旧提醒。
 - **v1.13.7 清理守卫**：仅当该物品/借用人在当前家庭**没有其它 active 借单**时才清理旧 `loan_due` 通知（多笔 active 并存时保留）；延期成功后服务端按新到期日重写该借用人的未读 `loan_due`（先清旧再写新，`item_id` 关联）。
 
+## v1.13.14 变更摘要
+
+- **通知类型白名单**：`NotificationType` 扩 `warranty_due` / `maintenance_due`（客户端排程，服务端只收白名单）。
+- **图片管线**：透明通道统一白底合成、动图仅首帧、WebP 不保留 EXIF，上传响应回 `preserve_exif_requested` / `exif_preserved` / `alpha_flattened` / `animated_dropped`；头像写入拒绝已被他人认领的 stem；GC 清 `images/tidy-img-*` 过期目录并避让 24h 绑定窗口。
+
 ## images（图片）
 
 三档存储：`images/<uuid>.webp` 原图、`medium/<uuid>_m.webp` 1080px 详情、`thumbs/<uuid>_t.webp` 200px 缩略图。默认全档 WebP 重编；**v1.9.1 起**上传可带 `preserve_exif=true`，此时仅原图档写客户端上传的原始字节（后缀按 JPEG/PNG/WEBP 真实格式，保留 EXIF/GPS），详情图与缩略图仍强制 WebP 剥离。历史 `.jpg` 原图读取时按 stem 兼容。文件名由**服务端 uuid4 生成**，客户端只存返回的文件名。

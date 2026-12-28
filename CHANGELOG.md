@@ -1,4 +1,23 @@
 # 更新说明
+## v1.13.14
+
+统计全量物品、四处旅程摩擦、选择器路径与环路守卫、写后增量与大文件超时、默认分类 seed、长列表懒加载与资源回收、CSV 编码嗅探与往返保真、订单 AI JSON 容错、保修/维护新提醒类型与排程可靠性、回收站与图片管线残留、SharedPreferences 三作用域命名空间、工程合规快赢：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11）**，NAS 需 pull 新镜像并重启；旧服务端配新 APK 时 `warranty_due` / `maintenance_due` 新通知类型、EXIF/透明通道如实降级、头像归属闸等新口径不生效，请同批升级。
+
+此版本更新内容包括：
+
+1. **统计与低库存改用全量物品（第 1 项，P1）**：统计/低库存/待购/断舍离/今日价格卡改读 `ItemProvider.allItemsSnapshot` 全量集合，不再被当前分页视图裁剪。
+2. **首启 / 建家庭 / 录入 / 备份四处旅程摩擦（第 2 项，P1）**：首启引导、建家庭、录入与备份流转的文案与入口收敛（按 D3 / 主理人裁决，配对二维码服务器地址补全留 v1.14.0）。
+3. **选择器搜索、层级路径与环路守卫（第 3 项，P1）**：空间选择器补搜索与路径副标题、visited 自环守卫；盘点分派选择器按 D2 过滤特殊空间。
+4. **写后增量替代全量重载与大文件超时（第 4 项，P1）**：写后增量拉取 + 删除墓碑 + 大文件超时放宽。
+5. **默认分类一次性 seed（第 5 项，P1）**：分类字典为空才补默认分类，另补手动恢复入口。
+6. **列表长尾与资源回收（第 6 项，P2）**：长列表懒加载 + controller 释放 + Tab 按需构建 + 根页返回拦截。
+7. **CSV 编码嗅探与往返保真（第 7 项，P2，F5）**：新增 `utils/csv_codec.dart` + 内置压缩 GBK 映射表（不引新依赖），嗅探 UTF-8 BOM / 严格 UTF-8 / UTF-16LE/BE / GBK；表头中英别名 + `shouldParseNumbers: false` + 按目标家庭已有 ID / 短码复用（别家 ID 新建）+ 带行号错误清单；导出补 ID / 短码 / 条码 / 品牌 / 颜色 / 计数方式列；`csv_roundtrip_test.dart`。
+8. **订单 AI JSON 容错解析（第 8 项，P2，F5）**：`parseDraftItemsDetailed` 报出 `droppedRows`，导入页汇总提示「第 X 张第 Y 行」不再静默丢行；`order_extract_json_recovery_test.dart`。
+9. **保修 / 维护新提醒类型与排程补齐（第 9 项，P2，F3 / E-9 最小切片）**：`NotificationType` 扩 `warranty_due` / `maintenance_due`，客户端按 `warranty:<id>` / `maintenance:<id>` 命名空间排程（复用 `expireWarningOffsets` 与稳定 ID）；整屋属性一次拉取避免 N+1；排程 / 即时提醒 / 每日汇总三处过滤 `trash`/`recycle` 空间；未授通知权限时不写「今天发过了」标记；`test_z83_reminder_types.py` + `reminder_types_test.dart`。
+10. **回收站与图片管线残留（第 10 项，P2，F6）**：带 alpha 的 PNG/WebP 统一白底合成（不再出「幽灵色」），动图仅首帧、WebP 源 `preserve_exif=true` 仍重编，上传响应以 `exif_preserved` / `alpha_flattened` / `animated_dropped` 如实回报；设置页明确「WebP / 动图不支持」；`PUT /api/auth/me/avatar` 拒绝已被他人认领的 stem；GC 清 `images/tidy-img-*` 过期临时目录并避让 24h 上传→绑定窗口；`test_z84_image_pipeline_residual.py` + `image_gc_test.dart`。
+11. **SharedPreferences 三作用域命名空间（第 11 项，P2，F7，独立批次）**：新增 `utils/prefs_namespace.dart`（`dev:` / `acc:<serverHash>|<userHash>:` / `house:`），`app/lib` 全部入口改走 `NamespacedPrefs`，启动一次性旧键迁移（读旧键→写新键→清旧键）；登出只清账号级 / 家庭级、设备级不动；设置页补「仅本设备」与「仅隐藏入口」标注（按 D5，服务端模块开关 403 闸留 v1.14.0）；`prefs_namespace_test.dart`。
+12. **工程合规快赢（第 12 项，P2，4-B 零迁移切片）**：补 SIL OFL-1.1 许可证全文与 8 个清单缺失依赖、Gradle distribution SHA256、pubspec Dart SDK 约束对齐 lock、App 内许可证入口；`license_notice_test.dart` + `flutter pub get --enforce-lockfile`。
+
 ## v1.13.13
 
 CAS 写端点补全、动态审计缺口收口、条码与图书上游信任闸、账号与家庭生命周期收口、Android 平台面与邀请码剪贴板、20 并行写竞争 503 映射、统计口径与崩溃修复、盘点快照与分派口径、回收站只读与悬空原位置、GC 四目录 `.tmp` 与引用串扰、并发重名/重复 id 409、导入异常日志脱敏与契约残留、通知 ID 唯一性与锁屏隐私：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11）**，NAS 需 pull 新镜像并重启；旧服务端配新 APK 时 409 冲突口径、回收站只读闸、通知锁屏隐私等新口径不生效，请同批升级。
