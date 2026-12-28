@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -40,12 +42,18 @@ class HouseMembersPage extends StatefulWidget {
 }
 
 class _HouseMembersPageState extends State<HouseMembersPage>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final TabController _tabController;
   late final FamilyApi _familyApi;
 
   /// v1.13.12 第 9 项：生成/撤销邀请码 500ms 防连点。
   final TapThrottle _inviteThrottle = TapThrottle();
+
+  /// v1.13.13 第 5 项（A8）：邀请码复制后 60 秒自动从剪贴板清除（仅前台计时，
+  /// 退后台立即清），避免邀请码长期滞留被其他 App 读取。
+  static const Duration inviteClipboardTtl = Duration(seconds: 60);
+  Timer? _inviteClipboardTimer;
+  String? _copiedInviteCode;
 
   List<Map<String, dynamic>> _members = [];
   List<Map<String, dynamic>> _invites = [];
@@ -64,13 +72,53 @@ class _HouseMembersPageState extends State<HouseMembersPage>
       initialIndex: widget.initialTabIndex.clamp(0, tabCount - 1),
     );
     _familyApi = FamilyApi(ApiClient.instance);
+    WidgetsBinding.instance.addObserver(this);
     _loadAll();
   }
 
   @override
   void dispose() {
+    _inviteClipboardTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _tabController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 退到后台立即清（不等 60 秒）：邀请码等同入家凭证，不在后台停留期间滞留剪贴板
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+      _clearCopiedInviteCode();
+    }
+  }
+
+  Future<void> _copyInviteCode(String code) async {
+    await Clipboard.setData(ClipboardData(text: code));
+    _inviteClipboardTimer?.cancel();
+    _copiedInviteCode = code;
+    _inviteClipboardTimer = Timer(inviteClipboardTtl, _clearCopiedInviteCode);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已复制邀请码 $code，复制后请尽快粘贴（60 秒后自动清除）')),
+      );
+    }
+  }
+
+  Future<void> _clearCopiedInviteCode() async {
+    _inviteClipboardTimer?.cancel();
+    _inviteClipboardTimer = null;
+    final code = _copiedInviteCode;
+    _copiedInviteCode = null;
+    if (code == null) return;
+    try {
+      // 只清「仍是本次复制的邀请码」的剪贴板内容，不误清用户之后复制的东西
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      if (data?.text == code) {
+        await Clipboard.setData(const ClipboardData(text: ''));
+      }
+    } catch (_) {
+      // 剪贴板不可用（无焦点 / 平台异常）时忽略，不打扰用户
+    }
   }
 
   Future<void> _loadAll() async {
@@ -504,6 +552,11 @@ class _HouseMembersPageState extends State<HouseMembersPage>
             ],
           ),
         ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          '邀请码等同于入家凭证，复制后请尽快粘贴；60 秒后会自动从剪贴板清除。',
+          style: AppText.bodySmall(ctx),
+        ),
         const SizedBox(height: AppSpacing.lg),
         Row(
           children: [
@@ -511,13 +564,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
               child: OutlinedButton.icon(
                 icon: const Icon(Icons.copy_outlined, size: AppIconSize.sm),
                 label: const Text('复制口令'),
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: code));
-                  if (ctx.mounted) {
-                    ScaffoldMessenger.of(ctx)
-                        .showSnackBar(SnackBar(content: Text('已复制邀请码 $code')));
-                  }
-                },
+                onPressed: () => _copyInviteCode(code),
               ),
             ),
             const SizedBox(width: AppSpacing.md),

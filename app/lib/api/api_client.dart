@@ -6,6 +6,8 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../utils/network_policy.dart';
+
 /// 服务端返回非 2xx 时抛出；message 优先取 {"detail": ...} 的 detail 文本。
 class ApiException implements Exception {
   final int statusCode;
@@ -119,7 +121,18 @@ class ApiClient {
         ? _baseUrl.substring(0, _baseUrl.length - 1)
         : _baseUrl;
     final p = path.startsWith('/') ? path : '/$path';
-    return Uri.parse('$base$p').replace(queryParameters: query);
+    final uri = Uri.parse('$base$p').replace(queryParameters: query);
+    // v1.13.13 第 5 项：公网明文闸——http 仅允许局域网/本机地址，公网必须 https
+    _assertCleartextAllowed(uri);
+    return uri;
+  }
+
+  /// v1.13.13 第 5 项（F2/A8）：Android 侧 XML 保留全局明文放行（`<domain>` 不支持 CIDR），
+  /// 把「公网禁明文」下沉到这里统一闸；私网/回环/CGNAT/ULA 等局域网地址不受影响。
+  void _assertCleartextAllowed(Uri uri) {
+    if (uri.scheme.toLowerCase() == 'http' && !isCleartextAllowed(uri)) {
+      throw ApiException(0, cleartextBlockedMessage);
+    }
   }
 
   // v1.13.8 第 6 项：客户端版本头，供服务端识别低版本客户端
@@ -208,6 +221,11 @@ class ApiClient {
       return const HealthCheckResult(
           ok: false, elapsedMs: 0, message: '服务器地址格式不正确');
     }
+    // v1.13.13 第 5 项：公网明文闸——连接测试同样拒绝公网 http，提前给出原因
+    if (uri.scheme.toLowerCase() == 'http' && !isCleartextAllowed(uri)) {
+      return const HealthCheckResult(
+          ok: false, elapsedMs: 0, message: cleartextBlockedMessage);
+    }
 
     final sw = Stopwatch()..start();
     try {
@@ -273,8 +291,10 @@ class ApiClient {
     var base = _normalize(rawUrl);
     if (base.endsWith('/')) base = base.substring(0, base.length - 1);
     final p = path.startsWith('/') ? path : '/$path';
+    final uri = Uri.parse('$base$p');
+    _assertCleartextAllowed(uri);
     final r = await _guard(_client.get(
-      Uri.parse('$base$p'),
+      uri,
       headers: const {'Content-Type': 'application/json'},
     ));
     if (r.statusCode < 200 || r.statusCode >= 300) {

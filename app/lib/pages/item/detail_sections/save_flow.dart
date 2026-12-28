@@ -331,19 +331,14 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
     }
   }
 
+  /// v1.13.13 第 5 项：统一走外链闸（协议白名单 http/https/mailto + 公网禁明文）；
+  /// 无协议的裸地址仍按 https 补全（原行为）。
   Future<void> _launchUrl(String url) async {
-    var uri = Uri.tryParse(url);
-    if (uri == null || (!uri.hasScheme)) {
-      uri = Uri.tryParse('https://$url');
-    }
-    if (uri != null && await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('无法打开链接: $url')),
-        );
-      }
+    final reason = await openExternalUrl(url, assumeHttps: true);
+    if (reason != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$reason: $url')),
+      );
     }
   }
 }

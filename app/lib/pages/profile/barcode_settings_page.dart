@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../../utils/external_link.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/barcode_service.dart';
 import '../../services/barcode_cache.dart';
@@ -112,10 +112,11 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
     super.dispose();
   }
 
+  /// v1.13.13 第 5 项：统一走外链闸（协议白名单 + 公网禁明文）。
   Future<void> _launchUrl(String url) async {
-    final Uri uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final reason = await openExternalUrl(url);
+    if (reason != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(reason)));
     }
   }
 

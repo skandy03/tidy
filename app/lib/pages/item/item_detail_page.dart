@@ -6,7 +6,7 @@ import 'package:image_cropper/image_cropper.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:http/http.dart' as http;
-import 'package:url_launcher/url_launcher.dart';
+import '../../utils/external_link.dart';
 import 'dart:io';
 import '../../api/api_client.dart';
 import '../../api/images_api.dart';

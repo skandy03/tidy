@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../../utils/external_link.dart';
 import '../../models/models.dart';
 import '../../providers/ai_provider.dart';
 import 'ai_model_edit_page.dart';
@@ -583,9 +583,11 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
   Widget _buildRegisterUrlRow(BuildContext context, String url) {
     return InkWell(
       onTap: () async {
-        final uri = Uri.parse(url);
-        if (await canLaunchUrl(uri)) {
-          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        // v1.13.13 第 5 项：统一走外链闸（协议白名单 + 公网禁明文）
+        final reason = await openExternalUrl(url);
+        if (reason != null && context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(reason)));
         }
       },
       borderRadius: BorderRadius.circular(AppRadius.sm),

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
 import '../../theme/data_palette.dart';
 import '../../utils/app_info.dart';
+import '../../utils/external_link.dart';
 import '../../services/update_service.dart';
 import '../../theme/app_icon_size.dart';
 
@@ -231,10 +231,11 @@ class _AboutAppPageState extends State<AboutAppPage> {
     );
   }
 
+  /// v1.13.13 第 5 项：统一走外链闸（协议白名单 + 公网禁明文）。
   Future<void> _launchUrl(String url) async {
-    final Uri uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
+    final reason = await openExternalUrl(url);
+    if (reason != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(reason)));
     }
   }
 

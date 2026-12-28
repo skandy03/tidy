@@ -8,10 +8,16 @@
 // 2. 下载上限 5MB（Content-Length 预检 + 流式累计双重闸）；
 // 3. 魔数校验：只收 JPEG / PNG / WebP，按实际字节判定，不信 Content-Type。
 import 'dart:async';
-import 'dart:io' show InternetAddress, InternetAddressType;
+import 'dart:io' show InternetAddress;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+
+import 'network_policy.dart';
+
+// v1.13.13 第 5 项：私网判定已抽到 network_policy.dart（ApiClient 明文闸与外链闸共用），
+// 这里保留导出，兼容既有调用方。
+export 'network_policy.dart' show isPrivateAddress, isLocalOrPrivateHost;
 
 /// 远程图片下载上限（5MB）。
 const int maxRemoteImageBytes = 5 * 1024 * 1024;
@@ -45,56 +51,8 @@ bool isAllowedRemoteImageUrl(String url) {
     return false;
   }
   final ip = InternetAddress.tryParse(host);
-  if (ip != null) return !_isPrivateAddress(ip);
+  if (ip != null) return !isPrivateAddress(ip);
   return true;
-}
-
-/// 私网 / 回环 / 链路本地 / 运营商 NAT / 保留段判定。
-bool _isPrivateAddress(InternetAddress ip) {
-  final b = ip.rawAddress;
-  if (ip.type == InternetAddressType.IPv4) {
-    return _isPrivateV4(b);
-  }
-  if (b.length == 16) {
-    // IPv4-mapped（::ffff:a.b.c.d）按 v4 规则判
-    var zeros = true;
-    for (var i = 0; i < 10; i++) {
-      if (b[i] != 0) {
-        zeros = false;
-        break;
-      }
-    }
-    if (zeros && b[10] == 0xff && b[11] == 0xff) {
-      return _isPrivateV4(b.sublist(12));
-    }
-  }
-  return _isPrivateV6(b);
-}
-
-bool _isPrivateV4(List<int> b) {
-  final a = b[0];
-  final c = b[1];
-  if (a == 0 || a == 10 || a == 127) return true;
-  if (a == 169 && c == 254) return true; // 链路本地
-  if (a == 172 && c >= 16 && c <= 31) return true;
-  if (a == 192 && c == 168) return true;
-  if (a == 100 && c >= 64 && c <= 127) return true; // CGNAT
-  if (a >= 224) return true; // 组播与保留
-  return false;
-}
-
-bool _isPrivateV6(List<int> b) {
-  if (b.length != 16) return true;
-  // ::1 回环
-  var onlyLast = true;
-  for (var i = 0; i < 15; i++) {
-    if (b[i] != 0) onlyLast = false;
-  }
-  if (onlyLast && b[15] == 1) return true;
-  if ((b[0] & 0xfe) == 0xfc) return true; // fc00::/7 唯一本地
-  if (b[0] == 0xfe && (b[1] & 0xc0) == 0x80) return true; // fe80::/10 链路本地
-  if (b[0] == 0xff) return true; // 组播
-  return false;
 }
 
 /// 按魔数判定图片格式；不认识返回 null。
