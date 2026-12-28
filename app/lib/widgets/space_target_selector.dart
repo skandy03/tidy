@@ -478,13 +478,13 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
               onChanged: (v) => setState(() => _query = v),
               decoration: InputDecoration(
                 isDense: true,
-                prefixIcon: const Icon(Icons.search, size: 20),
+                prefixIcon: const Icon(Icons.search, size: AppIconSize.md),
                 hintText: '搜索空间名称或路径',
                 suffixIcon: _query.isEmpty
                     ? null
                     : IconButton(
                         tooltip: '清空',
-                        icon: const Icon(Icons.clear, size: 18),
+                        icon: const Icon(Icons.clear, size: AppIconSize.sm),
                         onPressed: () {
                           _searchController.clear();
                           setState(() => _query = '');
