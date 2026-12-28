@@ -188,7 +188,8 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
                       final houseProvider = Provider.of<HouseProvider>(context, listen: false);
                       final currentHouse = houseProvider.currentHouse;
                       if (currentHouse == null) return;
-                      final items = itemProvider.items
+                      // v1.13.14 第 1 项：按全量物品统计待估值
+                      final items = itemProvider.allItemsSnapshot
                           .where((item) => item.houseId == currentHouse.id && item.price == null)
                           .toList();
                       _selectAll(items);
@@ -228,7 +229,8 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
             );
           }
 
-          final items = itemProvider.items
+          // v1.13.14 第 1 项：按全量物品统计待估值
+          final items = itemProvider.allItemsSnapshot
               .where((item) => item.houseId == currentHouse.id && item.price == null)
               .toList();
 

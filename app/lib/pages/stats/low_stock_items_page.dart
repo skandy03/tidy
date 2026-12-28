@@ -79,7 +79,8 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
 
   Future<void> _batchMoveItems(BuildContext context, ItemProvider itemProvider,
       SpaceProvider spaceProvider) async {
-    final selectedItems = itemProvider.items
+    // v1.13.14 第 1 项：批量移动按全量物品解析选中项，不受首页筛选影响
+    final selectedItems = itemProvider.allItemsSnapshot
         .where((item) => _selectedItemIds.contains(item.id))
         .toList();
     if (selectedItems.isEmpty) return;
@@ -116,7 +117,8 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
 
   Future<void> _batchDeleteItems(BuildContext context, ItemProvider itemProvider,
       SpaceProvider spaceProvider) async {
-    final selectedItems = itemProvider.items
+    // v1.13.14 第 1 项：批量删除按全量物品解析选中项，不受首页筛选影响
+    final selectedItems = itemProvider.allItemsSnapshot
         .where((item) => _selectedItemIds.contains(item.id))
         .toList();
     if (selectedItems.isEmpty) return;

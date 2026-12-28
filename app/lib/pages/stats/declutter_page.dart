@@ -354,8 +354,11 @@ class _DeclutterPageState extends State<DeclutterPage> {
     final today = DateTime(now.year, now.month, now.day);
     final candidates = <_Candidate>[];
 
+    // v1.13.14 第 1 项：断舍离候选按全量物品取，不受首页筛选影响
     final items =
-        itemProvider.items.where((item) => item.houseId == houseId).toList();
+        itemProvider.allItemsSnapshot
+            .where((item) => item.houseId == houseId)
+            .toList();
     for (final item in items) {
       if (purchaseAttrId == null && usageAttrId == null) break;
       final attrs = await itemProvider.getItemAttributes(item.id);

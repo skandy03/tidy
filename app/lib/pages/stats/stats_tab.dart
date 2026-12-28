@@ -61,7 +61,11 @@ class _StatsTabState extends State<StatsTab> {
           );
         }
 
-        final items = itemProvider.items;
+        // v1.13.14 第 1 项：统计按全量物品（当前家庭）计算，不受首页搜索/筛选影响；
+        // 仅「首页列表多选/全选」保留筛选后列表。低库存计数走服务端，本就全量口径。
+        final items = itemProvider.allItemsSnapshot
+            .where((item) => item.houseId == currentHouse.id)
+            .toList();
 
         // 获取过期和即将过期物品
         final expiredItems = itemProvider.getExpiredItems(currentHouse.id);
@@ -132,6 +136,14 @@ class _StatsTabState extends State<StatsTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // v1.13.14 第 1 项口径说明：统计数字按全量物品，不受首页筛选影响
+                    Text(
+                      '统计按全量物品计算（当前家庭），不受首页搜索/筛选影响',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
                     _buildOverviewCards(
                         context, totalItems, totalValue, expiredCount, expiringCount),
                     const SizedBox(height: AppSpacing.lg),

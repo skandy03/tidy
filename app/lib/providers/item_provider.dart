@@ -42,6 +42,9 @@ class ItemProvider extends ChangeNotifier {
 
   List<Item> get items => _filteredItems;
   List<Item> get allItems => _items;
+  /// v1.13.14 第 1 项：统计/低库存/待购/断舍离/今日价格卡一律按全量物品统计，
+  /// 不再受首页搜索词/筛选影响；首页列表多选/全选仍读 [items]（筛选后）。
+  List<Item> get allItemsSnapshot => List<Item>.unmodifiable(_items);
   String get searchQuery => _searchQuery;
   String? get selectedCategory => _selectedCategory;
   String? get selectedTag => _selectedTag;

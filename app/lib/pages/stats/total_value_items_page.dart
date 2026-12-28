@@ -181,7 +181,8 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
           );
         }
 
-        final items = itemProvider.items
+        // v1.13.14 第 1 项：总价值按全量物品统计，不受首页筛选影响
+        final items = itemProvider.allItemsSnapshot
             .where((item) => item.houseId == currentHouse.id && item.price != null)
             .toList();
 

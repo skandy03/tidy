@@ -139,7 +139,8 @@ mixin HomeTodaySummary on State<HomeTab> {
               children: [
                 buildTodaySummaryView(context, cells, _buildTodayCell),
                 if (_displayMode == 'price')
-                  _buildPriceStatCards(context, itemProvider.items),
+                  // v1.13.14 第 1 项：今日价格卡按全量物品统计
+                  _buildPriceStatCards(context, itemProvider.allItemsSnapshot),
               ],
             );
           },
