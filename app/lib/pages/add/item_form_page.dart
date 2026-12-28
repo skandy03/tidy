@@ -370,61 +370,64 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
             ),
             child: SizedBox(
               width: double.maxFinite,
-              child: ListView(
+              // v1.13.14 第 6 项：模板列表改懒加载（此前一次性构造全部模板行）
+              child: ListView.builder(
                 shrinkWrap: true,
-                children: [
-                  for (final t in shown)
-                    ListTile(
-                      title: Text(t['name'] as String? ?? '未命名'),
-                      subtitle: Text(_templateSummary(t)),
-                      onTap: () => Navigator.pop(dialogCtx, t),
-                      trailing: PopupMenuButton<String>(
-                        icon: const Icon(Icons.more_vert_outlined,
-                            size: AppIconSize.md),
-                        onSelected: (action) async {
-                          final name = t['name'] as String? ?? '';
-                          if (action == 'rename') {
-                            await _renameTemplate(dialogCtx, setDialogState,
-                                store, name, (fresh) => shown = fresh);
-                          } else if (action == 'delete') {
-                            final ok =
-                                await _confirmDeleteTemplate(dialogCtx, name);
-                            if (ok != true) return;
-                            await store.deleteTemplate(name);
-                            final fresh = await store.listTemplates();
-                            if (dialogCtx.mounted) {
-                              setDialogState(() => shown = fresh);
-                            }
-                            if (fresh.isEmpty && dialogCtx.mounted) {
-                              Navigator.pop(dialogCtx);
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                      content: Text(
-                                          '暂无模板，可先在物品详情页「另存为模板」')),
-                                );
-                              }
+                itemCount: shown.length,
+                itemBuilder: (context, index) {
+                  final t = shown[index];
+                  return ListTile(
+                    key: ValueKey('tpl-${t['name'] ?? index}'),
+                    title: Text(t['name'] as String? ?? '未命名'),
+                    subtitle: Text(_templateSummary(t)),
+                    onTap: () => Navigator.pop(dialogCtx, t),
+                    trailing: PopupMenuButton<String>(
+                      icon: const Icon(Icons.more_vert_outlined,
+                          size: AppIconSize.md),
+                      onSelected: (action) async {
+                        final name = t['name'] as String? ?? '';
+                        if (action == 'rename') {
+                          await _renameTemplate(dialogCtx, setDialogState,
+                              store, name, (fresh) => shown = fresh);
+                        } else if (action == 'delete') {
+                          final ok =
+                              await _confirmDeleteTemplate(dialogCtx, name);
+                          if (ok != true) return;
+                          await store.deleteTemplate(name);
+                          final fresh = await store.listTemplates();
+                          if (dialogCtx.mounted) {
+                            setDialogState(() => shown = fresh);
+                          }
+                          if (fresh.isEmpty && dialogCtx.mounted) {
+                            Navigator.pop(dialogCtx);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text(
+                                        '暂无模板，可先在物品详情页「另存为模板」')),
+                              );
                             }
                           }
-                        },
-                        itemBuilder: (ctx) => [
-                          const PopupMenuItem(
-                            value: 'rename',
-                            child: Text('重命名'),
+                        }
+                      },
+                      itemBuilder: (ctx) => [
+                        const PopupMenuItem(
+                          value: 'rename',
+                          child: Text('重命名'),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text(
+                            '删除',
+                            style: TextStyle(
+                                color:
+                                    Theme.of(dialogCtx).colorScheme.error),
                           ),
-                          PopupMenuItem(
-                            value: 'delete',
-                            child: Text(
-                              '删除',
-                              style: TextStyle(
-                                  color:
-                                      Theme.of(dialogCtx).colorScheme.error),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                ],
+                  );
+                },
               ),
             ),
           ),
@@ -761,6 +764,19 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
 
 
   bool _isCalculating = false;
+
+  // v1.13.14 第 6 项：表单 7 个 controller 此前从未释放（反复进出录入页持续泄漏）。
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _quantityController.dispose();
+    _unitController.dispose();
+    _priceController.dispose();
+    _totalPriceController.dispose();
+    _noteController.dispose();
+    _lowStockThresholdController.dispose();
+    super.dispose();
+  }
 
 
 

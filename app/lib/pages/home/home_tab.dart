@@ -159,8 +159,12 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
           );
         }
 
-        return Consumer2<SpaceProvider, ItemProvider>(
-          builder: (context, spaceProvider, itemProvider, _) {
+        // v1.13.14 第 6 项：外层只监听 SpaceProvider（特殊空间同步 + 选择模式动作
+        // 才需要 ItemProvider，用 read 取即可）；物品列表由下方 _buildItemList 的
+        // Consumer2 独立重建，改一件物品不再整页重建。
+        return Consumer<SpaceProvider>(
+          builder: (context, spaceProvider, _) {
+            final itemProvider = context.read<ItemProvider>();
             // 当家庭变化或空间数据变化时，设置特殊空间ID
             // 必须在 post-frame 回调中执行，避免在 build 期间调用 notifyListeners
             final signature =

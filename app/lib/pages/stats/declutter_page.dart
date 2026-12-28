@@ -133,35 +133,45 @@ class _DeclutterPageState extends State<DeclutterPage> {
             return b.daysOwned.compareTo(a.daysOwned);
           });
 
-        return ListView(
+        // v1.13.14 第 6 项：长列表改懒加载（此前一次性构造全部候选卡）
+        final hasFreed = _freedCount > 0;
+        final bodyCount = candidates.isEmpty ? 1 : candidates.length;
+        return ListView.builder(
           padding: const EdgeInsets.all(AppSpacing.lg),
-          children: [
-            _buildThresholdCard(context),
-            const SizedBox(height: AppSpacing.lg),
-            if (candidates.isEmpty)
-              EmptyStateView(
-                icon: Icons.spa_outlined,
-                title: '没有符合条件的项目',
-                message: '没有「购买超过 $_days 天且使用 ≤ $_maxUsage 次」的物品，'
-                    '可调上方阈值再看\n\n'
-                    '提示：使用次数属性已启用但未记值的物品不参与判定，补记后自动纳入',
-              )
-            else
-              ...candidates.map((c) => _buildCandidateCard(context, c)),
-            if (_freedCount > 0) ...[
-              const SizedBox(height: AppSpacing.lg),
-              Card(
-                color: Theme.of(context).colorScheme.primaryContainer,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: Text(
-                    '本次决断 $_freedCount 件 · 释放价值 ¥${_freedValue.toStringAsFixed(2)}',
-                    style: AppText.titleMedium(context),
-                  ),
+          itemCount: 2 + bodyCount + (hasFreed ? 2 : 0),
+          itemBuilder: (context, index) {
+            if (index == 0) return _buildThresholdCard(context);
+            if (index == 1) return const SizedBox(height: AppSpacing.lg);
+            if (index < 2 + bodyCount) {
+              if (candidates.isEmpty) {
+                return EmptyStateView(
+                  icon: Icons.spa_outlined,
+                  title: '没有符合条件的项目',
+                  message: '没有「购买超过 $_days 天且使用 ≤ $_maxUsage 次」的物品，'
+                      '可调上方阈值再看\n\n'
+                      '提示：使用次数属性已启用但未记值的物品不参与判定，补记后自动纳入',
+                );
+              }
+              final c = candidates[index - 2];
+              return KeyedSubtree(
+                key: ValueKey('declutter-${c.item.id}'),
+                child: _buildCandidateCard(context, c),
+              );
+            }
+            if (index == 2 + bodyCount) {
+              return const SizedBox(height: AppSpacing.lg);
+            }
+            return Card(
+              color: Theme.of(context).colorScheme.primaryContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Text(
+                  '本次决断 $_freedCount 件 · 释放价值 ¥${_freedValue.toStringAsFixed(2)}',
+                  style: AppText.titleMedium(context),
                 ),
               ),
-            ],
-          ],
+            );
+          },
         );
       },
     );

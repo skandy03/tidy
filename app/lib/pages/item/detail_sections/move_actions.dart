@@ -159,8 +159,8 @@ mixin ItemDetailMoveActions on State<ItemDetailPage> {
             ),
             const Divider(height: 1),
             Expanded(
+              // v1.13.14 第 6 项：父级 Expanded 已给紧约束，shrinkWrap 冗余（去掉）
               child: ListView.builder(
-                shrinkWrap: true,
                 itemCount: otherHouses.length,
                 itemBuilder: (context, index) {
                   final house = otherHouses[index];

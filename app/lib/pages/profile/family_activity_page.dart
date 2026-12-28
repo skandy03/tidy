@@ -642,55 +642,58 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
       byDay.putIfAbsent(label, () => []).add(log);
     }
     final scheme = Theme.of(context).colorScheme;
-    return ListView(
-      children: [
-        for (final entry in byDay.entries) ...[
-          Card(
-            margin: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.gutter, vertical: AppSpacing.sm),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _dayCardHeader(entry.key, entry.value.length),
-                for (final log in entry.value)
-                  Builder(builder: (_) {
-                    final id = (log['id'] as num?)?.toInt();
-                    if (id == null) return const SizedBox.shrink();
-                    final created =
-                        parseServerTime(log['created_at']?.toString());
-                    final timeText = created == null
-                        ? ''
-                        : DateFormat('HH:mm').format(created);
-                    final uid = log['user_id']?.toString() ?? '';
-                    final name =
-                        _memberNames[uid] ?? memberDisplayName(log);
-                    return ListTile(
-                      dense: true,
-                      leading: Checkbox(
-                        value: _selectedIds.contains(id),
-                        onChanged: (checked) => setState(() {
-                          if (checked == true) _selectedIds.add(id);
-                          else _selectedIds.remove(id);
-                        }),
-                      ),
-                      title: _summaryView(activitySummaryText(log)),
-                      subtitle: Text(
-                        '$name · $timeText',
-                        style: AppText.bodySmall(context)
-                            .copyWith(color: scheme.outline),
-                      ),
-                      onTap: () => setState(() {
-                        if (_selectedIds.contains(id)) _selectedIds.remove(id);
-                        else _selectedIds.add(id);
+    // v1.13.14 第 6 项：按天分组改懒加载（此前一次性构造全部天卡）
+    final days = byDay.entries.toList();
+    return ListView.builder(
+      itemCount: days.length,
+      itemBuilder: (context, dayIndex) {
+        final entry = days[dayIndex];
+        return Card(
+          margin: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.gutter, vertical: AppSpacing.sm),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _dayCardHeader(entry.key, entry.value.length),
+              for (final log in entry.value)
+                Builder(builder: (_) {
+                  final id = (log['id'] as num?)?.toInt();
+                  if (id == null) return const SizedBox.shrink();
+                  final created =
+                      parseServerTime(log['created_at']?.toString());
+                  final timeText = created == null
+                      ? ''
+                      : DateFormat('HH:mm').format(created);
+                  final uid = log['user_id']?.toString() ?? '';
+                  final name =
+                      _memberNames[uid] ?? memberDisplayName(log);
+                  return ListTile(
+                    key: ValueKey('act-sel-$id'),
+                    dense: true,
+                    leading: Checkbox(
+                      value: _selectedIds.contains(id),
+                      onChanged: (checked) => setState(() {
+                        if (checked == true) _selectedIds.add(id);
+                        else _selectedIds.remove(id);
                       }),
-                    );
-                  }),
-              ],
-            ),
+                    ),
+                    title: _summaryView(activitySummaryText(log)),
+                    subtitle: Text(
+                      '$name · $timeText',
+                      style: AppText.bodySmall(context)
+                          .copyWith(color: scheme.outline),
+                    ),
+                    onTap: () => setState(() {
+                      if (_selectedIds.contains(id)) _selectedIds.remove(id);
+                      else _selectedIds.add(id);
+                    }),
+                  );
+                }),
+            ],
           ),
-        ],
-      ],
+        );
+      },
     );
   }
 

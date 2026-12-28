@@ -53,6 +53,18 @@ class _HomePageState extends State<HomePage> {
     ProfileTab(),
   ];
 
+  // v1.13.14 第 6 项：五个 Tab 按需构建（此前 IndexedStack 启动即构建全部 5 页）。
+  // 访问过才建；建过就留在树里（IndexedStack 保状态），未访问的用占位。
+  final List<bool> _tabBuilt = <bool>[true, false, false, false, false];
+
+  void _selectTab(int index) {
+    if (index < 0 || index >= _tabs.length) return;
+    setState(() {
+      _currentIndex = index;
+      _tabBuilt[index] = true;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -70,7 +82,7 @@ class _HomePageState extends State<HomePage> {
   void _onTabRequest() {
     final index = AppNavigation.tabRequest.value;
     if (index >= 0 && index < _tabs.length && mounted) {
-      setState(() => _currentIndex = index);
+      _selectTab(index);
       // 复位，避免同值二次请求被 ValueNotifier 去重吞掉
       AppNavigation.tabRequest.value = -1;
     }
@@ -128,47 +140,54 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _tabs,
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        // 图标族统一 outlined（P2-5 / redesign-vision.md §3.3）的唯一例外：
-        // bottom-nav selectedIcon 保留 filled，用「线稿→实心」表达选中态。
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: '首页',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.folder_outlined),
-            selectedIcon: Icon(Icons.folder),
-            label: '空间',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.add_circle_outline),
-            selectedIcon: Icon(Icons.add_circle),
-            label: '录入',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart),
-            label: '统计',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: '我的',
-          ),
-        ],
+    // v1.13.14 第 6 项：根页返回拦截——不在首页 Tab 时按返回先回首页，
+    // 不再直接退出 App（表单页自身的未保存保护见 item_form_page 的 PopScope）。
+    return PopScope(
+      canPop: _currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _currentIndex != 0) _selectTab(0);
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _currentIndex,
+          children: [
+            for (var i = 0; i < _tabs.length; i++)
+              _tabBuilt[i] ? _tabs[i] : const SizedBox.shrink(),
+          ],
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _currentIndex,
+          onDestinationSelected: _selectTab,
+          // 图标族统一 outlined（P2-5 / redesign-vision.md §3.3）的唯一例外：
+          // bottom-nav selectedIcon 保留 filled，用「线稿→实心」表达选中态。
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home),
+              label: '首页',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.folder_outlined),
+              selectedIcon: Icon(Icons.folder),
+              label: '空间',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.add_circle_outline),
+              selectedIcon: Icon(Icons.add_circle),
+              label: '录入',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.bar_chart_outlined),
+              selectedIcon: Icon(Icons.bar_chart),
+              label: '统计',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline),
+              selectedIcon: Icon(Icons.person),
+              label: '我的',
+            ),
+          ],
+        ),
       ),
     );
   }

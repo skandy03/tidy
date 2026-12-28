@@ -717,27 +717,32 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                     style: AppText.titleMedium(sheetContext)),
               ),
               Flexible(
-                child: ListView(
+                // v1.13.14 第 6 项：候选空间列表改懒加载（此前一次性构造全部候选）
+                child: ListView.builder(
                   shrinkWrap: true,
                   // 底部预留间距，末项不被手势条/边缘遮挡
                   padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  children: [
-                    // 顶层选项（targetId=null）
-                    ListTile(
-                      leading: const Icon(Icons.arrow_upward_outlined),
-                      title: const Text('顶层（无父空间）'),
-                      selected: draggedSpace.parentId == null,
-                      onTap: () =>
-                          Navigator.pop(sheetContext, const _MoveTarget(null, '顶层')),
-                    ),
-                    ...candidates.map((s) => ListTile(
-                          leading: const Icon(Icons.folder_outlined),
-                          title: Text(s.name),
-                          selected: draggedSpace.parentId == s.id,
-                          onTap: () => Navigator.pop(
-                              sheetContext, _MoveTarget(s.id, s.name)),
-                        )),
-                  ],
+                  itemCount: 1 + candidates.length,
+                  itemBuilder: (sheetContext, index) {
+                    if (index == 0) {
+                      return ListTile(
+                        leading: const Icon(Icons.arrow_upward_outlined),
+                        title: const Text('顶层（无父空间）'),
+                        selected: draggedSpace.parentId == null,
+                        onTap: () => Navigator.pop(
+                            sheetContext, const _MoveTarget(null, '顶层')),
+                      );
+                    }
+                    final s = candidates[index - 1];
+                    return ListTile(
+                      key: ValueKey('move-${s.id}'),
+                      leading: const Icon(Icons.folder_outlined),
+                      title: Text(s.name),
+                      selected: draggedSpace.parentId == s.id,
+                      onTap: () => Navigator.pop(
+                          sheetContext, _MoveTarget(s.id, s.name)),
+                    );
+                  },
                 ),
               ),
             ],

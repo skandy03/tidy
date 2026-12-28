@@ -537,24 +537,26 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
           title: const Text('选择导出家庭'),
           content: SizedBox(
             width: double.maxFinite,
-            child: ListView(
+            // v1.13.14 第 6 项：家庭列表改懒加载（此前一次性构造全部家庭行）
+            child: ListView.builder(
               shrinkWrap: true,
-              children: houses
-                  .map(
-                    (h) => CheckboxListTile(
-                      value: selected.contains(h.id),
-                      onChanged: (checked) => setDialog(() {
-                        checked == true
-                            ? selected.add(h.id)
-                            : selected.remove(h.id);
-                      }),
-                      title: Text(
-                        h.id == current.id ? '${h.name}（当前）' : h.name,
-                      ),
-                      dense: true,
-                    ),
-                  )
-                  .toList(),
+              itemCount: houses.length,
+              itemBuilder: (context, index) {
+                final h = houses[index];
+                return CheckboxListTile(
+                  key: ValueKey('export-house-${h.id}'),
+                  value: selected.contains(h.id),
+                  onChanged: (checked) => setDialog(() {
+                    checked == true
+                        ? selected.add(h.id)
+                        : selected.remove(h.id);
+                  }),
+                  title: Text(
+                    h.id == current.id ? '${h.name}（当前）' : h.name,
+                  ),
+                  dense: true,
+                );
+              },
             ),
           ),
           actions: [

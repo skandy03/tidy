@@ -134,14 +134,24 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
           ],
         );
       }
-      return ListView(
+      // v1.13.14 第 6 项：列表模式长列表改懒加载（此前一次性构造全部物品卡）
+      final rowCount =
+          topItems.length + (hasItems ? 1 + currentSpaceItems.length : 0);
+      return ListView.builder(
         padding: const EdgeInsets.all(AppSpacing.lg),
-        children: [
-          ...topItems,
-          if (hasItems) _buildItemsTitle(context, currentSpaceItems.length),
-          if (hasItems)
-            ...currentSpaceItems.map((item) => _buildItemCard(context, item, currentSpace!.type)),
-        ],
+        itemCount: rowCount,
+        itemBuilder: (context, index) {
+          if (index < topItems.length) return topItems[index];
+          final i = index - topItems.length;
+          if (i == 0) {
+            return _buildItemsTitle(context, currentSpaceItems.length);
+          }
+          final item = currentSpaceItems[i - 1];
+          return KeyedSubtree(
+            key: ValueKey('space-item-${item.id}'),
+            child: _buildItemCard(context, item, currentSpace!.type),
+          );
+        },
       );
     }
 

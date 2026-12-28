@@ -111,76 +111,98 @@ class _InventorySessionPageState extends State<InventorySessionPage> {
         .toList();
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        children: [
-          // 任务信息卡
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(diff.session.isActive ? '进行中' : '已完成',
-                      style: AppText.titleLarge(context)),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text('盘点截止：${_dateStr(diff.session.dueDate)}'),
-                  if (diff.previousSessionTitle != null) ...[
-                    const SizedBox(height: AppSpacing.xs),
-                    Text('上次盘点：${diff.previousSessionTitle}（${_dateStr(diff.previousClosedAt)}）'),
-                  ] else
-                    const SizedBox(
-                      height: AppSpacing.xs,
-                      child: Text('首次盘点（无上次快照可比）'),
-                    ),
-                  const SizedBox(height: AppSpacing.md),
-                  Row(
+      // v1.13.14 第 6 项：分派卡与差异明细改懒加载（此前一次性构造全部行）
+      child: Builder(builder: (context) {
+        final mineCount = mine.isEmpty ? 1 : mine.length;
+        final rowCount = 4 + mineCount + 3 + diff.rows.length;
+        return ListView.builder(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          itemCount: rowCount,
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _statChip(context, '在位 ${diff.found}', Theme.of(context).colorScheme.primaryContainer),
-                      const SizedBox(width: AppSpacing.sm),
-                      _statChip(context, '缺失 ${diff.missing}', Theme.of(context).colorScheme.errorContainer),
-                      const SizedBox(width: AppSpacing.sm),
-                      _statChip(context, '跳过 ${diff.skipped}', Theme.of(context).colorScheme.surfaceContainerHighest),
-                      const SizedBox(width: AppSpacing.sm),
-                      _statChip(context, '共 ${diff.total}', Theme.of(context).colorScheme.surfaceContainerLow),
+                      Text(diff.session.isActive ? '进行中' : '已完成',
+                          style: AppText.titleLarge(context)),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text('盘点截止：${_dateStr(diff.session.dueDate)}'),
+                      if (diff.previousSessionTitle != null) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text('上次盘点：${diff.previousSessionTitle}（${_dateStr(diff.previousClosedAt)}）'),
+                      ] else
+                        const SizedBox(
+                          height: AppSpacing.xs,
+                          child: Text('首次盘点（无上次快照可比）'),
+                        ),
+                      const SizedBox(height: AppSpacing.md),
+                      Row(
+                        children: [
+                          _statChip(context, '在位 ${diff.found}', Theme.of(context).colorScheme.primaryContainer),
+                          const SizedBox(width: AppSpacing.sm),
+                          _statChip(context, '缺失 ${diff.missing}', Theme.of(context).colorScheme.errorContainer),
+                          const SizedBox(width: AppSpacing.sm),
+                          _statChip(context, '跳过 ${diff.skipped}', Theme.of(context).colorScheme.surfaceContainerHighest),
+                          const SizedBox(width: AppSpacing.sm),
+                          _statChip(context, '共 ${diff.total}', Theme.of(context).colorScheme.surfaceContainerLow),
+                        ],
+                      ),
                     ],
                   ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          // 我的分派
-          Text('我的分派', style: AppText.titleMedium(context)),
-          const SizedBox(height: AppSpacing.sm),
-          if (mine.isEmpty)
-            const EmptyStateView(
-              icon: Icons.task_outlined,
-              title: '本任务没有指派给你',
-              compact: true,
-              expand: false,
-            )
-          else
-            ...mine.map((a) => Card(
-                  child: ListTile(
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => InventoryCheckPage(
-                            assignmentId: a.id),
-                      ),
+                ),
+              );
+            }
+            if (index == 1) return const SizedBox(height: AppSpacing.lg);
+            if (index == 2) {
+              return Text('我的分派', style: AppText.titleMedium(context));
+            }
+            if (index == 3) return const SizedBox(height: AppSpacing.sm);
+            if (index < 4 + mineCount) {
+              if (mine.isEmpty) {
+                return const EmptyStateView(
+                  icon: Icons.task_outlined,
+                  title: '本任务没有指派给你',
+                  compact: true,
+                  expand: false,
+                );
+              }
+              final a = mine[index - 4];
+              return Card(
+                key: ValueKey('inv-mine-${a.id}'),
+                child: ListTile(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => InventoryCheckPage(
+                          assignmentId: a.id),
                     ),
-                    title: Text('${a.foundCount + a.missingCount + a.skippedCount} / ${a.totalCount} 件已处理'),
-                    subtitle: Text(a.isDone ? '已完成' : '进行中 · 在位 ${a.foundCount} · 缺失 ${a.missingCount}'),
-                    trailing: const Icon(Icons.chevron_right_outlined),
                   ),
-                )),
-          const SizedBox(height: AppSpacing.lg),
-          Text('差异明细', style: AppText.titleMedium(context)),
-          const SizedBox(height: AppSpacing.sm),
-          ...diff.rows.map((row) => _DiffRowTile(row: row)),
-        ],
-      ),
+                  title: Text('${a.foundCount + a.missingCount + a.skippedCount} / ${a.totalCount} 件已处理'),
+                  subtitle: Text(a.isDone ? '已完成' : '进行中 · 在位 ${a.foundCount} · 缺失 ${a.missingCount}'),
+                  trailing: const Icon(Icons.chevron_right_outlined),
+                ),
+              );
+            }
+            if (index == 4 + mineCount) {
+              return const SizedBox(height: AppSpacing.lg);
+            }
+            if (index == 4 + mineCount + 1) {
+              return Text('差异明细', style: AppText.titleMedium(context));
+            }
+            if (index == 4 + mineCount + 2) {
+              return const SizedBox(height: AppSpacing.sm);
+            }
+            final row = diff.rows[index - (4 + mineCount + 3)];
+            return KeyedSubtree(
+              key: ValueKey('inv-diff-${row.itemId}'),
+              child: _DiffRowTile(row: row),
+            );
+          },
+        );
+      }),
     );
   }
 

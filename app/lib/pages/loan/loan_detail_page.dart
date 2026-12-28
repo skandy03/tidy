@@ -322,74 +322,92 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
     final scheme = Theme.of(context).colorScheme;
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(
+      // v1.13.14 第 6 项：归还明细与事件流水改懒加载（此前一次性构造全部行）
+      child: ListView.builder(
         padding: const EdgeInsets.all(AppSpacing.lg),
-        children: [
-          // 主单信息卡
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(loan.itemName ?? '物品',
-                      style: AppText.titleLarge(context)),
-                  const SizedBox(height: AppSpacing.sm),
-                  _infoRow(context, '借用人', loan.borrowerNameSnapshot),
-                  _infoRow(context, '借出数量', '${loan.quantity} 件'),
-                  _infoRow(context, '已归还', '${loan.returnedQuantity} 件'),
-                  _infoRow(context, '到期日', _dateStr(loan.dueDate)),
-                  _infoRow(context, '借出时间', _timeStr(loan.loanedAt)),
-                  if (loan.note != null && loan.note!.isNotEmpty)
-                    _infoRow(context, '备注', loan.note!),
-                  const SizedBox(height: AppSpacing.sm),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
+        itemCount: 4 + detail.lines.length + 3 + detail.events.length,
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(loan.itemName ?? '物品',
+                        style: AppText.titleLarge(context)),
+                    const SizedBox(height: AppSpacing.sm),
+                    _infoRow(context, '借用人', loan.borrowerNameSnapshot),
+                    _infoRow(context, '借出数量', '${loan.quantity} 件'),
+                    _infoRow(context, '已归还', '${loan.returnedQuantity} 件'),
+                    _infoRow(context, '到期日', _dateStr(loan.dueDate)),
+                    _infoRow(context, '借出时间', _timeStr(loan.loanedAt)),
+                    if (loan.note != null && loan.note!.isNotEmpty)
+                      _infoRow(context, '备注', loan.note!),
+                    const SizedBox(height: AppSpacing.sm),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                      ),
+                      child: Text(
+                        loan.isActive
+                            ? '借出中'
+                            : loan.isReturned
+                                ? '已归还'
+                                : '已取消',
+                        style: AppText.bodySmall(context),
+                      ),
                     ),
-                    child: Text(
-                      loan.isActive
-                          ? '借出中'
-                          : loan.isReturned
-                              ? '已归还'
-                              : '已取消',
-                      style: AppText.bodySmall(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Text('归还明细', style: AppText.titleMedium(context)),
-          const SizedBox(height: AppSpacing.sm),
-          ...detail.lines.map((line) => Card(
-                child: ListTile(
-                  leading: Icon(Icons.inventory_2_outlined,
-                      color: _lineStatusColor(context, line.status)),
-                  title: Text('${_lineStatusLabel(line.status)} · ${line.quantity} 件'),
-                  subtitle: Text(
-                    line.returnedQuantity > 0
-                        ? '已还 ${line.returnedQuantity} 件'
-                        : '待归还 ${line.remaining} 件',
-                  ),
-                  trailing: line.isActive
-                      ? TextButton(
-                          onPressed: _busy ? null : () => _returnLine(line),
-                          child: const Text('归还'),
-                        )
-                      : null,
+                  ],
                 ),
-              )),
-          const SizedBox(height: AppSpacing.lg),
-          Text('事件流水', style: AppText.titleMedium(context)),
-          const SizedBox(height: AppSpacing.sm),
-          ...detail.events.map(
-              (e) => LoanEventTile(event: e, memberNames: _memberNames)),
-        ],
+              ),
+            );
+          }
+          if (index == 1) return const SizedBox(height: AppSpacing.lg);
+          if (index == 2) {
+            return Text('归还明细', style: AppText.titleMedium(context));
+          }
+          if (index == 3) return const SizedBox(height: AppSpacing.sm);
+          if (index < 4 + detail.lines.length) {
+            final line = detail.lines[index - 4];
+            return Card(
+              key: ValueKey('loan-line-${line.id}'),
+              child: ListTile(
+                leading: Icon(Icons.inventory_2_outlined,
+                    color: _lineStatusColor(context, line.status)),
+                title: Text('${_lineStatusLabel(line.status)} · ${line.quantity} 件'),
+                subtitle: Text(
+                  line.returnedQuantity > 0
+                      ? '已还 ${line.returnedQuantity} 件'
+                      : '待归还 ${line.remaining} 件',
+                ),
+                trailing: line.isActive
+                    ? TextButton(
+                        onPressed: _busy ? null : () => _returnLine(line),
+                        child: const Text('归还'),
+                      )
+                    : null,
+              ),
+            );
+          }
+          if (index == 4 + detail.lines.length) {
+            return const SizedBox(height: AppSpacing.lg);
+          }
+          if (index == 4 + detail.lines.length + 1) {
+            return Text('事件流水', style: AppText.titleMedium(context));
+          }
+          if (index == 4 + detail.lines.length + 2) {
+            return const SizedBox(height: AppSpacing.sm);
+          }
+          final e = detail.events[index - (4 + detail.lines.length + 3)];
+          return KeyedSubtree(
+            key: ValueKey('loan-event-${e.id}'),
+            child: LoanEventTile(event: e, memberNames: _memberNames),
+          );
+        },
       ),
     );
   }

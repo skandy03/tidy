@@ -349,46 +349,56 @@ class _InventoryCheckPageState extends State<InventoryCheckPage> {
     final scheme = Theme.of(context).colorScheme;
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(
+      // v1.13.14 第 6 项：物品行改懒加载（此前一次性构造整张分派清单）
+      child: ListView.builder(
         padding: const EdgeInsets.all(AppSpacing.lg),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      _statChip(context, '在位 ${a.foundCount}', scheme.primaryContainer),
-                      const SizedBox(width: AppSpacing.sm),
-                      _statChip(context, '缺失 ${a.missingCount}', scheme.errorContainer),
-                      const SizedBox(width: AppSpacing.sm),
-                      _statChip(context, '跳过 ${a.skippedCount}', scheme.surfaceContainerHighest),
-                      const SizedBox(width: AppSpacing.sm),
-                      _statChip(context, '共 ${a.totalCount}', scheme.surfaceContainerLow),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: (_busyItemId != null || _batchRunning)
-                          ? null
-                          : _markAllPresent,
-                      icon: const Icon(Icons.done_all_outlined),
-                      label: const Text('本空间全部标在位'),
+        itemCount: 4 + items.length,
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        _statChip(context, '在位 ${a.foundCount}', scheme.primaryContainer),
+                        const SizedBox(width: AppSpacing.sm),
+                        _statChip(context, '缺失 ${a.missingCount}', scheme.errorContainer),
+                        const SizedBox(width: AppSpacing.sm),
+                        _statChip(context, '跳过 ${a.skippedCount}', scheme.surfaceContainerHighest),
+                        const SizedBox(width: AppSpacing.sm),
+                        _statChip(context, '共 ${a.totalCount}', scheme.surfaceContainerLow),
+                      ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: AppSpacing.md),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: (_busyItemId != null || _batchRunning)
+                            ? null
+                            : _markAllPresent,
+                        icon: const Icon(Icons.done_all_outlined),
+                        label: const Text('本空间全部标在位'),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ),
-          _buildBatchProgress(context),
-          const SizedBox(height: AppSpacing.md),
-          ...items.map((item) => _buildItemRow(context, item)),
-          const SizedBox(height: AppSpacing.xxl),
-        ],
+            );
+          }
+          if (index == 1) return _buildBatchProgress(context);
+          if (index == 2) return const SizedBox(height: AppSpacing.md);
+          if (index < 3 + items.length) {
+            final item = items[index - 3];
+            return KeyedSubtree(
+              key: ValueKey('inv-check-${item.itemId}'),
+              child: _buildItemRow(context, item),
+            );
+          }
+          return const SizedBox(height: AppSpacing.xxl);
+        },
       ),
     );
   }

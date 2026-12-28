@@ -670,30 +670,50 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
         border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
-      child: ListView(
+      // v1.13.14 第 6 项：空间 + 物品勾选清单改懒加载（此前一次性构造全部行）
+      child: ListView.builder(
         shrinkWrap: true,
-        children: [
-          ListTile(title: Text('空间', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w500))),
-          for (final s in spaces)
-            CheckboxListTile(
+        itemCount: 2 + spaces.length + items.length,
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return ListTile(
+              title: Text('空间',
+                  style: AppText.bodySmall(context).copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w500)),
+            );
+          }
+          if (index <= spaces.length) {
+            final s = spaces[index - 1];
+            return CheckboxListTile(
+              key: ValueKey('s-${s.id}'),
               dense: true,
               value: _multiSelected.contains('s:${s.id}'),
               onChanged: (v) => setState(() => v == true
                   ? _multiSelected.add('s:${s.id}')
                   : _multiSelected.remove('s:${s.id}')),
               title: Text(s.name),
-            ),
-          ListTile(title: Text('物品', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w500))),
-          for (final it in items)
-            CheckboxListTile(
-              dense: true,
-              value: _multiSelected.contains('i:${it.id}'),
-              onChanged: (v) => setState(() => v == true
-                  ? _multiSelected.add('i:${it.id}')
-                  : _multiSelected.remove('i:${it.id}')),
-              title: Text(it.name),
-            ),
-        ],
+            );
+          }
+          if (index == spaces.length + 1) {
+            return ListTile(
+              title: Text('物品',
+                  style: AppText.bodySmall(context).copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w500)),
+            );
+          }
+          final it = items[index - spaces.length - 2];
+          return CheckboxListTile(
+            key: ValueKey('i-${it.id}'),
+            dense: true,
+            value: _multiSelected.contains('i:${it.id}'),
+            onChanged: (v) => setState(() => v == true
+                ? _multiSelected.add('i:${it.id}')
+                : _multiSelected.remove('i:${it.id}')),
+            title: Text(it.name),
+          );
+        },
       ),
     );
   }
