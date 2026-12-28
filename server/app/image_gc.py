@@ -40,27 +40,39 @@ def _stem_of(filename: str | None) -> str | None:
     return stem if re.fullmatch(r"[0-9a-fA-F-]{36}", stem) else None
 
 
-def _referenced_stems(db: Session) -> set[str]:
-    refs: set[str] = set()
+def _referenced_stems(db: Session) -> dict[str, set[str]]:
+    """按目录类别返回引用集（v1.13.13 第 10 项）：images / documents 各自独立。
+
+    旧实现把所有表（含 ItemDocument）的 stem 混进同一个集合全局匹配：同 stem 的
+    孤儿 PDF 会被「同名图片被引用」挡住（跨目录串扰，永远收不回来）。现在按
+    (目录类别, stem) 判定——documents 只与文档引用比对，图片三档共享 images 引用集。
+    """
+    images: set[str] = set()
+    documents: set[str] = set()
     for model in (models.Item, models.Space):
         for (name,) in db.query(model.image_file).filter(model.image_file.isnot(None)):
             stem = _stem_of(name)
             if stem:
-                refs.add(stem.lower())
+                images.add(stem.lower())
     # S0-B1：用户头像存的是 <uuid>.webp，同样落在图片目录内。
     # 旧实现只查 Item/Space，头像会被当成孤儿误删（真实数据丢失），必须纳入引用集。
     for (name,) in db.query(models.User.avatar_file).filter(models.User.avatar_file.isnot(None)):
         stem = _stem_of(name)
         if stem:
-            refs.add(stem.lower())
+            images.add(stem.lower())
     # v10：物品文档附件（documents 目录 <uuid>.ext），不纳入会被当孤儿误删
     for (name,) in db.query(models.ItemDocument.filename).filter(
         models.ItemDocument.filename.isnot(None)
     ):
         stem = _stem_of(name)
         if stem:
-            refs.add(stem.lower())
-    return refs
+            documents.add(stem.lower())
+    return {"images": images, "documents": documents}
+
+
+def _refs_for(kind: str, refs: dict[str, set[str]]) -> set[str]:
+    """目录类别 → 引用集：documents 只与文档引用比对，图片三档共享 images 引用集。"""
+    return refs["documents"] if kind == "documents" else refs["images"]
 
 
 def scan_orphans(
@@ -97,11 +109,14 @@ def scan_orphans(
                 if stat_tmp.st_mtime > cutoff:
                     skipped_recent += 1
                     continue
+                # v1.13.13 第 10 项：旧实现把四目录的 .tmp 一律标 documents_tmp、
+                # 路径写 documents/…，删除也只去 documents 目录删 → 另外三档的临时文件
+                # 永远清不掉且预览路径撒谎。现在按真实目录标记 kind/path。
                 orphans.append({
                     "name": path.name,
-                    "kind": "documents_tmp",
+                    "kind": f"{kind}_tmp",
                     "bytes": int(stat_tmp.st_size),
-                    "path": f"documents/{path.name}",
+                    "path": f"{kind}/{path.name}",
                     "stem": path.name,
                 })
                 orphan_bytes += int(stat_tmp.st_size)
@@ -118,7 +133,7 @@ def scan_orphans(
             if stat.st_mtime > cutoff:
                 skipped_recent += 1
                 continue
-            if stem.lower() in refs:
+            if stem.lower() in _refs_for(kind, refs):
                 continue
             orphans.append({
                 "name": path.name,
@@ -138,18 +153,22 @@ def scan_orphans(
                 fresh_refs = _referenced_stems(fresh)
             folders = dict(_DIRS)
             for item in orphans:
-                if item["kind"] == "documents_tmp":
+                kind = item["kind"]
+                if kind.endswith("_tmp"):
+                    # v1.13.13 第 10 项：按真实目录删（images_tmp → images/…），
+                    # 不再硬编码 documents 目录
+                    real_kind = kind[: -len("_tmp")]
                     try:
-                        (DOCUMENTS_DIR / item["name"]).unlink()
+                        (Path(folders[real_kind]) / item["name"]).unlink()
                         deleted_count += 1
                         deleted_bytes += item["bytes"]
                     except OSError:
                         pass
                     continue
-                if item["stem"].lower() in fresh_refs:
+                if item["stem"].lower() in _refs_for(kind, fresh_refs):
                     continue
                 try:
-                    (Path(folders[item["kind"]]) / item["name"]).unlink()
+                    (Path(folders[kind]) / item["name"]).unlink()
                     deleted_count += 1
                     deleted_bytes += item["bytes"]
                 except OSError:

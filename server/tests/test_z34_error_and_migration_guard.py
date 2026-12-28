@@ -144,7 +144,7 @@ def test_04_attachment_gps_blocked_and_download_nosniff():
     # v1.13.9 第 10 项：文档下载字节响应可缓存（private + immutable），不再 no-store
     assert r.headers.get("Cache-Control") == "private, max-age=86400, immutable"
 
-    # 图片三档字节响应同样可缓存；登录等动态响应仍 no-store
+    # 图片三档字节响应可缓存（v1.13.13 第 10 项：收紧到 60 秒）；登录等动态响应仍 no-store
     buf3 = io.BytesIO()
     Image.new("RGB", (16, 16), "green").save(buf3, format="JPEG")
     r = client.post(
@@ -156,7 +156,7 @@ def test_04_attachment_gps_blocked_and_download_nosniff():
     names = r.json()
     r = client.get(f"/api/images/thumb/{names['thumb']}", headers=h)
     assert r.status_code == 200
-    assert r.headers.get("Cache-Control") == "private, max-age=86400, immutable"
+    assert r.headers.get("Cache-Control") == "private, max-age=60"
     r = client.post("/api/auth/login", data={"username": "nobody", "password": "x"})
     assert r.headers.get("Cache-Control") == "no-store"
 

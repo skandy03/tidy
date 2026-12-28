@@ -220,6 +220,14 @@ def summary_inventory_close(db, user_id: str, title: str, house_id: str) -> str:
     return f"{who} 关闭了盘点「{title}」"
 
 
+def summary_maintenance_gc(
+    db, user_id: str, deleted_count: int, deleted_bytes: int, house_id: str
+) -> str:
+    """v1.13.13 第 10 项：手动孤儿文件清理（仅 deleted_count > 0 时写动态）。"""
+    who = _display_name(db, user_id, house_id)
+    return f"{who} 手动清理了 {deleted_count} 个孤儿文件（{deleted_bytes} 字节）"
+
+
 def summary_loan_create(db, user_id: str, item_name: str, borrower_name: str,
                        quantity: int, house_id: str) -> str:
     who = _display_name(db, user_id, house_id)

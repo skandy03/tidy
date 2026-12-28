@@ -124,12 +124,16 @@ app = FastAPI(
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 # v1.13.9 第 10 项：可缓存的只读字节路由前缀（仅 GET + 200 生效）
-_CACHEABLE_BYTE_PREFIXES = (
+# v1.13.13 第 10 项（B6）：图片三档与文档下载分开取缓存时长——图片收紧到 60 秒，
+# 换图后的陈旧窗口从 1 天压到 1 分钟；文档内容按 stem 不变，仍保持 1 天 immutable。
+_IMAGE_BYTE_PREFIXES = (
     "/api/images/original/",
     "/api/images/medium/",
     "/api/images/thumb/",
-    "/api/documents/",
 )
+_DOC_BYTE_PREFIXES = ("/api/documents/",)
+IMAGE_CACHE_CONTROL = "private, max-age=60"
+DOC_CACHE_CONTROL = "private, max-age=86400, immutable"
 
 
 @app.middleware("http")
@@ -141,15 +145,13 @@ async def _security_headers(request, call_next):
     # v1.13.9 第 10 项：图片三档与文档下载的内容按 stem 不变，改 private+immutable
     # 让客户端与反代能缓存；其余 API/HTML 动态响应维持 no-store。
     path = request.url.path
-    cacheable = (
-        request.method == "GET"
-        and response.status_code == 200
-        and path.startswith(_CACHEABLE_BYTE_PREFIXES)
-    )
-    response.headers.setdefault(
-        "Cache-Control",
-        "private, max-age=86400, immutable" if cacheable else "no-store",
-    )
+    readable = request.method == "GET" and response.status_code == 200
+    if readable and path.startswith(_IMAGE_BYTE_PREFIXES):
+        response.headers.setdefault("Cache-Control", IMAGE_CACHE_CONTROL)
+    elif readable and path.startswith(_DOC_BYTE_PREFIXES):
+        response.headers.setdefault("Cache-Control", DOC_CACHE_CONTROL)
+    else:
+        response.headers.setdefault("Cache-Control", "no-store")
     return response
 
 @app.exception_handler(RequestValidationError)

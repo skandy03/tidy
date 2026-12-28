@@ -4,7 +4,7 @@
 覆盖：
 1. 上传者本人未绑定预览窗口内可读三档（相机来源上传后删本地副本、回退服务器图）；
 2. 跨家庭读原图 / medium / thumb 一律 404，且与「文件不存在」同文案（不透露存在性）；
-3. 同家庭 viewer / editor / owner 全放行，200 响应仍为 private, max-age=86400, immutable；
+3. 同家庭 viewer / editor / owner 全放行，200 响应为 private, max-age=60（v1.13.13 收紧）；
 4. 404 响应为 Cache-Control: no-store（不进客户端/反代缓存）；
 5. 头像：本人与同家庭成员可读，他家庭 404（member_avatar 用网络 URL 展示成员头像）；
 6. 空间封面（Space.image_file）同闸；
@@ -19,7 +19,7 @@ from app import models
 from app.database import SessionLocal
 from tests.collab_helpers import add_member, client, make_user, new_house, new_item, new_space
 
-IMMUTABLE = "private, max-age=86400, immutable"
+IMAGE_CACHE = "private, max-age=60"  # v1.13.13 第 10 项（B6）：图片缓存收紧到 60 秒
 
 
 def _tag(prefix: str) -> str:
@@ -107,7 +107,7 @@ def test_02_cross_house_404_all_tiers():
 
 
 def test_03_same_house_roles_allowed_and_cache_headers():
-    """同家庭 viewer / editor / owner 全放行；200 仍为 immutable，404 为 no-store。"""
+    """同家庭 viewer / editor / owner 全放行；200 为 60 秒私有缓存，404 为 no-store。"""
     h_owner, uid_owner = make_user(_tag("own"))
     house = new_house(h_owner, _tag("h"))
     space = new_space(h_owner, house, _tag("s"))
@@ -124,7 +124,7 @@ def test_03_same_house_roles_allowed_and_cache_headers():
     for headers in (h_owner, h_viewer, h_editor):
         r = _get("thumb", f"{stem}_t.webp", headers)
         assert r.status_code == 200, r.text
-        assert r.headers["cache-control"] == IMMUTABLE, r.headers.get("cache-control")
+        assert r.headers["cache-control"] == IMAGE_CACHE, r.headers.get("cache-control")
 
     h_out, _ = make_user(_tag("out"))
     r404 = _get("thumb", f"{stem}_t.webp", h_out)

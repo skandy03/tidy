@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from .. import models
 from ..deps import get_current_user, get_db, require_instance_admin
 from ..image_gc import scan_orphans
+from ..services import activity
 from . import images as images_router
 from sqlalchemy.orm import Session
 
@@ -39,7 +40,37 @@ def run_image_gc(
     user: models.User = Depends(get_current_user),
 ):
     _require_owner(user, db)
-    return scan_orphans(db, grace_hours=grace_hours, dry_run=False)
+    result = scan_orphans(db, grace_hours=grace_hours, dry_run=False)
+    # v1.13.13 第 10 项（B2）：仅手动入口写 maintenance_gc 动态（定时入口只记服务端日志，
+    # 否则会周期性刷动态）；且只在真的删了东西时写，meta 记操作者与清理量。
+    if result.get("deleted_count", 0) > 0:
+        _log_manual_gc(db, user, result)
+    return result
+
+
+def _log_manual_gc(db: Session, user: models.User, result: dict) -> None:
+    """手动 GC 动态：落到管理员最早加入的家庭动态流（无家庭则只记日志不写）。"""
+    row = (
+        db.query(models.House.id)
+        .join(models.HouseMembership, models.HouseMembership.house_id == models.House.id)
+        .filter(models.HouseMembership.user_id == user.id)
+        .order_by(models.House.created_at.asc())
+        .first()
+    )
+    if row is None:
+        return
+    house_id = row[0]
+    count = int(result.get("deleted_count", 0))
+    size = int(result.get("deleted_bytes", 0))
+    activity.log_activity(
+        house_id,
+        user.id,
+        "maintenance_gc",
+        "maintenance",
+        "孤儿文件清理",
+        activity.summary_maintenance_gc(db, user.id, count, size, house_id),
+        meta={"actor_id": user.id, "deleted_count": count, "deleted_bytes": size},
+    )
 
 
 @router.get("/image-gc/image")
