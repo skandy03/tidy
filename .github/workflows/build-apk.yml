@@ -92,12 +92,28 @@ jobs:
         working-directory: server
         run: python -m pytest tests -q
       # v1.10.0 时间规范化 C5：业务时间统一走 naive UTC，不得依赖容器本地时区。
-      # 用东八区再跑一遍，确保统计/过期/CAS/备份在 TZ=Asia/Shanghai 下结果一致。
-      - name: Run pytest (TZ=Asia/Shanghai)
+      # v1.13.13 提速：东八区只复跑「时区/自然日/统计/到期/CAS/备份/迁移」敏感子集，
+      # 避免双时区全量重复（覆盖 C5 风险面，且 job timeout-minutes=10 不再贴边）。
+      - name: Run pytest (TZ=Asia/Shanghai, timezone-sensitive subset)
         working-directory: server
         env:
           TZ: Asia/Shanghai
-        run: python -m pytest tests -q
+        run: |
+          python -m pytest -q \
+            tests/test_z7_timezone_invariance.py \
+            tests/test_z5_time_format.py \
+            tests/test_z17_v1121_ai_quota_day.py \
+            tests/test_z60_quota_tz_loan_due.py \
+            tests/test_z61_scan_book_quota.py \
+            tests/test_z65_notification_activity_guard.py \
+            tests/test_z75_stats_contract.py \
+            tests/test_z2_quantity_stats.py \
+            tests/test_z6_export_v2.py \
+            tests/test_z10_export_v3.py \
+            tests/test_z8_schema_v8.py \
+            tests/test_z18_schema_v11.py \
+            tests/test_z9_loans.py \
+            tests/test_z30_loan_notif_list.py
 
   build:
     needs: backend-tests

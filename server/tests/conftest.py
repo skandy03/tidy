@@ -6,6 +6,19 @@ import tempfile
 _TEST_DATA_DIR = tempfile.mkdtemp(prefix="tidy-test-")
 os.environ["TIDY_DATA_DIR"] = _TEST_DATA_DIR
 
+# v1.13.13 测试提速：bcrypt 默认 12 轮单次约 239ms，全量 411 用例反复建用户/登录
+# 产生约 160s 纯哈希开销（实测 258.7s → 96.3s，结果完全一致）。仅在测试进程内
+# 降到 4 轮；生产 app/auth.py 不走此处，仍保持默认强度。TIDY_TEST_BCRYPT_ROUNDS
+# 可按需覆盖，设为 0 则维持默认轮次。
+import bcrypt  # noqa: E402
+
+_TEST_BCRYPT_ROUNDS = int(os.environ.get("TIDY_TEST_BCRYPT_ROUNDS", "4"))
+if _TEST_BCRYPT_ROUNDS > 0:
+    _orig_gensalt = bcrypt.gensalt
+    bcrypt.gensalt = lambda rounds=_TEST_BCRYPT_ROUNDS, **kwargs: _orig_gensalt(  # noqa: E731
+        rounds=_TEST_BCRYPT_ROUNDS, **kwargs
+    )
+
 # v1.13.9 第 2 项：实例管理员闸（GC / 全局字典写）在测试里默认放行全员——
 # 用例用户直插 User 表、共享会话库，无法依赖「最早注册屋主」回退；
 # 专测闸本身的 test_z42 会用 monkeypatch 改写/删除本变量。
