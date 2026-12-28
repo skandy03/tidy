@@ -26,7 +26,7 @@ Authorization: Bearer <access_token>
 | `登录已过期，请重新登录` | token 过期 / 签名无效 / 格式错误（PyJWT 校验失败统一返回此文案） |
 | `用户不存在` | token 合法但 `sub` 对应的用户已被删除 |
 
-响应头带 `WWW-Authenticate: Bearer`。v1.13.8 起所有响应带 `X-Content-Type-Options: nosniff` / `X-Frame-Options: DENY` / `Referrer-Policy: no-referrer`；`Cache-Control` 默认 `no-store`，v1.13.9 起图片三档（`/api/images/{original,medium,thumb}/…`）与文档下载（`GET /api/documents/{id}`）改 `private, max-age=86400, immutable`；`429` 登录/邀请码类补 `Retry-After: 300`，v1.13.9 起 AI 配额类 `Retry-After` 指向家庭本地次日 0 点；`422` 只回 `loc`+`msg`（剥 `input` 防密码/Key 回显）；锁库映射 `409 {"detail": "数据库繁忙，请稍后重试"}`、只读目录映射 `503`。其他常见错误码：`400` 参数/校验错误、`403` 注册已关闭 / 角色无编辑或屋主权限、`404` 统一文案 `资源不存在或无权访问`（非成员也按 404 处理，不透露家庭存在性）、`409` CAS 冲突（`expected_updated_at` 不匹配）或数据库繁忙、`413` 上传超限、`422` 参数范围越界。客户端请求统一带 `X-Tidy-Client-Version`。
+响应头带 `WWW-Authenticate: Bearer`。v1.13.8 起所有响应带 `X-Content-Type-Options: nosniff` / `X-Frame-Options: DENY` / `Referrer-Policy: no-referrer`；`Cache-Control` 默认 `no-store`，v1.13.9 起图片三档（`/api/images/{original,medium,thumb}/…`）与文档下载（`GET /api/documents/{id}`）改 `private, max-age=86400, immutable`；v1.13.13 第 10 项（B6）把图片三档收紧为 `private, max-age=60`（废图缓存不再长期驻留），文档下载维持 `86400, immutable`；`429` 登录/邀请码类补 `Retry-After: 300`，v1.13.9 起 AI 配额类 `Retry-After` 指向家庭本地次日 0 点；`422` 只回 `loc`+`msg`（剥 `input` 防密码/Key 回显）；锁库映射 `409 {"detail": "数据库繁忙，请稍后重试"}`、只读目录映射 `503`。其他常见错误码：`400` 参数/校验错误、`403` 注册已关闭 / 角色无编辑或屋主权限、`404` 统一文案 `资源不存在或无权访问`（非成员也按 404 处理，不透露家庭存在性）、`409` CAS 冲突（`expected_updated_at` 不匹配）、资源已存在或名称冲突（v1.13.13 第 11 项：重复 id / 同名 / 短码撞车）或数据库繁忙、`413` 上传超限、`422` 参数范围越界。客户端请求统一带 `X-Tidy-Client-Version`。
 
 ## 首用户注册制
 

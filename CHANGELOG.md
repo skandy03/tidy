@@ -1,4 +1,24 @@
 # 更新说明
+## v1.13.13
+
+CAS 写端点补全、动态审计缺口收口、条码与图书上游信任闸、账号与家庭生命周期收口、Android 平台面与邀请码剪贴板、20 并行写竞争 503 映射、统计口径与崩溃修复、盘点快照与分派口径、回收站只读与悬空原位置、GC 四目录 `.tmp` 与引用串扰、并发重名/重复 id 409、导入异常日志脱敏与契约残留、通知 ID 唯一性与锁屏隐私：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11）**，NAS 需 pull 新镜像并重启；旧服务端配新 APK 时 409 冲突口径、回收站只读闸、通知锁屏隐私等新口径不生效，请同批升级。
+
+此版本更新内容包括：
+
+1. **CAS 写端点补全 + 409 草稿保留（第 1 项，F1）**：`change_quantity` / `replace_attributes` / `delete_item` 补可选 `expected_updated_at`（复用 `_parse_cas`：格式非法 `400`、基准过期 `409 已被他人修改`）；客户端 `items_api.dart` 三个 pass-through + providers 统一 `ItemConflictException` 保留草稿；`test_z69_cas_write_endpoints.py` + `item_cas_conflict_test.dart`。
+2. **动态日志审计缺口收口（第 2 项，F1）**：`_KEY_FIELDS` 扩 `category/brand/tracking_mode/space_id/category_id`；PUT 改位置记 `from_space_id/to_space_id`；跨家庭 `move_item` 在源家庭补 `item_move_out` 动态；写端点统一记 `modifier_id` 与动态 `meta.actor_id`；viewer 价格脱敏对新增字段仍生效；`test_z70_activity_audit.py`。
+3. **条码与图书上游信任闸（第 3 项，F2）**：8/12/13 位纯数字条码先校验 EAN-8/UPC-A/EAN-13 校验位（非法 `400`，含字母/连字符旧格式兼容）；`apibyte`/`rollapi` 的 Key 改走请求头；`_run_chain` 总 deadline ≤10s；`booksvc/schemas.py` 字段长度闸 + `routers/books.py` 输出 HTML 转义；`test_z71_barcode_book_upstream.py`。
+4. **账号与家庭生命周期最小收口（第 4 项，F1）**：新增 `PUT /api/auth/me`（改昵称 1~40 字）与 `DELETE /api/auth/me`（密码二次确认；名下有 owner 家庭 / 活跃借单 / 未结盘点分派 → `409`）；`transfer_owner` 快照双方原角色、回任时还原；无主家庭由最早加入的 editor 自动认领并留动态；客户端 401 文案「登录已失效，请重新登录」；`test_z72_account_lifecycle.py` + `friendly_error_test.dart`。
+5. **Android 平台面与邀请码剪贴板（第 5 项，A1 定稿）**：`ApiClient` 统一请求入口明文闸（`http` 且非私网/本地主机拒绝并提示「请使用 HTTPS」）；`_launchUrl` 改 scheme 白名单（http/https/mailto）并复用明文闸；删掉 `FOREGROUND_SERVICE`、`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 两条未用权限；邀请码复制后 60 秒自动清剪贴板（仅前台，只清仍是本次复制的码）；`android_platform_guard_test.dart`。
+6. **20 并行写竞争压测与 503 映射（第 6 项，F1/A3）**：`deps.py` 捕获 `OperationalError: database is locked` → `503 服务繁忙，请稍后重试` + `Retry-After: 2`；20 线程并发借出 / 改量 / 移动压测零 500、失败请求重试收敛；`test_z74_write_contention.py`。
+7. **统计口径与崩溃修复（第 7 项，F3）**：金额千分位 + 两位小数不截断；饼图按 `quantity` 合计、保留未分类/无标签图例、多标签每标签各计一次；空间缺失归「未知位置」不再抛异常；二级图含全部子空间；`stats.py` 消耗口径计入全源负流水；`test_z75_stats_contract.py` + `stats_tab_regression_test.dart`。
+8. **盘点快照与分派口径（第 8 项，F3 / 3-D.5）**：快照按空间子树收集（抽出 `services/space_tree.py`）；`completed_at` 仅在首次转 done 时写一次；`close_session` 有未完成分派 → `409`（`?force=true` 可强关并记 `meta.force/pending_assignments`）；viewer 不可承接分派（`400`）；详情与差异行补 `checked_by/checked_by_name`；`test_z76_inventory_semantics.py` + `inventory_detail_actor_test.dart`。
+9. **回收站物品只读与悬空原位置（第 9 项，F6）**：新增 `services/archive_guard.py`——垃圾桶/回收站内物品绑定短码与上传附件 → `409`（待整理放行）；`delete_space` 移入回收站时 `original_space_id` 置 NULL；`docs/USER_GUIDE.md` 新增「待整理 / 垃圾桶 / 回收站的区别」；`test_z77_recycle_guards.py`。
+10. **GC 四目录 `.tmp` 与引用串扰（第 10 项，F6）**：`.tmp` 按真实目录标 `kind=f"{kind}_tmp"` 并删真实路径；引用判定按目录类别分桶（同 stem 的孤儿 PDF 不再被图片引用挡住）；手动 GC 成功且 `deleted_count>0` 写 `maintenance_gc` 动态；图片 `Cache-Control` 收紧为 `private, max-age=60`（文档仍 `86400, immutable`）；`test_z78_image_gc_dirs.py`。
+11. **并发重名与重复 id 冲突 409 + booksvc 初始化（第 11 项，3-D.5）**：`items/spaces/categories/subcategories/tags/attributes` 创建端点捕获 `IntegrityError` → `409 资源已存在或名称冲突`（`deps.conflict_http_error`）；`booksvc/store.py` 的 `mkdir` 移入 `asyncio.to_thread`、`journal_mode=WAL` 仅首次初始化设一次；`test_z79_conflict_409.py`。
+12. **导入异常日志脱敏与契约残留（第 12 项，3-C.7 / 3-D.2）**：导入失败只记异常类型链 + SQL 关键字（`_safe_import_error_summary`），不再 `logging.exception` 输出带绑定参数的堆栈，客户端 `400` 文案不变；`models.py` 三处 `house_id` 注释与 `docs/DATABASE.md` / `docs/API.md` 同步「仅记录不隔离」幻影字段口径、列清 6 个请求侧死字段与枚举白名单；成员页邀请弹窗与邀请列表展示「已用 x/y 次」（旧码「不限次数」）；`test_z80_import_log_redaction.py` + `contract_regression_test.dart`。
+13. **通知 ID 唯一性与锁屏隐私（第 13 项，F3 / A3）**：内置纯 Dart SHA-256（`utils/stable_hash.dart`），通知 ID 改「稳定键 32 位截断 + offset」并与已占用 id 查重（冲突递增盐），`item:`/`loan:` 键空间隔离；四处 `AndroidNotificationDetails.visibility` 改 `NotificationVisibility.private`（锁屏仅应用名与通用提示）；`notification_privacy_test.dart`。
+
 ## v1.13.12
 
 邀请码加长与存在性预言机收口、AI 配额预占与只读角色闸、图书封面下载守卫、通知限流与动态价格脱敏、404 文案统一、只读角色使用+1 门控、购物清单按家庭隔离、设置备份补全与导入原子性、深链监听上提与防连点、图片解码内存约束、改量来源传参、订单提取数值修整、契约清理与文档口径：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11；`house_invites.code` 列由 `String(4)` 放宽到 `String(8)` 仅改模型声明，SQLite 不强制长度，旧库零迁移）**，NAS 需 pull 新镜像并重启；旧服务端配新 APK 时 6 位邀请码、viewer AI 闸、通知限流、动态价格脱敏等新口径不生效，请同批升级。

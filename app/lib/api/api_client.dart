@@ -136,7 +136,7 @@ class ApiClient {
   }
 
   // v1.13.8 第 6 项：客户端版本头，供服务端识别低版本客户端
-  static const String clientVersion = '1.13.12';
+  static const String clientVersion = '1.13.13';
 
   Map<String, String> _headers({Map<String, String>? extra}) {
     final h = <String, String>{
