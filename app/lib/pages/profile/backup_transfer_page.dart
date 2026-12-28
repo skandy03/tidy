@@ -15,6 +15,8 @@ import '../../providers/tag_provider.dart';
 import '../../providers/attribute_provider.dart';
 // v1.9.3 G2：导入设置后必须重载 AI 内存态（页面显示与防旧内存覆盖）
 import '../../providers/ai_provider.dart';
+import '../../providers/settings_provider.dart';
+import '../../providers/server_settings_provider.dart';
 import '../../services/import_export_service.dart';
 import '../../services/backup_reminder_service.dart';
 import '../../services/settings_backup_service.dart';
@@ -348,6 +350,20 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         // 不重载则界面纹丝不动；且之后 AI 页任何一次保存会把旧内存态整包
         // 写回，覆盖抹掉刚导入的配置。init() 重读 prefs 并 notifyListeners。
         await context.read<AiProviderProvider>().init();
+        if (!mounted) return;
+        // v1.13.12 第 8 项（F7）：提醒/显示/模块/热敏等设置与服务器档案同样
+        // 只改了 prefs，必须重载内存态；单段失败不阻塞其余重载。
+        try {
+          await context.read<SettingsProvider>().init();
+        } catch (e) {
+          debugPrint('导入后重载设置失败: $e');
+        }
+        if (!mounted) return;
+        try {
+          await context.read<ServerSettingsProvider>().init();
+        } catch (e) {
+          debugPrint('导入后重载服务器档案失败: $e');
+        }
         if (!mounted) return;
       }
       ScaffoldMessenger.of(context).showSnackBar(

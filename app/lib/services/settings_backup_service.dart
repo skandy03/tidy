@@ -14,13 +14,151 @@ class SettingsBackupService {
   // 本次导入建立的「备份旧模型 UUID → 本地实际 id」映射（供 aiDefaults 重映射）
   Map<String, String> _modelIdMap = const {};
 
+  /// v1.13.12 第 8 项（F7）：备份格式版本。
+  /// 2 = 在 v1 基础上新增 reminders/display/modules/thermal/image/shoppingList 段；
+  /// 导入时高于当前版本整包拒绝（中文提示），低版本（缺 version 或 1）照常兼容。
+  static const int currentVersion = 2;
+
+  /// v1.13.12 第 8 项（F7）：补全导出范围的键白名单（按段分组，值为 prefs 原生类型）。
+  /// 键名与 SettingsProvider / PrefsStore 中的常量逐一对齐。
+  static const Map<String, List<String>> extraKeyGroups = <String, List<String>>{
+    'reminders': <String>[
+      'expiring_threshold_days',
+      'expire_warning_offsets',
+      'expire_notification_hour',
+      'expire_notification_minute',
+      'enable_expire_notification',
+      'enable_daily_summary',
+      'daily_summary_hour',
+      'daily_summary_minute',
+      'summary_include_expiry',
+      'summary_include_warranty',
+      'summary_include_maintenance',
+      'summary_include_stock',
+      'summary_include_activity',
+      'summary_include_loans',
+    ],
+    'display': <String>[
+      'data_saver_mode',
+      'list_view_mode',
+      'home_display_mode',
+      'space_tab_display_mode',
+    ],
+    'modules': <String>['enable_loans', 'enable_inventory'],
+    'thermal': <String>[
+      'thermal_printer_mac',
+      'thermal_paper_width',
+      'thermal_density',
+      'thermal_feature_uuid',
+    ],
+    'image': <String>['preserve_exif'],
+  };
+
+  /// v1.13.12 第 8 项（F7）：购物清单按「账号 + 家庭」分键后的键前缀。
+  static const String shoppingKeyPrefix = 'shopping:';
+
+  /// 导入成功的落盘标识（近似原子：所有段写入成功后才写）。
+  static const String keyImportedAt = 'settings_backup_imported_at';
+
+  /// 备份值类型校验：只接受 prefs 原生类型（String/bool/int/double/List）。
+  static bool _isSupportedPrefValue(Object? v) =>
+      v == null || v is String || v is bool || v is int || v is double || v is List;
+
+  /// 预校验 extras / shoppingList 两段（不落盘）：不合法直接拒绝，原 prefs 不变。
+  static void validatePayload(Map<String, dynamic> data) {
+    if (data.containsKey('extras')) {
+      final extras = data['extras'];
+      if (extras is! Map) {
+        throw const FormatException('extras 段格式不正确');
+      }
+      for (final group in extras.values) {
+        if (group is! Map) {
+          throw const FormatException('extras 分组格式不正确');
+        }
+        for (final v in group.values) {
+          if (!_isSupportedPrefValue(v)) {
+            throw const FormatException('设置值类型不受支持');
+          }
+        }
+      }
+    }
+    if (data.containsKey('shoppingList')) {
+      final shopping = data['shoppingList'];
+      if (shopping is! Map) {
+        throw const FormatException('购物清单段格式不正确');
+      }
+      for (final v in shopping.values) {
+        if (!_isSupportedPrefValue(v)) {
+          throw const FormatException('设置值类型不受支持');
+        }
+      }
+    }
+  }
+
+  /// 导入失败回滚：把 prefs 恢复到导入前的快照（新增键删除、既有键回写）。
+  static Future<void> _restorePrefs(
+    SharedPreferences prefs,
+    Map<String, Object?> snapshot,
+  ) async {
+    for (final k in prefs.getKeys().toList()) {
+      if (!snapshot.containsKey(k)) await prefs.remove(k);
+    }
+    for (final e in snapshot.entries) {
+      final v = e.value;
+      if (v is String) {
+        await prefs.setString(e.key, v);
+      } else if (v is bool) {
+        await prefs.setBool(e.key, v);
+      } else if (v is int) {
+        await prefs.setInt(e.key, v);
+      } else if (v is double) {
+        await prefs.setDouble(e.key, v);
+      } else if (v is List) {
+        await prefs.setStringList(e.key, v.map((x) => x.toString()).toList());
+      }
+    }
+  }
+
+  /// 写入单个 prefs 键（null 表示删除该键）。
+  static Future<void> _writePref(
+    SharedPreferences prefs,
+    String key,
+    Object? value,
+  ) async {
+    if (value == null) {
+      await prefs.remove(key);
+      return;
+    }
+    if (value is String) {
+      await prefs.setString(key, value);
+      return;
+    }
+    if (value is bool) {
+      await prefs.setBool(key, value);
+      return;
+    }
+    if (value is int) {
+      await prefs.setInt(key, value);
+      return;
+    }
+    if (value is double) {
+      await prefs.setDouble(key, value);
+      return;
+    }
+    if (value is List) {
+      await prefs.setStringList(key, value.map((x) => x.toString()).toList());
+      return;
+    }
+    throw FormatException('不支持的设置值类型：$key');
+  }
+
   /// 导出所有设置为 JSON 字符串
   Future<String> exportSettings() async {
     final prefs = await SharedPreferences.getInstance();
     final data = <String, dynamic>{};
 
-    // 版本号
-    data['version'] = 1;
+    // 版本号（v1.13.12 第 8 项：2 = 含 extras / shoppingList 段）
+    data['version'] = currentVersion;
     data['exportTime'] = DateTime.now().toIso8601String();
 
     // 主服务地址（只导地址，不导 token —— 登录态必须重新输入）
@@ -71,6 +209,28 @@ class SettingsBackupService {
     // v1.11.9 改动 1：快速录入模板（纯本机字段预设，不含 id/归属/图片）
     data['itemTemplates'] = await ItemTemplateStore().exportBackup();
 
+    // v1.13.12 第 8 项（F7）：补全提醒/显示/模块/热敏/图片策略（原生类型键值）。
+    // 未设置过的键不写（导入时保持本地现值）。
+    final extras = <String, dynamic>{};
+    for (final group in extraKeyGroups.entries) {
+      final values = <String, dynamic>{};
+      for (final key in group.value) {
+        final v = prefs.get(key);
+        if (v != null) values[key] = v;
+      }
+      extras[group.key] = values;
+    }
+    data['extras'] = extras;
+
+    // v1.13.12 第 8 项（F7）：购物清单（按「账号 + 家庭」分键，整组导出）。
+    final shopping = <String, dynamic>{};
+    for (final k in prefs.getKeys()) {
+      if (k.startsWith(shoppingKeyPrefix)) {
+        shopping[k] = prefs.get(k);
+      }
+    }
+    data['shoppingList'] = shopping;
+
     return const JsonEncoder.withIndent('  ').convert(data);
   }
 
@@ -81,8 +241,31 @@ class SettingsBackupService {
   Future<(bool, String, int, int)> importSettings(String jsonStr) async {
     int providerCount = -1;
     int modelCount = -1;
+    // v1.13.12 第 8 项（F7）：导入前快照，任一段失败整包回滚（近似原子）。
+    Map<String, Object?>? snapshot;
     try {
       final data = jsonDecode(jsonStr) as Map<String, dynamic>;
+
+      // v1.13.12 第 8 项（F7）：版本校验——高于当前版本整包拒绝；
+      // 缺 version（v1.13.11 及以前）或 version == 1 照常兼容导入。
+      final version = data['version'];
+      if (version != null && version is! int) {
+        return (false, '导入失败：备份版本号格式不正确', providerCount, modelCount);
+      }
+      if (version is int && version > currentVersion) {
+        return (
+          false,
+          '备份来自更新版本的 App（v$version），请先升级后再导入',
+          providerCount,
+          modelCount,
+        );
+      }
+      // 预校验：整包类型检查（不落盘）
+      validatePayload(data);
+      final prefsSnapshot = await SharedPreferences.getInstance();
+      snapshot = <String, Object?>{
+        for (final k in prefsSnapshot.getKeys()) k: prefsSnapshot.get(k),
+      };
 
       // 旧版备份没有 serverUrl，跳过即可（version 保持 1，双向兼容）
       if (data.containsKey('serverUrl')) {
@@ -307,6 +490,27 @@ class SettingsBackupService {
         await ItemTemplateStore().importBackup(templates);
       }
 
+      // v1.13.12 第 8 项（F7）：extras（提醒/显示/模块/热敏/图片策略）与
+      // shoppingList（购物清单）两段，键值为 prefs 原生类型。
+      final prefsWrite = await SharedPreferences.getInstance();
+      if (data.containsKey('extras')) {
+        final extras = data['extras'] as Map;
+        for (final group in extras.values) {
+          for (final e in (group as Map).entries) {
+            await _writePref(prefsWrite, e.key.toString(), e.value);
+          }
+        }
+      }
+      if (data.containsKey('shoppingList')) {
+        final shopping = data['shoppingList'] as Map;
+        for (final e in shopping.entries) {
+          await _writePref(prefsWrite, e.key.toString(), e.value);
+        }
+      }
+      // 成功标识：全部段写入成功后才落盘（近似原子）
+      await prefsWrite.setString(
+          keyImportedAt, DateTime.now().toIso8601String());
+
       // v1.9.3 G2：结构化成功提示——恢复内容可核对
       final parts = <String>[];
       if (providerCount >= 0) parts.add('$providerCount 个 AI 提供商');
@@ -317,6 +521,15 @@ class SettingsBackupService {
       return (true, message, providerCount, modelCount);
     } catch (e) {
       debugPrint('设置备份导入失败: ' + e.toString());
+      // v1.13.12 第 8 项（F7）：中途失败回滚到导入前快照，不留半套设置。
+      if (snapshot != null) {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await _restorePrefs(prefs, snapshot);
+        } catch (_) {
+          // 回滚本身失败时不覆盖原始错误提示
+        }
+      }
       return (false, '导入失败：文件格式或内容不符合要求', providerCount, modelCount);
     }
   }
