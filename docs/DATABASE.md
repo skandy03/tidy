@@ -117,7 +117,7 @@
 | 字段 | 说明 |
 | --- | --- |
 | id PK | |
-| house_id String(36) nullable | v17：仅记录，不隔离 |
+| house_id String(36) nullable | v17：仅记录不隔离（**幻影字段**：全局字典查询从不按它过滤，仅写入时顺带落列，旧数据可空） |
 | name String(100) **unique** | v17：全局唯一 |
 | description Text nullable | **v2 新增**：涵盖内容说明 |
 | icon / sort_order / owner_id / created_at | |
@@ -133,19 +133,22 @@
 
 ### 7. tags（标签）
 
-`name String(100) unique`（v17 全局唯一），其余同 categories 模式（sort_order / owner_id / created_at）。
+`name String(100) unique`（v17 全局唯一），其余同 categories 模式（sort_order / owner_id / created_at）；`house_id` 同为仅记录不隔离的幻影字段。
 
 ### 8. attributes（自定义属性定义）
 
 | 字段 | 说明 |
 | --- | --- |
 | id PK | |
+| house_id String(36) nullable | 幻影字段：v17 起仅记录不隔离（同 categories，查询从不按它过滤） |
 | name String(100) unique | 全局唯一 |
 | type String(20) | text / number / date / select 等 |
 | hint String(200) nullable | |
 | options Text nullable | JSON 数组字符串 |
 | required Boolean 默认 False | |
 | sort_order / owner_id / created_at / updated_at | |
+
+> **v1.13.13 第 12 项（3-D.2）口径**：`categories` / `tags` / `attributes` 三张全局字典表的 `house_id` 都是**仅记录不隔离**的幻影字段——v17 起三表 `name` 全局唯一，全部查询与唯一约束都不按 `house_id` 过滤，旧库夹具里该列可能为 NULL。客户端与服务端文档都不得据此推断「按家庭隔离」。请求侧死字段清单与枚举白名单见 `docs/API.md`「请求侧死字段清单与枚举白名单」。
 
 ### 9. category_attributes（分类-属性绑定）
 

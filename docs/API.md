@@ -235,7 +235,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 }
 ```
 
-注意：`house_id` 只做存储，服务端不校验其存在性（仅校验 `space_id`）。显式传 `id` 时必须是合法 UUID（v1.13.10 第 3 项），否则 `400 物品 id 非法`。
+注意：`house_id` 必须是调用者已加入的家庭（非成员 `404 资源不存在或无权访问`），且必须与 `space_id` 所属家庭一致（不一致 → `400 目标空间不属于该家庭`）。显式传 `id` 时必须是合法 UUID（v1.13.10 第 3 项），否则 `400 物品 id 非法`。请求体里传了也不生效的字段见下文「请求侧死字段清单与枚举白名单」。
 
 **PUT /api/items/{item_id}**：对 name/quantity/unit/price/日期/分类/标签/图片/备注等全部业务字段做整体覆盖；可选查询参数 `expected_updated_at`（v6 CAS：与库内 `updated_at` 不一致 → `409`）、`is_undo=true`（撤销产生的反向写，不再显示撤销按钮）。`space_id` 非空时更新；服务端自动记 `modifier_id` 并写家庭动态。`space_id` 更新前校验**目标空间必须属于该物品当前家庭**，跨家庭 → `400 目标空间不属于该物品所在家庭`（跨家庭移动只走 `/move` 端点，v1.7.21 起强制）。`short_code` 同 spaces：服务端管理、客户端只读。
 
@@ -371,7 +371,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 
 ## categories / subcategories（分类）
 
-分类为 v17 语义：**name 全局唯一**（不再按家庭隔离），`house_id` 字段仅记录不隔离。
+分类为 v17 语义：**name 全局唯一**（不再按家庭隔离），`house_id` 字段仅记录不隔离（**幻影字段**：不参与任何查询/唯一约束，旧数据可空）。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
@@ -386,7 +386,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 
 ## tags（标签）
 
-同样为 v17 语义：`name` 全局唯一。
+同样为 v17 语义：`name` 全局唯一；`house_id` 同为仅记录不隔离的幻影字段。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
@@ -400,13 +400,15 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/api/attributes` | 列表 |
-| POST | `/api/attributes` | `{"name", "type"="text", "hint"?, "options"?, "required"=false, "sort_order"?}`；`options` 为 JSON 数组字符串；`type` 白名单 `text`/`number`/`date`/`select`/`multi_select`/`duration`/`link`（默认 `text`），非法 `422`；重名 `400` |
+| POST | `/api/attributes` | `{"name", "type"="text", "hint"?, "options"?, "required"=false, "sort_order"?}`；`options` 为 JSON 数组字符串；`type` 白名单 `text`/`number`/`date`/`select`/`multi_select`/`duration`/`link`（默认 `text`），非法 `422`；重名 `400`（v1.13.13 第 11 项起并发撞唯一索引统一 `409 资源已存在或名称冲突`） |
 | PUT | `/api/attributes/{attribute_id}` | 更新（整字段覆盖：`name`/`type`/`hint`/`options`/`required`/`sort_order` 全以请求体为准，缺省取默认值；`type` 同白名单，非法 `422`） |
 | DELETE | `/api/attributes/{attribute_id}` | 级联删除 category_attributes 绑定与 item_attributes 值 |
 | GET | `/api/attributes/bind/{category_id}` | 该分类绑定的属性列表（按绑定 sort_order） |
 | PUT | `/api/attributes/bind/{category_id}` | **整体替换**该分类的属性绑定 |
 
 **PUT /api/attributes/bind/{category_id}** 请求体 `{"category_id": "...", "attribute_ids": ["id1", "id2"]}`——按数组顺序写绑定 sort_order；注意路径参数才是生效的 category_id，body 中 `category_id` 字段服务端未使用。
+
+`attributes` 表的 `house_id` 同样为**仅记录不隔离**的幻影字段（v17 起 `name` 全局唯一，查询不按家庭过滤）。
 
 ## notifications（应用通知）
 
@@ -530,6 +532,31 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 | `PUT /api/items/{item_id}/attributes` 的旧「整表替换」语义 | 已弃用（v1.13.0 起） | 现为 merge-upsert：`value=""` 删键、其余 upsert、未出现的键保留 |
 | `GET /api/items/attributes?house_id=` | 保留（批量读取） | v1.9 新增的批量读，仍被客户端调用 |
 | `POST /api/houses/join`、`POST /api/houses/{house_id}/leave`、`DELETE /api/houses/{house_id}/activity` | 保留（本版补齐/订正文档） | 此前文档误记为 `POST /api/houses/{house_id}/join` 与 `DELETE …/leave`，本版按实现订正 |
+
+## 请求侧死字段清单与枚举白名单（v1.13.13 第 12 项）
+
+**死字段（请求里传了也不生效）**——共 6 个，全部集中在 `POST/PUT /api/items` 的请求体（Pydantic 默认忽略未声明字段，不会报错）：
+
+| 字段 | 现状 | 说明 |
+| --- | --- | --- |
+| `original_space_id` | 客户端 `Item.toJson()` 会带，`ItemIn` 未声明 | 回收站原位置记忆，只能由服务端在移入回收站时维护 |
+| `original_house_id` | 同上 | 同上 |
+| `modifier_id` | 同上 | 服务端每次更新自动写当前用户 |
+| `created_at` | 同上 | 服务端 `_now()` 生成 |
+| `creator_id` | `ItemIn` 声明了但 `create_item` 从不读 | 恒取当前登录用户 id（文档旧文案「缺省取当前用户」易误读为可指定） |
+| `updated_at` | `ItemIn` 声明了但 `create_item/update_item` 从不读 | 判新走查询参数 `expected_updated_at`（CAS），不读 body |
+
+另有 `PUT /api/attributes/bind/{category_id}` 的 body `category_id` 服务端不读（见上文），客户端已不再发送。
+
+**枚举白名单（服务端校验，非法即 `422`/`400`）**：
+
+| 字段 | 允许值 |
+| --- | --- |
+| `quantity.source` | `manual` / `scan` / `barcode`（旧兼容保留）/ `ai` / `import` / `loan` |
+| `attributes.type` | `text` / `number` / `date` / `select` / `multi_select` / `duration` / `link` |
+| `spaces.type` | `room` / `container` / `sub_container`（特殊类型 `pending`/`trash`/`recycle` 只能由服务端维护） |
+| `notifications.type` | `expire` / `low_stock` / `update` / `loan_due` |
+| `items.tracking_mode` | `qty` / `serial` |
 
 ## CORS 说明
 

@@ -10,6 +10,7 @@ import 'package:tidy/pages/profile/family_activity_page.dart';
 import 'package:tidy/providers/ai_provider.dart';
 import 'package:tidy/services/prefs_store.dart';
 import 'package:tidy/services/settings_backup_service.dart';
+import 'package:tidy/utils/invite_quota.dart';
 
 /// v1.7.8 契约回归三件套（QA 建议）：
 /// ① AI Provider Key 键名/升级状态契约  ② 日历日过期口径补全  ③ 设置备份 round-trip（含模型 ID 重映射）。
@@ -231,4 +232,27 @@ void main() {
       expect(src.contains('_ => Icons.sync_outlined,'), isTrue);
     });
   });
+  // v1.13.13 第 12 项（3-D.2）：邀请码使用次数展示（旧码无上限显示「不限次数」）。
+  group('⑤ 邀请次数展示契约', () {
+    test('max_uses/used_count 有值 → 已用 x/y 次', () {
+      expect(inviteQuotaText({'max_uses': 5, 'used_count': 2}), '已用 2/5 次');
+      expect(inviteQuotaText({'max_uses': 1, 'used_count': 0}), '已用 0/1 次');
+    });
+
+    test('旧码缺字段或 max_uses<=0 → 不限次数', () {
+      expect(inviteQuotaText({}), '不限次数');
+      expect(inviteQuotaText({'max_uses': null, 'used_count': 1}), '不限次数');
+      expect(inviteQuotaText({'max_uses': 0, 'used_count': 1}), '不限次数');
+      // 有上限但缺 used_count 时按 0 计，不崩
+      expect(inviteQuotaText({'max_uses': 3}), '已用 0/3 次');
+    });
+
+    test('成员页邀请弹窗与邀请列表都展示次数', () {
+      final src = File('lib/pages/profile/house_members_page.dart')
+          .readAsStringSync();
+      expect(src.contains('inviteQuotaText(inv)'), isTrue);
+      expect(src.contains('invite_quota.dart'), isTrue);
+    });
+  });
+
 }

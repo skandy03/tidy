@@ -12,6 +12,7 @@ import '../../providers/house_provider.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../utils/invite_quota.dart';
 import '../../utils/server_time.dart';
 import '../../utils/tap_throttle.dart';
 import '../../widgets/danger_confirm_dialog.dart';
@@ -546,7 +547,8 @@ class _HouseMembersPageState extends State<HouseMembersPage>
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                '${_roleText(inv['role']?.toString() ?? 'editor')}权限 · $remainText 内有效',
+                '${_roleText(inv['role']?.toString() ?? 'editor')}权限 · $remainText 内有效'
+                ' · ${inviteQuotaText(inv)}',
                 style: AppText.bodySmall(ctx),
               ),
             ],
@@ -748,7 +750,11 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                     ),
               ),
               title: Text(_roleText(inv['role']?.toString() ?? 'editor')),
-              subtitle: Text(status, style: AppText.bodySmall(context).copyWith(color: statusColor)),
+              // v1.13.13 第 12 项（3-D.2）：邀请列表也展示「已用 x/y 次」（旧码无上限显示「不限次数」）
+              subtitle: Text(
+                '$status · ${inviteQuotaText(inv)}',
+                style: AppText.bodySmall(context).copyWith(color: statusColor),
+              ),
               trailing: isActive
                   ? TextButton(
                       onPressed: () async {

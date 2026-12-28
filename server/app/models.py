@@ -159,7 +159,9 @@ class Category(Base):
     __tablename__ = "categories"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
-    house_id: Mapped[str | None] = mapped_column(String(36), nullable=True)  # v17: 仅记录，不隔离
+    # v17 起分类是全局字典：name 全局唯一，查询与唯一约束都不按 house_id 过滤。
+    # v1.13.13 第 12 项（3-D.2）：house_id 是「仅记录不隔离」的幻影字段（仅写入时顺带落列，旧数据可空）。
+    house_id: Mapped[str | None] = mapped_column(String(36), nullable=True)  # v17: 仅记录不隔离（幻影字段）
     name: Mapped[str] = mapped_column(String(100), unique=True)  # v17: 全局唯一
     icon: Mapped[str | None] = mapped_column(String(50), nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)  # 涵盖内容说明
@@ -184,7 +186,8 @@ class Tag(Base):
     __tablename__ = "tags"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
-    house_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # v17 起标签是全局字典；house_id 仅记录不隔离（幻影字段，同 Category）。
+    house_id: Mapped[str | None] = mapped_column(String(36), nullable=True)  # v17: 仅记录不隔离（幻影字段）
     name: Mapped[str] = mapped_column(String(100), unique=True)  # v17: 全局唯一
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
@@ -195,7 +198,8 @@ class Attribute(Base):
     __tablename__ = "attributes"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
-    house_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # v17 起属性定义是全局字典；house_id 仅记录不隔离（幻影字段，同 Category）。
+    house_id: Mapped[str | None] = mapped_column(String(36), nullable=True)  # v17: 仅记录不隔离（幻影字段）
     name: Mapped[str] = mapped_column(String(100), unique=True)  # v17: 全局唯一
     type: Mapped[str] = mapped_column(String(20))  # text/number/date/select 等
     hint: Mapped[str | None] = mapped_column(String(200), nullable=True)

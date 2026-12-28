@@ -21,6 +21,7 @@ from ..deps import get_current_user, get_db, user_house_ids, user_owned_house_id
 from ..timeutil import parse_legacy_or_z, to_date_string, to_iso_z, utc_now_z
 
 router = APIRouter(prefix="/api", tags=["export"])
+log = logging.getLogger("tidy.export")
 
 # 时间规范化 C3（v1.10.0）：时间点字段导出 ISO8601 UTC Z，日历日期字段导出 YYYY-MM-DD。
 # 所有列都是 SQLAlchemy DateTime，故用显式清单区分语义，不依赖列类型推断。
@@ -549,6 +550,29 @@ def _apply_import(
     }
 
 
+def _safe_import_error_summary(exc: BaseException) -> str:
+    """v1.13.13 第 12 项（3-C.7）：导入异常的安全摘要。
+
+    只输出异常类名链（最多 4 层）与 SQL 首个关键字；**绝不输出 str(exc)/params/原始行值**——
+    SQLAlchemy 的 StatementError/IntegrityError 文本会带绑定参数（即用户导入的原始内容），
+    旧实现 `logging.exception` 会把参数连同堆栈一起写进服务端日志。
+    """
+    names: list[str] = []
+    seen: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in seen and len(names) < 4:
+        seen.add(id(cur))
+        names.append(type(cur).__name__)
+        cur = cur.__cause__ or cur.__context__
+    summary = " <- ".join(names) or type(exc).__name__
+    stmt = getattr(exc, "statement", None)
+    if isinstance(stmt, str):
+        parts = stmt.strip().split(None, 1)
+        if parts and parts[0].isalpha() and len(parts[0]) <= 12:
+            summary = f"{summary} [sql={parts[0].upper()}]"
+    return summary
+
+
 @router.post("/import")
 async def import_data(
     file: UploadFile,
@@ -649,10 +673,12 @@ async def import_data(
     except HTTPException:
         db.rollback()
         raise
-    except Exception:
+    except Exception as exc:
         db.rollback()
-        # 异常原文只进服务端日志，不回传客户端（防内部信息泄露）
-        logging.exception("import failed, rolled back")
+        # 异常原文只进服务端日志，不回传客户端（防内部信息泄露）。
+        # v1.13.13 第 12 项（3-C.7）：日志脱敏——只记异常类型 + 安全摘要，不再 logging.exception
+        # 整段堆栈（StatementError 文本带绑定参数，会把用户导入的原始行值打进日志）。
+        log.error("import failed, rolled back: %s", _safe_import_error_summary(exc))
         raise HTTPException(status_code=400, detail="导入失败已回滚，详情见服务端日志")
 
     fmt = "zip" if image_files is not None else "json"
