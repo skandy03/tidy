@@ -411,16 +411,11 @@ class ItemProvider extends ChangeNotifier {
       expectedUpdatedAt = item.updatedAt.toIso8601String();
     }
     // v1.13.7 第 7 项：普通编辑统一 CAS（expected_updated_at=物品原 updatedAt），409 抛类型化冲突异常
-    try {
-      await _itemsApi.updateCas(item.id, updated, expectedUpdatedAt);
-    } on ApiException catch (e) {
-      if (e.statusCode == 409 &&
-          (e.message.contains('已被他人修改') || e.message.contains('已被其他成员修改'))) {
-        // §7.2-10：仅 CAS 冲突抛类型化异常；数据库繁忙等 409 保持普通 ApiException
-        throw ItemConflictException(e.message);
-      }
-      rethrow;
-    }
+    // 闭包内无法沿用空安全提升，先落成非空局部变量
+    final String casBase = expectedUpdatedAt;
+    final saved = await _casGuard(
+      () => _itemsApi.updateCas(item.id, updated, casBase),
+    );
 
     if (customAttributes != null) {
       // v1.13.0 C 批 P1-1：服务端改 merge-upsert，空值=删键，故不在此过滤空串
@@ -432,7 +427,14 @@ class ItemProvider extends ChangeNotifier {
                 value: e.value,
               ))
           .toList();
-      await _itemsApi.replaceAttributes(item.id, attrs);
+      // v1.13.13 第 1 项：属性写带 CAS，基准取刚才保存返回的新 updatedAt（缓存尚未刷新）
+      await _casGuard(
+        () => _itemsApi.replaceAttributes(
+          item.id,
+          attrs,
+          expectedUpdatedAt: saved.updatedAt.toIso8601String(),
+        ),
+      );
     }
 
     await loadItems(item.houseId);
@@ -473,8 +475,15 @@ class ItemProvider extends ChangeNotifier {
     final rows = attrs.entries
         .map((e) => ItemAttribute(itemId: itemId, attributeId: e.key, value: e.value))
         .toList();
-    await _itemsApi.replaceAttributes(itemId, rows);
+    await _casGuard(
+      () => _itemsApi.replaceAttributes(
+        itemId,
+        rows,
+        expectedUpdatedAt: _cachedUpdatedAt(itemId),
+      ),
+    );
     _itemAttributes[itemId] = Map<String, String>.from(attrs);
+    await _refreshItemVersion(itemId);
     notifyListeners();
   }
 
@@ -488,10 +497,17 @@ class ItemProvider extends ChangeNotifier {
       attributeId: attributeId,
       value: value,
     ));
-    await _itemsApi.replaceAttributes(itemId, newAttrs);
+    await _casGuard(
+      () => _itemsApi.replaceAttributes(
+        itemId,
+        newAttrs,
+        expectedUpdatedAt: _cachedUpdatedAt(itemId),
+      ),
+    );
     // 更新缓存
     _itemAttributes.putIfAbsent(itemId, () => {});
     _itemAttributes[itemId]![attributeId] = value;
+    await _refreshItemVersion(itemId);
     notifyListeners();
   }
 
@@ -552,10 +568,52 @@ class ItemProvider extends ChangeNotifier {
     _applyFilters();
   }
 
+  /// v1.13.13 第 1 项：CAS 基准统一取 provider 缓存（与 updateItem 同口径），
+  /// 缓存未命中才由调用方回退入参 updatedAt。
+  String? _cachedUpdatedAt(String id) {
+    for (final existing in _items) {
+      if (existing.id == id) return existing.updatedAt.toIso8601String();
+    }
+    return null;
+  }
+
+  /// v1.13.13 第 1 项：写端点 409 统一映射为 ItemConflictException（仅 CAS 冲突文案；
+  /// 数据库繁忙等 409 保持普通 ApiException），调用方据此提示并保留草稿。
+  Future<T> _casGuard<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on ApiException catch (e) {
+      if (e.statusCode == 409 &&
+          (e.message.contains('已被他人修改') ||
+              e.message.contains('已被其他成员修改'))) {
+        throw ItemConflictException(e.message);
+      }
+      rethrow;
+    }
+  }
+
+  /// v1.13.13 第 1 项：属性写会 bump 服务端 updated_at；本地缓存同步一次，
+  /// 否则下一次改量/编辑会拿旧基准误报 409。失败不阻断主流程（下次 loadItems 自愈）。
+  Future<void> _refreshItemVersion(String itemId) async {
+    try {
+      final fresh = await _itemsApi.get(itemId);
+      await _patchItem(fresh);
+    } catch (_) {
+      // 忽略：仅影响后续 CAS 基准，下一次全量加载会刷新
+    }
+  }
+
   /// v1.13.12 第 11 项：`source` 透传改量流水来源（默认 manual）。
   Future<void> incrementQuantity(Item item, {String? source}) async {
-    final updated =
-        await _itemsApi.changeQuantity(item.id, 1, source: source ?? 'manual');
+    final updated = await _casGuard(
+      () => _itemsApi.changeQuantity(
+        item.id,
+        1,
+        source: source ?? 'manual',
+        expectedUpdatedAt:
+            _cachedUpdatedAt(item.id) ?? item.updatedAt.toIso8601String(),
+      ),
+    );
     await _patchItem(updated);
   }
 
@@ -564,8 +622,15 @@ class ItemProvider extends ChangeNotifier {
   /// v1.13.12 第 11 项：补货默认记 `import`（购物清单勾买入库），调用方可覆盖。
   Future<void> restockItem(Item item, int delta, {String? source}) async {
     if (delta <= 0) return;
-    final updated = await _itemsApi
-        .changeQuantity(item.id, delta, source: source ?? 'import');
+    final updated = await _casGuard(
+      () => _itemsApi.changeQuantity(
+        item.id,
+        delta,
+        source: source ?? 'import',
+        expectedUpdatedAt:
+            _cachedUpdatedAt(item.id) ?? item.updatedAt.toIso8601String(),
+      ),
+    );
     await _patchItem(updated);
   }
 
@@ -573,8 +638,15 @@ class ItemProvider extends ChangeNotifier {
   Future<void> decrementQuantity(Item item, {String? source}) async {
     // 服务端原子增减：减至 0 自动移入垃圾桶并重置为 1，
     // 返回的 Item 已带新 spaceId，_patchItem 后由 _applyFilters 过滤出当前视图。
-    final updated =
-        await _itemsApi.changeQuantity(item.id, -1, source: source ?? 'manual');
+    final updated = await _casGuard(
+      () => _itemsApi.changeQuantity(
+        item.id,
+        -1,
+        source: source ?? 'manual',
+        expectedUpdatedAt:
+            _cachedUpdatedAt(item.id) ?? item.updatedAt.toIso8601String(),
+      ),
+    );
     await _patchItem(updated);
   }
 
@@ -589,23 +661,43 @@ class ItemProvider extends ChangeNotifier {
     }
 
     if (trashSpace != null) {
-      await _itemsApi.move(item.id, trashSpace.id);
+      final moved = await _itemsApi.move(item.id, trashSpace.id);
       if (item.quantity > 1) {
-        await _itemsApi.changeQuantity(item.id, -(item.quantity - 1),
-            source: 'manual');
+        // v1.13.13 第 1 项：move 已 bump updated_at，改量基准取 move 返回的新值
+        await _casGuard(
+          () => _itemsApi.changeQuantity(
+            item.id,
+            -(item.quantity - 1),
+            source: 'manual',
+            expectedUpdatedAt: moved.updatedAt.toIso8601String(),
+          ),
+        );
       }
       await loadItems(item.houseId);
     }
   }
 
   Future<void> permanentDeleteItem(Item item) async {
-    await _itemsApi.delete(item.id, permanent: true);
+    await _casGuard(
+      () => _itemsApi.delete(
+        item.id,
+        permanent: true,
+        expectedUpdatedAt:
+            _cachedUpdatedAt(item.id) ?? item.updatedAt.toIso8601String(),
+      ),
+    );
     await loadItems(item.houseId);
   }
 
   Future<void> deleteItem(Item item) async {
     // 服务端 DELETE 默认软删（移入回收站）
-    await _itemsApi.delete(item.id);
+    await _casGuard(
+      () => _itemsApi.delete(
+        item.id,
+        expectedUpdatedAt:
+            _cachedUpdatedAt(item.id) ?? item.updatedAt.toIso8601String(),
+      ),
+    );
     await loadItems(item.houseId);
   }
 

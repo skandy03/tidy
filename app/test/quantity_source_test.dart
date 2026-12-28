@@ -16,7 +16,8 @@ class _RecordingItemsApi extends ItemsApi {
   final List<({int delta, String? source})> calls = [];
 
   @override
-  Future<Item> changeQuantity(String id, int delta, {String? source}) async {
+  Future<Item> changeQuantity(String id, int delta,
+      {String? source, String? expectedUpdatedAt}) async {
     calls.add((delta: delta, source: source));
     return _item(id);
   }
@@ -73,8 +74,14 @@ void main() {
 
   test('移入垃圾桶时的数量重置也显式记 manual', () {
     final src = File('lib/providers/item_provider.dart').readAsStringSync();
-    expect(src, contains("changeQuantity(item.id, -(item.quantity - 1)"));
-    expect(src, contains("source: 'manual')"));
+    final start = src.indexOf('Future<void> moveToTrash');
+    final block =
+        src.substring(start, src.indexOf('Future<void> permanentDeleteItem'));
+    expect(block, contains('changeQuantity('));
+    expect(block, contains('-(item.quantity - 1)'));
+    expect(block, contains("source: 'manual'"));
+    // v1.13.13 第 1 项：改量基准取 move 返回的新 updatedAt
+    expect(block, contains('expectedUpdatedAt: moved.updatedAt.toIso8601String()'));
   });
 
   test('购物清单勾买入库显式传 import', () {

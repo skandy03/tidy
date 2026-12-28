@@ -25,6 +25,7 @@ from ..deps import (
 )
 from ..database import DOCUMENTS_DIR
 from ..images_utils import delete_image_files, is_safe_filename
+from ..timeutil import utc_now_naive
 from ..services import activity
 from ..services.loan_lifecycle import cancel_active_loans_for_item
 
@@ -100,7 +101,9 @@ def _parse_cas(expected: str | None, current: datetime) -> None:
     aware（Z 或 ±hh:mm）先换算 UTC 再剥时区。此前一律剥时区，+08:00 会把墙上
     时间当 UTC 比对，与库中 naive UTC 相差 8 小时 → 假 409。
     """
-    if not expected:
+    # v1.13.13 第 1 项：Python 侧直接调用端点函数（单测）时，缺省参数仍是
+    # Query(None) 默认对象——非字符串一律按「未提供」处理，避免 AttributeError。
+    if not expected or not isinstance(expected, str):
         return
     try:
         exp = datetime.fromisoformat(expected.replace("Z", "+00:00"))
@@ -338,6 +341,7 @@ def change_quantity(
     idempotency_key: str | None = Header(
         None, alias="Idempotency-Key", description="可选幂等键（≤64 位可见 ASCII），重放返回首次结果"
     ),
+    expected_updated_at: str | None = Query(None, description="CAS：预期更新时间，不一致 409"),
     user: models.User = Depends(get_current_user),
     # v1.13.10 第 8 项（T419）：先读借出量/现值再写，需读前持写锁与借出创建串行
     db: Session = Depends(get_db_write),
@@ -365,6 +369,8 @@ def change_quantity(
         cached = idempotency.replay(db, user.id, idem_ep, idem)
         if cached is not None:
             return cached
+    # v1.13.13 第 1 项：CAS——必须放在幂等重放之后，重试携带的旧基准不误报 409
+    _parse_cas(expected_updated_at, item.updated_at)
     house_id = item.house_id
     item_name = item.name
     trash = _special_space(db, house_id, "trash") if body.delta < 0 else None
@@ -624,6 +630,7 @@ def move_item(
 def replace_attributes(
     item_id: str,
     body: schemas.AttributesReplaceIn,
+    expected_updated_at: str | None = Query(None, description="CAS：预期更新时间，不一致 409"),
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db_write),
 ):
@@ -638,6 +645,9 @@ def replace_attributes(
     """
     item = _get_item_or_404(db, item_id)
     _gate_item(db, user, item, min_role="editor")
+    # v1.13.13 第 1 项：属性写也要过 CAS；写成功同步 bump 父物品版本，
+    # 否则 updated_at 不变，并发属性修改与后续编辑的 CAS 都感知不到。
+    _parse_cas(expected_updated_at, item.updated_at)
     for attr in body.attributes:
         if attr.value == "":
             db.query(models.ItemAttribute).filter(
@@ -657,6 +667,9 @@ def replace_attributes(
                 db.add(models.ItemAttribute(item_id=item_id, attribute_id=attr.attribute_id, value=attr.value))
             else:
                 row.value = attr.value
+    if body.attributes:
+        item.modifier_id = user.id
+        item.updated_at = utc_now_naive()
     db.commit()
     return (
         db.query(models.ItemAttribute)
@@ -680,6 +693,7 @@ def list_attributes(
 def delete_item(
     item_id: str,
     permanent: bool = Query(False, description="true=物理删除并清理图片；默认移入回收站"),
+    expected_updated_at: str | None = Query(None, description="CAS：预期更新时间，不一致 409"),
     user: models.User = Depends(get_current_user),
     # v1.11.8 E1：写事务——「读 item → 判定 → 联动取消活跃借出 → commit」整段进写锁，
     # 防与归还流程并发时把 returned 覆盖回 cancelled（与批次一同构，最后一处同类窗口）。
@@ -687,6 +701,8 @@ def delete_item(
 ):
     item = _get_item_or_404(db, item_id)
     _gate_item(db, user, item, min_role="editor")
+    # v1.13.13 第 1 项：删除前核对版本，避免「你删的是别人刚改过的那条」
+    _parse_cas(expected_updated_at, item.updated_at)
     house_id = item.house_id
     item_name = item.name
     if not permanent:

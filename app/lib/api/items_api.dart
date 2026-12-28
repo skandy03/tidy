@@ -52,9 +52,18 @@ class ItemsApi {
   /// 服务端原子增减；减至 0 自动移入垃圾桶并重置为 1。
   /// v1.13.12 第 11 项：可选 `source` 透传（manual/scan/barcode/ai/import/loan），
   /// 不传时服务端按 manual 记流水。
-  Future<Item> changeQuantity(String id, int delta, {String? source}) async {
-    final data =
-        await client.post('/api/items/$id/quantity', quantityBody(delta, source));
+  /// v1.13.13 第 1 项：可选 `expectedUpdatedAt` 走 CAS（不一致服务端 409）。
+  Future<Item> changeQuantity(
+    String id,
+    int delta, {
+    String? source,
+    String? expectedUpdatedAt,
+  }) async {
+    final q = expectedUpdatedAt == null
+        ? ''
+        : '?expected_updated_at=${Uri.encodeComponent(expectedUpdatedAt)}';
+    final data = await client
+        .post('/api/items/$id/quantity$q', quantityBody(delta, source));
     return Item.fromJson(data);
   }
 
@@ -104,9 +113,17 @@ class ItemsApi {
   }
 
   /// 软删（移入回收站）；[permanent] 为 true 时物理删除。
-  Future<void> delete(String id, {bool permanent = false}) async {
-    await client.delete('/api/items/$id',
-        permanent ? {'permanent': 'true'} : null);
+  /// v1.13.13 第 1 项：可选 `expectedUpdatedAt` 走 CAS（不一致服务端 409）。
+  Future<void> delete(
+    String id, {
+    bool permanent = false,
+    String? expectedUpdatedAt,
+  }) async {
+    final query = <String, String>{
+      if (permanent) 'permanent': 'true',
+      'expected_updated_at': ?expectedUpdatedAt,
+    };
+    await client.delete('/api/items/$id', query.isEmpty ? null : query);
   }
 
   Future<List<ItemAttribute>> listAttributes(String itemId) async {
@@ -123,10 +140,15 @@ class ItemsApi {
     return (data as List).map((e) => ItemAttribute.fromJson(e)).toList();
   }
 
-  /// 整体替换物品属性。
+  /// 整体替换物品属性（服务端为 merge-upsert）。
+  /// v1.13.13 第 1 项：可选 `expectedUpdatedAt` 走 CAS（不一致服务端 409）。
   Future<List<ItemAttribute>> replaceAttributes(
-      String itemId, List<ItemAttribute> attributes) async {
-    final data = await client.put('/api/items/$itemId/attributes', {
+      String itemId, List<ItemAttribute> attributes,
+      {String? expectedUpdatedAt}) async {
+    final q = expectedUpdatedAt == null
+        ? ''
+        : '?expected_updated_at=${Uri.encodeComponent(expectedUpdatedAt)}';
+    final data = await client.put('/api/items/$itemId/attributes$q', {
       'attributes': attributes.map((a) => a.toJson()).toList(),
     });
     return (data as List).map((e) => ItemAttribute.fromJson(e)).toList();
