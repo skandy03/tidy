@@ -70,7 +70,9 @@ class OrderExtractService {
       '3. price 为单个商品的成交单价（数字），无法判断时为 null\n'
       '4. purchase_date 从订单时间推断，格式 yyyy-MM-dd；无时间信息时为 null\n'
       '5. 品名保持简洁可读，去掉「包邮」「优惠券」等噪音词\n'
-      '6. 若图中没有任何商品条目，输出 []\n\n'
+      '6. 若图中没有任何商品条目，输出 []\n'
+      '7. 退款 / 退货 / 售后行不要提取（整单退款行直接跳过）\n'
+      '8. price 只填单个商品的成交单价，不要用订单总价或小计代替\n\n'
       '输出示例：\n'
       '[{"name": "抽纸", "quantity": 3, "price": 12.9, '
       '"purchase_date": "2026-11-20"}]';
@@ -216,13 +218,20 @@ class OrderExtractService {
     }
 
     final result = <OrderDraftItem>[];
+    final seenKeys = <String>{};
     for (final e in raw) {
       if (e is! Map<String, dynamic>) continue;
       final name = e['name']?.toString().trim() ?? '';
       if (name.isEmpty) continue;
+      // v1.13.12 第 12 项（F5）：退款 / 退货行直接跳过——此前负值被取绝对值后
+      // 当成入库行，退货也变成了进货
+      if (_isRefundEntry(e)) continue;
+      final key = _dedupeKey(e);
+      if (key != null && !seenKeys.add(key)) continue;
       result.add(OrderDraftItem(
         name: name,
         quantity: parseInt(e['quantity']),
+        // price 只认单价字段：total / subtotal 是总价，不冒充单价
         price: parseDouble(e['price']),
         purchaseDate: normalizeDate(e['purchase_date']?.toString()),
       ));
@@ -233,20 +242,83 @@ class OrderExtractService {
     return result;
   }
 
+  /// v1.13.12 第 12 项（F5）：严格数值提取。
+  ///
+  /// 先识别完整数字 token（允许前导负号、小数点、科学计数法），再交给
+  /// int.tryParse / double.tryParse。旧做法「删掉所有非数字字符」会把
+  /// `-2` 变成 2、`1.5` 变成 15、`2026-01-02` 变成 20260102。
+  static final RegExp _numberToken = RegExp(
+    r'[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?',
+  );
+
+  /// 形如 2026-01-02 / 2026/1/2 / 2026年1月2日 的日期串：不是数量。
+  static final RegExp _dateLike = RegExp(
+    r'^\d{4}\s*[-/.年]\s*\d{1,2}\s*[-/.月]\s*\d{1,2}',
+  );
+
+  /// 千分位：12,345.67 → 12345.67（只在数字之间去逗号）。
+  static final RegExp _thousandsSep = RegExp(r'(?<=\d),(?=\d{3}(?!\d))');
+
+  static String? _numberTokenOf(dynamic v) {
+    if (v == null) return null;
+    var s = v.toString().trim();
+    if (s.isEmpty) return null;
+    if (_dateLike.hasMatch(s)) return null;
+    s = s.replaceAll(_thousandsSep, '');
+    return _numberToken.firstMatch(s)?.group(0);
+  }
+
+  /// 退款 / 退货行判定：显式 type 标记，或数量 / 单价为负。
+  static bool _isRefundEntry(Map<String, dynamic> e) {
+    final type = e['type']?.toString().trim().toLowerCase() ?? '';
+    if (type.isNotEmpty &&
+        (type.contains('refund') ||
+            type.contains('return') ||
+            type.contains('退款') ||
+            type.contains('退货'))) {
+      return true;
+    }
+    final q = parseInt(e['quantity']);
+    if (q != null && q < 0) return true;
+    final p = parseDouble(e['price']);
+    if (p != null && p < 0) return true;
+    return false;
+  }
+
+  /// 批内去重键：订单号 + 行号（AI 重复输出同一行时只留一条）。
+  /// 没有订单号时不参与去重，避免不同订单的同一行号被误合并。
+  static String? _dedupeKey(Map<String, dynamic> e) {
+    final orderNo =
+        (e['order_no'] ?? e['order_id'] ?? e['order'] ?? '').toString().trim();
+    if (orderNo.isEmpty) return null;
+    final lineNo =
+        (e['line_no'] ?? e['line'] ?? e['row'] ?? e['seq'] ?? '')
+            .toString()
+            .trim();
+    return '$orderNo#$lineNo';
+  }
+
   static int? parseInt(dynamic v) {
     if (v == null) return null;
-    if (v is num) return v.toInt();
-    final cleaned = v.toString().replaceAll(RegExp(r'[^\d]'), '');
-    if (cleaned.isEmpty) return null;
-    return int.tryParse(cleaned);
+    if (v is int) return v;
+    if (v is num) return v.isFinite ? v.toInt() : null;
+    final token = _numberTokenOf(v);
+    if (token == null) return null;
+    final i = int.tryParse(token);
+    if (i != null) return i;
+    final d = double.tryParse(token);
+    if (d == null || !d.isFinite) return null;
+    // 科学计数法或 x.0 写法按整数取；非整数（1.5）拒绝
+    return d == d.truncateToDouble() ? d.toInt() : null;
   }
 
   static double? parseDouble(dynamic v) {
     if (v == null) return null;
-    if (v is num) return v.toDouble();
-    final cleaned = v.toString().replaceAll(RegExp(r'[^\d.]'), '');
-    if (cleaned.isEmpty) return null;
-    return double.tryParse(cleaned);
+    if (v is num) return v.isFinite ? v.toDouble() : null;
+    final token = _numberTokenOf(v);
+    if (token == null) return null;
+    final d = double.tryParse(token);
+    return (d != null && d.isFinite) ? d : null;
   }
 
   /// 日期归一化为 yyyy-MM-dd；无法解析时返回 null。

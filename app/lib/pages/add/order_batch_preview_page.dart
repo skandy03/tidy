@@ -182,7 +182,8 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
       ready.add(OrderDraftItem(
         name: _nameC[i].text.trim(),
         quantity: int.tryParse(_qtyC[i].text.trim()),
-        price: double.tryParse(_priceC[i].text.trim().replaceAll(RegExp(r'[^\d.]'), '')),
+        // v1.13.12 第 12 项：单价走严格解析（负值/千分位/小数不再被删字符放大）
+        price: OrderExtractService.parseDouble(_priceC[i].text.trim()),
         purchaseDate: _dateC[i].text.trim(),
       ));
     }
