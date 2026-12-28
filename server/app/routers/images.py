@@ -47,15 +47,37 @@ def _safe_stem(filename: str) -> bool:
     )
 
 
-def _load_rgb(data: bytes) -> Image.Image:
+def _load_image(data: bytes) -> tuple[Image.Image, dict]:
+    """v1.13.14 第 10 项：方向兜底 + 透明通道白底合成 + 转 RGB，并如实回报降级事实。
+
+    旧实现直接 convert('RGB')：带透明通道的 PNG/WebP 会丢掉 alpha，透明区域变成
+    底层像素的实心「幽灵色」。现在统一合成到白底并回报 alpha_flattened；动图只取
+    首帧，回报 animated_frames，供上传响应诚实告知客户端。
+    """
     try:
         # v1.13.7：显式像素上限防解压炸弹（Pillow 默认 ~89MP 警告阈值，这里收紧到可配上限）
         max_pixels = int(os.environ.get("TIDY_MAX_IMAGE_PIXELS", "40000000") or 40000000)
         Image.MAX_IMAGE_PIXELS = max_pixels
         with Image.open(io.BytesIO(data)) as opened:
             opened.load()
-            img = ImageOps.exif_transpose(opened)  # 方向兜底，防 90° 裂图
-            return img.convert("RGB")
+            frames = (
+                int(getattr(opened, "n_frames", 1))
+                if getattr(opened, "is_animated", False)
+                else 1
+            )
+            has_alpha = (
+                opened.mode in ("RGBA", "LA", "PA")
+                or (opened.mode == "P" and "transparency" in opened.info)
+            )
+            img = ImageOps.exif_transpose(opened)
+            if has_alpha:
+                rgba = img.convert("RGBA")
+                bg = Image.new("RGB", rgba.size, (255, 255, 255))
+                bg.paste(rgba, mask=rgba.split()[3])
+                rgb = bg
+            else:
+                rgb = img.convert("RGB")
+            return rgb, {"alpha_flattened": has_alpha, "animated_frames": frames}
     except (Image.DecompressionBombError, Image.DecompressionBombWarning):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="图片像素过高，请压缩后再上传"
@@ -66,7 +88,53 @@ def _load_rgb(data: bytes) -> Image.Image:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="无法识别的图片文件")
 
 
-def _derive(img: Image.Image, long_edge: int, out_path: str, quality: int) -> None:
+def _load_image(data: bytes) -> tuple[Image.Image, dict]:
+    """v1.13.14 第 10 项：方向兜底 + 透明通道白底合成 + 转 RGB，并如实回报降级事实。
+
+    旧实现直接 convert('RGB')：带透明通道的 PNG/WebP 会丢掉 alpha，透明区域变成
+    底层像素的实心「幽灵色」。现在统一合成到白底并回报 alpha_flattened；动图只取
+    首帧，回报 animated_frames，供上传响应诚实告知客户端。
+    """
+    try:
+        # v1.13.7：显式像素上限防解压炸弹（Pillow 默认 ~89MP 警告阈值，这里收紧到可配上限）
+        max_pixels = int(os.environ.get("TIDY_MAX_IMAGE_PIXELS", "40000000") or 40000000)
+        Image.MAX_IMAGE_PIXELS = max_pixels
+        with Image.open(io.BytesIO(data)) as opened:
+            opened.load()
+            frames = (
+                int(getattr(opened, "n_frames", 1))
+                if getattr(opened, "is_animated", False)
+                else 1
+            )
+            has_alpha = (
+                opened.mode in ("RGBA", "LA", "PA")
+                or (opened.mode == "P" and "transparency" in opened.info)
+            )
+            img = ImageOps.exif_transpose(opened)
+            if has_alpha:
+                rgba = img.convert("RGBA")
+                bg = Image.new("RGB", rgba.size, (255, 255, 255))
+                bg.paste(rgba, mask=rgba.split()[3])
+                rgb = bg
+            else:
+                rgb = img.convert("RGB")
+            return rgb, {"alpha_flattened": has_alpha, "animated_frames": frames}
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="图片像素过高，请压缩后再上传"
+        )
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="无法识别的图片文件")
+
+
+def _load_rgb(data: bytes) -> Image.Image:
+    return _load_image(data)[0]
+
+
+def _derive(
+img: Image.Image, long_edge: int, out_path: str, quality: int) -> None:
     img.thumbnail((long_edge, long_edge), Image.LANCZOS)
     img.save(out_path, format="WEBP", quality=quality, method=4)
 
@@ -108,7 +176,7 @@ async def upload_image(
 
     stem = str(uuid.uuid4())
 
-    img = _load_rgb(data)  # 方向兜底 + 转 RGB；衍生图始终由此重编、不带 EXIF
+    img, media_info = _load_image(data)  # 方向兜底 + 透明白底 + 转 RGB；衍生图始终不带 EXIF
 
     # v1.13.7：三档先在临时目录全量生成并通过校验，再 os.replace 原子移入正式目录；
     # 任一异常清理临时目录与已发布文件，不留孤儿档。
@@ -120,16 +188,26 @@ async def upload_image(
         else:
             original_ext = ORIGINAL_EXT
     original_name = f"{stem}{original_ext}"
+    exif_actually_preserved = bool(preserve_exif and original_ext != ORIGINAL_EXT)
     publish_image_bundle(
         stem,
         original_name,
         data,
         img,
-        preserve_exif=preserve_exif and original_ext != ORIGINAL_EXT,
+        preserve_exif=exif_actually_preserved,
         derive=_derive,
     )
-    _register_upload(stem, user.id)  # v1.13.10 第 1 项：未绑定预览窗口
-    return {"original": original_name, "medium": f"{stem}_m.webp", "thumb": f"{stem}_t.webp"}
+    _register_upload(stem, user.id)  # v1.13.10 第 1 项：未绑定预览窗口（24h）
+    return {
+        "original": original_name,
+        "medium": f"{stem}_m.webp",
+        "thumb": f"{stem}_t.webp",
+        # v1.13.14 第 10 项：如实回报降级，避免「保留 EXIF / 动画」承诺落空
+        "preserve_exif_requested": bool(preserve_exif),
+        "exif_preserved": exif_actually_preserved,
+        "alpha_flattened": bool(media_info["alpha_flattened"]),
+        "animated_dropped": media_info["animated_frames"] > 1,
+    }
 
 
 def _serve(path, media_type: str, user: models.User) -> FileResponse:
@@ -164,6 +242,11 @@ def _register_upload(stem: str, user_id: str) -> None:
         if now - ts > _UPLOAD_TTL_SECONDS:
             _recent_uploads.pop(k, None)
     _recent_uploads[stem] = (user_id, now)
+
+
+def in_upload_window(stem: str) -> bool:
+    """v1.13.14 第 10 项：是否仍处于「上传→绑定」24h 窗口（GC 需避让）。"""
+    return _recent_upload_owner(stem) is not None
 
 
 def _recent_upload_owner(stem: str) -> str | None:
@@ -264,6 +347,45 @@ def _serve_thumb(filename: str) -> FileResponse:
     if not _ensure_derived(stem, 200, path, 70):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="图片不存在")
     return FileResponse(path, media_type="image/webp")
+
+
+# ---------- v1.13.14 第 10 项：头像写入归属闸 ----------
+def avatar_stem_claimable(db: Session, user: models.User, stem: str) -> bool:
+    """头像不能随便拿别人的图片 uuid 当自己的（v1.13.14 第 10 项）。
+
+    凡已被他人「认领」的 stem 一律拒绝：① 他人 24h 上传窗口；② 他人头像
+    （本人或同家庭成员除外）；③ 不属于本人家庭的物品/空间绑定图。
+    无归属的历史孤儿文件（如进程重启前上传且未绑定）保持兼容放行。
+    """
+    owner = _recent_upload_owner(stem)
+    if owner is not None and owner != user.id:
+        return False
+    names = [f"{stem}{ext}" for ext in (ORIGINAL_EXT,) + LEGACY_ORIGINAL_EXTS]
+    mine = set(user_house_ids(db, user.id))
+    avatar_owners = {
+        r[0]
+        for r in db.query(models.User.id)
+        .filter(models.User.avatar_file.in_(names))
+        .all()
+    }
+    if avatar_owners - {user.id}:
+        if not (avatar_owners & mine) or not db.query(models.HouseMembership.id).filter(
+            models.HouseMembership.user_id.in_(avatar_owners - {user.id}),
+            models.HouseMembership.house_id.in_(mine),
+        ).first():
+            return False
+    bound_houses = set()
+    for model in (models.Item, models.Space):
+        bound_houses |= {
+            r[0]
+            for r in db.query(model.house_id)
+            .filter(model.image_file.in_(names))
+            .distinct()
+            .all()
+        }
+    if bound_houses and not (bound_houses & mine):
+        return False
+    return True
 
 
 @router.get("/original/{filename}")

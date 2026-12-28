@@ -350,6 +350,20 @@ def set_avatar(
     if not is_safe_filename(name):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="头像文件名格式非法")
     stem = name.rsplit(".", 1)[0]
+    # v1.13.14 第 10 项：校验上传者 / 同家庭归属，禁止拿别人的图片 uuid 当头像
+    from .images import avatar_stem_claimable
+    if not avatar_stem_claimable(db, user, stem):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="只能使用本人上传或本家庭已使用的图片作为头像",
+        )
+    # v1.13.14 第 10 项：校验上传者 / 同家庭归属，禁止拿别人的图片 uuid 当头像
+    from .images import avatar_stem_claimable
+    if not avatar_stem_claimable(db, user, stem):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="只能使用本人上传或本家庭已使用的图片作为头像",
+        )
     original = IMAGES_DIR / name
     medium = MEDIUM_DIR / f"{stem}_m.webp"
     thumb = THUMBS_DIR / f"{stem}_t.webp"

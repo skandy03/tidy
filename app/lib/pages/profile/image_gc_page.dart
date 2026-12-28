@@ -34,6 +34,12 @@ class _ImageGcPageState extends State<ImageGcPage> {
     'medium': '详情',
     'thumbs': '缩略图',
     'documents': '文档',
+    // v1.13.14 第 10 项：发布中断临时目录与四目录 .tmp 残留
+    'images_tmpdir': '临时目录',
+    'images_tmp': '原图临时文件',
+    'medium_tmp': '详情临时文件',
+    'thumbs_tmp': '缩略图临时文件',
+    'documents_tmp': '文档临时文件',
   };
 
   @override
@@ -127,11 +133,14 @@ class _ImageGcPageState extends State<ImageGcPage> {
     final name = map['name']?.toString() ?? '';
     final kind = map['kind']?.toString() ?? '';
     final kindLabel = _kindLabels[kind] ?? kind;
-    // v10 documents 孤儿不请求图片预览端点（tier 只收 thumb|medium，pdf 无预览）
+    // v10 documents 孤儿不请求图片预览端点（tier 只收 thumb|medium，pdf 无预览）；
+    // v1.13.14 第 10 项：.tmp 与 tidy-img-* 临时目录同样不是可预览图片。
     final isDocument = kind == 'documents';
+    final isTmp = kind == 'images_tmpdir' || kind.endsWith('_tmp');
+    final noPreview = isDocument || isTmp;
     return ListTile(
       dense: true,
-      leading: isDocument
+      leading: noPreview
           ? Container(
               width: 48,
               height: 48,
@@ -157,7 +166,7 @@ class _ImageGcPageState extends State<ImageGcPage> {
             ),
       title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text('$kindLabel · ${_formatBytes(map['bytes'])}'),
-      onTap: isDocument
+      onTap: noPreview
           ? null
           : () => showPhotoPreview(context, name, urlBuilder: _orphanUrlBuilder(api)),
     );

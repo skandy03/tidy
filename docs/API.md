@@ -440,7 +440,10 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 - **v1.13.7 像素上限**：解码前设 `Image.MAX_IMAGE_PIXELS`（环境变量 `TIDY_MAX_IMAGE_PIXELS`，默认 `40000000` = 40MP），解压炸弹返回 `400 图片像素过高，请压缩后再上传`；派生图或原图写入失败时清理残留，不留半套文件。
 - 服务端 Pillow 处理：`exif_transpose` 方向兜底（防 90° 裂图）→ 转 RGB → 默认原图存 WebP q88；再以 LANCZOS 缩放生成 medium 1080px WebP q75 与 thumbs 200px WebP q70。**默认重编码剥离 EXIF/GPS 隐私**；`preserve_exif=true` 且源为 JPEG/PNG/WEBP 时原图档写原始字节（非这四类仍回落 WebP），**medium/thumbs 始终剥离**。历史 `.jpg` 原图保留兼容：派生图缺失时按 stem 查找新旧后缀并从原图懒生成。
 - 无法识别的图片 → `400 无法识别的图片文件`。
-- 响应：`{"original": "<uuid>.webp（开启保留且源为 jpg/png 时为 <uuid>.jpg/.png）", "medium": "<uuid>_m.webp", "thumb": "<uuid>_t.webp"}`
+- 响应：`{"original": "<uuid>.webp（开启保留且源为 jpg/png 时为 <uuid>.jpg/.png）", "medium": "<uuid>_m.webp", "thumb": "<uuid>_t.webp", "preserve_exif_requested": bool, "exif_preserved": bool, "alpha_flattened": bool, "animated_dropped": bool}`
+- **v1.13.14 第 10 项（透明通道 / 动图 / WebP 如实降级）**：带 alpha 的 PNG / WebP 统一与白色背景合成后再转 RGB（不再出现透明区「幽灵色」，原图与两档派生图一致）；动图只保留首帧；`preserve_exif=true` 但源为 WebP 时原图档仍按 WebP 重编、EXIF 不保留（如实回报 `exif_preserved=false`，避免承诺落空）。新增四个布尔事实字段供调用方提示用户。
+- **v1.13.14 头像归属闸**：`PUT /api/me/avatar` 除文件名与三档存在性外，还拒绝已被他人认领的 stem（他人 24h 上传窗口、家庭外的他人头像、家庭外的物品/空间绑定图），否则 `400 只能使用本人上传或本家庭已使用的图片作为头像`；无归属的历史孤儿文件保持兼容。
+- **v1.13.14 临时目录 GC**：`image_gc` 除孤儿文件与四目录 `.tmp` 外，还清理 `images/tidy-img-<stem>-*` 过期（>24h）的发布中断临时目录；处于 24h 上传→绑定窗口的未绑定图片一律避让（等价于孤儿宽限延长至窗口结束）。
 
 读取端点**带鉴权**（Flutter 端 CachedNetworkImage 通过 `httpHeaders` 传 Bearer）。文件名含 `/`、`\`、`..` 等 → `400 非法文件名`；文件不存在 → `404 图片不存在`。
 

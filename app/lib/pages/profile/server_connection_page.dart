@@ -559,7 +559,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                               Theme.of(context).colorScheme.primary),
                           // v1.9.2 F7：标题收敛单行、副标题精简
                           title: const Text('保留拍摄信息（EXIF）'),
-                          subtitle: const Text('开启后上传原图保留 EXIF（默认关）'),
+                          subtitle: const Text('开启后原图保留 EXIF（WebP / 动图不支持，默认关）'),
                           value: settingsProvider.preserveExif,
                           onChanged: (value) async {
                             if (!value) {
@@ -569,7 +569,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                             final ok = await showActionConfirmDialog(
                               context: context,
                               title: '保留照片拍摄信息？',
-                              message: '开启后上传的图片原图会保留 GPS 位置与设备信息，对能看到原图的家庭成员可见。详情图与缩略图仍会剥离。确定开启？',
+                              message: '开启后上传的图片原图会保留 GPS 位置与设备信息，对能看到原图的家庭成员可见。详情图与缩略图仍会剥离；WebP 与动图不支持保留 EXIF 或动画，会降级为静态 WebP。确定开启？',
                               confirmLabel: '开启',
                               danger: true,
                               dangerNote: '原图将携带 GPS 与设备信息',

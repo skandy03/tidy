@@ -8,6 +8,7 @@
 """
 import os
 import re
+import shutil
 import threading
 import time
 from pathlib import Path
@@ -99,6 +100,32 @@ def scan_orphans(
         files = list(folder.iterdir()) if folder.exists() else []
         scanned[kind] = len(files)
         for path in files:
+            # v1.13.14 第 10 项：publish_image_bundle 的 tidy-img-<stem>-* 中断残留目录
+            # 旧实现只跳过目录、永远不清理；现在按 24h 宽限清理过期临时目录。
+            if path.is_dir() and kind == "images" and path.name.startswith("tidy-img-"):
+                try:
+                    stat_dir = path.stat()
+                except OSError:
+                    continue
+                if stat_dir.st_mtime > cutoff:
+                    skipped_recent += 1
+                    continue
+                dir_bytes = 0
+                for root, _dirs, names in os.walk(path):
+                    for fn in names:
+                        try:
+                            dir_bytes += os.path.getsize(os.path.join(root, fn))
+                        except OSError:
+                            pass
+                orphans.append({
+                    "name": path.name,
+                    "kind": "images_tmpdir",
+                    "bytes": int(dir_bytes),
+                    "path": f"images/{path.name}",
+                    "stem": path.name,
+                })
+                orphan_bytes += int(dir_bytes)
+                continue
             if not path.is_file():
                 continue
             if path.name.endswith(".tmp"):
@@ -148,12 +175,25 @@ def scan_orphans(
     deleted_bytes = 0
     if not dry_run and orphans:
         with GC_LOCK:
+            # 延迟导入，避免与 routers/images 循环依赖；绑定窗口内的 unbound 图一律避让
+            from .routers import images as images_router
             # 二次查库：必须用新会话，扫描会话的读视图看不到刚提交的引用
             with SessionLocal() as fresh:
                 fresh_refs = _referenced_stems(fresh)
             folders = dict(_DIRS)
             for item in orphans:
                 kind = item["kind"]
+                if kind == "images_tmpdir":
+                    try:
+                        shutil.rmtree(folders["images"] / item["name"])
+                        deleted_count += 1
+                        deleted_bytes += item["bytes"]
+                    except OSError:
+                        pass
+                    continue
+                if images_router.in_upload_window(item.get("stem", "")):
+                    # 上传后 24h 绑定窗口内避让：等于把孤儿宽限延长到窗口结束
+                    continue
                 if kind.endswith("_tmp"):
                     # v1.13.13 第 10 项：按真实目录删（images_tmp → images/…），
                     # 不再硬编码 documents 目录
