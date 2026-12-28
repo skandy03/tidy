@@ -29,7 +29,8 @@ import 'pages/inventory/inventory_list_page.dart';
 import 'pages/loan/loan_list_page.dart';
 import 'pages/notification/notification_page.dart';
 import 'pages/profile/server_settings_page.dart';
-import 'pages/profile/invite_scanner_page.dart' show parseInviteCode;
+import 'pages/fallback_page.dart';
+import 'services/join_link_controller.dart';
 import 'utils/a11y.dart';
 import 'utils/app_info.dart';
 import 'services/notification_service.dart';
@@ -134,6 +135,16 @@ class _BootFlowState extends State<_BootFlow> {
   ApiClient? _api;
   Timer? _watchdog;
 
+  /// v1.13.12 第 9 项（M-17 切片）：深链监听挂在根状态机（全程存在），
+  /// 未登录先暂存邀请码，登录成功后自动消费。
+  StreamSubscription<Uri>? _linkSub;
+  final JoinLinkController _joinLinks = JoinLinkController();
+
+  /// 启动阶段没有主应用导航器时，深链无效提示暂存到这里，落到页面后弹 SnackBar。
+  String? _pendingHint;
+  final GlobalKey<ScaffoldMessengerState> _messengerKey =
+      GlobalKey<ScaffoldMessengerState>();
+
   /// 启动失败原因（非空时显示「连接失败」页，而不是无限转圈）。
   String? _bootError;
 
@@ -159,9 +170,107 @@ class _BootFlowState extends State<_BootFlow> {
     });
   }
 
+  /// v1.13.12 第 9 项（M-17 切片）：深链监听上提到根状态机（全程挂载）——
+  /// 未登录停留配置页 / 登录过期回到登录页时，`tidy://join?c=` 同样能被捕获。
+  Future<void> _initJoinLinks() async {
+    final links = AppLinks();
+    // 冷启动：App 被链接直接拉起
+    try {
+      final initial = await links.getInitialLink();
+      if (initial != null) _handleJoinUri(initial);
+    } catch (_) {
+      // 部分平台无 initial link，忽略
+    }
+    // 热启动：App 在后台被链接唤醒
+    _linkSub = links.uriLinkStream.listen(_handleJoinUri);
+  }
+
+  void _handleJoinUri(Uri uri) {
+    if (!mounted) return; // 初始链接可能在页面已销毁后才返回
+    final action = _joinLinks.handleUri(uri, ready: _app != null);
+    switch (action) {
+      case JoinLinkAction.ignore:
+        return;
+      case JoinLinkAction.invalid:
+        _showLinkFallback('邀请链接无效或已过期，请让屋主重新生成二维码后再扫');
+        return;
+      case JoinLinkAction.pending:
+        // 未登录：邀请码已暂存，登录成功进入主界面后由 _consumePendingJoinLink 自动消费
+        return;
+      case JoinLinkAction.navigate:
+        _pushJoinRoute(_joinLinks.lastCode!);
+        return;
+    }
+  }
+
+  /// 登录成功进入主界面后消费暂存的邀请码（未登录冷启动收到深链的场景）。
+  void _consumePendingJoinLink({int attempts = 0}) {
+    if (!_joinLinks.hasPending) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final nav = navigatorKey.currentState;
+      if (nav == null) {
+        // 主界面刚切换，导航器还没挂载：下一帧再试（最多 3 帧，避免死循环）
+        if (attempts < 3) _consumePendingJoinLink(attempts: attempts + 1);
+        return;
+      }
+      final code = _joinLinks.consumePending();
+      if (code == null) return;
+      _pushJoinRoute(code);
+    });
+  }
+
+  /// 压栈加入页；页面退出后复位去重状态（同链接可再次进入，且不会叠页）。
+  void _pushJoinRoute(String code) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final nav = navigatorKey.currentState;
+      if (nav == null) return;
+      nav
+          .push(MaterialPageRoute(
+            builder: (_) => ServerSettingsPage(initialInviteCode: code),
+          ))
+          .whenComplete(_joinLinks.navigationFinished);
+    });
+  }
+
+  /// 无效链接兜底：主界面阶段压兜底页；启动阶段没有主应用导航器，
+  /// 先暂存提示，落到页面后再用 SnackBar 告知。
+  void _showLinkFallback(String message) {
+    if (!mounted) return;
+    if (_app != null) {
+      final nav = navigatorKey.currentState;
+      if (nav != null) {
+        nav.push(MaterialPageRoute(
+          builder: (_) => FallbackPage.invalidLink(message: message),
+        ));
+        return;
+      }
+    }
+    _pendingHint = message;
+    _afterPhaseSettled();
+  }
+
+  /// 阶段切换后（build 完成）把暂存的提示用 SnackBar 显示出来。
+  void _afterPhaseSettled() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _flushPendingHint());
+  }
+
+  void _flushPendingHint() {
+    final message = _pendingHint;
+    if (message == null || !mounted) return;
+    // 还在加载页：提示留着，等落到具体页面再弹（否则随 MaterialApp 一起被换掉）
+    if (_loading) return;
+    final messenger = _messengerKey.currentState;
+    if (messenger == null) return;
+    _pendingHint = null;
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   void initState() {
     super.initState();
+    _initJoinLinks();
     // 关键：启动链必须等首帧绘制完成之后再执行（addPostFrameCallback）。
     // 之前直接在 initState 里同步启动，真机上（Redmi K80/HyperOS2）
     // 卡死在系统启动图——首帧永远出不来。先让加载页画出来，
@@ -183,10 +292,13 @@ class _BootFlowState extends State<_BootFlow> {
       _bootError = msg;
       _bootAuthError = authError;
     });
+    _afterPhaseSettled();
   }
 
   @override
   void dispose() {
+    _linkSub?.cancel();
+    _joinLinks.dispose();
     _watchdog?.cancel();
     super.dispose();
   }
@@ -229,6 +341,7 @@ class _BootFlowState extends State<_BootFlow> {
       setState(() {
         _loading = false;
       });
+      _afterPhaseSettled();
       return;
     }
 
@@ -239,6 +352,7 @@ class _BootFlowState extends State<_BootFlow> {
       setState(() {
         _loading = false;
       });
+      _afterPhaseSettled();
       return;
     }
 
@@ -261,6 +375,8 @@ class _BootFlowState extends State<_BootFlow> {
         _app = app;
         _loading = false;
       });
+      _consumePendingJoinLink();
+      _afterPhaseSettled();
     } catch (e) {
       // 401 与网络故障要区分：前者引导重新登录，后者引导检查服务器地址
       final isAuth = e is ApiException && e.statusCode == 401;
@@ -465,6 +581,7 @@ class _BootFlowState extends State<_BootFlow> {
         darkTheme: _appTheme(Brightness.dark),
         themeMode: ThemeMode.system,
         builder: _clampTextScale,
+        scaffoldMessengerKey: _messengerKey,
         home: _LoadingPage(stage: _stage),
       );
     }
@@ -488,15 +605,19 @@ class _BootFlowState extends State<_BootFlow> {
         darkTheme: _appTheme(Brightness.dark),
         themeMode: ThemeMode.system,
         builder: _clampTextScale,
+        scaffoldMessengerKey: _messengerKey,
         home: _ConnectionFailedPage(
           message: _bootError!,
           serverUrl: _serverProvider?.serverUrl ?? '',
           authError: _bootAuthError,
           onRetry: _bootstrap,
-          onOpenSettings: () => setState(() {
-            _bootError = null;
-            _bootAuthError = false;
-          }),
+          onOpenSettings: () {
+            setState(() {
+              _bootError = null;
+              _bootAuthError = false;
+            });
+            _afterPhaseSettled();
+          },
         ),
       );
     }
@@ -545,6 +666,7 @@ class _BootFlowState extends State<_BootFlow> {
         darkTheme: _appTheme(Brightness.dark),
         themeMode: ThemeMode.system,
         builder: _clampTextScale,
+        scaffoldMessengerKey: _messengerKey,
         home: ServerSettingsPage(onConfigured: _bootstrap),
       ),
     );
@@ -715,6 +837,11 @@ class NestBackApp extends StatelessWidget {
             }
             return null;
           },
+          // v1.13.12 第 9 项：未知路由统一兜底页（此前未知路由没有兜底，用户只看到空白/异常）
+          onUnknownRoute: (settings) => MaterialPageRoute(
+            settings: settings,
+            builder: (_) => FallbackPage.unknownRoute(settings.name),
+          ),
           routes: {
             '/': (context) => const HomePage(),
           },
@@ -743,55 +870,22 @@ class _AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<_AuthGate> {
-  StreamSubscription<Uri>? _linkSub;
-  String? _lastHandledLink;
-
   @override
   void initState() {
     super.initState();
     ApiClient.instance.onUnauthorized.addListener(_onUnauthorized);
     // v1.13.11 第 10 项（F7）：登出后必须回到登录页，复用 401 的根回退路径
     widget.serverProvider.onLoggedOut.addListener(_onLoggedOut);
-    _initJoinLinks();
   }
 
   @override
   void dispose() {
     ApiClient.instance.onUnauthorized.removeListener(_onUnauthorized);
     widget.serverProvider.onLoggedOut.removeListener(_onLoggedOut);
-    _linkSub?.cancel();
     super.dispose();
   }
 
-  /// v1.11.9 改动 5：外部 `tidy://join?c=XXXX` 唤起 App 时进入加入流程。
-  /// 复用扫码解析 parseInviteCode；未登录时落到 ServerSettingsPage 的 join 模式
-  /// （该页本身就是登录/注册/加入的引导页，天然满足「未登录先引导」）。
-  Future<void> _initJoinLinks() async {
-    final links = AppLinks();
-    // 冷启动：App 被链接直接拉起
-    try {
-      final initial = await links.getInitialLink();
-      if (initial != null) _handleJoinUri(initial);
-    } catch (_) {
-      // 部分平台无 initial link，忽略
-    }
-    // 热启动：App 在后台被链接唤醒
-    _linkSub = links.uriLinkStream.listen((uri) => _handleJoinUri(uri));
-  }
-
-  void _handleJoinUri(Uri uri) {
-    if (uri.scheme != 'tidy' || uri.host != 'join') return;
-    final raw = uri.toString();
-    if (raw == _lastHandledLink) return; // 去重：后台恢复可能重复投递
-    _lastHandledLink = raw;
-    final code = parseInviteCode(raw);
-    if (code == null) return;
-    final nav = navigatorKey.currentState;
-    if (nav == null) return;
-    nav.push(MaterialPageRoute(
-      builder: (_) => ServerSettingsPage(initialInviteCode: code),
-    ));
-  }
+  // v1.13.12 第 9 项：深链监听已上提到 _BootFlowState（未登录也捕获），此处不再重复订阅。
 
   void _onUnauthorized(int count) {
     // v1.7.18 P7：401 处理上移到根状态机（onUnauthorized 回调）。

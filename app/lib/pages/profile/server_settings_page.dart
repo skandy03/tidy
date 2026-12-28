@@ -7,6 +7,7 @@ import '../../providers/server_settings_provider.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/server_url_guard.dart';
+import '../../utils/tap_throttle.dart';
 import 'invite_scanner_page.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_icon_size.dart';
@@ -43,6 +44,10 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
   bool _isProbingInit = false;
   bool? _initialized; // /api/auth/status 探测结果
   String? _error;
+
+  /// v1.13.12 第 9 项：邀请码/加入入口 500ms 防连点（连点不重复提交、不重复压栈）。
+  final TapThrottle _submitThrottle = TapThrottle();
+  final TapThrottle _scanThrottle = TapThrottle();
 
   /// 手动「测试连接」的独立状态：与登录互不影响（不锁登录按钮）。
   bool _isTesting = false;
@@ -97,6 +102,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
   }
 
   Future<void> _scanInviteCode() async {
+    if (!_scanThrottle.allow()) return;
     final code = await Navigator.push<String>(
       context,
       MaterialPageRoute(builder: (_) => const InviteScannerPage()),
@@ -112,6 +118,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (!_submitThrottle.allow()) return;
     setState(() {
       _isLoading = true;
       _error = null;

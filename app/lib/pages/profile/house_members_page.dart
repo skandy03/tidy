@@ -11,6 +11,7 @@ import '../../providers/server_settings_provider.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../utils/server_time.dart';
+import '../../utils/tap_throttle.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/member_avatar.dart';
 import '../../widgets/owner_transfer_confirm_dialog.dart';
@@ -42,6 +43,9 @@ class _HouseMembersPageState extends State<HouseMembersPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   late final FamilyApi _familyApi;
+
+  /// v1.13.12 第 9 项：生成/撤销邀请码 500ms 防连点。
+  final TapThrottle _inviteThrottle = TapThrottle();
 
   List<Map<String, dynamic>> _members = [];
   List<Map<String, dynamic>> _invites = [];
@@ -423,6 +427,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                 icon: const Icon(Icons.key_outlined),
                 label: const Text('生成邀请码'),
                 onPressed: () async {
+                  if (!_inviteThrottle.allow()) return;
                   try {
                     final c = await _familyApi.createInvite(
                       widget.houseId,
@@ -523,6 +528,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                 label: Text('撤销此码',
                     style: AppText.bodyMedium(ctx).copyWith(color: Theme.of(ctx).colorScheme.error, fontWeight: FontWeight.w500)),
                 onPressed: () async {
+                  if (!_inviteThrottle.allow()) return;
                   await _familyApi.revokeInvite(widget.houseId, code);
                   if (ctx.mounted) {
                     Navigator.pop(ctx);

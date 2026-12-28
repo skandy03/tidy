@@ -5,12 +5,16 @@ import '../../providers/house_provider.dart';
 import '../pages/profile/invite_scanner_page.dart';
 import '../../theme/app_text.dart';
 import '../theme/app_spacing.dart';
+import '../../utils/tap_throttle.dart';
 import 'error_state_view.dart';
 
 /// v6 家庭共享空态引导（计划 5.1 ★ 空列表不自动建家）：
 /// 登录成功但尚未加入/创建任何家庭时显示三个入口——
 /// 「扫邀请码加入」「输入邀请码加入」「创建我的家庭」。
 /// 用户点了才创建/加入，避免被移出成员打开 App 凭空冒出新家庭。
+/// v1.13.12 第 9 项：加入入口 500ms 防连点（本组件无状态，用模块级节流器）。
+final TapThrottle _joinEntryThrottle = TapThrottle();
+
 class NoHouseGuideView extends StatelessWidget {
   const NoHouseGuideView({super.key});
 
@@ -67,6 +71,7 @@ class NoHouseGuideView extends StatelessWidget {
   }
 
   Future<void> _scanJoin(BuildContext context) async {
+    if (!_joinEntryThrottle.allow()) return;
     final code = await Navigator.push<String>(
       context,
       MaterialPageRoute(builder: (_) => const InviteScannerPage()),
@@ -76,6 +81,7 @@ class NoHouseGuideView extends StatelessWidget {
   }
 
   Future<void> _inputJoin(BuildContext context) async {
+    if (!_joinEntryThrottle.allow()) return;
     // v1.11.8 N7：空串不再静默 pop（原来点了没反应），改由弹窗 inline errorText 提示。
     final code = await showDialog<String>(
       context: context,
