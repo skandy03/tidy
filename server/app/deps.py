@@ -11,7 +11,7 @@ import logging
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import text
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import Session
 
 import os
@@ -31,6 +31,20 @@ ROLE_ORDER = {"viewer": 0, "editor": 1, "owner": 2}
 # 不再区分「不存在 / 跨家庭 / 无权」，消除存在性预言机。
 RESOURCE_NOT_FOUND_DETAIL = "资源不存在或无权访问"
 
+# v1.13.13 第 6 项（F1/A3）：写锁等待超时统一 503 + Retry-After。
+# 客户端不自动重试（B4），由用户稍后再点；服务端给出明确可等待秒数。
+BUSY_DETAIL = "服务繁忙，请稍后重试"
+BUSY_RETRY_AFTER = "2"
+
+
+def busy_http_error() -> HTTPException:
+    """503 + Retry-After 统一构造（锁等待超时 / 连接池等待超时同口径）。"""
+    return HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail=BUSY_DETAIL,
+        headers={"Retry-After": BUSY_RETRY_AFTER},
+    )
+
 
 def get_db():
     db = SessionLocal()
@@ -47,7 +61,7 @@ def get_db_write():
     隔离级别，SQLite 在首次**写**才升级锁，无法串行化「先读后写」竞态；本依赖
     绑 autocommit 写引擎，在第一条语句前显式 BEGIN IMMEDIATE，使整段读-改-写
     同处一个写事务、读前即持 RESERVED 锁。锁等待超 busy_timeout → OperationalError
-    （"database is locked"），依赖阶段捕获转 409 友好提示（FastAPI 会把未捕获的
+    （"database is locked"），依赖阶段捕获转 503 + Retry-After（FastAPI 会把未捕获的
     OperationalError 变 500，故须在此转）；finally 兜底回滚释放锁。
     """
     db = WriteSessionLocal()
@@ -55,10 +69,16 @@ def get_db_write():
         try:
             db.execute(text("BEGIN IMMEDIATE"))
         except OperationalError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="操作繁忙，请稍后重试",
-            ) from exc
+            # v1.13.13 第 6 项：锁等待超时（database is locked / busy）→ 503 + Retry-After；
+            # 其它 OperationalError（如只读库）原样上抛，交由全局处理器判 503「存储目录不可写」
+            low = str(exc).lower()
+            if "locked" in low or "busy" in low:
+                raise busy_http_error() from exc
+            raise
+        except PoolTimeoutError as exc:
+            # v1.13.13 第 6 项：连接池等待超时（并发突发把池借空）同样 503 + Retry-After，
+            # 不让请求挂到 pool_timeout 之后变成 500
+            raise busy_http_error() from exc
         yield db
     finally:
         if db.in_transaction():

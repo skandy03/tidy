@@ -10,11 +10,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, TimeoutError as PoolTimeoutError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .booksvc import runtime
 from .database import SessionLocal
+from .deps import BUSY_DETAIL, BUSY_RETRY_AFTER
 from .image_gc import scan_orphans
 from .migrations import SCHEMA_VERSION, run_migrations
 from .routers import (
@@ -186,8 +187,21 @@ async def _unhandled_exception_handler(request, exc: Exception):
         log.warning("storage not writable on %s: %s", path, exc)
         return JSONResponse(status_code=503, content={"detail": "存储目录不可写，请检查挂载权限"})
     if isinstance(exc, (sqlite3.OperationalError, OperationalError)) or "database is locked" in msg:
+        # v1.13.13 第 6 项：锁等待超时统一 503 + Retry-After: 2（与 deps.get_db_write 同口径）
         log.warning("database busy on %s: %s", path, exc)
-        return JSONResponse(status_code=409, content={"detail": "数据库繁忙，请稍后重试"})
+        return JSONResponse(
+            status_code=503,
+            content={"detail": BUSY_DETAIL},
+            headers={"Retry-After": BUSY_RETRY_AFTER},
+        )
+    if isinstance(exc, PoolTimeoutError):
+        # v1.13.13 第 6 项：连接池等待超时（并发突发）→ 503 + Retry-After，不裸奔 500
+        log.warning("connection pool exhausted on %s: %s", path, exc)
+        return JSONResponse(
+            status_code=503,
+            content={"detail": BUSY_DETAIL},
+            headers={"Retry-After": BUSY_RETRY_AFTER},
+        )
     log.exception("unhandled error")
     return JSONResponse(status_code=500, content={"detail": "服务器内部错误，请查看服务端日志"})
 

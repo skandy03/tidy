@@ -60,19 +60,21 @@ def test_02_security_headers_and_exception_mapping(caplog):
     # /docs 默认关闭
     assert client.get("/docs").status_code == 404
 
+    # v1.13.13 第 6 项：锁等待超时统一 503 + Retry-After: 2（原 409）
     resp = asyncio.run(_unhandled_exception_handler(_req(), sqlite3.OperationalError("database is locked")))
-    assert resp.status_code == 409 and "数据库繁忙" in resp.body.decode()
+    assert resp.status_code == 503 and "服务繁忙" in resp.body.decode()
+    assert resp.headers.get("Retry-After") == "2"
     resp = asyncio.run(_unhandled_exception_handler(_req(), OSError("read-only file system")))
     assert resp.status_code == 503 and "不可写" in resp.body.decode()
 
-    # v1.13.9 第 4 项：SQLite 只读库（也是 OperationalError）必须先判 503，不得被 409 截获
+    # v1.13.9 第 4 项：SQLite 只读库（也是 OperationalError）必须先判只读分支，不得被繁忙分支截获
     resp = asyncio.run(
         _unhandled_exception_handler(
             _req(), sqlite3.OperationalError("attempt to write a readonly database")
         )
     )
     assert resp.status_code == 503 and "不可写" in resp.body.decode()
-    # 409/503 两分支均须打 warning 日志（此前只有 500 分支打日志）
+    # 繁忙/只读两分支均须打 warning 日志（此前只有 500 分支打日志）
     with caplog.at_level(logging.WARNING, logger="tidy.gc"):
         asyncio.run(
             _unhandled_exception_handler(_req(), sqlite3.OperationalError("database is locked"))
