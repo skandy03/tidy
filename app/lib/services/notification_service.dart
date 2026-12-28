@@ -18,6 +18,7 @@ import '../models/models.dart';
 import '../providers/settings_provider.dart';
 import '../utils/maintenance_cycle.dart';
 import '../utils/server_time.dart';
+import '../utils/stable_hash.dart';
 import '../main.dart';
 
 class NotificationService {
@@ -124,6 +125,8 @@ class NotificationService {
         return;
       }
 
+      // v1.13.13 第 13 项（A3 定稿）：四处通知的 visibility 一律 private——
+      // 锁屏只显示应用名与通用提示，解锁后可见正文；铃声/角标/下拉通知栏不变。
       const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
         'expire_reminder_channel',
         '过期提醒',
@@ -131,7 +134,7 @@ class NotificationService {
         importance: Importance.high,
         priority: Priority.high,
         enableVibration: true,
-        visibility: NotificationVisibility.public,
+        visibility: NotificationVisibility.private,
         icon: '@mipmap/launcher_icon',
         largeIcon: DrawableResourceAndroidBitmap('@mipmap/launcher_icon'),
         ongoing: false,
@@ -183,7 +186,7 @@ class NotificationService {
         importance: Importance.high,
         priority: Priority.high,
         enableVibration: true,
-        visibility: NotificationVisibility.public,
+        visibility: NotificationVisibility.private,
         icon: '@mipmap/launcher_icon',
         largeIcon: DrawableResourceAndroidBitmap('@mipmap/launcher_icon'),
         ongoing: false,
@@ -235,9 +238,27 @@ class NotificationService {
   /// 借出到期提醒偏移（天）：到期前 2 天与到期当天各一条。
   static const List<int> loanReminderOffsets = [2, 0];
 
-  /// 借出提醒 notificationId 派生：与过期提醒同思路（id.hashCode + offset）；
-  /// loan 与 item 的 id 空间不同，碰撞概率可忽略。
-  static int _loanNotificationId(String loanId, int offset) => loanId.hashCode + offset;
+  /// 通知 ID 注册表（id → 派生键）：v1.13.13 第 13 项（F3）碰撞兜底。
+  /// 32 位截断哈希在大量 id 下仍有碰撞面；派生时与已占用 id 查重，冲突按「键#盐」重算。
+  static final Map<int, String> _notificationIdOwner = <int, String>{};
+
+  /// 通知 ID 派生（v1.13.13 第 13 项）：稳定键的 32 位 SHA-256 截断 + offset，
+  /// 并与已占用的通知 id 查重（冲突递增盐）。不再用 `String.hashCode`
+  /// （Dart 不保证跨进程稳定，且线性同余在大量 id 上碰撞面大——两条通知撞成同一 id 会互相顶掉）。
+  static int notificationIdFor(String key, int offset) {
+    var salt = 0;
+    while (true) {
+      final seed = salt == 0 ? key : '$key#$salt';
+      final id = (stableHash32(seed) + offset) & 0x7FFFFFFF;
+      final owner = _notificationIdOwner[id];
+      if (owner == null || owner == key) {
+        _notificationIdOwner[id] = key;
+        return id;
+      }
+      salt++;
+      if (salt > 64) return id; // 理论上到不了：64 次盐仍冲突
+    }
+  }
 
   /// 借出到期提醒排程计划（v1.13.11 第 11 项：从 `rescheduleLoanReminder` 抽出的纯数据，
   /// 让「重装后按服务端借单自愈重排」与文案可单测）。
@@ -254,7 +275,7 @@ class NotificationService {
     for (final offset in offsets) {
       final d = due.subtract(Duration(days: offset));
       plans.add(LoanReminderPlan(
-        id: _loanNotificationId(loan.id, offset),
+        id: notificationIdFor('loan:${loan.id}', offset),
         when: DateTime(d.year, d.month, d.day, time.hour, time.minute),
         body: loanReminderBody(
           itemName: itemName,
@@ -292,7 +313,7 @@ class NotificationService {
         importance: Importance.high,
         priority: Priority.high,
         enableVibration: true,
-        visibility: NotificationVisibility.public,
+        visibility: NotificationVisibility.private,
         icon: '@mipmap/launcher_icon',
         largeIcon: DrawableResourceAndroidBitmap('@mipmap/launcher_icon'),
         ongoing: false,
@@ -335,7 +356,7 @@ class NotificationService {
   /// 取消某借出单的全部到期提醒（归还 / 取消 / 延期重排前调用）。
   Future<void> cancelLoanReminder(String loanId) async {
     for (final offset in loanReminderOffsets) {
-      await cancelNotification(_loanNotificationId(loanId, offset));
+      await cancelNotification(notificationIdFor('loan:$loanId', offset));
     }
   }
 
@@ -568,7 +589,8 @@ class NotificationService {
   }
 
   int _generateNotificationId(String itemId, int offset) {
-    return itemId.hashCode + offset;
+    // v1.13.13 第 13 项（F3）：hashCode → 稳定 SHA-256 截断 + 查重盐（见 notificationIdFor）
+    return notificationIdFor('item:$itemId', offset);
   }
 
   // ==================== v1.13.11 第 11 项（F3）：提醒自愈与全量对账 ====================
@@ -723,7 +745,7 @@ class NotificationService {
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,
         enableVibration: true,
-        visibility: NotificationVisibility.public,
+        visibility: NotificationVisibility.private,
         icon: '@mipmap/launcher_icon',
         largeIcon: DrawableResourceAndroidBitmap('@mipmap/launcher_icon'),
         autoCancel: true,
