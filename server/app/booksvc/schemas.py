@@ -5,6 +5,20 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+# v1.13.13 第 3 项：上游字段长度闸（防超长文本撑爆缓存 / 响应 / 客户端渲染）。
+MAX_TITLE = 200
+MAX_AUTHOR = 100
+MAX_AUTHORS = 20
+MAX_INTRO = 20000
+MAX_FIELD = 200
+MAX_CANDIDATE_TITLE = 200
+MAX_COVER_URL = 500
+
+
+def _clip(value: Any, limit: int) -> str:
+    text = "" if value is None else str(value)
+    return text[:limit]
+
 
 @dataclass
 class BookRecord:
@@ -33,6 +47,13 @@ class BookRecord:
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data.pop("fetched_at", None)
+        data["title"] = _clip(data.get("title"), MAX_TITLE)
+        data["authors"] = [
+            _clip(a, MAX_AUTHOR) for a in (data.get("authors") or []) if str(a)
+        ][:MAX_AUTHORS]
+        for key in ("publisher", "publish_date", "pages", "price", "subcategory"):
+            data[key] = _clip(data.get(key), MAX_FIELD)
+        data["intro"] = _clip(data.get("intro"), MAX_INTRO)
         return data
 
 
@@ -45,7 +66,11 @@ class BookCandidate:
     cover_url: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        data = asdict(self)
+        data["title"] = _clip(data.get("title"), MAX_CANDIDATE_TITLE)
+        data["subtitle"] = _clip(data.get("subtitle"), MAX_CANDIDATE_TITLE)
+        data["cover_url"] = _clip(data.get("cover_url"), MAX_COVER_URL)
+        return data
 
 
 def lookup_miss(isbn: str, reason: str) -> dict[str, Any]:

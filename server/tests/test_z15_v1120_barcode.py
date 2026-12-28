@@ -27,7 +27,7 @@ class FakeClient:
         self.rules = list(rules or [])
         self.calls = []
 
-    def get(self, url, params=None, headers=None):
+    def get(self, url, params=None, headers=None, timeout=None):
         self.calls.append((url, params or {}, headers or {}))
         for pred, resp in self.rules:
             if pred(url, params or {}, headers or {}):

@@ -7,6 +7,7 @@
 import json
 import os
 import re
+import time
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -42,6 +43,55 @@ barcode_limiter = FailureLimiter(max_failures=5, lock_seconds=300)
 # 此前只有「连续失败」限速，没有总量闸——反复扫不同条码可无限消耗上游 Key 额度。
 barcode_daily = DailyCounter()
 _BARCODE_DAILY_DEFAULT = 200
+
+# v1.13.13 第 3 项：整条三级链的总时长上限（秒）。此前每个源各自 6s 超时，
+# 2 个国内源 + 4 个 OFF 库 + UPC 串行可拖到 40s+，请求一直占着工作线程。
+_CHAIN_DEADLINE = 10.0
+_MIN_CALL_BUDGET = 0.2
+
+
+def _gs1_check_digit(body: str) -> str:
+    """GS1 通用校验位：从右往左权重 3/1 交替（EAN-8 / UPC-A / EAN-13 共用）。"""
+    total = 0
+    for i, ch in enumerate(reversed(body)):
+        total += int(ch) * (3 if i % 2 == 0 else 1)
+    return str((10 - total % 10) % 10)
+
+
+def barcode_checksum_ok(code: str) -> bool:
+    """纯数字 8/12/13 位按 EAN/UPC 校验位验真；其它形态不在本闸。"""
+    text = str(code or "")
+    if not text.isdigit() or len(text) not in (8, 12, 13):
+        return True
+    return _gs1_check_digit(text[:-1]) == text[-1]
+
+
+def _call_budget(deadline: float | None) -> float | None:
+    """剩余预算；已耗尽则抛 TimeoutError，由上层按「上游失败」吞掉。"""
+    if deadline is None:
+        return None
+    left = deadline - time.monotonic()
+    if left <= _MIN_CALL_BUDGET:
+        raise TimeoutError("上游查询总时长超限")
+    return left
+
+
+def _get(client, url: str, *, deadline: float | None, **kwargs):
+    """带总预算的单次上游请求：timeout 不超过剩余预算。"""
+    budget = _call_budget(deadline)
+    if budget is not None:
+        kwargs["timeout"] = budget
+    return client.get(url, **kwargs)
+
+
+def _is_auth_reject(body: dict, resp) -> bool:
+    """上游是否明确拒绝了鉴权（用于 apibyte 请求头鉴权的兼容回退）。"""
+    if getattr(resp, "status_code", 200) in (401, 403):
+        return True
+    if str(body.get("code") or "") in ("401", "403", "10001", "10002", "10003", "10004"):
+        return True
+    msg = str(body.get("msg") or "").lower()
+    return any(t in msg for t in ("key", "密钥", "鉴权", "未授权", "unauthor", "auth"))
 
 
 def barcode_daily_limit() -> int:
@@ -120,11 +170,13 @@ def _as_str(v) -> str | None:
     return s or None
 
 
-def _query_cn(client, source: str, key: str, barcode: str) -> dict:
+def _query_cn(
+    client, source: str, key: str, barcode: str, deadline: float | None = None
+) -> dict:
     """国内四源只读查询；命中返回 found=True 与归一化字段，未命中返回 {"found": False}。"""
     if source == "apizero":
-        r = client.get(
-            "https://v1.apizero.cn/api/barcode-lookup",
+        r = _get(
+            client, "https://v1.apizero.cn/api/barcode-lookup", deadline=deadline,
             params={"barcode": barcode},
             headers={"Authorization": key} if key else {},
         )
@@ -140,8 +192,8 @@ def _query_cn(client, source: str, key: str, barcode: str) -> dict:
             "description": _as_str(d.get("description")), "image_url": _as_str(d.get("image")),
         }
     if source == "apizero-pro":
-        r = client.get(
-            "https://v1.apizero.cn/api/barcode-gs1",
+        r = _get(
+            client, "https://v1.apizero.cn/api/barcode-gs1", deadline=deadline,
             params={"code": barcode},
             headers={"Authorization": key} if key else {},
         )
@@ -159,11 +211,20 @@ def _query_cn(client, source: str, key: str, barcode: str) -> dict:
             "image_url": _as_str(images[0]) if isinstance(images, list) and images else None,
         }
     if source == "apibyte":
-        r = client.get(
-            "https://apione.apibyte.cn/api/barcode",
-            params={"key": key, "barcode": barcode},
+        # v1.13.13 第 3 项：Key 不再拼进 URL query（会落进上游/代理访问日志）。
+        r = _get(
+            client, "https://apione.apibyte.cn/api/barcode", deadline=deadline,
+            params={"barcode": barcode},
+            headers={"X-API-Key": key} if key else {},
         )
         body = r.json()
+        if body.get("code") != 200 and _is_auth_reject(body, r):
+            # 兼容兜底：apibyte 是否支持请求头鉴权无法确认，明确鉴权失败时回退一次旧形态。
+            r = _get(
+                client, "https://apione.apibyte.cn/api/barcode", deadline=deadline,
+                params={"key": key, "barcode": barcode},
+            )
+            body = r.json()
         if body.get("code") != 200 or not isinstance(body.get("data"), dict):
             raise RuntimeError(body.get("msg") or "apibyte 请求失败")
         d = body["data"]
@@ -178,9 +239,10 @@ def _query_cn(client, source: str, key: str, barcode: str) -> dict:
         parts = [p.strip() for p in str(key or "").split(",", 1)]
         if len(parts) != 2 or not parts[0] or not parts[1]:
             raise RuntimeError("rollapi 需要 app_id,app_secret 格式的 Key")
-        r = client.get(
-            "https://www.mxnzp.com/api/barcode/goods/details",
-            params={"barcode": barcode, "app_id": parts[0], "app_secret": parts[1]},
+        r = _get(
+            client, "https://www.mxnzp.com/api/barcode/goods/details", deadline=deadline,
+            params={"barcode": barcode},
+            headers={"app_id": parts[0], "app_secret": parts[1]},
         )
         body = r.json()
         if body.get("code") != 1 or not isinstance(body.get("data"), dict):
@@ -196,7 +258,7 @@ def _query_cn(client, source: str, key: str, barcode: str) -> dict:
     raise RuntimeError(f"未知国内扫码源：{source}")
 
 
-def _query_off(client, barcode: str) -> dict | None:
+def _query_off(client, barcode: str, deadline: float | None = None) -> dict | None:
     """Open Food Facts 四级顺序队列；返回命中 dict，或 None(全 miss)，或 raise 需要换库提示。"""
     queue = list(_FACTS_ORDER)
     visited: set[str] = set()
@@ -208,8 +270,8 @@ def _query_off(client, barcode: str) -> dict | None:
         visited.add(tag)
         host, bare = _FACTS[tag]
         try:
-            r = client.get(
-                f"https://{host}/api/v2/product/{barcode}.json",
+            r = _get(
+                client, f"https://{host}/api/v2/product/{barcode}.json", deadline=deadline,
                 params={"fields": _OFF_FIELDS},
             )
             if r.status_code in (429, 503):
@@ -239,9 +301,9 @@ def _query_off(client, barcode: str) -> dict | None:
     return None
 
 
-def _query_upc(client, barcode: str) -> dict:
-    r = client.get(
-        "https://api.upcitemdb.com/prod/trial/lookup",
+def _query_upc(client, barcode: str, deadline: float | None = None) -> dict:
+    r = _get(
+        client, "https://api.upcitemdb.com/prod/trial/lookup", deadline=deadline,
         params={"upc": barcode},
     )
     if r.status_code != 200:
@@ -263,6 +325,7 @@ def _query_upc(client, barcode: str) -> dict:
 def _run_chain(cfg: dict, barcode: str, *, client=None) -> dict:
     """三级链：主源 → 备源 → OFF 四库 → UPC；内部吞掉所有上游异常。"""
     def _execute(c) -> dict:
+        deadline = time.monotonic() + _CHAIN_DEADLINE
         last_err: str = ""
         upstream_failed = False
         p = cfg.get("primary")
@@ -274,7 +337,7 @@ def _run_chain(cfg: dict, barcode: str, *, client=None) -> dict:
                 continue  # 不重复查同一源
             queried_cn.add(src)
             try:
-                res = _query_cn(c, src, str(keys.get(src) or ""), barcode)
+                res = _query_cn(c, src, str(keys.get(src) or ""), barcode, deadline)
                 if res.get("found"):
                     return {"found": True, "source": src, **res}
             except Exception as e:  # noqa: BLE001
@@ -282,7 +345,7 @@ def _run_chain(cfg: dict, barcode: str, *, client=None) -> dict:
                 upstream_failed = True
         if cfg.get("intl_enabled", True):
             try:
-                res = _query_off(c, barcode)
+                res = _query_off(c, barcode, deadline)
                 if res and res.get("found"):
                     return res
             except Exception as e:  # noqa: BLE001
@@ -290,7 +353,7 @@ def _run_chain(cfg: dict, barcode: str, *, client=None) -> dict:
                 upstream_failed = True
         if cfg.get("upc_enabled"):
             try:
-                res = _query_upc(c, barcode)
+                res = _query_upc(c, barcode, deadline)
                 if res.get("found"):
                     return res
             except Exception as e:  # noqa: BLE001 UPC 失败绝不调用 record_failure
@@ -388,6 +451,13 @@ def barcode_proxy(
     get_membership(db, user, body.house_id)  # 非成员 404
     if not re.fullmatch(r"[0-9A-Za-z-]{4,32}", body.barcode or ""):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="条码格式非法")
+    # v1.13.13 第 3 项：纯数字 8/12/13 位必须过 EAN/UPC 校验位，抄错一位直接拒，
+    # 不再白耗上游配额；含连字符/字母的旧条码与其它长度保持放行。
+    if not barcode_checksum_ok(body.barcode):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="条码校验位不正确，请核对后重试",
+        )
     key = user.id
     wait = barcode_limiter.remaining_lock(key)
     if wait > 0:
