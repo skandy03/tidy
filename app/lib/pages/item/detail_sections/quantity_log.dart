@@ -83,18 +83,19 @@ mixin ItemDetailQuantityLog on State<ItemDetailPage> {
     );
   }
 
-  /// 仅当物品分类绑定了「使用次数」属性时显示按钮。
-  /// v1.13.2：调用点迁至数量与价格卡标题行（本方法仍留本 mixin，同库可直接调用）。
+  /// v1.13.12 第 6 项（§四-C.8）：只读角色门控——viewer 不渲染「使用+1」。
+  ///
+  /// 仅当分类绑定了「使用次数」属性、且当前家庭角色可编辑时返回按钮；
+  /// 否则返回 null（标题行按「无 trailing」渲染，不留空位）。
+  /// 服务端 PUT /items/{id}/attributes 同样有 editor+ 闸，客户端只是体验层双保险。
   // ignore: unused_element
-  Widget _buildUsageIncrementButton() {
-    if (!_hasUsageCountAttribute()) return const SizedBox.shrink();
-    return TextButton.icon(
+  Widget? _usageIncrementTrailing() {
+    if (!_hasUsageCountAttribute()) return null;
+    final canEdit = context.watch<HouseProvider>().canEdit;
+    if (!canEdit) return null;
+    return UsageIncrementButton(
+      canEdit: canEdit,
       onPressed: _incrementUsageCount,
-      icon: const Icon(Icons.touch_app_outlined, size: AppIconSize.sm),
-      label: const Text('使用+1'),
-      style: TextButton.styleFrom(
-        visualDensity: VisualDensity.compact,
-      ),
     );
   }
 

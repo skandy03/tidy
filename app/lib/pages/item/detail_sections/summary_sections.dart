@@ -23,8 +23,7 @@ mixin DetailSummarySections on State<ItemDetailPage> {
   Widget _buildQuantitySection();
   Widget _buildTrackingModeSection();
   Widget _buildTagSection();
-  // ignore: unused_element
-  Widget _buildUsageIncrementButton();
+  Widget? _usageIncrementTrailing();
   void _showQrLabel(BuildContext context) {
     Navigator.push(
       context,
@@ -362,7 +361,7 @@ mixin DetailSummarySections on State<ItemDetailPage> {
       _buildLowStockReminderSection(),
       const SizedBox(height: AppSpacing.lg),
       _buildPriceSection(),
-    ], trailing: _buildUsageIncrementButton());
+    ], trailing: _usageIncrementTrailing());
   }
 
   Widget _buildNoteTagCard() {

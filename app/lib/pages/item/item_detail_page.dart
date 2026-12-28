@@ -37,6 +37,7 @@ import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_icon_size.dart';
+import 'detail_sections/usage_increment_button.dart';
 part 'detail_sections/cover.dart';
 part 'detail_sections/quantity_log.dart';
 part 'detail_sections/move_actions.dart';
