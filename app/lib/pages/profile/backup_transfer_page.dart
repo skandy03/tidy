@@ -617,7 +617,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
     try {
       final service = ImportExportService(context.read<ApiClient>());
       preview = format == 'csv'
-          ? await service.previewCsv(filePath)
+          ? await service.previewCsv(filePath, houseId: house.id)
           : await service.previewImportFile(filePath);
     } catch (e) {
       if (!mounted) return;
@@ -651,7 +651,9 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
             '跳过 ${preview.skippedItems} 件\n'
             '$csvFamilyWarning'
             '$csvFormulaNote'
-            'CSV 按行新增，不做去重；位置/分类/属性不存在时自动创建。'
+            'CSV 按 ID / 短码复用已有物品，重复导入不会翻倍；'
+            '位置/分类/属性不存在时自动创建；名称为空、数量或单价无法识别的行会跳过，'
+            '并报出具体行号。'
             '整个导入为单事务，失败自动回滚，不会留下半截数据。'
         : '导入 ${format.toUpperCase()} 文件？\n\n'
             '新增 ${preview.createdItems} 件 · 复用 ${preview.reusedItems} 件 · '
@@ -691,7 +693,11 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
 
       setState(() {
         _progress = 1.0;
-        _statusMessage = importResult.message;
+        _statusMessage = importResult.errors.isEmpty
+            ? importResult.message
+            : '${importResult.message}\n\n'
+                '${importResult.errors.take(5).map((e) => e.toString()).join('\n')}'
+                '${importResult.errors.length > 5 ? '\n…共 ${importResult.errors.length} 行被跳过' : ''}';
         _statusIsSuccess = importResult.success;
       });
     } catch (e) {

@@ -12,6 +12,7 @@ import '../api/items_api.dart';
 import '../api/meta_api.dart';
 import '../api/spaces_api.dart';
 import '../models/models.dart';
+import '../utils/csv_codec.dart';
 import 'order_extract_service.dart' show OrderDraftItem;
 
 /// 导入预检结果（JSON/ZIP 来自服务端 dry_run，CSV 由客户端按行统计）。
@@ -36,6 +37,318 @@ bool isCsvFormulaEscaped(String value) =>
 String unescapeCsvFormulaCell(String value) {
   if (!isCsvFormulaEscaped(value)) return value;
   return value.substring(1);
+}
+
+/// v1.13.14 第 7 项：CSV 解析统一入口——不把数字自动转类型，
+/// 保住条码 / 短码 / 前导零（`007` 不再被转成 7）。
+List<List<dynamic>> parseCsvRows(String content) {
+  final eol = content.contains('\r\n')
+      ? '\r\n'
+      : content.contains('\n')
+          ? '\n'
+          : (content.contains('\r') ? '\r' : '\r\n');
+  return CsvToListConverter(eol: eol, shouldParseNumbers: false).convert(content);
+}
+
+/// 表头别名：键为主名，值里首个即主名。比对时去空白，英文忽略大小写。
+const Map<String, List<String>> kCsvHeaderAliases = {
+  '家庭': ['家庭', 'house'],
+  'ID': ['ID', 'id', '物品ID', 'item_id'],
+  '名称': ['名称', '品名', '物品', '物品名', '物品名称', 'name'],
+  '数量': ['数量', '件数', 'quantity', 'qty'],
+  '单位': ['单位', 'unit'],
+  '单价': ['单价', '价格', 'price'],
+  '分类': ['分类', '类别', 'category'],
+  '二级分类': ['二级分类', '子分类', 'subcategory'],
+  '位置': ['位置', '空间', '存放位置', 'space'],
+  '标签': ['标签', 'tags', 'tag'],
+  '最低库存阈值': ['最低库存阈值', '最低库存提醒', '最低库存', '低库存阈值', 'min_stock'],
+  '短码': ['短码', '扫码短码', 'short_code'],
+  '条码': ['条码', '条形码', 'barcode'],
+  '品牌': ['品牌', 'brand'],
+  '颜色': ['颜色', 'color', 'colour'],
+  '计数方式': ['计数方式', 'tracking_mode'],
+  '备注': ['备注', '说明', 'note'],
+};
+
+/// 导出侧的固定列（其余列一律当作自定义属性列）。
+const Set<String> csvBaseHeaders = {
+  '家庭', 'ID', '名称', '数量', '单位', '单价', '总价', '分类', '二级分类', '位置', '标签',
+  '最低库存阈值', '短码', '条码', '品牌', '颜色', '计数方式', '备注', '创建时间', '更新时间',
+};
+
+/// 按别名找列下标；找不到返回 -1。
+int findCsvHeaderIndex(List<String> header, String name) {
+  final aliases = kCsvHeaderAliases[name] ?? <String>[name];
+  for (var i = 0; i < header.length; i++) {
+    final h = header[i].trim();
+    final lower = h.toLowerCase();
+    for (final a in aliases) {
+      if (h == a || lower == a.toLowerCase()) return i;
+    }
+  }
+  return -1;
+}
+
+/// 一行 CSV 的校验错误（带行号）。
+class CsvRowError {
+  const CsvRowError({required this.lineNumber, required this.message});
+
+  /// 1-based 行号：表头算第 1 行，与表格软件看到的行号一致
+  /// （单元格内含换行时以 CSV 记录序号为准）。
+  final int lineNumber;
+  final String message;
+
+  @override
+  String toString() => '第 $lineNumber 行：$message';
+}
+
+/// 校验通过、可直接入库的一行。
+class CsvPlannedRow {
+  const CsvPlannedRow({
+    required this.lineNumber,
+    required this.id,
+    required this.reusedExisting,
+    required this.name,
+    required this.quantity,
+    required this.unit,
+    required this.price,
+    required this.categoryName,
+    required this.subcategoryName,
+    required this.spacePath,
+    required this.tags,
+    required this.note,
+    required this.lowStockThreshold,
+    required this.shortCode,
+    required this.barcode,
+    required this.brand,
+    required this.color,
+    required this.trackingMode,
+    required this.extendedValues,
+  });
+
+  final int lineNumber;
+  final String id;
+
+  /// 命中目标家庭已有物品（按 id 或短码）→ 复用其 id，重复导入不翻倍。
+  final bool reusedExisting;
+  final String name;
+  final int quantity;
+  final String unit;
+  final double? price;
+  final String categoryName;
+  final String subcategoryName;
+  final String spacePath;
+  final String tags;
+  final String note;
+  final int? lowStockThreshold;
+  final String shortCode;
+  final String barcode;
+  final String brand;
+  final String color;
+  final String trackingMode;
+  final Map<String, String> extendedValues;
+}
+
+/// 校验与规划结果：好行进 [rows]，坏行（含原因与行号）进 [errors]。
+class CsvImportPlan {
+  const CsvImportPlan({required this.rows, required this.errors});
+
+  final List<CsvPlannedRow> rows;
+  final List<CsvRowError> errors;
+}
+
+/// 整数解析：允许 `2.0` 这类整值小数，`1.5` 不算整数。
+int? parseCsvInt(String value) {
+  final s = value.trim();
+  if (s.isEmpty) return null;
+  final direct = int.tryParse(s);
+  if (direct != null) return direct;
+  final d = double.tryParse(s);
+  if (d == null || d.isNaN || d.isInfinite) return null;
+  if (d != d.roundToDouble()) return null;
+  return d.round();
+}
+
+/// 单价解析：容忍千分位与货币符号。
+double? parseCsvDouble(String value) {
+  final s = value
+      .trim()
+      .replaceAll(',', '')
+      .replaceAll('¥', '')
+      .replaceAll('￥', '')
+      .replaceAll('元', '')
+      .trim();
+  if (s.isEmpty) return null;
+  final d = double.tryParse(s);
+  if (d == null || d.isNaN || d.isInfinite) return null;
+  return d;
+}
+
+/// id 复用结果：命中目标家庭已有物品则复用其 id，否则新建。
+class CsvIdResolution {
+  const CsvIdResolution({required this.id, required this.reused});
+
+  final String id;
+  final bool reused;
+}
+
+/// 决定一行 CSV 的物品 id。
+/// - 文件里带 ID 列且该 id 已在目标家庭 → 复用（重复导入不翻倍）；
+/// - 带短码且短码在目标家庭已有物品上 → 复用那件物品的 id；
+/// - 否则新建 id（绝不复用别家的 id：服务端会按归属冲突整批拒绝）。
+CsvIdResolution resolveCsvItemId({
+  required String rowId,
+  required String rowShortCode,
+  required Set<String> existingIds,
+  required Map<String, String> shortCodeToId,
+  required String Function() newId,
+}) {
+  if (rowId.isNotEmpty && existingIds.contains(rowId)) {
+    return CsvIdResolution(id: rowId, reused: true);
+  }
+  if (rowShortCode.isNotEmpty) {
+    final hit = shortCodeToId[rowShortCode];
+    if (hit != null) return CsvIdResolution(id: hit, reused: true);
+  }
+  return CsvIdResolution(id: newId(), reused: false);
+}
+
+/// 逐行校验并规划导入（预览与导入共用同一份口径）。
+CsvImportPlan planCsvRows({
+  required List<List<dynamic>> rows,
+  required Set<String> existingIds,
+  required Map<String, String> shortCodeToId,
+  required String Function() newId,
+}) {
+  final planned = <CsvPlannedRow>[];
+  final errors = <CsvRowError>[];
+  if (rows.isEmpty) return CsvImportPlan(rows: planned, errors: errors);
+
+  final header = rows.first.map((e) => e.toString().trim()).toList();
+  final idIdx = findCsvHeaderIndex(header, 'ID');
+  final nameIdx = findCsvHeaderIndex(header, '名称');
+  final quantityIdx = findCsvHeaderIndex(header, '数量');
+  final unitIdx = findCsvHeaderIndex(header, '单位');
+  final priceIdx = findCsvHeaderIndex(header, '单价');
+  final categoryIdx = findCsvHeaderIndex(header, '分类');
+  final subcategoryIdx = findCsvHeaderIndex(header, '二级分类');
+  final spaceIdx = findCsvHeaderIndex(header, '位置');
+  final tagsIdx = findCsvHeaderIndex(header, '标签');
+  final lowStockIdx = findCsvHeaderIndex(header, '最低库存阈值');
+  final shortCodeIdx = findCsvHeaderIndex(header, '短码');
+  final barcodeIdx = findCsvHeaderIndex(header, '条码');
+  final brandIdx = findCsvHeaderIndex(header, '品牌');
+  final colorIdx = findCsvHeaderIndex(header, '颜色');
+  final trackingIdx = findCsvHeaderIndex(header, '计数方式');
+  final noteIdx = findCsvHeaderIndex(header, '备注');
+  if (nameIdx == -1) {
+    errors.add(const CsvRowError(lineNumber: 1, message: '缺少"名称"列，无法导入'));
+    return CsvImportPlan(rows: planned, errors: errors);
+  }
+
+  // 其余列一律按自定义属性导入
+  final extendedNames = <String>[];
+  for (final h in header) {
+    if (h.isNotEmpty &&
+        !csvBaseHeaders.contains(h) &&
+        !extendedNames.contains(h)) {
+      extendedNames.add(h);
+    }
+  }
+  final extendedIdx = {
+    for (final n in extendedNames) n: findCsvHeaderIndex(header, n)
+  };
+
+  final lineOfId = <String, int>{};
+  for (var i = 1; i < rows.length; i++) {
+    final line = i + 1;
+    final row = rows[i];
+    String cell(int idx) =>
+        (idx == -1 || idx >= row.length) ? '' : (row[idx]?.toString() ?? '');
+
+    final name = cell(nameIdx).trim();
+    if (name.isEmpty) {
+      errors.add(CsvRowError(lineNumber: line, message: '名称为空，已跳过'));
+      continue;
+    }
+
+    var quantity = 1;
+    final quantityStr = cell(quantityIdx).trim();
+    if (quantityStr.isNotEmpty) {
+      final q = parseCsvInt(quantityStr);
+      if (q == null || q < 1) {
+        errors.add(CsvRowError(
+            lineNumber: line,
+            message: '数量「$quantityStr」无法识别（需为正整数），已跳过'));
+        continue;
+      }
+      quantity = q;
+    }
+
+    final priceStr = cell(priceIdx).trim();
+    double? price;
+    if (priceStr.isNotEmpty) {
+      price = parseCsvDouble(priceStr);
+      if (price == null) {
+        errors.add(CsvRowError(
+            lineNumber: line, message: '单价「$priceStr」无法识别，已跳过'));
+        continue;
+      }
+    }
+
+    final lowStockStr = cell(lowStockIdx).trim();
+    final lowStock = lowStockStr.isEmpty ? null : parseCsvInt(lowStockStr);
+
+    final shortCode = cell(shortCodeIdx).trim();
+    final resolution = resolveCsvItemId(
+      rowId: cell(idIdx).trim(),
+      rowShortCode: shortCode,
+      existingIds: existingIds,
+      shortCodeToId: shortCodeToId,
+      newId: newId,
+    );
+    final dupLine = lineOfId[resolution.id];
+    if (dupLine != null) {
+      errors.add(CsvRowError(
+          lineNumber: line,
+          message: '与第 $dupLine 行是同一件物品（id 相同），已跳过'));
+      continue;
+    }
+    lineOfId[resolution.id] = line;
+    existingIds.add(resolution.id);
+    if (shortCode.isNotEmpty) shortCodeToId[shortCode] = resolution.id;
+
+    final extended = <String, String>{};
+    for (final n in extendedNames) {
+      final v = cell(extendedIdx[n]!);
+      if (v.isNotEmpty) extended[n] = v;
+    }
+
+    final tracking = cell(trackingIdx).trim().toLowerCase();
+    planned.add(CsvPlannedRow(
+      lineNumber: line,
+      id: resolution.id,
+      reusedExisting: resolution.reused,
+      name: name,
+      quantity: quantity,
+      unit: cell(unitIdx).trim(),
+      price: price,
+      categoryName: cell(categoryIdx).trim(),
+      subcategoryName: cell(subcategoryIdx).trim(),
+      spacePath: cell(spaceIdx),
+      tags: cell(tagsIdx),
+      note: cell(noteIdx),
+      lowStockThreshold: lowStock,
+      shortCode: shortCode,
+      barcode: cell(barcodeIdx).trim(),
+      brand: cell(brandIdx).trim(),
+      color: cell(colorIdx).trim(),
+      trackingMode: tracking == 'serial' ? 'serial' : 'qty',
+      extendedValues: extended,
+    ));
+  }
+  return CsvImportPlan(rows: planned, errors: errors);
 }
 
 class ImportPreview {
@@ -138,8 +451,9 @@ class ImportExportService {
         attrNames.where((name) => !systemHeaderNames.contains(name)).toList();
 
     final baseHeaders = [
-      '家庭', '名称', '数量', '单位', '单价', '总价', '分类', '二级分类', '位置', '标签',
-      '最低库存阈值',
+      '家庭', 'ID', '名称', '数量', '单位', '单价', '总价', '分类', '二级分类', '位置', '标签',
+      // v1.13.14 第 7 项：往返保真——短码 / 条码 / 品牌 / 颜色 / 计数方式
+      '最低库存阈值', '短码', '条码', '品牌', '颜色', '计数方式',
     ];
     final extendedHeaders = csvAttrNames;
     final systemHeaders = ['备注', '创建时间', '更新时间'];
@@ -212,6 +526,7 @@ class ImportExportService {
 
         final baseRow = [
           house.name,
+          item.id,
           item.name,
           item.quantity.toString(),
           item.unit,
@@ -222,6 +537,11 @@ class ImportExportService {
           getSpacePath(item.spaceId, spaceMap),
           item.tags ?? '',
           lowStockThresholds[item.id] ?? '',
+          item.shortCode ?? '',
+          item.barcode ?? '',
+          item.brand ?? '',
+          item.color ?? '',
+          item.trackingMode,
         ];
 
         final extendedRow = <String>[];
@@ -291,13 +611,14 @@ class ImportExportService {
   }
 
   /// CSV 预检：服务端 dry_run 不认 CSV 格式，客户端按行统计。
-  /// CSV 导入始终按行新增（不去重），名称为空的行会被跳过。
-  Future<ImportPreview> previewCsv(String filePath) async {
+  /// v1.13.14 第 7 项：按 ID / 短码复用目标家庭已有物品（重复导入不翻倍），
+  /// 坏行（名称为空、数量/单价无法识别）会被跳过并带行号。
+  Future<ImportPreview> previewCsv(String filePath, {String? houseId}) async {
     final file = File(filePath);
     if (!await file.exists()) throw Exception('文件不存在');
-    var content = utf8.decode(await file.readAsBytes());
-    if (content.startsWith('\ufeff')) content = content.substring(1);
-    final rawRows = const CsvToListConverter().convert(content);
+    // v1.13.14 第 7 项：编码嗅探 + 数字不转类型（保住前导零）+ 表头别名
+    final decoded = decodeCsvBytes(await file.readAsBytes());
+    final rawRows = parseCsvRows(decoded.text);
     // v1.13.9 第 9 项：还原导出侧为防公式注入加的单引号前缀（预览与导入的名称都按原文）
     final escapedCells = rawRows
         .expand((row) => row)
@@ -311,31 +632,45 @@ class ImportExportService {
         .toList();
     if (rows.isEmpty) throw Exception('CSV文件为空');
     final header = rows.first.map((e) => e.toString()).toList();
-    final nameIdx = _findIndex(header, '名称');
-    if (nameIdx == -1) throw Exception('CSV缺少"名称"列');
+    if (_findIndex(header, '名称') == -1) throw Exception('CSV缺少"名称"列');
     // v1.7.18 P8：检测「家庭」列——本应用多家庭导出会带此列，
     // 不同家庭数 >1 时由页面在确认弹窗提示「归属不保留」。
     final familyIdx = _findIndex(header, '家庭');
     final families = <String>{};
-    var created = 0;
-    var skipped = 0;
     for (var i = 1; i < rows.length; i++) {
       final row = rows[i];
-      final name = nameIdx < row.length ? _getCellValue(row, nameIdx).trim() : '';
-      if (name.isEmpty) {
-        skipped++;
-      } else {
-        created++;
-      }
       if (familyIdx != -1 && familyIdx < row.length) {
         final f = _getCellValue(row, familyIdx).trim();
         if (f.isNotEmpty) families.add(f);
       }
     }
+    // 目标家庭现有物品 → 预估「复用」数（只读，不写任何数据）
+    final existingIds = <String>{};
+    final shortCodeToId = <String, String>{};
+    if (houseId != null && houseId.isNotEmpty) {
+      try {
+        final existing = await _itemsApi.list(houseId: houseId);
+        for (final it in existing) {
+          existingIds.add(it.id);
+          final sc = it.shortCode ?? '';
+          if (sc.isNotEmpty) shortCodeToId[sc] = it.id;
+        }
+      } catch (_) {
+        // 预检取不到现有物品只是少报复用数，不影响导入
+      }
+    }
+    var seq = 0;
+    final plan = planCsvRows(
+      rows: rows,
+      existingIds: existingIds,
+      shortCodeToId: shortCodeToId,
+      newId: () => 'preview-${seq++}',
+    );
+    final reused = plan.rows.where((r) => r.reusedExisting).length;
     return ImportPreview(
-      createdItems: created,
-      reusedItems: 0,
-      skippedItems: skipped,
+      createdItems: plan.rows.length - reused,
+      reusedItems: reused,
+      skippedItems: plan.errors.length,
       images: 0,
       familyCount: families.length,
       escapedCells: escapedCells,
@@ -383,15 +718,10 @@ class ImportExportService {
     final file = File(filePath);
     if (!await file.exists()) throw Exception('文件不存在');
 
-    var bytes = await file.readAsBytes();
-    var content = utf8.decode(bytes);
-    if (content.startsWith('\ufeff')) {
-      content = content.substring(1);
-    }
-
+    // v1.13.14 第 7 项：编码嗅探（UTF-8 / UTF-16LE / GBK）+ 数字不转类型 + 表头别名
+    final decoded = decodeCsvBytes(await file.readAsBytes());
     // v1.13.9 第 9 项：还原导出侧的公式转义前缀，保证「导出→导入」物品名保持原文
-    final rows = const CsvToListConverter()
-        .convert(content)
+    final rows = parseCsvRows(decoded.text)
         .map((row) => row
             .map((c) => c is String ? unescapeCsvFormulaCell(c) : c)
             .toList())
@@ -399,20 +729,7 @@ class ImportExportService {
     if (rows.isEmpty) throw Exception('CSV文件为空');
 
     final header = rows.first.map((e) => e.toString()).toList();
-    final nameIdx = _findIndex(header, '名称');
-    final quantityIdx = _findIndex(header, '数量');
-    final unitIdx = _findIndex(header, '单位');
-    final priceIdx = _findIndex(header, '单价');
-    final categoryIdx = _findIndex(header, '分类');
-    final subcategoryIdx = _findIndex(header, '二级分类');
-    final spaceIdx = _findIndex(header, '位置');
-    final tagsIdx = _findIndex(header, '标签');
-    final lowStockIdx = _findIndex(header, '最低库存阈值') != -1
-        ? _findIndex(header, '最低库存阈值')
-        : _findIndex(header, '最低库存提醒');
-    final noteIdx = _findIndex(header, '备注');
-
-    if (nameIdx == -1) throw Exception('CSV缺少"名称"列');
+    if (_findIndex(header, '名称') == -1) throw Exception('CSV缺少"名称"列');
 
     final spaces = await _spacesApi.list(houseId: houseId);
     var pendingSpace = spaces.firstWhere(
@@ -439,18 +756,21 @@ class ImportExportService {
     final existingAttributes = await _metaApi.listAttributes();
     final attrNameToId = {for (var a in existingAttributes) a.name: a.id};
 
-    final baseHeaderNames = {
-      '家庭', '名称', '数量', '单位', '单价', '总价', '分类', '二级分类', '位置', '标签',
-      '最低库存阈值', '备注', '创建时间', '更新时间',
+    // v1.13.14 第 7 项：重复导入不翻倍——按 id / 短码复用目标家庭已有物品；
+    // 校验与规划统一走 planCsvRows（与预览同一口径）。
+    const uuid = Uuid();
+    final existingItems = await _itemsApi.list(houseId: houseId);
+    final existingIds = {for (final it in existingItems) it.id};
+    final shortCodeToId = <String, String>{
+      for (final it in existingItems)
+        if ((it.shortCode ?? '').isNotEmpty) it.shortCode!: it.id,
     };
-
-    final extendedAttrNames = <String>[];
-    for (final h in header) {
-      final trimmed = h.trim();
-      if (!baseHeaderNames.contains(trimmed) && trimmed.isNotEmpty) {
-        extendedAttrNames.add(trimmed);
-      }
-    }
+    final plan = planCsvRows(
+      rows: rows,
+      existingIds: existingIds,
+      shortCodeToId: shortCodeToId,
+      newId: () => uuid.v4(),
+    );
 
     // ---- manifest 累积器：全部行进同一事务，服务端失败整体回滚 ----
     final spacesManifest = <Map<String, dynamic>>[];
@@ -462,28 +782,20 @@ class ImportExportService {
     final itemsManifest = <Map<String, dynamic>>[];
 
     int itemCount = 0;
-    int skippedCount = 0;
+    var reusedCount = 0;
+    final skippedCount = plan.errors.length;
     final now = DateTime.now();
     final iso = now.toIso8601String();
-    const uuid = Uuid();
-
-    for (int i = 1; i < rows.length; i++) {
-      final row = rows[i];
-      final name = _getCellValue(row, nameIdx).trim();
-      if (name.isEmpty) {
-        skippedCount++;
-        continue;
-      }
-
-      final quantityStr = _getCellValue(row, quantityIdx);
-      final quantity = int.tryParse(quantityStr) ?? 1;
-      final unit = _getCellValue(row, unitIdx);
-      final priceStr = _getCellValue(row, priceIdx);
-      final price = double.tryParse(priceStr);
-      final categoryName = _getCellValue(row, categoryIdx).trim();
-      final spacePath = _getCellValue(row, spaceIdx);
-      final tagsStr = _getCellValue(row, tagsIdx);
-      final note = _getCellValue(row, noteIdx);
+    for (final row in plan.rows) {
+      if (row.reusedExisting) reusedCount++;
+      final name = row.name;
+      final quantity = row.quantity;
+      final unit = row.unit;
+      final price = row.price;
+      final categoryName = row.categoryName;
+      final spacePath = row.spacePath;
+      final tagsStr = row.tags;
+      final note = row.note;
 
       String spaceId = pendingSpace.id;
       if (spacePath.isNotEmpty) {
@@ -541,7 +853,7 @@ class ImportExportService {
         }
       }
 
-      final subcategoryName = _getCellValue(row, subcategoryIdx).trim();
+      final subcategoryName = row.subcategoryName;
       String? subcategoryId;
       if (subcategoryName.isNotEmpty && categoryId != null) {
         final subkey = '$categoryId|$subcategoryName';
@@ -559,17 +871,9 @@ class ImportExportService {
         }
       }
 
-      final lowStockValue = _getCellValue(row, lowStockIdx);
-      final lowStockThreshold = int.tryParse(lowStockValue);
+      final lowStockThreshold = row.lowStockThreshold;
 
-      final extendedValues = <String, String>{};
-      for (final attrName in extendedAttrNames) {
-        final idx = _findIndex(header, attrName);
-        final val = _getCellValue(row, idx);
-        if (val.isNotEmpty) {
-          extendedValues[attrName] = val;
-        }
-      }
+      final extendedValues = row.extendedValues;
 
       final expireDateStr = extendedValues['过期日期'] ?? '';
       final warrantyExpireDateStr = extendedValues['过保日期'] ?? '';
@@ -597,7 +901,7 @@ class ImportExportService {
         expireDateSource = 'expire';
       }
 
-      final id = uuid.v4();
+      final id = row.id;
       itemsManifest.add({
         'id': id,
         'house_id': houseId,
@@ -606,6 +910,11 @@ class ImportExportService {
         'quantity': quantity,
         'unit': unit.isEmpty ? '件' : unit,
         'price': price,
+        // v1.13.14 第 7 项：往返保真——导出补了这几列，导入原样带回
+        'barcode': row.barcode.isEmpty ? null : row.barcode,
+        'brand': row.brand.isEmpty ? null : row.brand,
+        'color': row.color.isEmpty ? null : row.color,
+        'tracking_mode': row.trackingMode,
         'production_date': productionDate?.toIso8601String(),
         'shelf_life': shelfLife,
         'expire_date': finalExpireDate?.toIso8601String(),
@@ -696,15 +1005,18 @@ class ImportExportService {
       final itemCount2 = (created['items'] as num?)?.toInt() ?? itemCount;
       final spaceCount = (created['spaces'] as num?)?.toInt() ?? 0;
 
+      final summary = StringBuffer('成功导入 $itemCount2 个物品（新增空间 $spaceCount 个');
+      if (reusedCount > 0) summary.write('，复用 $reusedCount 件');
+      if (skippedCount > 0) summary.write('，跳过 $skippedCount 行');
+      summary.write('）');
       return ImportResult(
         success: true,
         houseId: houseId,
         houseName: '',
         itemCount: itemCount2,
         spaceCount: spaceCount,
-        message: skippedCount > 0
-            ? '成功导入 $itemCount2 个物品（新增空间 $spaceCount 个，跳过 $skippedCount 行空名称）'
-            : '成功导入 $itemCount2 个物品（新增空间 $spaceCount 个）',
+        message: summary.toString(),
+        errors: plan.errors,
       );
     } finally {
       // 临时 manifest 清理（失败也要清）
@@ -795,12 +1107,8 @@ class ImportExportService {
     }
   }
 
-  int _findIndex(List<String> header, String name) {
-    for (int i = 0; i < header.length; i++) {
-      if (header[i].trim() == name) return i;
-    }
-    return -1;
-  }
+  int _findIndex(List<String> header, String name) =>
+      findCsvHeaderIndex(header, name);
 
   String _getCellValue(List<dynamic> row, int index) {
     if (index == -1 || index >= row.length) return '';
@@ -859,6 +1167,9 @@ class ImportResult {
   final String message;
   final Map<String, String> idMapping;
 
+  /// v1.13.14 第 7 项：被跳过的坏行（带行号），空表示全部导入成功。
+  final List<CsvRowError> errors;
+
   ImportResult({
     required this.success,
     required this.houseId,
@@ -867,5 +1178,6 @@ class ImportResult {
     required this.spaceCount,
     required this.message,
     this.idMapping = const {},
+    this.errors = const [],
   });
 }
