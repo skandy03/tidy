@@ -6,6 +6,7 @@ import '../../providers/item_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../models/models.dart';
+import '../../utils/space_path.dart';
 import '../item/item_detail_page.dart';
 import '../../widgets/empty_state_view.dart';
 import 'restock_page.dart';
@@ -180,21 +181,9 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
     });
   }
 
+  /// v1.13.14 第 3 项：收敛到公共实现（带 visited 环守卫；旧实现成环会死循环）
   String _getSpacePath(Space space, SpaceProvider spaceProvider) {
-    List<String> path = [space.name];
-    String? parentId = space.parentId;
-
-    while (parentId != null) {
-      final parent = spaceProvider.spaces.firstWhere(
-        (s) => s.id == parentId,
-        orElse: () => Space(id: '', houseId: '', name: '', type: 'room', createdAt: DateTime.now(), updatedAt: DateTime.now()),
-      );
-      if (parent.name.isEmpty) break;
-      path.insert(0, parent.name);
-      parentId = parent.parentId;
-    }
-
-    return path.join(' - ');
+    return formatSpacePath(spaceProvider.spaces, space.id, separator: ' - ');
   }
 
   Widget _buildItemImage(BuildContext context, dynamic item) {

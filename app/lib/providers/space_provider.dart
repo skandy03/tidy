@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../api/api_client.dart';
 import '../api/spaces_api.dart';
 import '../models/models.dart';
+import '../utils/space_path.dart';
 
 class SpaceProvider extends ChangeNotifier {
   final ApiClient _api;
@@ -338,25 +339,10 @@ class SpaceProvider extends ChangeNotifier {
   }
 
   String getSpacePath(Space space, {bool includeSelf = false}) {
-    List<String> path = [];
-    Space? current = includeSelf ? space : _spaces.firstWhere(
-      (s) => s.id == space.parentId,
-      orElse: () => space,
-    );
-
-    while (current != null && (includeSelf || current.id != space.id)) {
-      path.insert(0, current.name);
-      if (current.parentId != null) {
-        current = _spaces.firstWhere(
-          (s) => s.id == current!.parentId,
-          orElse: () => current!,
-        );
-      } else {
-        current = null;
-      }
-    }
-
-    return path.join(' - ');
+    // v1.13.14 第 3 项：收敛到公共实现（带 visited 环守卫 + 深度截断）。
+    // 旧实现在父级缺失时 orElse 回退自身会原地打转（死循环）。
+    final id = includeSelf ? space.id : (space.parentId ?? '');
+    return formatSpacePath(_spaces, id, separator: ' - ');
   }
 
   Space? getSpaceById(String? spaceId) {

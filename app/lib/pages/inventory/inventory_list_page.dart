@@ -10,6 +10,7 @@ import '../../providers/server_settings_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
+import '../../utils/space_path.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/filter_chip.dart';
@@ -270,10 +271,12 @@ class _InventoryCreateSheetState extends State<_InventoryCreateSheet> {
   }
 
   Future<void> _pickSpace(BuildContext context) async {
-    final spaces = context.read<SpaceProvider>().spaces;
+    // v1.13.14 第 3 项（D2 定稿）：盘点分派不允许特殊空间——与借出闸、绑码/附件闸同一口径
+    final houseId = context.read<HouseProvider>().currentHouse?.id ?? '';
+    final spaces = context.read<SpaceProvider>().getAllSpacesExceptSpecial(houseId);
     if (spaces.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('当前家庭还没有空间，请先添加')),
+        const SnackBar(content: Text('当前家庭还没有可盘点的空间，请先添加')),
       );
       return;
     }
@@ -297,7 +300,17 @@ class _InventoryCreateSheetState extends State<_InventoryCreateSheet> {
                     final s = spaces[i];
                     return ListTile(
                       title: Text(s.name),
-                      subtitle: Text(s.type),
+                      // v1.13.14 第 3 项：路径副标题（顶层空间回退空间类型）
+                      subtitle: Text(
+                        (() {
+                          final parts = spacePathParts(spaces, s.id);
+                          return parts.length <= 1
+                              ? s.type
+                              : parts.sublist(0, parts.length - 1).join(' > ');
+                        })(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       onTap: () => Navigator.pop(ctx, s),
                     );
                   },

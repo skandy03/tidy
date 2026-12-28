@@ -1,5 +1,6 @@
 import '../models/models.dart';
 import '../providers/space_provider.dart';
+import '../utils/space_path.dart';
 
 /// U3 批量操作如实反馈：按实际完成数汇报；用户中途取消时明确标注，
 /// 不再用选中总数谎报完成数。
@@ -18,26 +19,9 @@ String batchResultMessage({
 /// U2 危险确认弹窗列出具名目标（同 home_tab 样板）：最多列 5 件
 /// （名称 + 位置路径），超出报总数，让用户明确知道要删的是什么。
 String formatDeleteTargets(List<Item> items, SpaceProvider spaceProvider) {
+  // v1.13.14 第 3 项：收敛到公共实现（带 visited 环守卫）
   String spacePath(Space space) {
-    final path = <String>[space.name];
-    var parentId = space.parentId;
-    while (parentId != null) {
-      final parent = spaceProvider.spaces.firstWhere(
-        (s) => s.id == parentId,
-        orElse: () => Space(
-          id: '',
-          houseId: space.houseId,
-          name: '',
-          type: 'room',
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-        ),
-      );
-      if (parent.name.isEmpty) break;
-      path.insert(0, parent.name);
-      parentId = parent.parentId;
-    }
-    return path.join(' - ');
+    return formatSpacePath(spaceProvider.spaces, space.id, separator: ' - ');
   }
 
   final lines = <String>[];

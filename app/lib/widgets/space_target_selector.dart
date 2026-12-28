@@ -5,6 +5,7 @@ import '../providers/space_provider.dart';
 import '../theme/app_text.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_icon_size.dart';
+import '../utils/space_path.dart';
 
 /// 可复用的空间目标选择器。
 ///
@@ -193,6 +194,15 @@ class _SpaceTargetSelectorSheet extends StatefulWidget {
 class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
   String? _pendingSelectedSpaceId;
   late String _currentHouseId = widget.initialHouseId ?? '';
+  // v1.13.14 第 3 项：选择器搜索（500 空间场景不再是一整张平铺长列表）
+  String _query = '';
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   bool get _crossEnabled => widget.allowCrossHousePick && widget.houses != null;
 
@@ -313,9 +323,80 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
     return widget.pendingSpace;
   }
 
-  List<Widget> _buildSpaceTreeItems(String? parentId, int level) {
+  /// v1.13.14 第 3 项：路径副标题——自顶向下到父级的完整路径（如「客厅 > 储物间」），
+  /// 顶层空间无父级时回退空间类型名。
+  String _pathLabel(Space space) {
+    final parts = spacePathParts(_effectiveSpaces, space.id);
+    if (parts.length <= 1) {
+      return SpaceTargetSelector._getSpaceTypeName(space.type);
+    }
+    return parts.sublist(0, parts.length - 1).join(' > ');
+  }
+
+  /// v1.13.14 第 3 项：搜索命中的空间（名称或完整路径含关键字），平铺展示带路径。
+  List<Space> get _searchHits {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return const [];
+    return _effectiveSpaces
+        .where((s) =>
+            s.name.toLowerCase().contains(q) ||
+            formatSpacePath(_effectiveSpaces, s.id).toLowerCase().contains(q))
+        .toList();
+  }
+
+  List<Widget> _buildSearchHits() {
+    final hits = _searchHits;
+    if (hits.isEmpty) {
+      return [
+        Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Text(
+            '没有匹配的空间',
+            style: AppText.bodyMedium(context)
+                .copyWith(color: Theme.of(context).colorScheme.outline),
+          ),
+        ),
+      ];
+    }
+    return hits.map((space) {
+      final isSelected = _pendingSelectedSpaceId == space.id;
+      final isExcluded = space.id == widget.excludedSpaceId;
+      return ListTile(
+        dense: true,
+        leading: Icon(
+          isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+          color: isExcluded
+              ? Theme.of(context).colorScheme.outline
+              : isSelected
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.outline,
+        ),
+        title: Text(
+          space.name,
+          style: AppText.bodyLarge(context).copyWith(
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+            color: isExcluded ? Theme.of(context).colorScheme.outline : null,
+          ),
+        ),
+        subtitle: Text(
+          _pathLabel(space),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppText.bodyMedium(context)
+              .copyWith(color: Theme.of(context).colorScheme.outline),
+        ),
+        onTap: isExcluded ? null : () => _selectSpace(space),
+      );
+    }).toList();
+  }
+
+  List<Widget> _buildSpaceTreeItems(String? parentId, int level,
+      [Set<String>? visited]) {
+    // v1.13.14 第 3 项：visited 环守卫——脏数据父链成环时不会无限递归
+    final seen = visited ?? <String>{};
     final children = _effectiveSpaces.where((s) => s.parentId == parentId).toList();
-    return children.map((space) {
+    return children.where((space) => !seen.contains(space.id)).map((space) {
+      seen.add(space.id);
       final subChildren =
           widget.allSpaces.where((s) => s.parentId == space.id).toList();
       final isSelected = _pendingSelectedSpaceId == space.id;
@@ -339,7 +420,10 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
               style: AppText.bodyLarge(context).copyWith(fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal, color: isExcluded ? Theme.of(context).colorScheme.outline : null),
             ),
             subtitle: Text(
-              SpaceTargetSelector._getSpaceTypeName(space.type),
+              // v1.13.14 第 3 项：完整层级路径副标题（顶层回退类型名）
+              _pathLabel(space),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: AppText.bodyMedium(context).copyWith(color: isExcluded ? Theme.of(context).colorScheme.outline : null),
             ),
             trailing: subChildren.isNotEmpty
@@ -351,7 +435,7 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
                 : null,
             onTap: isExcluded ? null : () => _selectSpace(space),
           ),
-          ..._buildSpaceTreeItems(space.id, level + 1),
+          ..._buildSpaceTreeItems(space.id, level + 1, seen),
         ],
       );
     }).toList();
@@ -386,6 +470,29 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
               ],
             ),
           ),
+          // v1.13.14 第 3 项：搜索框——名称或完整路径含关键字即命中
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (v) => setState(() => _query = v),
+              decoration: InputDecoration(
+                isDense: true,
+                prefixIcon: const Icon(Icons.search, size: 20),
+                hintText: '搜索空间名称或路径',
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: '清空',
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _query = '');
+                        },
+                      ),
+              ),
+            ),
+          ),
           if (_crossEnabled)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -408,7 +515,8 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
               controller: scrollController,
               padding: const EdgeInsets.all(AppSpacing.sm),
               children: [
-                if (pendingSpace != null)
+                if (_query.trim().isNotEmpty) ..._buildSearchHits(),
+                if (_query.trim().isEmpty && pendingSpace != null)
                   ListTile(
                     dense: true,
                     contentPadding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg),
@@ -427,7 +535,7 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
                     trailing: Icon(Icons.inbox_outlined, size: AppIconSize.sm, color: Theme.of(context).colorScheme.outline),
                     onTap: _selectPendingSpace,
                   ),
-                ..._buildSpaceTreeItems(null, 0),
+                if (_query.trim().isEmpty) ..._buildSpaceTreeItems(null, 0),
               ],
             ),
           ),

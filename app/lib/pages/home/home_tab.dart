@@ -17,6 +17,7 @@ import '../../models/models.dart';
 import '../../domain/expiry_semantics.dart';
 import '../../utils/quantity_actions.dart';
 import '../../utils/money_format.dart';
+import '../../utils/space_path.dart';
 import '../item/item_detail_page.dart';
 import '../loan/loan_list_page.dart';
 import '../notification/notification_page.dart';
@@ -528,23 +529,9 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
   }
 
   /// S1：空间层级路径（如 客厅 > 电视柜）；父级不在列表则尽力展示已有链。
+  /// v1.13.14 第 3 项：收敛到公共实现（visited 环守卫 + 深度截断）。
   String _spacePathFor(Space space, List<Space> all) {
-    final parts = <String>[space.name];
-    var current = space;
-    var guard = 0;
-    while (current.parentId != null && guard++ < 8) {
-      Space? parent;
-      for (final s in all) {
-        if (s.id == current.parentId) {
-          parent = s;
-          break;
-        }
-      }
-      if (parent == null) break;
-      parts.insert(0, parent.name);
-      current = parent;
-    }
-    return parts.join(' > ');
+    return formatSpacePath(all, space.id);
   }
 
   /// v1.7.19 S1：空间结果分组卡——点词条直达空间页。
@@ -709,21 +696,9 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
 
 
 
+  /// v1.13.14 第 3 项：收敛到公共实现（带 visited 环守卫；旧实现成环会死循环）
   String _getSpacePath(Space space, SpaceProvider spaceProvider) {
-    List<String> path = [space.name];
-    String? parentId = space.parentId;
-
-    while (parentId != null) {
-      final parent = spaceProvider.spaces.firstWhere(
-        (s) => s.id == parentId,
-        orElse: () => Space(id: '', houseId: '', name: '', type: 'room', createdAt: DateTime.now(), updatedAt: DateTime.now()),
-      );
-      if (parent.name.isEmpty) break;
-      path.insert(0, parent.name);
-      parentId = parent.parentId;
-    }
-
-    return path.join(' - ');
+    return formatSpacePath(spaceProvider.spaces, space.id, separator: ' - ');
   }
 
   /// 过期文案单一出口：阈值从 settingsProvider 读，5 档判定/文案/色 token
