@@ -625,6 +625,8 @@ class InventorySnapshotItemOut(BaseModel):
     borrower_name: Optional[str] = None
     deleted: bool = False  # v7 C7：物理删除后快照保留、标失效行
     checked_note: Optional[str] = None
+    checked_by: Optional[str] = None  # v1.13.13 第 8 项：核验人 user_id
+    checked_by_name: Optional[str] = None  # v1.13.13 第 8 项：核验人显示名
 
 
 class InventoryAssignmentDetailOut(BaseModel):

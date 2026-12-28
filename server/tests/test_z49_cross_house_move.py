@@ -69,7 +69,10 @@ def test_02_active_inventory_blocks_then_close_allows():
     assert r.status_code == 409, r.text
     assert "盘点" in r.json()["detail"], r.json()
 
-    r = client.post(f"/api/houses/{house_a}/inventory/sessions/{session}/close", headers=owner_h)
+    r = client.post(
+        f"/api/houses/{house_a}/inventory/sessions/{session}/close?force=true",
+        headers=owner_h,
+    )
     assert r.status_code == 200, r.text
     r = _move(owner_h, item, room_b)
     assert r.status_code == 200, r.text

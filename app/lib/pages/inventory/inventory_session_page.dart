@@ -235,6 +235,9 @@ class _DiffRowTile extends StatelessWidget {
             const SizedBox(height: AppSpacing.xs),
             if (row.onLoan && row.borrowerName != null)
               Text('在 ${row.borrowerName} 那里（借出中，不计缺失）'),
+            // v1.13.13 第 8 项：差异行展示本次核验人
+            if (row.checkedByName != null && row.checkedByName!.isNotEmpty)
+              Text('核验：${row.checkedByName}'),
             if (row.lastSeenResult != null)
               Text('上次：${row.lastSeenResult} · ${row.lastSeenAt != null ? '${row.lastSeenAt!.month}月${row.lastSeenAt!.day}日' : '—'}'),
           ],

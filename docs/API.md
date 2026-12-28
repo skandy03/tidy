@@ -276,7 +276,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 | POST | `/api/houses/{house_id}/inventory/sessions` | editor+ | 创建盘点任务并批量分派，`201` |
 | GET | `/api/houses/{house_id}/inventory/sessions` | viewer+ | 会话列表（每项带 `progress` 进度汇总） |
 | GET | `/api/houses/{house_id}/inventory/sessions/{session_id}` | viewer+ | 单个会话 |
-| POST | `/api/houses/{house_id}/inventory/sessions/{session_id}/close` | editor+ | 关闭会话 |
+| POST | `/api/houses/{house_id}/inventory/sessions/{session_id}/close` | editor+ | 关闭会话（未盘完须 `?force=true`，否则 `409`） |
 | GET | `/api/houses/{house_id}/inventory/sessions/{session_id}/diff` | viewer+ | 差异报告（`InventorySessionDiffOut`） |
 | GET | `/api/houses/{house_id}/inventory/assignments/mine` | viewer+ | 我名下的分派列表 |
 | GET | `/api/houses/{house_id}/inventory/assignments/{assignment_id}` | viewer+ | 分派详情（`InventoryAssignmentDetailOut`） |
@@ -284,13 +284,15 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 
 **POST .../sessions** 请求体：`{"space_id", "title", "assignee_user_ids": ["…"], "due_date"?: "YYYY-MM-DD", "note"?}`。`assignee_user_ids` 至少 1 人（「自领」= 把自己 id 放进来）；每个被分派人各建一行 `inventory_assignments`，`expected_item_ids` 是**创建分派那一刻的快照**。
 
+- **v1.13.13 第 8 项口径**：① 快照按**空间子树**收集（当前空间 + 全部子/孙空间物品，兄弟空间不收）；② `viewer` 不可被分派（`400 只读成员不可承接盘点分派`）；③ 分派 `completed_at` 只在「非 `done` → `done`」首次转档时写一次，重勾/改判不刷新；④ `close` 存在未完成分派时返回 `409 仍有未完成的盘点分派（N 个）`，确需强关须显式 `?force=true`（editor+），强关会在动态 `inventory_close` 的 `meta` 记 `force=true` 与 `pending_assignments`。
+
 **POST .../check** 请求体：`{"item_id", "result": "present|missing|skipped", "note"?}`。客户端先 `GET /api/resolve-code/{code}` 解析出物品 id，再带 `item_id` 进来；同一 `(assignment_id, item_id)` 重复确认覆盖为最后一次结果；**v1.13.7 起裁决统一取 `checked_at` 最新的一次**（列表进度、差异报告与 `_effective_checks` 同口径；并发关闭任务仅单次成功，其余 `400 任务已关闭`）。
 
 **响应要点**：
 
 - `InventorySessionListItem` = 会话字段 + `progress`：`{total, found, missing, skipped, done, assignees}`（跨该任务全部分派合计）。
-- `InventoryAssignmentDetailOut` = `{assignment, items}`；`items[]` 每项 `{item_id, name, quantity, unit, result, on_loan, borrower_name, deleted, checked_note}`——`on_loan=true`（借出中）建议 `skipped`、不占 `found_count`；`deleted=true`（快照物品已物理删除）仍保留为失效行。
-- `InventorySessionDiffOut` = `{session, first_inventory, previous_session, rows, summary}`；`previous_session` 是**同空间最近 closed** 的会话 `{id, title, closed_at}`，`first_inventory=true` 时为空。
+- `InventoryAssignmentDetailOut` = `{assignment, items}`；`items[]` 每项 `{item_id, name, quantity, unit, result, on_loan, borrower_name, deleted, checked_note, checked_by, checked_by_name}`（`checked_by_name` 为核验人显示名，口径同 `activity._display_name`：家庭 `display_name` → `nickname` → `username`）——`on_loan=true`（借出中）建议 `skipped`、不占 `found_count`；`deleted=true`（快照物品已物理删除）仍保留为失效行。
+- `InventorySessionDiffOut` = `{session, first_inventory, previous_session, rows, summary}`；`previous_session` 是**同空间最近 closed** 的会话 `{id, title, closed_at}`，`first_inventory=true` 时为空。`rows[]` 每项 `{item_id, name, deleted, result, on_loan, borrower_name, checked_by, checked_by_name, last_seen}`（`checked_by_name` 为本次核验人显示名，未检查为 `null`）。
 - 借出中物品计入 `skipped_count`，不占 `found_count`；盘点**不写 `quantity_logs`**。
 - 列表 `progress` 与 `diff` 一次批量预取（不按件 N+1）；借出列表通过一次 `IN` 查询预取物品名。
 

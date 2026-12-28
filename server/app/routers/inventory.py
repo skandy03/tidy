@@ -20,6 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from .. import models, schemas
 from ..deps import RESOURCE_NOT_FOUND_DETAIL, get_db, get_db_write, require_house_role
 from ..services import activity
+from ..services.space_tree import descendant_ids
 from ..timeutil import utc_now_naive
 
 router = APIRouter(prefix="/api/houses", tags=["inventory"])
@@ -48,6 +49,11 @@ def _snapshot_ids(assignment: models.InventoryAssignment) -> list[str]:
         return json.loads(assignment.expected_item_ids or "[]")
     except (TypeError, ValueError):
         return []
+
+
+def _checked_by_names(db: Session, checks, house_id: str) -> dict[str, str]:
+    """v1.13.13 第 8 项：盘点详情/差异行展示核验人显示名（口径同 activity._display_name）。"""
+    return activity.display_names(db, [c.checked_by for c in checks], house_id)
 
 
 def _active_loan_borrower(db: Session, item_id: str) -> tuple[bool, str | None]:
@@ -129,11 +135,14 @@ def _recount(db: Session, assignment: models.InventoryAssignment) -> None:
     assignment.missing_count = missing
     assignment.skipped_count = skipped
     if assignment.total_count > 0 and len(checks) >= assignment.total_count:
-        assignment.status = "done"
-        assignment.completed_at = utc_now_naive()
+        # v1.13.13 第 8 项：completed_at 只在「非 done → done」首次转档时写一次，
+        # 重勾/改判不再刷新（旧实现每次勾选都覆盖完成时间，无法追溯首次盘完的时刻）
+        if assignment.status != "done":
+            assignment.status = "done"
+            if assignment.completed_at is None:
+                assignment.completed_at = utc_now_naive()
     else:
         assignment.status = "pending"
-        assignment.completed_at = None
 
 
 # ---------- 建任务 + 批量分派 ----------
@@ -166,11 +175,19 @@ def create_session(
     for uid in assignees:
         if uid not in members:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="指派对象不是家庭成员")
+        # v1.13.13 第 8 项：viewer 只读，分派过去永远 pending —— 建任务时直接拒绝
+        if members[uid].role == "viewer":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="只读成员不可承接盘点分派",
+            )
 
-    # 快照：该空间当前全部物品（空间删除/物品移出后不回填快照）
+    # 快照：该空间及其全部子空间的当前物品（v1.13.13 第 8 项：旧实现只取当前一层，
+    # 子空间里的东西不算；空间删除/物品移出后不回填快照）
+    subtree = descendant_ids(db, space.id, house_id)
     items = (
         db.query(models.Item)
-        .filter(models.Item.house_id == house_id, models.Item.space_id == space.id)
+        .filter(models.Item.house_id == house_id, models.Item.space_id.in_(subtree))
         .all()
     )
     expected = json.dumps([i.id for i in items], ensure_ascii=False)
@@ -299,6 +316,7 @@ def get_session(
 def close_session(
     session_id: str,
     house_id: str,
+    force: bool = Query(False),
     db: Session = Depends(get_db_write),
     m: models.HouseMembership = Depends(require_house_role("editor")),
 ):
@@ -307,6 +325,20 @@ def close_session(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="盘点任务不存在")
     if s.status != "active":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="任务已关闭")
+    # v1.13.13 第 8 项：还有没盘完的分派 → 409 拦下；确需强关须显式 force=true 并留动态
+    pending = (
+        db.query(models.InventoryAssignment)
+        .filter(
+            models.InventoryAssignment.session_id == s.id,
+            models.InventoryAssignment.status != "done",
+        )
+        .count()
+    )
+    if pending and not force:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"仍有未完成的盘点分派（{pending} 个）",
+        )
     # v1.13.7：写事务 + 条件更新 rowcount 校验——关闭与另一管理员关闭竞争时只有一方成功
     now = utc_now_naive()
     updated = (
@@ -330,14 +362,18 @@ def close_session(
     db.commit()
     db.expire_all()
     s = _get_session_or_404(db, session_id)
+    summary = activity.summary_inventory_close(db, m.user_id, s.title, house_id)
+    if pending:
+        summary += f"（强制关闭，{pending} 个分派未完成）"
     activity.log_activity(
         house_id,
         m.user_id,
         "inventory_close",
         "inventory",
         s.title,
-        activity.summary_inventory_close(db, m.user_id, s.title, house_id),
+        summary,
         target_id=s.id,
+        meta={"force": bool(force), "pending_assignments": pending},
     )
     return s
 
@@ -394,6 +430,7 @@ def session_diff(
     )
     assign_ids = [a.id for a in assignments]
     current: dict[str, models.InventoryCheck] = _effective_checks(db, assign_ids)
+    actor_names = _checked_by_names(db, list(current.values()), house_id)
 
     # 并集：本次所有分派快照 ∪ 上次快照（新增/消失都要能看见）
     all_ids: list[str] = []
@@ -435,6 +472,10 @@ def session_diff(
                 "result": chk.result if chk else None,
                 "on_loan": on_loan,
                 "borrower_name": borrower if on_loan else None,
+                "checked_by": chk.checked_by if chk else None,
+                "checked_by_name": (
+                    actor_names.get(chk.checked_by) if chk else None
+                ),
                 "last_seen": p,
             }
         )
@@ -491,6 +532,7 @@ def assignment_detail(
         .filter(models.InventoryCheck.assignment_id == a.id)
         .all()
     }
+    actor_names = _checked_by_names(db, list(checks.values()), house_id)
     items = []
     for iid in _snapshot_ids(a):
         item = db.get(models.Item, iid)
@@ -509,6 +551,10 @@ def assignment_detail(
                 "borrower_name": borrower if on_loan else None,
                 "deleted": item is None,  # v7 C7：物理删除标失效行，仍占分母
                 "checked_note": chk.note if chk else None,
+                "checked_by": chk.checked_by if chk else None,
+                "checked_by_name": (
+                    actor_names.get(chk.checked_by) if chk else None
+                ),
             }
         )
     return {"assignment": a, "items": items}

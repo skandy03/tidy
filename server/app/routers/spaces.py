@@ -22,6 +22,7 @@ from ..deps import (
 )
 from ..images_utils import is_safe_filename
 from ..services import activity
+from ..services.space_tree import descendant_ids
 
 router = APIRouter(prefix="/api/spaces", tags=["spaces"])
 
@@ -390,23 +391,10 @@ def move_space_house(
 def _descendant_ids(db: Session, root_id: str, house_id: str) -> set[str]:
     """收集 root 的全部后代空间 id（含 root）。
 
-    v1.13.11 第 4 项（M-3）：只在本家庭内收子树。旧实现全表扫描不带 house 过滤，
-    历史脏数据（parent 跨家庭）会把**别人家庭**的空间连带删掉/搬走。
+    v1.13.13 第 8 项：实现移到 services/space_tree.py（盘点快照也要按子树收集），
+    此处保留同名包装，调用方与既有测试无需改动。
     """
-    all_spaces = (
-        db.query(models.Space).filter(models.Space.house_id == house_id).all()
-    )
-    children_map: dict[str | None, list[str]] = {}
-    for s in all_spaces:
-        children_map.setdefault(s.parent_id, []).append(s.id)
-    result, stack = {root_id}, [root_id]
-    while stack:
-        cur = stack.pop()
-        for child_id in children_map.get(cur, []):
-            if child_id not in result:
-                result.add(child_id)
-                stack.append(child_id)
-    return result
+    return descendant_ids(db, root_id, house_id)
 
 
 @router.delete("/{space_id}", status_code=status.HTTP_204_NO_CONTENT)

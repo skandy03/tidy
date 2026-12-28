@@ -1450,6 +1450,7 @@ class InventorySnapshotItem {
   final String? borrowerName;
   final bool deleted; // 物理删除 → 只可选「跳过」（v7 C7）
   final String? checkedNote;
+  final String? checkedByName; // v1.13.13 第 8 项：核验人显示名（未检查为 null）
 
   const InventorySnapshotItem({
     required this.itemId,
@@ -1461,6 +1462,7 @@ class InventorySnapshotItem {
     this.borrowerName,
     required this.deleted,
     this.checkedNote,
+    this.checkedByName,
   });
 
   bool get isPresent => result == 'present';
@@ -1478,6 +1480,7 @@ class InventorySnapshotItem {
         borrowerName: _parseStringOrNull(json['borrower_name']),
         deleted: _parseBool(json['deleted']),
         checkedNote: _parseStringOrNull(json['checked_note']),
+        checkedByName: _parseStringOrNull(json['checked_by_name']),
       );
 }
 
@@ -1509,6 +1512,7 @@ class InventoryDiffRow {
   final String? borrowerName;
   final String? lastSeenResult; // 上次盘点该件结果
   final DateTime? lastSeenAt; // 上次盘点 closed_at
+  final String? checkedByName; // v1.13.13 第 8 项：本次核验人显示名
 
   const InventoryDiffRow({
     required this.itemId,
@@ -1519,6 +1523,7 @@ class InventoryDiffRow {
     this.borrowerName,
     this.lastSeenResult,
     this.lastSeenAt,
+    this.checkedByName,
   });
 
   factory InventoryDiffRow.fromJson(Map<String, dynamic> json) {
@@ -1534,6 +1539,7 @@ class InventoryDiffRow {
       lastSeenAt: (last is Map)
           ? parseServerTime(last['closed_at']?.toString())
           : null,
+      checkedByName: _parseStringOrNull(json['checked_by_name']),
     );
   }
 }

@@ -495,6 +495,11 @@ class _InventoryCheckPageState extends State<InventoryCheckPage> {
               style: AppText.bodySmall(context)
                   .copyWith(color: scheme.onSurfaceVariant),
             ),
+            // v1.13.13 第 8 项：展示核验人（未检查不显示）
+            if (item.checkedByName != null && item.checkedByName!.isNotEmpty)
+              Text('核验：${item.checkedByName}',
+                  style: AppText.bodySmall(context)
+                      .copyWith(color: scheme.onSurfaceVariant)),
             if (item.checkedNote != null && item.checkedNote!.isNotEmpty)
               Text('备注：${item.checkedNote}',
                   style: AppText.bodySmall(context)

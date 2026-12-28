@@ -149,7 +149,8 @@ def test_02_close_then_check_400_and_double_close_400():
     sess_id = r.json()["id"]
     asg = _assignments_of(d, sess_id)[0]
     assert client.post(
-        f"/api/houses/{d['house']}/inventory/sessions/{sess_id}/close", headers=d["owner_h"]
+        f"/api/houses/{d['house']}/inventory/sessions/{sess_id}/close?force=true",
+        headers=d["owner_h"],
     ).status_code == 200
     # 重复关闭 → 400
     r2 = client.post(
@@ -172,7 +173,8 @@ def test_03_concurrent_close_single_winner():
 
     def closer():
         resp = client.post(
-            f"/api/houses/{d['house']}/inventory/sessions/{sess_id}/close", headers=d["owner_h"]
+            f"/api/houses/{d['house']}/inventory/sessions/{sess_id}/close?force=true",
+            headers=d["owner_h"],
         )
         results.append(resp.status_code)
 

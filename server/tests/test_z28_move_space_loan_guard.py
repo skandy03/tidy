@@ -163,8 +163,10 @@ def test_04_closed_inventory_allows_transfer_and_keeps_history():
         headers=d["owner_h"],
     )
     sess_id = r.json()["id"]
+    # v1.13.13 第 8 项：未盘完关闭需显式 force=true（本用例只验证关闭后允许转移）
     r = client.post(
-        f"/api/houses/{d['home']}/inventory/sessions/{sess_id}/close", headers=d["owner_h"]
+        f"/api/houses/{d['home']}/inventory/sessions/{sess_id}/close?force=true",
+        headers=d["owner_h"],
     )
     assert r.status_code == 200, r.text
 

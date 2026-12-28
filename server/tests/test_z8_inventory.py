@@ -172,8 +172,10 @@ def test_close_then_check_blocked():
         f"/api/houses/{d['house_id']}/inventory/assignments/mine", headers=d["owner_h"]
     ).json()[0]
     # 关闭（editor 亦可）
+    # v1.13.13 第 8 项：未盘完关闭需显式 force=true（本用例只验证关闭后不可再勾）
     r = client.post(
-        f"/api/houses/{d['house_id']}/inventory/sessions/{sess_id}/close", headers=d["editor_h"]
+        f"/api/houses/{d['house_id']}/inventory/sessions/{sess_id}/close?force=true",
+        headers=d["editor_h"],
     )
     assert r.status_code == 200 and r.json()["status"] == "closed"
     # 家庭动态：关闭盘点落一条 inventory_close
@@ -220,7 +222,10 @@ def test_diff_first_and_previous():
     assert diff["summary"]["missing"] == 1
 
     # 关闭后开同空间新任务 → previous_session + last_seen
-    client.post(f"/api/houses/{d['house_id']}/inventory/sessions/{sess_id}/close", headers=d["owner_h"])
+    client.post(
+        f"/api/houses/{d['house_id']}/inventory/sessions/{sess_id}/close?force=true",
+        headers=d["owner_h"],
+    )
     r2 = _create(d, assignees=[d["owner_id"]], title="第二轮")
     sess2 = r2.json()["id"]
     diff2 = client.get(

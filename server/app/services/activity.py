@@ -33,20 +33,30 @@ _FIELD_NAMES = {
 }
 
 
-def _display_name(db, user_id: str, house_id: str | None = None) -> str:
-    """署名：目标家庭的 membership.display_name 优先，其次 nickname，最后 username。"""
+def display_names(db, user_ids, house_id: str | None = None) -> dict[str, str]:
+    """批量署名（v1.13.13 第 8 项）：口径与 _display_name 完全一致，供列表/详情一次查完。"""
+    ids = {u for u in user_ids if u}
+    if not ids:
+        return {}
     q = db.query(models.HouseMembership).filter(
-        models.HouseMembership.user_id == user_id
+        models.HouseMembership.user_id.in_(ids)
     )
     if house_id:
         q = q.filter(models.HouseMembership.house_id == house_id)
-    m = q.first()
-    if m and m.display_name:
-        return m.display_name
-    user = db.get(models.User, user_id)
-    if not user:
-        return "有人"
-    return user.nickname or user.username
+    named = {m.user_id: m.display_name for m in q.all() if m.display_name}
+    out: dict[str, str] = {}
+    for uid in ids:
+        if uid in named:
+            out[uid] = named[uid]
+            continue
+        user = db.get(models.User, uid)
+        out[uid] = (user.nickname or user.username) if user else "有人"
+    return out
+
+
+def _display_name(db, user_id: str, house_id: str | None = None) -> str:
+    """署名：目标家庭的 membership.display_name 优先，其次 nickname，最后 username。"""
+    return display_names(db, [user_id], house_id).get(user_id, "有人")
 
 
 def _space_name(db, space_id: str | None) -> str | None:
