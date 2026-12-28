@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 import '../services/prefs_store.dart';
 import '../pages/add/item_template_store.dart';
+import '../utils/prefs_namespace.dart';
 
 /// 本地设置备份：只覆盖 shared_preferences 中的设置（扫码配置、AI 配置等），
 /// 不含业务数据（业务数据由服务器管理，走"数据导出/导入"）。
@@ -154,7 +155,7 @@ class SettingsBackupService {
 
   /// 导出所有设置为 JSON 字符串
   Future<String> exportSettings() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     final data = <String, dynamic>{};
 
     // 版本号（v1.13.12 第 8 项：2 = 含 extras / shoppingList 段）
@@ -262,21 +263,21 @@ class SettingsBackupService {
       }
       // 预校验：整包类型检查（不落盘）
       validatePayload(data);
-      final prefsSnapshot = await SharedPreferences.getInstance();
+      final prefsSnapshot = await NamespacedPrefs.getInstance();
       snapshot = <String, Object?>{
         for (final k in prefsSnapshot.getKeys()) k: prefsSnapshot.get(k),
       };
 
       // 旧版备份没有 serverUrl，跳过即可（version 保持 1，双向兼容）
       if (data.containsKey('serverUrl')) {
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = await NamespacedPrefs.getInstance();
         await prefs.setString('serverUrl', (data['serverUrl'] as String?) ?? '');
       }
 
       // 导入扫码设置
       if (data.containsKey('barcode')) {
         final barcode = data['barcode'] as Map<String, dynamic>;
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = await NamespacedPrefs.getInstance();
         if (barcode.containsKey('provider')) {
           await prefs.setString('barcode_api_provider', barcode['provider'] as String);
         }
@@ -433,7 +434,7 @@ class SettingsBackupService {
       // 导入 AI 默认模型设置（id 经映射；映射不到本地模型则不动本地默认值）
       if (data.containsKey('aiDefaults')) {
         final aiDefaults = data['aiDefaults'] as Map<String, dynamic>;
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = await NamespacedPrefs.getInstance();
         final models = await _prefs.loadAiModels();
         final modelIds = models.map((m) => m.id).toSet();
         final chatModelId = aiDefaults['defaultChatModelId'] as String? ?? '';
@@ -452,7 +453,7 @@ class SettingsBackupService {
       // 恢复为链第 1 项（`local:<modelId>`，经模型 UUID→modelId 映射；映射不到留空链）。
       if (data.containsKey('aiCandidates')) {
         final aiCand = data['aiCandidates'] as Map<String, dynamic>;
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = await NamespacedPrefs.getInstance();
         if (aiCand.containsKey('chatCandidates')) {
           await prefs.setString(
               'ai_chat_candidates', aiCand['chatCandidates']?.toString() ?? '');
@@ -463,7 +464,7 @@ class SettingsBackupService {
         }
       } else if (data.containsKey('aiDefaults')) {
         final aiDefaults = data['aiDefaults'] as Map<String, dynamic>;
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = await NamespacedPrefs.getInstance();
         final models = await _prefs.loadAiModels();
         String? chainFirst(String? rawId) {
           if (rawId == null || rawId.isEmpty) return null;
@@ -492,7 +493,7 @@ class SettingsBackupService {
 
       // v1.13.12 第 8 项（F7）：extras（提醒/显示/模块/热敏/图片策略）与
       // shoppingList（购物清单）两段，键值为 prefs 原生类型。
-      final prefsWrite = await SharedPreferences.getInstance();
+      final prefsWrite = await NamespacedPrefs.getInstance();
       if (data.containsKey('extras')) {
         final extras = data['extras'] as Map;
         for (final group in extras.values) {
@@ -524,7 +525,7 @@ class SettingsBackupService {
       // v1.13.12 第 8 项（F7）：中途失败回滚到导入前快照，不留半套设置。
       if (snapshot != null) {
         try {
-          final prefs = await SharedPreferences.getInstance();
+          final prefs = await NamespacedPrefs.getInstance();
           await _restorePrefs(prefs, snapshot);
         } catch (_) {
           // 回滚本身失败时不覆盖原始错误提示

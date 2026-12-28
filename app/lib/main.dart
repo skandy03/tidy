@@ -21,6 +21,7 @@ import 'providers/family_barcode_provider.dart';
 import 'providers/inventory_provider.dart';
 import 'providers/loan_provider.dart';
 import 'services/prefs_store.dart';
+import 'utils/prefs_namespace.dart';
 import 'services/update_service.dart';
 import 'widgets/error_state_view.dart';
 import 'pages/home_page.dart';
@@ -329,6 +330,8 @@ class _BootFlowState extends State<_BootFlow> {
     _serverProvider = serverProvider;
     _api = api;
 
+    // v1.13.14 第 11 项：旧裸键 → 三作用域命名空间（一次性迁移）
+    await PrefsNamespace.migrateLegacyAll();
     _setStage('读取服务器配置…');
     try {
       await serverProvider.init().timeout(const Duration(seconds: 10));

@@ -4,9 +4,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/network_policy.dart';
+import '../utils/prefs_namespace.dart';
 
 /// 服务端返回非 2xx 时抛出；message 优先取 {"detail": ...} 的 detail 文本。
 class ApiException implements Exception {
@@ -61,7 +61,7 @@ class ApiClient {
 
   /// 从 shared_preferences 读取 serverUrl / token。应在 app 启动时调用。
   Future<void> loadFromPrefs() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     _baseUrl = _normalize(prefs.getString('serverUrl') ?? '');
     _token = prefs.getString('token') ?? '';
   }
@@ -69,14 +69,14 @@ class ApiClient {
   Future<void> setServerUrl(String url) async {
     _baseUrl = _normalize(url);
     _unauthorizedNotified = false;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setString('serverUrl', _baseUrl);
   }
 
   Future<void> setToken(String token) async {
     _token = token;
     _unauthorizedNotified = false;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setString('token', token);
   }
 
@@ -84,7 +84,7 @@ class ApiClient {
     _token = '';
     // v1.13.9 第 14 项：清凭证后必须复位闩锁，否则重新登录后的首个 401 不再触发跳转
     _unauthorizedNotified = false;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.remove('token');
     await prefs.remove('username');
   }
@@ -100,7 +100,7 @@ class ApiClient {
     // v1.13.9 第 14 项：切换服务器必须复位闩锁——新服务器的 401 需重新通知，
     // 否则沿用旧服务器的「已通知」状态，用户卡在旧页无法被踢回服务器配置页
     _unauthorizedNotified = false;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setString('serverUrl', _baseUrl);
     if (token.isNotEmpty) {
       await prefs.setString('token', token);

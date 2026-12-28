@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:tidy/providers/settings_provider.dart';
 import 'package:tidy/services/settings_backup_service.dart';
+import 'package:tidy/utils/prefs_namespace.dart';
 
 /// v1.13.12 第 8 项（F7）：设置备份补全 + 导入原子性。
 void main() {
@@ -42,7 +43,7 @@ void main() {
     expect(ok, isFalse);
     expect(msg, contains('更新版本'));
 
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     expect(prefs.getString('serverUrl'), 'https://old');
     expect(prefs.getString(SettingsBackupService.keyImportedAt), isNull);
   });
@@ -55,7 +56,7 @@ void main() {
     }));
     expect(ok, isTrue);
 
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     expect(prefs.getString('serverUrl'), 'https://legacy');
     // 缺新段 → 本地现值保留
     expect(prefs.getString('list_view_mode'), 'list');
@@ -79,7 +80,7 @@ void main() {
     expect(ok, isFalse);
     expect(msg, contains('导入失败'));
 
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     expect(prefs.getString('serverUrl'), 'https://old');
     expect(prefs.getString('barcode_api_provider'), 'apizero');
     expect(prefs.getString('list_view_mode'), 'list');
@@ -119,7 +120,7 @@ void main() {
     expect(provider.enableLoans, isFalse);
     expect(provider.expiringThresholdDays, 3);
 
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     expect(prefs.getString('shopping:alice:h1:manual_items'), '[{"name":"牛奶","qty":2}]');
     expect(prefs.getStringList('shopping:alice:h1:checked_only_ids'), ['it1']);
   });

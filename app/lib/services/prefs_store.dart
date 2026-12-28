@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
+import '../utils/prefs_namespace.dart';
 
 /// shared_preferences 持久化封装：AI 配置 + 服务器连接信息。
 /// 原 AiProviders/AiModels 表改为本地 JSON 存储。
@@ -23,7 +24,7 @@ class PrefsStore {
   // v1.13.5：记住上次选择的录入方式（'vision'/'chat'/'barcode'/'order'/'manual'）
   static const String keyLastEntryMode = 'lastEntryMode';
 
-  Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
+  Future<SharedPreferences> _prefs() => NamespacedPrefs.getInstance();
 
   // ---------- AI providers ----------
 

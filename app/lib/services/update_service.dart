@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/app_info.dart';
+import '../utils/prefs_namespace.dart';
 
 /// 检查结果。
 class UpdateCheckResult {
@@ -47,12 +47,12 @@ class UpdateService {
 
   /// 读取缓存结论（不发任何请求）：关于页红点用。
   static Future<bool> cachedHasUpdate() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     return prefs.getBool(_keyCachedHasUpdate) ?? false;
   }
 
   static Future<UpdateCheckResult> _check({required bool force}) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
 
     // 缓存命中：24h 内检查过 → 直接回缓存结论（自动检查专用）。
     if (!force) {

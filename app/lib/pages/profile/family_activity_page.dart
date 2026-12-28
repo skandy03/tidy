@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../api/api_client.dart';
 import '../../api/family_api.dart';
@@ -22,6 +21,7 @@ import '../../widgets/error_state_view.dart';
 import '../../widgets/filter_chip.dart';
 import '../../widgets/member_avatar.dart';
 import '../../theme/app_spacing.dart';
+import '../../utils/prefs_namespace.dart';
 
 /// v1.13.12 第 13 项：动态条目主文案兜底。
 /// 服务端新增动作类型（当前 20+ 种）或旧数据缺 `summary` 时条目不能空白——
@@ -114,7 +114,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
           if (id > maxId) maxId = id;
         }
         if (maxId > 0) {
-          final prefs = await SharedPreferences.getInstance();
+          final prefs = await NamespacedPrefs.getInstance();
           await prefs.setInt('activity_last_seen_${widget.houseId}', maxId);
         }
       } catch (_) {

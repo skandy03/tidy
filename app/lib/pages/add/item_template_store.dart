@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/models.dart';
+import '../../utils/prefs_namespace.dart';
 
 /// 物品模板：快速录入的字段预设（v1.11.9 改动 1）。
 ///
@@ -48,7 +49,7 @@ class ItemTemplateStore {
 
   /// 列出全部模板。
   Future<List<Map<String, dynamic>>> listTemplates() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     final raw = prefs.getString(_prefsKey);
     if (raw == null || raw.isEmpty) return [];
     try {
@@ -65,7 +66,7 @@ class ItemTemplateStore {
 
   /// 保存一个模板（按 name 去重覆盖）。
   Future<void> saveTemplate(Map<String, dynamic> template) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     final list = await listTemplates();
     final name = template['name'] as String? ?? '';
     list.removeWhere((t) => (t['name'] as String? ?? '') == name);
@@ -75,7 +76,7 @@ class ItemTemplateStore {
 
   /// 删除一个模板。
   Future<void> deleteTemplate(String name) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     final list = await listTemplates();
     list.removeWhere((t) => (t['name'] as String? ?? '') == name);
     await _write(prefs, list);
@@ -86,7 +87,7 @@ class ItemTemplateStore {
   Future<bool> renameTemplate(String oldName, String newName) async {
     final trimmed = newName.trim();
     if (trimmed.isEmpty || trimmed == oldName) return false;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     final list = await listTemplates();
     final idx = list.indexWhere((t) => (t['name'] as String? ?? '') == oldName);
     if (idx < 0) return false;
@@ -101,7 +102,7 @@ class ItemTemplateStore {
 
   /// 备份导入段：替换式（旧备份无此段时保持现状）。
   Future<void> importBackup(List<dynamic> templates) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     final list = templates
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))

@@ -6,7 +6,6 @@ import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../api/api_client.dart';
 import '../../api/family_api.dart';
 import '../../api/images_api.dart';
@@ -40,6 +39,7 @@ import 'server_connection_page.dart';
 import 'ai_settings_page.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_icon_size.dart';
+import '../../utils/prefs_namespace.dart';
 
 /// 头像操作来源（null = 用户关闭弹层，不视为移除）
 enum _AvatarAction { camera, gallery, remove }
@@ -97,7 +97,7 @@ class _ProfileTabState extends State<ProfileTab> {
       if (logs.isEmpty) return;
       final maxId = (logs.first['id'] as num?)?.toInt() ?? 0;
       if (maxId <= 0) return;
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await NamespacedPrefs.getInstance();
       final lastSeen = prefs.getInt('activity_last_seen_$houseId') ?? 0;
       final latestIsMine = myUserId != null &&
           myUserId.isNotEmpty &&

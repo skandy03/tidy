@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tidy/services/barcode_cache.dart';
 import 'package:tidy/services/barcode_service.dart';
 import 'package:tidy/services/settings_backup_service.dart';
+import 'package:tidy/utils/prefs_namespace.dart';
 
 /// v1.11.3 F1 专项单测：本机三级扫码链 + OFF 四库轮询 + UPCitemdb 独立开关
 /// + 扫码结果本地缓存（源组合隔离 / TTL / LRU / UTC）+ 设置备份往返。
@@ -555,7 +556,7 @@ void main() {
       final client = MockClient((req) async =>
           json(200, jsonDecode(domesticOk('P1')) as Map<String, dynamic>));
       await diagnose(client, intl: true, upc: true);
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await NamespacedPrefs.getInstance();
       expect(prefs.getString('barcode_cache_v1'), isNull);
       await BarcodeCache.clear();
     });
@@ -672,7 +673,7 @@ void main() {
         upcEnabled: false,
         barcode: '777',
       );
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await NamespacedPrefs.getInstance();
       final map = jsonDecode(
           prefs.getString('barcode_cache_v1')!) as Map<String, dynamic>;
       final entry = Map<String, dynamic>.from(map[key] as Map);
@@ -712,7 +713,7 @@ void main() {
               base.add(Duration(milliseconds: i * 60000)).toIso8601String(),
         };
       }
-      await (await SharedPreferences.getInstance())
+      await (await NamespacedPrefs.getInstance())
           .setString('barcode_cache_v1', jsonEncode(seed));
 
       await BarcodeCache.write(
@@ -725,7 +726,7 @@ void main() {
         upcEnabled: false,
         barcode: 'new',
       );
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await NamespacedPrefs.getInstance();
       final map = jsonDecode(
           prefs.getString('barcode_cache_v1')!) as Map<String, dynamic>;
       expect(map.length, 500);
@@ -747,7 +748,7 @@ void main() {
         upcEnabled: false,
         barcode: '456',
       );
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await NamespacedPrefs.getInstance();
       final map = jsonDecode(
           prefs.getString('barcode_cache_v1')!) as Map<String, dynamic>;
       final q = map.values.first as Map;
@@ -825,7 +826,7 @@ void main() {
       final r =
           await SettingsBackupService().importSettings(backupJson);
       expect(r.$1, isTrue);
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await NamespacedPrefs.getInstance();
       expect(prefs.getString('barcode_backup_provider'), 'rollapi');
       expect(prefs.getBool('barcode_intl_fallback_enabled'), false);
       expect(prefs.getBool('barcode_upcitemdb_enabled'), true);
@@ -856,7 +857,7 @@ void main() {
       }
       ''';
       await SettingsBackupService().importSettings(oldBackup);
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await NamespacedPrefs.getInstance();
       // 未携带的 4 字段保持原值，不被默认值覆盖（含 F1 总开关）
       expect(prefs.getString('barcode_backup_provider'), 'apizero-pro');
       expect(prefs.getBool('barcode_intl_fallback_enabled'), true);

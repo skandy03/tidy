@@ -2,12 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/order_extract_service.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
 import 'order_batch_preview_page.dart';
+import '../../utils/prefs_namespace.dart';
 
 /// CSV/XLSX 通用列映射页（v1.7.15 E4）。
 ///
@@ -75,7 +75,7 @@ class _OrderCsvMappingPageState extends State<OrderCsvMappingPage> {
   }
 
   Future<void> _loadRememberedMapping() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     final raw = prefs.getString(_memoryKey(widget.header));
     if (raw == null || !mounted) return;
     try {
@@ -97,7 +97,7 @@ class _OrderCsvMappingPageState extends State<OrderCsvMappingPage> {
   }
 
   Future<void> _saveMapping() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setString(
       _memoryKey(widget.header),
       jsonEncode([for (final r in _roles) r.index]),

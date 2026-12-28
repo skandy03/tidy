@@ -11,6 +11,7 @@ import 'package:tidy/providers/ai_provider.dart';
 import 'package:tidy/services/prefs_store.dart';
 import 'package:tidy/services/settings_backup_service.dart';
 import 'package:tidy/utils/invite_quota.dart';
+import 'package:tidy/utils/prefs_namespace.dart';
 
 /// v1.7.8 契约回归三件套（QA 建议）：
 /// ① AI Provider Key 键名/升级状态契约  ② 日历日过期口径补全  ③ 设置备份 round-trip（含模型 ID 重映射）。
@@ -127,14 +128,14 @@ void main() {
       final prefs = PrefsStore();
       await prefs.saveAiProviders([_provider('p1')]);
       await prefs.saveAiModels([_model('m1', 'p1')]);
-      (await SharedPreferences.getInstance())
+      (await NamespacedPrefs.getInstance())
           .setString('default_chat_model_id', 'm1');
 
       final service = SettingsBackupService();
       final backup = await service.exportSettings();
 
       // 模拟换机：清空后恢复
-      final sp = await SharedPreferences.getInstance();
+      final sp = await NamespacedPrefs.getInstance();
       await sp.clear();
       final (ok, msg, _, _) = await service.importSettings(backup);
       expect(ok, isTrue, reason: msg);
@@ -196,7 +197,7 @@ void main() {
       expect(matched.first.id, 'local-m');
 
       // aiDefaults 经重映射指向本地 id，而不是失效的旧 UUID
-      final sp = await SharedPreferences.getInstance();
+      final sp = await NamespacedPrefs.getInstance();
       expect(sp.getString('default_chat_model_id'), 'local-m');
     });
   });

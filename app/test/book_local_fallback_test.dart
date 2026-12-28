@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tidy/providers/settings_provider.dart';
 import 'package:tidy/services/book_local_fallback.dart';
 import 'package:tidy/services/settings_backup_service.dart';
+import 'package:tidy/utils/prefs_namespace.dart';
 
 /// v1.12.2 A 批：图书免 Key 本机兜底单测。
 /// 覆盖豆瓣→OpenLibrary 顺序、字段归一、无 Key/无 X-Book-Config、
@@ -222,14 +223,14 @@ void main() {
         'version': 1,
         'barcode': {'bookLocalFallback': false},
       }));
-      expect((await SharedPreferences.getInstance()).getBool('book_local_fallback'), isFalse);
+      expect((await NamespacedPrefs.getInstance()).getBool('book_local_fallback'), isFalse);
 
       SharedPreferences.setMockInitialValues({'book_local_fallback': false});
       await SettingsBackupService().importSettings(jsonEncode({
         'version': 1,
         'barcode': {'useLocal': true},
       }));
-      expect((await SharedPreferences.getInstance()).getBool('book_local_fallback'), isTrue);
+      expect((await NamespacedPrefs.getInstance()).getBool('book_local_fallback'), isTrue);
     });
   });
 }

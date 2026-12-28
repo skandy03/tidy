@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../api/api_client.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/notification_service.dart';
@@ -12,6 +11,7 @@ import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/data_palette.dart';
 import '../../theme/app_icon_size.dart';
+import '../../utils/prefs_namespace.dart';
 
 class ReminderSettingsPage extends StatefulWidget {
   const ReminderSettingsPage({super.key});
@@ -51,7 +51,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
 
   Future<void> _checkPermissions() async {
     final notificationStatus = await Permission.notification.status;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     
     setState(() {
       _notificationPermissionGranted = notificationStatus.isGranted;
@@ -151,13 +151,13 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
         );
         
         if (userConfirmed == true) {
-          final prefs = await SharedPreferences.getInstance();
+          final prefs = await NamespacedPrefs.getInstance();
           await prefs.setBool(_exactAlarmPermissionKey, true);
           setState(() => _exactAlarmPermissionGranted = true);
         }
       }
     } else {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await NamespacedPrefs.getInstance();
       await prefs.setBool(_exactAlarmPermissionKey, false);
       setState(() => _exactAlarmPermissionGranted = false);
     }

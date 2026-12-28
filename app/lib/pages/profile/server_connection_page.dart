@@ -532,6 +532,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                         icon: Icons.tune_outlined,
                         title: '通用',
                         subtitle: '流量与图片偏好',
+                        badge: _scopeBadge('仅本设备'),
                       ),
                     ),
                     const Divider(height: 1),
@@ -542,7 +543,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                               Icons.data_saver_on_outlined,
                               Theme.of(context).colorScheme.primary),
                           title: const Text('省流量模式'),
-                          subtitle: const Text('详情页只加载缩略图，节省流量'),
+                          subtitle: const Text('详情页只加载缩略图，节省流量（仅本设备）'),
                           value: settingsProvider.dataSaverMode,
                           onChanged: (value) =>
                               settingsProvider.toggleDataSaverMode(value),
@@ -559,7 +560,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                               Theme.of(context).colorScheme.primary),
                           // v1.9.2 F7：标题收敛单行、副标题精简
                           title: const Text('保留拍摄信息（EXIF）'),
-                          subtitle: const Text('开启后原图保留 EXIF（WebP / 动图不支持，默认关）'),
+                          subtitle: const Text('开启后原图保留 EXIF（WebP / 动图不支持，默认关；仅本设备）'),
                           value: settingsProvider.preserveExif,
                           onChanged: (value) async {
                             if (!value) {
@@ -616,7 +617,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                       child: _cardHeader(
                         icon: Icons.groups_outlined,
                         title: '协作模块',
-                        subtitle: '借出归还与分工盘点入口',
+                        subtitle: '借出归还与分工盘点入口（仅隐藏本机入口，服务端不拦截）',
                         badge: _scopeBadge('家庭共用'),
                       ),
                     ),
@@ -628,7 +629,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                               Icons.handshake_outlined,
                               Theme.of(context).colorScheme.primary),
                           title: const Text('借出归还'),
-                          subtitle: const Text('物品借出、归还与借用人管理'),
+                          subtitle: const Text('物品借出、归还与借用人管理（仅隐藏入口）'),
                           value: sp.enableLoans,
                           onChanged: (value) => sp.setEnableLoans(value),
                         );
@@ -642,7 +643,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                               Icons.checklist_outlined,
                               Theme.of(context).colorScheme.primary),
                           title: const Text('分工盘点'),
-                          subtitle: const Text('家庭成员分工盘点与进度汇总'),
+                          subtitle: const Text('家庭成员分工盘点与进度汇总（仅隐藏入口）'),
                           value: sp.enableInventory,
                           onChanged: (value) => sp.setEnableInventory(value),
                         );

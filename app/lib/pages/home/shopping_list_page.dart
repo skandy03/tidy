@@ -15,6 +15,7 @@ import '../../theme/app_text.dart';
 import '../../widgets/app_section_title.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_icon_size.dart';
+import '../../utils/prefs_namespace.dart';
 
 /// 购物清单聚合页（A 项 / v1.7.14）：
 /// 把低库存物品汇成一张可勾选的出门清单，按分类分组。
@@ -88,7 +89,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
 
   /// 按「账号 + 家庭」加载本机态；切家庭时整套重载（含勾选态与勾选时间）。
   Future<void> _loadScope(String houseId) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     final user = prefs.getString('username') ?? '';
     final manualKey = ShoppingScope.key(
         username: user, houseId: houseId, name: ShoppingScope.kManual);
@@ -145,12 +146,12 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   }
 
   Future<void> _persistManual() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setString(_key(ShoppingScope.kManual), jsonEncode(_manualItems));
   }
 
   Future<void> _persistCheckedOnly() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setStringList(
         _key(ShoppingScope.kCheckedOnly), _checkedOnly.toList());
     await prefs.setString(
@@ -181,7 +182,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       );
       if (confirmed != true) return;
     }
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_key(ShoppingScope.kRestockMode), value);
     // 切换模式 = 开启新一轮清单：清空「只记」标记，避免勾买模式下
     // 旧标记把物品永久过滤掉

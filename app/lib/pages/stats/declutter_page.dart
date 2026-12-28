@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/models.dart';
 import '../../providers/item_provider.dart';
@@ -11,6 +10,7 @@ import '../../widgets/error_state_view.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
+import '../../utils/prefs_namespace.dart';
 
 /// 断舍离助手（B 项 / v1.7.14，统计 Tab 第四张子页）：
 /// 聚合「购买超过 X 天 且 使用次数 ≤ Y」的物品，辅助冷静决策。
@@ -50,7 +50,7 @@ class _DeclutterPageState extends State<DeclutterPage> {
   }
 
   Future<void> _loadPrefs() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     if (!mounted) return;
     setState(() {
       _days = prefs.getInt(_keyDays) ?? 365;
@@ -62,7 +62,7 @@ class _DeclutterPageState extends State<DeclutterPage> {
   }
 
   Future<void> _persistIds(String key, Set<String> ids) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setStringList(key, ids.toList());
   }
 
@@ -71,7 +71,7 @@ class _DeclutterPageState extends State<DeclutterPage> {
       _days = days;
       _candidatesFuture = null;
     });
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setInt(_keyDays, days);
   }
 
@@ -80,7 +80,7 @@ class _DeclutterPageState extends State<DeclutterPage> {
       _maxUsage = maxUsage;
       _candidatesFuture = null;
     });
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setInt(_keyMaxUsage, maxUsage);
   }
 

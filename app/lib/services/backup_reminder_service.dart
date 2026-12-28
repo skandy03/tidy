@@ -1,4 +1,4 @@
-import 'package:shared_preferences/shared_preferences.dart';
+import '../utils/prefs_namespace.dart';
 
 /// 完整备份（推荐 JSON，或导出后未超限的 ZIP）提醒：仅本机记录，不涉及服务器。
 ///
@@ -13,12 +13,12 @@ class BackupReminderService {
   static const int _dayMs = 24 * 60 * 60 * 1000;
 
   Future<int> getIntervalDays() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     return prefs.getInt(_keyIntervalDays) ?? 30;
   }
 
   Future<void> setIntervalDays(int days) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setInt(_keyIntervalDays, days);
     final now = DateTime.now().millisecondsSinceEpoch;
     if (days <= 0) {
@@ -29,7 +29,7 @@ class BackupReminderService {
   }
 
   Future<DateTime?> lastBackupAt() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     final ms = prefs.getInt(_keyLastExportAt);
     return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
   }
@@ -38,7 +38,7 @@ class BackupReminderService {
   Future<bool> shouldRemind() async {
     final interval = await getIntervalDays();
     if (interval <= 0) return false;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     final now = DateTime.now().millisecondsSinceEpoch;
     final next = prefs.getInt(_keyNextPromptAt);
     if (next == null) {
@@ -50,7 +50,7 @@ class BackupReminderService {
 
   /// 完整备份成功后调用（CSV 不是完整备份，不计入）。
   Future<void> markBackedUp() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     final now = DateTime.now().millisecondsSinceEpoch;
     final interval = await getIntervalDays();
     await prefs.setInt(_keyLastExportAt, now);
@@ -60,7 +60,7 @@ class BackupReminderService {
   }
 
   Future<void> snooze([int days = 7]) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setInt(
       _keyNextPromptAt,
       DateTime.now().millisecondsSinceEpoch + days * _dayMs,

@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/book_config.dart';
+import '../utils/prefs_namespace.dart';
 
 class SettingsProvider extends ChangeNotifier {
   static const String _keyExpiringThresholdDays = 'expiring_threshold_days';
@@ -130,7 +130,7 @@ class SettingsProvider extends ChangeNotifier {
   bool get avatarSyncPrompted => _avatarSyncPrompted;
   Future<void> setAvatarSyncPrompted(bool value) async {
     _avatarSyncPrompted = value;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keyAvatarSyncPrompted, value);
     notifyListeners();
   }
@@ -139,7 +139,7 @@ class SettingsProvider extends ChangeNotifier {
   bool get preserveExif => _preserveExif;
   Future<void> togglePreserveExif(bool value) async {
     _preserveExif = value;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keyPreserveExif, value);
     notifyListeners();
   }
@@ -148,7 +148,7 @@ class SettingsProvider extends ChangeNotifier {
   bool get enableLoans => _enableLoans;
   Future<void> setEnableLoans(bool value) async {
     _enableLoans = value;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keyEnableLoans, value);
     notifyListeners();
   }
@@ -156,7 +156,7 @@ class SettingsProvider extends ChangeNotifier {
   bool get enableInventory => _enableInventory;
   Future<void> setEnableInventory(bool value) async {
     _enableInventory = value;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keyEnableInventory, value);
     notifyListeners();
   }
@@ -211,14 +211,14 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> setBarcodeUseLocal(bool v) async {
     _barcodeUseLocal = v;
     notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keyBarcodeUseLocal, v);
   }
 
   Future<void> setBarcodeUseServer(bool v) async {
     _barcodeUseServer = v;
     notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keyBarcodeUseServer, v);
   }
 
@@ -229,7 +229,7 @@ class SettingsProvider extends ChangeNotifier {
   }
 
   Future<void> init() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
 
     // v1.4.1 默认从 30 改为 7；已存过偏好的老用户不受影响
     _expiringThresholdDays = prefs.getInt(_keyExpiringThresholdDays) ?? 7;
@@ -290,21 +290,21 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> setExpiringThresholdDays(int days) async {
     _expiringThresholdDays = days;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setInt(_keyExpiringThresholdDays, days);
     notifyListeners();
   }
 
   Future<void> setExpireWarningOffsets(List<int> offsets) async {
     _expireWarningOffsets = offsets;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setString(_keyExpireWarningOffsets, offsets.join(','));
     notifyListeners();
   }
 
   Future<void> setExpireNotificationTime(TimeOfDay time) async {
     _expireNotificationTime = time;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setInt(_keyExpireNotificationHour, time.hour);
     await prefs.setInt(_keyExpireNotificationMinute, time.minute);
     notifyListeners();
@@ -312,7 +312,7 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> toggleExpireNotification(bool enabled) async {
     _enableExpireNotification = enabled;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keyEnableExpireNotification, enabled);
     notifyListeners();
   }
@@ -320,14 +320,14 @@ class SettingsProvider extends ChangeNotifier {
   /// C 项：每日巡检汇总开关与时间。
   Future<void> toggleDailySummary(bool enabled) async {
     _enableDailySummary = enabled;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keyEnableDailySummary, enabled);
     notifyListeners();
   }
 
   Future<void> setDailySummaryTime(TimeOfDay time) async {
     _dailySummaryTime = time;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setInt(_keyDailySummaryHour, time.hour);
     await prefs.setInt(_keyDailySummaryMinute, time.minute);
     notifyListeners();
@@ -336,28 +336,28 @@ class SettingsProvider extends ChangeNotifier {
   /// v1.8.1 F4：巡检内容三开关（过期到期 / 保修将至 / 库存待购）。
   Future<void> setSummaryIncludeExpiry(bool value) async {
     _summaryIncludeExpiry = value;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keySummaryIncludeExpiry, value);
     notifyListeners();
   }
 
   Future<void> setSummaryIncludeWarranty(bool value) async {
     _summaryIncludeWarranty = value;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keySummaryIncludeWarranty, value);
     notifyListeners();
   }
 
   Future<void> setSummaryIncludeMaintenance(bool value) async {
     _summaryIncludeMaintenance = value;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keySummaryIncludeMaintenance, value);
     notifyListeners();
   }
 
   Future<void> setSummaryIncludeStock(bool value) async {
     _summaryIncludeStock = value;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keySummaryIncludeStock, value);
     notifyListeners();
   }
@@ -365,7 +365,7 @@ class SettingsProvider extends ChangeNotifier {
   /// A 组：巡检内容开关——家庭动态段。
   Future<void> setSummaryIncludeActivity(bool value) async {
     _summaryIncludeActivity = value;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keySummaryIncludeActivity, value);
     notifyListeners();
   }
@@ -373,21 +373,21 @@ class SettingsProvider extends ChangeNotifier {
   /// v1.11.0 §3.5：巡检内容开关——借出待还段（默认关）。
   Future<void> setSummaryIncludeLoans(bool value) async {
     _summaryIncludeLoans = value;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keySummaryIncludeLoans, value);
     notifyListeners();
   }
 
   Future<void> toggleDataSaverMode(bool enabled) async {
     _dataSaverMode = enabled;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keyDataSaverMode, enabled);
     notifyListeners();
   }
 
   Future<void> setListViewMode(String mode) async {
     _listViewMode = mode == 'grid' ? 'grid' : 'list';
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setString(_keyListViewMode, _listViewMode);
     notifyListeners();
   }
@@ -395,7 +395,7 @@ class SettingsProvider extends ChangeNotifier {
   /// 设置 / 移除本地头像（null 或空串 = 移除）。
   Future<void> setAvatarPath(String? path) async {
     _avatarPath = (path != null && path.isNotEmpty) ? path : null;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     if (_avatarPath == null) {
       await prefs.remove(_keyAvatarPath);
     } else {
@@ -406,13 +406,13 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> setBarcodeApiProvider(String provider) async {
     _barcodeApiProvider = provider;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setString(_keyBarcodeApiProvider, provider);
     notifyListeners();
   }
 
   Future<void> setBarcodeApiKey(String provider, String key) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     switch (provider) {
       case 'apizero':
         _barcodeApiKeyApizero = key;
@@ -437,7 +437,7 @@ class SettingsProvider extends ChangeNotifier {
   /// v1.11.3：国内备用源（'none' = 不启用；其余 3 国内源复用该源已配 Key）。
   Future<void> setBarcodeBackupProvider(String provider) async {
     _barcodeBackupProvider = provider;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setString(_keyBarcodeBackupProvider, provider);
     notifyListeners();
   }
@@ -445,7 +445,7 @@ class SettingsProvider extends ChangeNotifier {
   /// v1.11.3：国际源（OFF 四库）总开关，默认开。
   Future<void> setBarcodeIntlFallbackEnabled(bool value) async {
     _barcodeIntlFallbackEnabled = value;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keyBarcodeIntlFallbackEnabled, value);
     notifyListeners();
   }
@@ -454,7 +454,7 @@ class SettingsProvider extends ChangeNotifier {
   /// OFF 四库与 UPCitemdb 都受它控制——关掉后两者即使开着也不发任何国际请求。
   Future<void> setBarcodeIntlMasterEnabled(bool value) async {
     _barcodeIntlMasterEnabled = value;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keyBarcodeIntlMasterEnabled, value);
     notifyListeners();
   }
@@ -463,28 +463,28 @@ class SettingsProvider extends ChangeNotifier {
   /// [barcodeIntlMasterEnabled] 控制（撤销 v9「与四库互不依赖」的独立语义）。
   Future<void> setBarcodeUpcitemdbEnabled(bool value) async {
     _barcodeUpcitemdbEnabled = value;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keyBarcodeUpcitemdbEnabled, value);
     notifyListeners();
   }
 
   Future<void> setBookSvcUrl(String url) async {
     _bookSvcUrl = url.trim();
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setString(_keyBookSvcUrl, _bookSvcUrl);
     notifyListeners();
   }
 
   Future<void> setBookSourceConfig(BookSourceConfig config) async {
     _bookSourceConfig = config;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setString(_keyBookSourceConfig, config.toPrefsString());
     notifyListeners();
   }
 
   Future<void> setBookLocalFallback(bool value) async {
     _bookLocalFallback = value;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keyBookLocalFallback, value);
     notifyListeners();
   }

@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:intl/intl.dart';
 import '../api/api_client.dart';
@@ -8,6 +7,7 @@ import '../api/meta_api.dart';
 import '../api/spaces_api.dart';
 import '../models/models.dart';
 import '../domain/expiry_semantics.dart';
+import '../utils/prefs_namespace.dart';
 
 class ItemProvider extends ChangeNotifier {
   final ApiClient _api;
@@ -138,7 +138,7 @@ class ItemProvider extends ChangeNotifier {
   /// 历史迁移逻辑：成功跑过一次（无论是否需要修复）后按家庭持久化标记，
   /// 之后 loadItems 直接跳过，避免每次刷新都全库扫描。
   Future<void> _fixMissingCategoryIds(String houseId, int gen) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     if (_stale(gen, houseId)) return;
     const flagPrefix = 'category_fix_done_';
     if (prefs.getBool('$flagPrefix$houseId') ?? false) return;

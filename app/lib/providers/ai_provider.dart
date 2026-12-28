@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../models/models.dart';
 import '../providers/family_ai_provider.dart';
 import '../services/prefs_store.dart';
+import '../utils/prefs_namespace.dart';
 
 /// AI 供应商推理请求超时（LLM 生成慢，长于普通 API——与 ApiClient 的家服务端 20s 口径是两回事）。
 const Duration aiInferenceTimeout = Duration(seconds: 60);
@@ -117,7 +117,7 @@ class AiProviderProvider extends ChangeNotifier {
   }
 
   Future<void> _saveChainSettings() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setString(_keyChatCandidates,
         jsonEncode(_chatCandidates.map((e) => e.encode()).toList()));
     await prefs.setString(_keyVisionCandidates,
@@ -205,7 +205,7 @@ class AiProviderProvider extends ChangeNotifier {
   }
 
   Future<void> _saveLineSettings() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setBool(_keyChatUseLocal, _chatUseLocal);
     await prefs.setBool(_keyChatUseFamily, _chatUseFamily);
     await prefs.setBool(_keyVisionUseLocal, _visionUseLocal);
@@ -351,7 +351,7 @@ class AiProviderProvider extends ChangeNotifier {
     final defaultVisionHit = retiredIds.contains(_defaultVisionModelId);
     _models.removeWhere((m) => retiredIds.contains(m.id));
 
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     if (defaultChatHit) {
       _defaultChatModelId = '';
       await prefs.setString(_keyDefaultChatModelId, '');
@@ -439,7 +439,7 @@ class AiProviderProvider extends ChangeNotifier {
       ),
     );
     if (targetModel.id.isNotEmpty) {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await NamespacedPrefs.getInstance();
       if (_defaultChatModelId.isEmpty) {
         _defaultChatModelId = targetModel.id;
         await prefs.setString(_keyDefaultChatModelId, targetModel.id);
@@ -460,7 +460,7 @@ class AiProviderProvider extends ChangeNotifier {
   }
 
   Future<void> _loadDefaultModelSettings() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     _defaultChatModelId = prefs.getString(_keyDefaultChatModelId) ?? '';
     _defaultVisionModelId = prefs.getString(_keyDefaultVisionModelId) ?? '';
     _chatUseLocal = prefs.getBool(_keyChatUseLocal) ?? true;
@@ -549,14 +549,14 @@ class AiProviderProvider extends ChangeNotifier {
 
   Future<void> setDefaultChatModelId(String modelId) async {
     _defaultChatModelId = modelId;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setString(_keyDefaultChatModelId, modelId);
     notifyListeners();
   }
 
   Future<void> setDefaultVisionModelId(String modelId) async {
     _defaultVisionModelId = modelId;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setString(_keyDefaultVisionModelId, modelId);
     notifyListeners();
   }

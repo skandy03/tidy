@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../api/api_client.dart';
 import '../api/family_api.dart';
 import '../api/houses_api.dart';
 import '../api/meta_api.dart';
 import '../models/models.dart';
+import '../utils/prefs_namespace.dart';
 
 class HouseProvider extends ChangeNotifier {
   final ApiClient _api;
@@ -83,7 +83,7 @@ class HouseProvider extends ChangeNotifier {
     if (_houses.isNotEmpty) {
       if (_currentHouse == null) {
         // 优先"上次使用的家庭"（is_default 仅作首次引导，4.3 口径）
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = await NamespacedPrefs.getInstance();
         final lastId = prefs.getString('lastHouseId');
         _currentHouse = _pickHouse(_houses, lastId);
       } else {
@@ -130,7 +130,7 @@ class HouseProvider extends ChangeNotifier {
 
   Future<void> _saveLastHouseId(String id) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await NamespacedPrefs.getInstance();
       await prefs.setString('lastHouseId', id);
     } catch (_) {}
   }
@@ -139,7 +139,7 @@ class HouseProvider extends ChangeNotifier {
   /// 已知 id 按 houseOrder 键排序；未记录的家庭（新建/换设备）按服务端顺序追加尾部。
   Future<void> _applyLocalHouseOrder() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await NamespacedPrefs.getInstance();
       final order = prefs.getStringList(_houseOrderKey);
       if (order == null || order.isEmpty) return;
       final positions = <String, int>{
@@ -162,7 +162,7 @@ class HouseProvider extends ChangeNotifier {
     _houses.insert(newIndex, moved);
     notifyListeners();
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await NamespacedPrefs.getInstance();
       await prefs.setStringList(_houseOrderKey, _houses.map((h) => h.id).toList());
     } catch (_) {}
   }

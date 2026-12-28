@@ -27,7 +27,7 @@ mixin HomeTodaySummary on State<HomeTab> {
       houseId,
       excludedSpaceIds: specialIds,
     );
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     final user = prefs.getString('username') ?? '';
     final checked = (prefs.getStringList(ShoppingScope.key(
               username: user,

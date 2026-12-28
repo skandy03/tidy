@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
+import '../utils/prefs_namespace.dart';
 
 class ImagesApi {
   final ApiClient client;
@@ -26,7 +26,7 @@ class ImagesApi {
 
   Future<bool> _readPreserveExif() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await NamespacedPrefs.getInstance();
       return prefs.getBool('preserve_exif') ?? false;
     } catch (_) {
       return false;

@@ -11,7 +11,7 @@ mixin HomeSearchFilter on State<HomeTab> {
   List<String> get _searchHistory;
   set _searchHistory(List<String> v);
   Future<void> _loadSearchHistory() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     if (!mounted) return;
     setState(() {
       _searchHistory = prefs.getStringList(_HomeTabState._kSearchHistoryPref) ?? [];
@@ -29,13 +29,13 @@ mixin HomeSearchFilter on State<HomeTab> {
     }
     if (!mounted) return;
     setState(() {});
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setStringList(_HomeTabState._kSearchHistoryPref, _searchHistory);
   }
 
   Future<void> _clearSearchHistory() async {
     setState(() => _searchHistory = []);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.remove(_HomeTabState._kSearchHistoryPref);
   }
 

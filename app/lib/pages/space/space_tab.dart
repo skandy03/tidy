@@ -6,7 +6,6 @@ import '../../theme/app_shape.dart';
 import 'package:provider/provider.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/models.dart';
 import '../../domain/expiry_semantics.dart';
 import '../../utils/quantity_actions.dart';
@@ -34,6 +33,7 @@ import '../../theme/app_text.dart';
 import '../../utils/app_navigation.dart';
 import '../../api/api_client.dart';
 import '../../theme/app_icon_size.dart';
+import '../../utils/prefs_namespace.dart';
 
 part 'space_sections/batch_actions.dart';
 part 'space_sections/breadcrumb_browser.dart';
@@ -138,7 +138,7 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
   }
 
   Future<void> _loadDisplayMode() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     final savedMode = prefs.getString('space_tab_display_mode');
     if (savedMode != null &&
         ['default', 'expire', 'price'].contains(savedMode)) {
@@ -149,7 +149,7 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
   }
 
   Future<void> _saveDisplayMode(String mode) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setString('space_tab_display_mode', mode);
   }
 

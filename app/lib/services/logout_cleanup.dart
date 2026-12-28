@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../utils/prefs_namespace.dart';
 
 import 'notification_service.dart';
 
@@ -65,7 +65,9 @@ class LogoutCleanup {
 
   /// 执行清理。`cancelNotifications=false` 供单测跳过平台通道。
   static Future<void> run({bool cancelNotifications = true}) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
+    // v1.13.14 第 11 项：只清账号级 / 家庭级命名空间，dev: 设备级一律不动
+    await prefs.clearAccount();
     for (final k in keys) {
       await prefs.remove(k);
     }

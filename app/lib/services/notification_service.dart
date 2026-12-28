@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:android_intent_plus/android_intent.dart';
 import '../api/api_client.dart';
@@ -21,6 +20,7 @@ import '../utils/maintenance_cycle.dart';
 import '../utils/server_time.dart';
 import '../utils/stable_hash.dart';
 import '../main.dart';
+import '../utils/prefs_namespace.dart';
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
@@ -555,7 +555,7 @@ class NotificationService {
       final now = DateTime.now();
       final todayStr = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
 
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await NamespacedPrefs.getInstance();
       final lastSentDate = prefs.getString(_keyLastImmediateNotificationDate);
       if (!shouldSendImmediateReminders(lastSentDate, todayStr)) {
         return;
@@ -727,7 +727,7 @@ class NotificationService {
   /// 全量对账过期提醒排程：只 cancel 不再需要的 id，不动借出提醒与每日汇总。
   Future<void> _reconcileExpireSchedule(Set<int> desired) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await NamespacedPrefs.getInstance();
       final previous = <int>[];
       final raw = prefs.getString(keyScheduledExpireIds);
       if (raw != null && raw.isNotEmpty) {
@@ -899,7 +899,7 @@ class NotificationService {
         scheduled = scheduled.add(const Duration(days: 1));
       }
 
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await NamespacedPrefs.getInstance();
       // v1.13.9 第 8 项：时区版本号不一致（存量用户首次升级）时无视 unchanged 强制重排
       final needsSchedule = shouldRescheduleDailySummary(
         storedBody: prefs.getString(_keyLastSummaryBody),
@@ -955,7 +955,7 @@ class NotificationService {
   Future<void> cancelDailySummary() async {
     try {
       await _notificationsPlugin.cancel(dailySummaryNotificationId);
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await NamespacedPrefs.getInstance();
       await prefs.remove(_keyLastSummaryBody);
       await prefs.remove(_keySummaryTzVersion);
     } catch (_) {

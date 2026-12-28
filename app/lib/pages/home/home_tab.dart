@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'dart:async';
 import 'dart:math' as math;
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/category_provider.dart';
@@ -43,6 +42,7 @@ import '../../utils/app_navigation.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/batch_feedback.dart';
 import '../../theme/app_icon_size.dart';
+import '../../utils/prefs_namespace.dart';
 
 part 'home_sections/statistics_banner.dart';
 part 'home_sections/today_summary.dart';
@@ -110,7 +110,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
 
 
   Future<void> _loadDisplayMode() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     final savedMode = prefs.getString('home_display_mode');
     if (savedMode != null && mounted) {
       setState(() {
@@ -120,7 +120,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
   }
 
   Future<void> _saveDisplayMode(String mode) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setString('home_display_mode', mode);
   }
 

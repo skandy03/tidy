@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'barcode_service.dart';
+import '../utils/prefs_namespace.dart';
 
 /// v1.11.3 扫码结果本地缓存：SharedPreferences 单键存 `Map<cacheKey, entry>`。
 /// cacheKey 按「源组合」隔离——主源 / 备源 / 国际源总开关 / 国际源开关 / UPC 开关
@@ -121,7 +121,7 @@ class BarcodeCache {
   }
 
   static Future<void> clear() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.remove(_key);
   }
 
@@ -137,7 +137,7 @@ class BarcodeCache {
   }
 
   static Future<Map<String, dynamic>> _load() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     final raw = prefs.getString(_key);
     if (raw == null || raw.isEmpty) return <String, dynamic>{};
     try {
@@ -148,7 +148,7 @@ class BarcodeCache {
   }
 
   static Future<void> _save(Map<String, dynamic> map) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await NamespacedPrefs.getInstance();
     await prefs.setString(_key, jsonEncode(map));
   }
 }
