@@ -269,7 +269,14 @@ def update_item(
     _gate_item(db, user, item, min_role="editor")
     _validate_image_file(body.image_file)
     _validate_item_refs(db, body)
+    # v1.13.13 第 2 项：位置改动也要进动态；body.space_id 为空表示「不改位置」，不算变更
+    old_space_id = item.space_id
     changes = activity.key_changes(item, body)
+    if not body.space_id:
+        changes.pop("space_id", None)
+    # tracking_mode 同理：PUT 未传表示保持原值，不是「改成无」
+    if not body.tracking_mode:
+        changes.pop("tracking_mode", None)
     _parse_cas(expected_updated_at, item.updated_at)
     # v1.13.11 第 1 项（M-1）：PUT 是「编辑」语义，但数量仍与 quantity 端点同口径——
     # 不得把在库数量改到低于未归还借出量（借出 3/10 改成 1 会账实不符）。
@@ -322,9 +329,16 @@ def update_item(
         summary = activity.summary_undo(db, user.id, item.name, "item_update", house_id)
     else:
         summary = activity.summary_item_update(db, user.id, item, changes)
+    # v1.13.13 第 2 项：meta 带操作人与位置前后 id（审计用；客户端撤销只认物品已有字段）
+    meta = dict(changes) if changes else {}
+    if body.space_id and body.space_id != old_space_id:
+        meta["from_space_id"] = old_space_id
+        meta["to_space_id"] = item.space_id
+    if meta:
+        meta["actor_id"] = user.id
     activity.log_activity(
         house_id, user.id, "item_update", "item", item.name, summary,
-        target_id=item.id, meta=changes or None, is_undo=is_undo,
+        target_id=item.id, meta=meta or None, is_undo=is_undo,
     )
     return item
 
@@ -449,7 +463,8 @@ def change_quantity(
     activity.log_activity(
         house_id, user.id, "qty_change", "item", item_name,
         activity.summary_qty_change(db, user.id, item_name, before, after, house_id),
-        target_id=item_id, meta={"before": before, "after": after},
+        target_id=item_id,
+        meta={"before": before, "after": after, "actor_id": user.id},
     )
     if idem is not None:
         idempotency.save(
@@ -619,10 +634,32 @@ def move_item(
         action = "item_move"
         summary = activity.summary_item_move(db, user.id, item.name, from_name, to_name, house_id)
         meta = {"from_space_id": from_space.id if from_space else None, "to_space_id": target.id}
+    if meta is None:
+        meta = {}
+    meta["actor_id"] = user.id
     activity.log_activity(
         house_id, user.id, action, "item", item.name, summary,
         target_id=item.id, meta=meta, is_undo=is_undo,
     )
+    if old_house_id != target.house_id:
+        # v1.13.13 第 2 项：跨家庭移动在源家庭补一条 item_move_out（独立事务，best-effort），
+        # 此前源家庭完全无痕，事后查不出「谁把东西挪走了」。
+        to_house = db.get(models.House, target.house_id)
+        activity.log_activity(
+            old_house_id, user.id, "item_move_out", "item", item.name,
+            activity.summary_item_move_out(
+                db, user.id, item.name, from_name,
+                to_house.name if to_house else None, old_house_id,
+            ),
+            target_id=item.id,
+            meta={
+                "from_space_id": from_space.id if from_space else None,
+                "to_space_id": target.id,
+                "to_house_id": target.house_id,
+                "actor_id": user.id,
+            },
+            is_undo=is_undo,
+        )
     return item
 
 
@@ -715,6 +752,7 @@ def delete_item(
                 item.original_house_id = item.house_id
                 item.space_id = recycle.id
                 item.house_id = recycle.house_id
+                item.modifier_id = user.id  # v1.13.13 第 2 项：写端点统一记操作人
                 # v7 C7：活跃借用自动取消 + 通知（同一事务，失败整体回滚）
                 cancel_active_loans_for_item(
                     db, item_id, item_name, user.id, "物品已移入回收站"
@@ -724,7 +762,8 @@ def delete_item(
                 summary = activity.summary_item_delete(db, user.id, item)
                 activity.log_activity(
                     house_id, user.id, "item_trash", "item", item_name, summary,
-                    target_id=item_id, meta={"original_space_id": item.original_space_id},
+                    target_id=item_id,
+                    meta={"original_space_id": item.original_space_id, "actor_id": user.id},
                 )
         return None
     # 物理删除：owner-only（决策 3——成员的删除永远只是进回收站，屋主永远能复原）

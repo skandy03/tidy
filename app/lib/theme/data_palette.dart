@@ -123,6 +123,7 @@ class AppDataPalette {
     'item_add': 'primary',
     'item_update': 'onSurfaceVariant',
     'item_move': 'warning',
+    'item_move_out': 'warning',
     'item_trash': 'error',
     'default': 'onSurfaceVariant',
   };

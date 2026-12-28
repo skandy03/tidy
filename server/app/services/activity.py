@@ -19,11 +19,17 @@ logger = logging.getLogger("tidy.activity")
 RETENTION_DAYS = 90
 RETENTION_MAX_ROWS = 2000
 
-_KEY_FIELDS = ("name", "quantity", "unit", "price", "expire_date", "note")
+# v1.13.13 第 2 项：补齐分类/品牌/计数方式/位置，避免关键改动不留痕
+_KEY_FIELDS = (
+    "name", "quantity", "unit", "price", "expire_date", "note",
+    "category", "category_id", "brand", "tracking_mode", "space_id",
+)
 
 _FIELD_NAMES = {
     "name": "名称", "quantity": "数量", "unit": "单位",
     "price": "价格", "expire_date": "到期日", "note": "备注",
+    "category": "分类", "category_id": "分类ID", "brand": "品牌",
+    "tracking_mode": "计数方式", "space_id": "位置",
 }
 
 
@@ -63,7 +69,13 @@ def summary_item_update(db, user_id: str, item, changes: dict) -> str:
     who = _display_name(db, user_id, item.house_id)
     if not changes:
         return f"{who} 更新了「{item.name}」"
-    parts = [f"{_FIELD_NAMES.get(f, f)} {old} → {new}" for f, (old, new) in changes.items()]
+    parts = []
+    for f, (old, new) in changes.items():
+        if f == "space_id":
+            # v1.13.13 第 2 项：位置变动摘要显示空间名，不把内部 id 甩给用户
+            old = _space_name(db, None if old in ("无", "None", "null") else old) or "未知位置"
+            new = _space_name(db, None if new in ("无", "None", "null") else new) or "未知位置"
+        parts.append(f"{_FIELD_NAMES.get(f, f)} {old} → {new}")
     return f"{who} 把「{item.name}」{'、'.join(parts)}"
 
 
@@ -83,6 +95,14 @@ def summary_item_restore(db, user_id: str, item_name: str, space_name: str | Non
 def summary_item_move(db, user_id: str, item_name: str, from_name: str | None, to_name: str | None, house_id: str | None = None) -> str:
     who = _display_name(db, user_id, house_id)
     return f"{who} 把「{item_name}」从 {from_name or '未知位置'} 移到 {to_name or '未知位置'}"
+
+
+def summary_item_move_out(db, user_id: str, item_name: str, from_name: str | None,
+                          to_house_name: str | None = None, house_id: str | None = None) -> str:
+    """v1.13.13 第 2 项：跨家庭移动在源家庭留痕（此前只有目标家庭有 item_move）。"""
+    who = _display_name(db, user_id, house_id)
+    target = f"移出到「{to_house_name}」" if to_house_name else "移出家庭"
+    return f"{who} 把「{item_name}」{target}（原在 {from_name or '未知位置'}）"
 
 
 def summary_item_permanent_delete(db, user_id: str, item_name: str, house_id: str | None = None) -> str:

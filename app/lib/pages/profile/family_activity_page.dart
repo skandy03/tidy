@@ -159,6 +159,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
       case 'item_update':
         return '编辑';
       case 'item_move':
+      case 'item_move_out': // v1.13.13 第 2 项：跨家庭移出在源家庭留痕，归入「移动」
         return '移动';
       case 'item_trash':
         return '删除';
@@ -387,6 +388,8 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
         case 'item_update':
           final body = item.toJson();
           for (final entry in meta.entries) {
+            // v1.13.13 第 2 项：meta 里新增 actor_id/from_space_id 等审计键，不回写请求体
+            if (!body.containsKey(entry.key)) continue;
             final old = entry.value is List && (entry.value as List).isNotEmpty
                 ? entry.value[0]
                 : null;
@@ -448,6 +451,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
       'item_add' => Icons.add,
       'item_update' => Icons.edit_outlined,
       'item_move' => Icons.open_with_outlined,
+      'item_move_out' => Icons.drive_file_move_outlined,
       'item_trash' => Icons.delete_outline,
       _ => Icons.sync_outlined,
     };
@@ -803,6 +807,9 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
       final action = log['action']?.toString() ?? '';
       if (actionCounts.containsKey(action)) {
         actionCounts[action] = actionCounts[action]! + 1;
+      } else if (action == 'item_move_out') {
+        // v1.13.13 第 2 项：跨家庭移出与「移动」同桶（与 _actionLabel 口径一致）
+        actionCounts['item_move'] = actionCounts['item_move']! + 1;
       }
     }
     Widget bigMetric(IconData icon, String label, int value) {
