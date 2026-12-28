@@ -1,4 +1,24 @@
 # 更新说明
+## v1.13.12
+
+邀请码加长与存在性预言机收口、AI 配额预占与只读角色闸、图书封面下载守卫、通知限流与动态价格脱敏、404 文案统一、只读角色使用+1 门控、购物清单按家庭隔离、设置备份补全与导入原子性、深链监听上提与防连点、图片解码内存约束、改量来源传参、订单提取数值修整、契约清理与文档口径：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11；`house_invites.code` 列由 `String(4)` 放宽到 `String(8)` 仅改模型声明，SQLite 不强制长度，旧库零迁移）**，NAS 需 pull 新镜像并重启；旧服务端配新 APK 时 6 位邀请码、viewer AI 闸、通知限流、动态价格脱敏等新口径不生效，请同批升级。
+
+此版本更新内容包括：
+
+1. **邀请码加长至 6 位 + 消除存在性预言机（第 1 项，M-6）**：`services/invites.py` 新增独立 `INVITE_CODE_LEN = 6`（与 4 位物品/空间短码及打印标签协议解耦，存量 4 位码有效期内照常校验）；四种失败（不存在 / 已撤销 / 已过期 / 已用完）统一 `400 邀请码无效或已失效，请核对后重试`；限速改 IP + 账号双维、锁定期内命中正确码仍放行；撤销/过期码 24h 冷却；客户端 `parseInviteCode` 放宽为 4~8 位；`test_z62_invite_code_hardening.py`。
+2. **AI 配额预占顺序前移 + 只读角色闸（第 2 项）**：`_upstream_base_problem` 前移到 `_reserve_quota` 之前，配置类 400 不再白耗家庭日配额；viewer 调 `/api/ai/proxy` → `403 只读成员不可使用家庭 AI`，不烧家庭 Key；客户端 `viewerBlockedByFamilyRoute` 对家庭公用线路隐藏输入栏（本机自填 Key 直连不受影响）；`test_z63_ai_quota_role_guard.py` + `ai_viewer_family_route_test.dart`。
+3. **图书封面下载守卫（第 3 项）**：单次上限 5MB（Content-Length 预检 + 流式累计，超限中止不落盘）、仅放行 https 公网地址（域名解析到内网即拒）、重定向手动逐跳最多 3 跳并逐跳校验主机、魔数识别 JPEG/PNG/WebP（仅 `RIFF....WEBP` 才认 WebP）、按真实格式落盘并按后缀返回 Content-Type；`test_z64_book_cover_guard.py`。
+4. **通知创建限流与动态价格脱敏（第 4 项）**：`NotificationIn` 加长度与枚举闸（title 1~120、body ≤500、type 白名单 `expire/low_stock/update/loan_due`）；`POST /api/notifications` 按用户 UTC 日限 50 次 + 未读上限 200；`GET /api/houses/{id}/activity` 对 viewer 剔除 `meta.price` 并把摘要里的价格变更改写为「价格已隐藏」（写入侧不动，owner/editor 审计完整）；`test_z65_notification_activity_guard.py`。
+5. **物品/空间/家庭级 404 文案收口（第 5 项）**：`RESOURCE_NOT_FOUND_DETAIL = 资源不存在或无权访问`，统一「不存在」与「跨家庭/无权访问」；`get_membership`（38 处调用共享）与各路由直写文案一并收口；`test_z66_404_oracle_unify.py`。
+6. **只读角色「使用 +1」门控（第 6 项）**：新增 `UsageIncrementButton`，`canEdit=false` 时入口不渲染（fail-closed，无家庭/无角色同样隐藏）；服务端 viewer 改量/写属性 403 补断言；`usage_increment_role_test.dart` + `test_z67_quantity_source.py`。
+7. **购物清单按家庭分 key + 全量集合 + 排除特殊空间（第 7 项）**：三个本机键改为 `shopping:<username>:<houseId>:<name>`，切家庭整套重载并一次性迁移旧键；低库存来源改走 `ItemProvider.getLowStockItems` 全量集合并排除待整理/垃圾桶/回收站；勾选后条目保留（显示勾选时间、可原地取消）不再永久过滤；登出清理新增 `shopping:` 前缀；`shopping_list_scope_test.dart`。
+8. **设置备份补全 + 导入原子性（第 8 项）**：导出补 `extras`（提醒/显示/模块/热敏/图片五段）与整组购物清单，备份格式版本升到 2；高于当前版本整包拒绝、缺 version / version=1 旧版照常兼容；导入先整包预校验 + 失败整体回滚到快照，全部成功后才落导入时间戳，并重载设置与服务器档案内存态；`settings_backup_atomic_test.dart`。
+9. **深链监听上提 + 防连点（第 9 项）**：深链监听从 `_AuthGate`（仅登录后挂载）上提到 `_BootFlowState`，未登录先暂存邀请码、登录后自动压入加入页；重复投递不叠页、退出加入页后复位；补 `onUnknownRoute` 兜底页与无效链接提示（启动阶段暂存、落到页面后 SnackBar）；500ms 防连点覆盖配置页/空态引导/成员页邀请码操作；`deep_link_auth_gate_test.dart`。
+10. **图片解码内存约束（第 10 项）**：新增 `ImageDecodeBudget`（展示尺寸 × devicePixelRatio，上限 1600px）与 `BudgetedFileImage`，5 处裸 `Image.file`（AI 对话/AI 识图/表单封面/详情封面/空间头像）全部替换；`RemoteImage` 透传 `memCacheWidth/memCacheHeight`；`image_decode_budget_test.dart`（含全库禁止裸 `Image.file` 守卫）。
+11. **改量流水 source 传参（第 11 项）**：服务端 `source` 白名单（`manual/scan/barcode/ai/import/loan`，`barcode` 保留兼容旧客户端），非法值由「静默落回 manual」改为 `422`；客户端 `ItemsApi.quantityBody` 用 null-aware 元素透传，`incrementQuantity`/`decrementQuantity` 默认 `manual`、`restockItem` 默认 `import`、购物清单勾买显式 `import`；`test_z67_quantity_source.py` + `quantity_source_test.dart`。
+12. **订单提取数值解析修整（第 12 项）**：`parseInt`/`parseDouble` 改严格数字 token 提取（前导负号/小数点/科学计数法），日期串不再被当成数量、`1.5` 不再变 `15`，NaN/Infinity 一律 null；退款/退货行直接过滤；按「订单号 + 行号」去重；price 只认单价字段；prompt 补规则 7/8；确认入库页单价改走 `parseDouble`；`order_extract_numbers_test.dart`。
+13. **契约清理 + 文档口径（第 13 项）**：space.type / attribute.type / notification.type 三类白名单（非法 `422`，特殊空间仍 `400`）；全量端点对账无删除型死端点，`docs/API.md` 新增「兼容与弃用标注」并按实现订正 `POST /api/houses/join`、`POST /api/houses/{id}/leave`、`DELETE /api/houses/{id}/activity`、物品属性 merge-upsert 与 404 文案；`docs/DEPLOY.md` 防爆破与 CORS 两段按现行实现重写；`docs/DATABASE.md` 补「SQLite 层外键 + 应用层级联」边界；`app/README.md` 补家庭协作功能清单；客户端家庭动态未知动作兜底「发生了动态变更」；`test_z68_contract_cleanup.py` + `contract_regression_test.dart`。
+
 ## v1.13.11
 
 借出/数量语义与幂等收口、删除与转移残留清零、导入语义、用户名归一化、成员生命周期与审计、AI 配额时区钳制、客户端登出隔离与提醒对账、无障碍补全、扫码与图书资损收口：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11；新增 `idempotency_keys` 表由 `create_all` 首启自动补建）**，NAS 需 pull 新镜像并重启；旧服务端配新 APK 时幂等键、成员生命周期闸、登出隔离等新口径不生效，请同批升级。

@@ -1,6 +1,6 @@
 # tidy REST API 参考
 
-适用版本：当前客户端 v1.13.11，服务端 schema **v11**（tag 与构建记录见 `docs/RELEASE_STATE.md`；v1.13.8 起 `/api/health` 返回 `version`/`schema_version`/`min_client_version`，`/docs` 与 `/openapi.json` 默认关闭，需 `TIDY_DOCS_ENABLED=1` 开启）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI，需显式开启）。
+适用版本：当前客户端 v1.13.12，服务端 schema **v11**（tag 与构建记录见 `docs/RELEASE_STATE.md`；v1.13.8 起 `/api/health` 返回 `version`/`schema_version`/`min_client_version`，`/docs` 与 `/openapi.json` 默认关闭，需 `TIDY_DOCS_ENABLED=1` 开启）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI，需显式开启）。
 
 > 镜像 tag 自 S0-B2 起不再固定为 `0.1.0`：正式发版由版本 tag 驱动，镜像 tag = 去掉 `v` 的发布版本号（如 `1.10.0`）；仅手动 dispatch 触发时回退到 `main.py` 的 `version` 字段。tag-first 流水线：版本 tag 经真容器冒烟通过后才提升为 `latest`。
 
@@ -38,7 +38,7 @@ Authorization: Bearer <access_token>
 
 | 方法 | 路径 | 认证 | 说明 |
 | --- | --- | --- | --- |
-| GET / HEAD | `/api/health` | 否 | 健康检查，返回 `{"status": "ok", "version": "1.13.11", "schema_version": 11, "min_client_version": "1.13.6"}`。容器 HEALTHCHECK 与 HEAD 型监控均可打此端点。 |
+| GET / HEAD | `/api/health` | 否 | 健康检查，返回 `{"status": "ok", "version": "1.13.12", "schema_version": 11, "min_client_version": "1.13.6"}`。容器 HEALTHCHECK 与 HEAD 型监控均可打此端点。 |
 
 ## auth（认证）
 
@@ -114,7 +114,7 @@ username=admin&password=secret123
 | GET | `/api/houses/{house_id}/activity?limit=50&before=` | 家庭动态流水（成员可读，自增 id 倒序游标，`limit` 1~200；viewer 视图脱敏价格，v1.13.12 第 4 项） |
 | DELETE | `/api/houses/{house_id}/activity` | 屋主删除家庭动态（v1.13.6）：body `{"all": true}` 全清或 `{"ids": [1,2]}` 指定删除，返回 `{"deleted": n}`；非屋主 `403 只有屋主可以删除家庭动态`；既不给 `all` 也不给 `ids` → `400` |
 
-成员 / 邀请 / 动态留痕为 **v6 起新增**（`house_memberships` / `house_invites` / `house_activity_logs` 三表支撑）；自助退出、屋主转移、自助改家庭昵称为 **v1.9.1 补齐**（无 schema 变更）。邀请码入口有两处：`POST /api/auth/join`（未登录，建号 + 入家庭）与 `POST /api/houses/join`（已登录，仅入家庭）。邀请码为 4 位 Crockford Base32；成员管理 / 邀请 / 退出 / 转移均要求服务端 ≥ v1.8.0，退出 / 转移要求服务端 ≥ v1.9.1。
+成员 / 邀请 / 动态留痕为 **v6 起新增**（`house_memberships` / `house_invites` / `house_activity_logs` 三表支撑）；自助退出、屋主转移、自助改家庭昵称为 **v1.9.1 补齐**（无 schema 变更）。邀请码入口有两处：`POST /api/auth/join`（未登录，建号 + 入家庭）与 `POST /api/houses/join`（已登录，仅入家庭）。邀请码为 **6 位 Crockford Base32**（v1.13.12 第 1 项；存量 4 位码有效期内照常校验，客户端接受 4~8 位；四种失败统一文案 `400 邀请码无效或已失效，请核对后重试`，IP + 账号双维限速）；成员管理 / 邀请 / 退出 / 转移均要求服务端 ≥ v1.8.0，退出 / 转移要求服务端 ≥ v1.9.1。
 
 ### v7 新增：家庭 AI 配置（Key 只存服务端）
 

@@ -1,6 +1,6 @@
 # tidy 架构总览
 
-tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 + 图片三档目录 + 图书缓存）全部存在用户自己的服务器上，手机只保留可控上限的缓存。客户端改造自开源项目 NestBack（数据从本地 Drift/SQLite 改为 REST API 访问远端）。当前客户端版本 v1.13.11；服务端 schema v11（v1.13.0 含 schema v10→v11 迁移，新增 `house_ai_config.tz_offset_minutes` 家庭可信配额日界；v1.12.0 含 schema v9→v10 迁移，新增 `item_documents` / `house_barcode_config` 两表与 `spaces.is_box/box_no` 两列，旧库自动备份 `tidy.db.pre-v10-*.bak` 后迁移；v1.11.8 曾做 v8→v9 迁移，v1.11.0 曾做 v7→v8 迁移）。客户端 / 服务端版本与 schema 对应见 `docs/RELEASE_STATE.md`。
+tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 + 图片三档目录 + 图书缓存）全部存在用户自己的服务器上，手机只保留可控上限的缓存。客户端改造自开源项目 NestBack（数据从本地 Drift/SQLite 改为 REST API 访问远端）。当前客户端版本 v1.13.12；服务端 schema v11（v1.13.0 含 schema v10→v11 迁移，新增 `house_ai_config.tz_offset_minutes` 家庭可信配额日界；v1.12.0 含 schema v9→v10 迁移，新增 `item_documents` / `house_barcode_config` 两表与 `spaces.is_box/box_no` 两列，旧库自动备份 `tidy.db.pre-v10-*.bak` 后迁移；v1.11.8 曾做 v8→v9 迁移，v1.11.0 曾做 v7→v8 迁移）。客户端 / 服务端版本与 schema 对应见 `docs/RELEASE_STATE.md`。
 
 ## 分层架构
 
@@ -145,7 +145,7 @@ SQLite 单文件存 BLOB 会让库体积暴涨、备份变慢、WAL 压力大；
 借出/归还不写 `quantity_logs`、不直接改 `items.quantity`——`items.quantity` 是「在库」口径，借出是「离开」状态；可用量由服务端实时计算（`items.quantity` − 活跃借出量）。这样借出/归还不会污染消耗统计流水，也不会与手动数量调整产生竞态；盘点确认时借出中物品计入 `skipped`（不占 found）。
 
 **首用户注册制 + 邀请制加入**
-家庭自用模型：`users` 表为空时开放注册，第一个注册的用户即管理员；之后公开注册接口一律 403，新用户必须凭家庭邀请码走 `POST /api/auth/join` 或由已登录用户 `POST /api/houses/{id}/join` 加入（v6 起）。避免公网 / NAS 场景下被陌生人注册出垃圾账号；多用户协作已落地，见 `docs/FAMILY_SHARING.md`。
+家庭自用模型：`users` 表为空时开放注册，第一个注册的用户即管理员；之后公开注册接口一律 403，新用户必须凭家庭邀请码走 `POST /api/auth/join` 或由已登录用户 `POST /api/houses/join` 加入（v6 起）。避免公网 / NAS 场景下被陌生人注册出垃圾账号；多用户协作已落地，见 `docs/FAMILY_SHARING.md`。
 
 **SECRET_KEY 持久化**
 JWT 用 HS256 签名，密钥若每次启动随机生成，容器一重启所有端 token 全部失效（全家被踢下线）。因此 docker-entrypoint.sh 首启生成 `secrets.token_hex(32)` 写入数据卷 `.secret_key`（chmod 600），之后每次启动读取复用；也可用环境变量 `SECRET_KEY` 显式指定。密钥变更 = 全员重新登录。
@@ -162,7 +162,7 @@ NestBack（本地版）架构 → tidy（自托管版）改造：
 | 数据存储 | Drift (SQLite) 存**手机本地** | REST API → FastAPI → SQLite 存 **NAS** |
 | 图片 | 本地文件 | 服务端三档存储（原图/1080px/200px），带鉴权拉取 |
 | 用户体系 | 无 | JWT 30 天 + bcrypt + 首用户注册制；之后凭家庭邀请码加入 |
-| 家庭协作 | 无 | 4 位邀请码 / 二维码、屋主 / 成员 / 查看三级角色、家庭动态留痕与一键撤销（v6） |
+| 家庭协作 | 无 | 6 位邀请码 / 二维码（v1.13.12 起）、屋主 / 成员 / 查看三级角色、家庭动态留痕与一键撤销（v6） |
 | 盘点与借出 | 无 | 分工盘点（快照分派 + 三态确认，进度按快照算）+ 借出归还（逐行明细 + 事件流水，借出不改库存数量、可用量服务端算）（v8） |
 | 家庭 AI 配额 | 无 | 服务端按家庭统计每日 AI 调用（HTTP 200 计数），屋主可设上限，超限 429；用量与配额随 ai-config 端点读写（v9） |
 | 数量增减 | 客户端本地操作 | 服务端原子接口，减 0 自动进垃圾桶 |

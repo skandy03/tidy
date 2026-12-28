@@ -198,7 +198,7 @@
 
 | 字段 | 说明 |
 | --- | --- |
-| id / code String(36) | code 唯一，供 `POST /api/auth/join` 与 `POST /api/houses/{id}/join` 使用 |
+| id String(36) / code String(8) | code 唯一，供 `POST /api/auth/join` 与 `POST /api/houses/join` 使用。**v1.13.12 第 1 项**：新码 6 位 Crockford Base32（存量 4 位码有效期内照常校验），列声明由 `String(4)` 放宽到 `String(8)` 仅作容量预留——SQLite 不强制 `VARCHAR` 长度，旧库**零迁移** |
 | house_id String(36) | 所属家庭 |
 | used_count / max_uses Integer | 使用次数 / 上限 |
 | expires_at / created_at datetime | 过期与创建时间 |
