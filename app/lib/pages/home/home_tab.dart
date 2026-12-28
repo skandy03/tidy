@@ -22,6 +22,7 @@ import '../notification/notification_page.dart';
 import '../stats/total_value_items_page.dart';
 import '../qr/qr_print_center_page.dart';
 import 'expired_items_page.dart';
+import 'shopping_scope.dart';
 import 'restock_page.dart';
 import '../../widgets/space_target_selector.dart';
 import '../../widgets/batch_progress.dart';

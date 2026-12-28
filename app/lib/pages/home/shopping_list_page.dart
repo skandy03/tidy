@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/models.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/house_provider.dart';
+import '../../providers/space_provider.dart';
+import 'shopping_scope.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
@@ -27,9 +29,21 @@ class ShoppingListPage extends StatefulWidget {
 }
 
 class _ShoppingListPageState extends State<ShoppingListPage> {
-  static const String _keyManualItems = 'shopping_list_manual_items';
-  static const String _keyRestockMode = 'shopping_list_restock_mode';
-  static const String _keyCheckedOnlyIds = 'shopping_list_checked_only_ids';
+  // v1.13.12 第 7 项（F5）：三个本机 key 加「账号 + 家庭」维度，切家庭不再串号。
+  String _scopeUser = '';
+  String _scopeHouse = '';
+  bool _scopeLoaded = false;
+
+  /// 旧版无维度键（v1.13.11 及以前），仅用于一次性迁移。
+  static const String _legacyManual = 'shopping_list_manual_items';
+  static const String _legacyRestock = 'shopping_list_restock_mode';
+  static const String _legacyChecked = 'shopping_list_checked_only_ids';
+
+  String _key(String name) => ShoppingScope.key(
+        username: _scopeUser,
+        houseId: _scopeHouse,
+        name: name,
+      );
 
   // Future 必须缓存：写 build 里会每次重建都重新发 N+1 请求
   Future<List<Item>>? _lowStockFuture;
@@ -41,8 +55,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   // 待购数（itemId -> count），默认 = 阈值 - 现有数量 + 1
   Map<String, int> _buyCounts = {};
 
-  // 只记不入库模式下已勾选（本会话内隐藏 + 持久化）
+  // 只记不入库模式下已勾选（本会话内保留条目 + 勾选时间戳，持久化）
   final Set<String> _checkedOnly = {};
+  final Map<String, int> _checkedAt = {};
 
   /// v1.8.2 B6：本次会话内已点按待完成（乐观置位，失败回退）——
   /// 行还在列表时 Checkbox 不再恒 false
@@ -54,13 +69,41 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   @override
   void initState() {
     super.initState();
-    _loadPrefs();
   }
 
-  Future<void> _loadPrefs() async {
+  /// 旧版无维度键一次性迁移：新键已存在则不动，旧键存在则搬到当前作用域并删除。
+  Future<void> _migrateLegacy(SharedPreferences prefs, String newKey, String legacyKey) async {
+    if (prefs.containsKey(newKey)) return;
+    final old = prefs.get(legacyKey);
+    if (old == null) return;
+    if (old is String) {
+      await prefs.setString(newKey, old);
+    } else if (old is bool) {
+      await prefs.setBool(newKey, old);
+    } else if (old is List) {
+      await prefs.setStringList(newKey, old.map((e) => e.toString()).toList());
+    }
+    await prefs.remove(legacyKey);
+  }
+
+  /// 按「账号 + 家庭」加载本机态；切家庭时整套重载（含勾选态与勾选时间）。
+  Future<void> _loadScope(String houseId) async {
     final prefs = await SharedPreferences.getInstance();
+    final user = prefs.getString('username') ?? '';
+    final manualKey = ShoppingScope.key(
+        username: user, houseId: houseId, name: ShoppingScope.kManual);
+    final restockKey = ShoppingScope.key(
+        username: user, houseId: houseId, name: ShoppingScope.kRestockMode);
+    final checkedKey = ShoppingScope.key(
+        username: user, houseId: houseId, name: ShoppingScope.kCheckedOnly);
+    final checkedAtKey = ShoppingScope.key(
+        username: user, houseId: houseId, name: ShoppingScope.kCheckedAt);
+    await _migrateLegacy(prefs, manualKey, _legacyManual);
+    await _migrateLegacy(prefs, restockKey, _legacyRestock);
+    await _migrateLegacy(prefs, checkedKey, _legacyChecked);
+
     List<Map<String, dynamic>> manual = [];
-    final manualRaw = prefs.getString(_keyManualItems);
+    final manualRaw = prefs.getString(manualKey);
     if (manualRaw != null && manualRaw.isNotEmpty) {
       try {
         manual = (jsonDecode(manualRaw) as List)
@@ -68,22 +111,50 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
             .toList();
       } catch (_) {}
     }
+    final checkedAt = <String, int>{};
+    final checkedAtRaw = prefs.getString(checkedAtKey);
+    if (checkedAtRaw != null && checkedAtRaw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(checkedAtRaw);
+        if (decoded is Map) {
+          decoded.forEach((k, v) {
+            final ms = v is int ? v : int.tryParse(v.toString());
+            if (ms != null) checkedAt[k.toString()] = ms;
+          });
+        }
+      } catch (_) {}
+    }
     if (!mounted) return;
     setState(() {
-      _restockMode = prefs.getBool(_keyRestockMode) ?? true;
+      _scopeUser = user;
+      _scopeHouse = houseId;
+      _scopeLoaded = true;
+      _restockMode = prefs.getBool(restockKey) ?? true;
       _manualItems = manual;
-      _checkedOnly.addAll(prefs.getStringList(_keyCheckedOnlyIds) ?? []);
+      _checkedOnly
+        ..clear()
+        ..addAll(prefs.getStringList(checkedKey) ?? const <String>[]);
+      _checkedAt
+        ..clear()
+        ..addAll(checkedAt);
+      _lowStockHouseId = houseId;
+      _lowStockFuture = null;
+      _buyCounts = {};
+      _thresholds.clear();
     });
   }
 
   Future<void> _persistManual() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyManualItems, jsonEncode(_manualItems));
+    await prefs.setString(_key(ShoppingScope.kManual), jsonEncode(_manualItems));
   }
 
   Future<void> _persistCheckedOnly() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_keyCheckedOnlyIds, _checkedOnly.toList());
+    await prefs.setStringList(
+        _key(ShoppingScope.kCheckedOnly), _checkedOnly.toList());
+    await prefs.setString(
+        _key(ShoppingScope.kCheckedAt), jsonEncode(_checkedAt));
   }
 
   Future<void> _toggleRestockMode(bool value) async {
@@ -111,11 +182,13 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       if (confirmed != true) return;
     }
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyRestockMode, value);
+    await prefs.setBool(_key(ShoppingScope.kRestockMode), value);
     // 切换模式 = 开启新一轮清单：清空「只记」标记，避免勾买模式下
     // 旧标记把物品永久过滤掉
     _checkedOnly.clear();
-    await prefs.remove(_keyCheckedOnlyIds);
+    _checkedAt.clear();
+    await prefs.remove(_key(ShoppingScope.kCheckedOnly));
+    await prefs.remove(_key(ShoppingScope.kCheckedAt));
     if (!mounted) return;
     setState(() {
       _restockMode = value;
@@ -158,6 +231,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   /// 只记不入库：本地标记并持久化（行隐藏）。v1.7.26 P2-8：给撤销出口。
   Future<void> _checkItemOnly(Item item) async {
     _checkedOnly.add(item.id);
+    _checkedAt[item.id] = DateTime.now().millisecondsSinceEpoch;
     await _persistCheckedOnly();
     if (!mounted) return;
     setState(() {});
@@ -177,6 +251,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   /// v1.7.26 P2-8：撤销单条「只记」标记
   Future<void> _uncheckOnly(String itemId) async {
     _checkedOnly.remove(itemId);
+    _checkedAt.remove(itemId);
     await _persistCheckedOnly();
     if (mounted) setState(() {});
   }
@@ -337,6 +412,15 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
 
   Widget _buildBody(BuildContext context, String houseId) {
     final itemProvider = context.read<ItemProvider>();
+    // v1.13.12 第 7 项：家庭变化 → 整套本机态（手动条目/勾选/模式）重载。
+    if (_scopeHouse != houseId) {
+      _scopeHouse = houseId;
+      _scopeLoaded = false;
+      _loadScope(houseId);
+    }
+    if (!_scopeLoaded) {
+      return const Center(child: CircularProgressIndicator());
+    }
     if (_lowStockHouseId != houseId) {
       _lowStockHouseId = houseId;
       _lowStockFuture = null;
@@ -358,9 +442,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
             }),
           );
         }
-        final items = (snapshot.data ?? [])
-            .where((it) => !_checkedOnly.contains(it.id))
-            .toList();
+        // v1.13.12 第 7 项：勾选后不再永久过滤——条目保留并显示勾选时间戳，
+        // 避免「勾了就在清单里再也找不到」（只记模式）或误勾无法回退。
+        final items = snapshot.data ?? const <Item>[];
         if (items.isEmpty && _manualItems.isEmpty) {
           return const EmptyStateView(
             icon: Icons.shopping_cart_outlined,
@@ -442,8 +526,12 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
           value: _pendingChecked.contains(item.id) ||
               _checkedOnly.contains(item.id),
           onChanged: (value) {
-            if (value != true) return;
             if (_pendingChecked.contains(item.id)) return; // 进行中防重复提交
+            if (value != true) {
+              // v1.13.12 第 7 项：勾选态可原地取消（恢复待购），不必再进恢复面板
+              if (_checkedOnly.contains(item.id)) _uncheckOnly(item.id);
+              return;
+            }
             if (_restockMode) {
               setState(() => _pendingChecked.add(item.id));
               _checkItem(item, threshold);
@@ -458,7 +546,11 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
-      subtitle: Text('现有 ${item.quantity}${item.unit} · 阈值 $threshold'),
+      subtitle: Text(
+        _checkedOnly.contains(item.id)
+            ? '现有 ${item.quantity}${item.unit} · 阈值 $threshold · 已勾选 ${_fmtClock(_checkedAt[item.id])}'
+            : '现有 ${item.quantity}${item.unit} · 阈值 $threshold',
+      ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -493,39 +585,92 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   Widget _buildManualRow(Map<String, dynamic> entry) {
     final name = (entry['name'] ?? '').toString();
     final qty = entry['qty'] ?? 1;
+    final checked = entry['checked'] == true;
+    final ts = entry['checkedAt'];
     return ListTile(
-      leading: const Icon(Icons.label_outline, size: AppIconSize.md),
+      leading: Icon(
+        checked ? Icons.check_circle_outline : Icons.label_outline,
+        size: AppIconSize.md,
+      ),
       title: Text(name),
-      subtitle: Text('待购 ×$qty'),
-      trailing: IconButton(
-        icon: const Icon(Icons.check_outlined),
-        tooltip: '买到了（移除）',
-        onPressed: () async {
-          setState(() => _manualItems.remove(entry));
-          await _persistManual();
-        },
+      // v1.13.12 第 7 项：勾选不再直接删除条目，保留勾选时间戳与恢复入口
+      subtitle: Text(checked
+          ? '待购 ×$qty · 已勾选 ${_fmtClock(ts is int ? ts : int.tryParse('$ts'))}'
+          : '待购 ×$qty'),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: Icon(checked ? Icons.undo_outlined : Icons.check_outlined),
+            tooltip: checked ? '恢复待购' : '买到了（保留条目）',
+            onPressed: () async {
+              setState(() {
+                entry['checked'] = !checked;
+                entry['checkedAt'] =
+                    checked ? null : DateTime.now().millisecondsSinceEpoch;
+              });
+              await _persistManual();
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete_outline),
+            tooltip: '删除条目',
+            onPressed: () async {
+              setState(() => _manualItems.remove(entry));
+              await _persistManual();
+            },
+          ),
+        ],
       ),
     );
   }
 
+  /// 特殊空间 id（待整理/垃圾桶/回收站）：其中的物品不入清单。
+  Set<String> _specialSpaceIds(BuildContext context) {
+    try {
+      return context
+          .read<SpaceProvider>()
+          .spaces
+          .where((s) => ShoppingScope.specialSpaceTypes.contains(s.type))
+          .map((s) => s.id)
+          .toSet();
+    } catch (_) {
+      return const <String>{};
+    }
+  }
+
+  String _fmtClock(int? ms) {
+    if (ms == null) return '--:--';
+    final t = DateTime.fromMillisecondsSinceEpoch(ms);
+    final hh = t.hour.toString().padLeft(2, '0');
+    final mm = t.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
+
+  /// v1.13.12 第 7 项（F5）：低库存来源改为全量集合 `allItems` 并排除特殊空间。
+  /// 旧实现取的是首页过滤后的 `items`（缺项、含垃圾桶/待整理物品）。
   Future<List<Item>> _loadLowStock(
       ItemProvider itemProvider, String houseId) async {
-    final items =
-        itemProvider.items.where((item) => item.houseId == houseId).toList();
-    final lowStock = <Item>[];
-    _thresholds.clear();
-    for (final item in items) {
+    final specialIds = _specialSpaceIds(context);
+    // 候选口径与首页待购角标 / 低库存页同源（ItemProvider.getLowStockItems）：
+    // 全量集合 + 排除特殊空间 + 阈值判定。
+    final candidates = await itemProvider.getLowStockItems(
+      houseId,
+      excludedSpaceIds: specialIds,
+    );
+    final thresholds = <String, int>{};
+    for (final item in candidates) {
       final attrs = await itemProvider.getItemAttributes(item.id);
       final thresholdStr = attrs['_low_stock_threshold'];
       if (thresholdStr != null && thresholdStr.isNotEmpty) {
         final threshold = int.tryParse(thresholdStr);
-        if (threshold != null && item.quantity <= threshold) {
-          _thresholds[item.id] = threshold;
-          lowStock.add(item);
-        }
+        if (threshold != null) thresholds[item.id] = threshold;
       }
     }
-    // 只记不入库模式：已勾选过的不再出现（刷新后同样生效）
-    return lowStock.where((it) => !_checkedOnly.contains(it.id)).toList();
+    _thresholds
+      ..clear()
+      ..addAll(thresholds);
+    // 勾选态不再过滤条目：保留行 + 勾选时间戳（角标另按未勾选计数）。
+    return candidates;
   }
 }

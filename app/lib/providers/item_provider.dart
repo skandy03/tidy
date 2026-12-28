@@ -493,38 +493,45 @@ class ItemProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<int> getLowStockItemsCount(String houseId) async {
-    // v1.9.11 P1-a3：优先读 loadItems 时一次批量带回的 _itemAttributes 缓存，
-    // 避免逐件发 listAttributes 请求（N+1）。缓存为空（未加载或批量加载
-    // 失败）时回退旧逻辑，保证统计不丢。
-    if (_itemAttributes.isNotEmpty && _attributesHouseId == houseId) {
-      int count = 0;
-      for (final item in _items) {
-        if (item.houseId != houseId) continue;
-        final thresholdStr = _itemAttributes[item.id]?['_low_stock_threshold'];
-        if (thresholdStr != null && thresholdStr.isNotEmpty) {
-          final threshold = int.tryParse(thresholdStr);
-          if (threshold != null && item.quantity <= threshold) {
-            count++;
-          }
-        }
-      }
-      return count;
-    }
-
-    final items = await _itemsApi.list(houseId: houseId);
-    int count = 0;
-    for (final item in items) {
-      final attrs = await getItemAttributes(item.id);
+  /// v1.13.12 第 7 项（F5）：低库存候选（全量集合 + 排除特殊空间）。
+  ///
+  /// 旧实现取的是首页过滤后的 `items`（含特殊空间、且依赖首页筛选），
+  /// 购物清单与低库存页角标因此对不上；这里统一走 `_items` 全量集合，
+  /// 由调用方传入 `excludedSpaceIds`（待整理/垃圾桶/回收站）。
+  ///
+  /// v1.9.11 P1-a3：优先读 loadItems 时一次批量带回的 `_itemAttributes` 缓存，
+  /// 避免逐件发 listAttributes 请求（N+1）；缓存不可用时才逐件回退。
+  Future<List<Item>> getLowStockItems(
+    String houseId, {
+    Set<String> excludedSpaceIds = const <String>{},
+  }) async {
+    final useCache = _itemAttributes.isNotEmpty && _attributesHouseId == houseId;
+    final source = _items.where((i) => i.houseId == houseId).toList();
+    final out = <Item>[];
+    for (final item in source) {
+      if (excludedSpaceIds.contains(item.spaceId)) continue;
+      final Map<String, String> attrs = useCache
+          ? (_itemAttributes[item.id] ?? const <String, String>{})
+          : await getItemAttributes(item.id);
       final thresholdStr = attrs['_low_stock_threshold'];
-      if (thresholdStr != null && thresholdStr.isNotEmpty) {
-        final threshold = int.tryParse(thresholdStr);
-        if (threshold != null && item.quantity <= threshold) {
-          count++;
-        }
+      if (thresholdStr == null || thresholdStr.isEmpty) continue;
+      final threshold = int.tryParse(thresholdStr);
+      if (threshold != null && item.quantity <= threshold) {
+        out.add(item);
       }
     }
-    return count;
+    return out;
+  }
+
+  Future<int> getLowStockItemsCount(
+    String houseId, {
+    Set<String> excludedSpaceIds = const <String>{},
+  }) async {
+    final items = await getLowStockItems(
+      houseId,
+      excludedSpaceIds: excludedSpaceIds,
+    );
+    return items.length;
   }
 
   /// 数量变更后增量替换单个物品（v1.9.11 P1-a1）。

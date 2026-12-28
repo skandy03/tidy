@@ -60,6 +60,7 @@ class LogoutCleanup {
   static const List<String> keyPrefixes = <String>[
     'activity_last_seen_', // 家庭动态已读位置
     'category_fix_done_', // 分类批量修复完成标记（一次性迁移旗标）
+    'shopping:', // v1.13.12 第 7 项：购物清单按「账号 + 家庭」分键后的全部键
   ];
 
   /// 执行清理。`cancelNotifications=false` 供单测跳过平台通道。

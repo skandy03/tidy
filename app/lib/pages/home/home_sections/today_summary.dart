@@ -13,6 +13,35 @@ mixin HomeTodaySummary on State<HomeTab> {
   // ==== 跨分节 ====
   Widget _buildPriceStatCards(BuildContext context, List<dynamic> items);
 
+  /// v1.13.12 第 7 项（F5）：待购角标 = 未勾选的低库存候选数。
+  Future<int> _loadShoppingPendingCount(
+    ItemProvider itemProvider,
+    SpaceProvider spaceProvider,
+    String houseId,
+  ) async {
+    final specialIds = spaceProvider.spaces
+        .where((s) => ShoppingScope.specialSpaceTypes.contains(s.type))
+        .map((s) => s.id)
+        .toSet();
+    final candidates = await itemProvider.getLowStockItems(
+      houseId,
+      excludedSpaceIds: specialIds,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    final user = prefs.getString('username') ?? '';
+    final checked = (prefs.getStringList(ShoppingScope.key(
+              username: user,
+              houseId: houseId,
+              name: ShoppingScope.kCheckedOnly,
+            )) ??
+            const <String>[])
+        .toSet();
+    return ShoppingScope.pendingCount(
+      candidates: candidates,
+      checkedIds: checked,
+    );
+  }
+
   Widget _buildTodaySummary(BuildContext context, String houseId) {
     return Consumer3<ItemProvider, SpaceProvider, SettingsProvider>(
       builder: (context, itemProvider, spaceProvider, settingsProvider, _) {
@@ -43,8 +72,11 @@ mixin HomeTodaySummary on State<HomeTab> {
 
         return FutureBuilder<int>(
           // 待购数为异步；加载完成前不渲染，避免「全 0 折叠 → 四格」闪烁。
-          future: _shoppingCountFuture ??=
-              house == null ? Future.value(0) : itemProvider.getLowStockItemsCount(house.id),
+          // v1.13.12 第 7 项（F5）：待购角标与购物清单同口径——
+          // 全量集合 + 排除特殊空间 + 只算未勾选（清单页的「只记」勾选）。
+          future: _shoppingCountFuture ??= house == null
+              ? Future.value(0)
+              : _loadShoppingPendingCount(itemProvider, spaceProvider, house.id),
           builder: (context, snapshot) {
             if (!snapshot.hasData) return const SizedBox.shrink();
             final pendingCount = snapshot.data ?? 0;

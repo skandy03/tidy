@@ -22,6 +22,7 @@ import '../../widgets/batch_feedback.dart';
 import '../../widgets/batch_progress.dart';
 import '../../providers/settings_provider.dart';
 import '../home/shopping_list_page.dart';
+import '../home/shopping_scope.dart';
 import '../../domain/expiry_semantics.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/empty_state_view.dart';
@@ -308,7 +309,20 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
   }
 
   Future<List<Item>> _getLowStockItems(ItemProvider itemProvider, String houseId) async {
-    final items = itemProvider.items.where((item) => item.houseId == houseId).toList();
+    // v1.13.12 第 7 项（F5）：与购物清单/首页角标同口径——全量集合 + 排除特殊空间。
+    Set<String> specialIds = const <String>{};
+    try {
+      specialIds = context
+          .read<SpaceProvider>()
+          .spaces
+          .where((s) => ShoppingScope.specialSpaceTypes.contains(s.type))
+          .map((s) => s.id)
+          .toSet();
+    } catch (_) {}
+    final items = itemProvider.allItems
+        .where((item) =>
+            item.houseId == houseId && !specialIds.contains(item.spaceId))
+        .toList();
     final lowStockItems = <Item>[];
 
     for (final item in items) {
