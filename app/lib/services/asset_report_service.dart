@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../models/models.dart';
+import '../utils/money_format.dart';
 
 /// 资产清单 PDF 报告（v1.11.9 改动 2）。
 ///
@@ -218,8 +219,8 @@ class AssetReportService {
   String _fmtDate(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  String _fmtMoney(double v) =>
-      v >= 10000 ? v.toInt().toString() : v.toStringAsFixed(2);
+  // v1.13.13 第 7 项：金额统一千分位 + 两位小数（不再把 >=10000 截成整数）
+  String _fmtMoney(double v) => formatMoney(v);
 
   Future<pw.Font?> _loadFont() async {
     try {

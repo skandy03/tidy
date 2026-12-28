@@ -1,6 +1,10 @@
 """统计路由：按天聚合的消耗数据（来自 quantity_logs 流水）。
 
-口径：只统计 delta < 0 的记录（消耗）；PUT 全量编辑不产生流水，不计入。
+口径（v1.13.13 第 7 项在 docs/API.md 同步明示）：
+- 只统计 delta < 0 的记录（消耗）；**全源计入**——manual / scan / barcode / ai /
+  import / loan 的负 delta 一视同仁（导入时的负 delta 也算消耗），不做来源过滤。
+- PUT 全量编辑不产生流水，不计入；借出 / 归还不写数量流水，不计入。
+- consumed = 当日 sum(-delta)，changes = 当日负流水条数；无消耗的日期补 0。
 """
 from datetime import timedelta
 

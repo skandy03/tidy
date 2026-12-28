@@ -502,6 +502,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 
 - `tz_offset_minutes`：客户端本地时区偏移（东八区 = 480）。`created_at` 存 UTC，日界与分组按该偏移折算，消除「服务器 UTC、用户东八区」的日期错位。
 - 无消耗的日期补 0（客户端可直接画图）。响应：`[{"date": "YYYY-MM-DD", "consumed": 当日消耗数量, "changes": 当日消耗次数}]`。
+- **消耗口径（v1.13.13 明示）**：只统计 `quantity_logs.delta < 0` 的流水，**全源计入**——`manual` / `scan` / `barcode` / `ai` / `import` / `loan` 一视同仁（导入产生的负 delta 也算消耗），不做来源过滤；PUT 全量编辑不写流水、不计入；借出 / 归还不写数量流水、不计入。`consumed` = 当日 `sum(-delta)`，`changes` = 当日负流水条数。
 
 ## books（图书查询，ISBN 扫码）
 

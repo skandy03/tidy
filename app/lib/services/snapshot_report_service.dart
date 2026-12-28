@@ -8,6 +8,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 
 import '../models/models.dart';
+import '../utils/money_format.dart';
 
 /// v1.12.0 只读清单快照（纯客户端，不碰服务端、不含附件/PII/内部路径）。
 ///
@@ -57,8 +58,8 @@ class SnapshotReportService {
   static String _fmtDate(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  static String _fmtMoney(double v) =>
-      v >= 10000 ? v.toInt().toString() : v.toStringAsFixed(2);
+  // v1.13.13 第 7 项：金额统一千分位 + 两位小数（不再把 >=10000 截成整数）
+  static String _fmtMoney(double v) => formatMoney(v);
 
   /// 纯文本快照（每行固定排序：空间名 → 物品名）。
   static String buildText({

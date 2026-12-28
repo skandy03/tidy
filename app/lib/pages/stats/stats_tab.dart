@@ -15,6 +15,8 @@ import '../../providers/settings_provider.dart';
 import '../../providers/tag_provider.dart';
 import '../../providers/server_settings_provider.dart';
 import '../../api/stats_api.dart';
+import '../../utils/money_format.dart';
+import 'stats_aggregation.dart';
 import '../home/expired_items_page.dart';
 import './pending_value_items_page.dart';
 import './low_stock_items_page.dart';
@@ -271,7 +273,7 @@ class _StatsTabState extends State<StatsTab> {
                 child: _buildStatCard(
                   context,
                   '物品总价',
-                  '¥${totalValue >= 10000 ? totalValue.toInt() : totalValue.toStringAsFixed(2)}',
+                  '¥${formatMoney(totalValue)}',
                   Icons.money_outlined,
                   Theme.of(context).colorScheme.primary,
                 ),
@@ -637,6 +639,20 @@ class _StatsTabState extends State<StatsTab> {
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           children: [
+            // v1.13.13 第 7 项（F3）：口径提示——按数量合计（混合单位仅供参考）；
+            // 标签维度多标签物品按每个标签各计一次（合计可大于物品总数）。
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _selectedDimension == 'tag'
+                    ? '按数量合计，混合单位仅供参考；多标签物品按每个标签各计一次'
+                    : '按数量合计，混合单位仅供参考',
+                style: AppText.bodySmall(context).copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
             SizedBox(
               height: 250,
               child: PieChart(
@@ -658,7 +674,7 @@ class _StatsTabState extends State<StatsTab> {
                   sections: categoryData.entries.toList().asMap().entries.map((entry) {
                     final index = entry.key;
                     final count = entry.value.value;
-                    final percentage = (count / total * 100).toStringAsFixed(1);
+                    final percentage = total > 0 ? (count / total * 100).toStringAsFixed(1) : '0.0';
                     final isSelected = entry.value.key == _selectedPrimaryValue;
 
                     return PieChartSectionData(
@@ -718,55 +734,25 @@ class _StatsTabState extends State<StatsTab> {
   }
 
   Map<String, int> _groupByDimension(List<dynamic> items, String dimension, SpaceProvider spaceProvider, String houseName) {
-    final Map<String, int> result = {};
-
-    for (final item in items) {
-      String key;
-      switch (dimension) {
-        case 'category':
-          key = item.category ?? '未分类';
-          break;
-        case 'space':
-          final space = spaceProvider.spaces.firstWhere(
-            (s) => s.id == item.spaceId,
-            orElse: () => throw Exception('Space not found'),
-          );
-          key = _getTopLevelSpaceName(space, spaceProvider, houseName);
-          break;
-        case 'tag':
-          key = item.tags?.split(',').first ?? '无标签';
-          if (key.isEmpty) key = '无标签';
-          break;
-        default:
-          key = '其他';
-      }
-
-      result[key] = (result[key] ?? 0) + 1;
+    // v1.13.13 第 7 项（F3）：聚合口径下沉到 stats_aggregation.dart（纯函数可单测）——
+    // 按数量合计、未分类/无标签保留在图例、多标签各计一次、空间缺失归「未知位置」不抛异常。
+    switch (dimension) {
+      case 'category':
+        return aggregateByCategory(items);
+      case 'space':
+        return aggregateBySpace(items, _spaceNames(spaceProvider), _spaceParents(spaceProvider));
+      case 'tag':
+        return aggregateByTag(items);
+      default:
+        return aggregateByKeys(items, (item) => const ['其他']);
     }
-
-    result.removeWhere((key, value) => key == '未分类' || key == '无标签');
-    if (result.isEmpty) {
-      result['未分类'] = items.length;
-    }
-
-    return result;
   }
 
-  String _getTopLevelSpaceName(dynamic space, SpaceProvider spaceProvider, String houseName) {
-    var currentSpace = space;
+  Map<String, String> _spaceNames(SpaceProvider spaceProvider) =>
+      {for (final s in spaceProvider.spaces) s.id: s.name};
 
-    while (currentSpace.parentId != null) {
-      try {
-        currentSpace = spaceProvider.spaces.firstWhere(
-          (s) => s.id == currentSpace.parentId,
-        );
-      } catch (_) {
-        break;
-      }
-    }
-
-    return currentSpace.name;
-  }
+  Map<String, String?> _spaceParents(SpaceProvider spaceProvider) =>
+      {for (final s in spaceProvider.spaces) s.id: s.parentId};
 
   Widget _buildSecondaryPieChart(BuildContext context, List<dynamic> items, SpaceProvider spaceProvider, CategoryProvider categoryProvider, String houseName) {
     if (_selectedPrimaryValue == null) return const SizedBox();
@@ -902,70 +888,33 @@ class _StatsTabState extends State<StatsTab> {
 
   Map<String, int> _groupBySubcategory(List<dynamic> items, String categoryName, CategoryProvider categoryProvider) {
     final category = categoryProvider.categories.firstWhereOrNull((c) => c.name == categoryName);
-    if (category == null) return {};
-
-    final subcategories = categoryProvider.getSubcategoriesForCategory(category.id);
     final subMap = <String, String>{};
-    for (final sub in subcategories) {
-      subMap[sub.id] = sub.name;
-    }
-
-    final filtered = items.where((item) => item.category == categoryName);
-    final result = <String, int>{};
-    for (final item in filtered) {
-      final subName = subMap[item.subcategoryId] ?? '未分类';
-      result[subName] = (result[subName] ?? 0) + 1;
-    }
-    return result;
-  }
-
-  Map<String, int> _groupBySubSpace(List<dynamic> items, String topLevelSpaceName, SpaceProvider spaceProvider) {
-    final topLevelSpaces = spaceProvider.spaces.where((s) => s.name == topLevelSpaceName).toList();
-    if (topLevelSpaces.isEmpty) return {};
-
-    final topSpace = topLevelSpaces.first;
-    final childSpaces = spaceProvider.spaces.where((s) => s.parentId == topSpace.id).toList();
-
-    final result = <String, int>{};
-
-    // 统计顶级空间本身的物品
-    final topLevelCount = items.where((item) => item.spaceId == topSpace.id).length;
-    if (topLevelCount > 0) {
-      result[topSpace.name] = topLevelCount;
-    }
-
-    // 统计子空间的物品
-    for (final child in childSpaces) {
-      final count = items.where((item) => item.spaceId == child.id).length;
-      if (count > 0) {
-        result[child.name] = count;
+    if (category != null) {
+      for (final sub in categoryProvider.getSubcategoriesForCategory(category.id)) {
+        subMap[sub.id] = sub.name;
       }
     }
+    // v1.13.13 第 7 项：按数量合计；「未分类」也可下钻（无分类字典时落到未分类桶）
+    return aggregateSubcategory(items, categoryName, subMap);
+  }
 
-    return result;
+  Map<String, int> _groupBySubSpace(List<dynamic> items, String topLevelSpaceNameValue, SpaceProvider spaceProvider) {
+    // 顶层空间可能重名：沿用旧口径取第一个同名空间
+    final top = spaceProvider.spaces.firstWhereOrNull((s) => s.name == topLevelSpaceNameValue);
+    if (top == null) return {};
+    // v1.13.13 第 7 项：按数量合计；多层子空间（孙空间）一并计入一级子空间，
+    // 保证二级图各扇区合计 = 该顶层空间子树内的全部数量（旧实现只数直接子空间）
+    return aggregateSubSpace(
+      items,
+      top.id,
+      _spaceNames(spaceProvider),
+      _spaceParents(spaceProvider),
+    );
   }
 
   Map<String, int> _groupByRelatedTags(List<dynamic> items, String tagName) {
-    final relatedItems = items.where((item) {
-      final tags = item.tags?.split(',') ?? [];
-      return tags.contains(tagName);
-    });
-
-    final result = <String, int>{};
-    for (final item in relatedItems) {
-      final tags = item.tags?.split(',') ?? [];
-      for (final tag in tags) {
-        if (tag != tagName && tag.isNotEmpty) {
-          result[tag] = (result[tag] ?? 0) + 1;
-        }
-      }
-    }
-
-    if (result.isEmpty) {
-      return {'无其他标签': relatedItems.length};
-    }
-
-    return result;
+    // v1.13.13 第 7 项：按数量合计（与一级图同口径）
+    return aggregateRelatedTags(items, tagName);
   }
 
   List<Color> _getColors(int count) {

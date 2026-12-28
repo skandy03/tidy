@@ -18,6 +18,7 @@ import 'photo_preview.dart';
 import 'remote_image.dart';
 import '../../theme/data_palette.dart';
 import '../theme/app_icon_size.dart';
+import '../utils/money_format.dart';
 
 /// G2 物品卡统一：home_tab / space_tab 双份实现去重（~1000 行 → 本文件单份）。
 ///
@@ -463,7 +464,7 @@ Widget _priceListCard({
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',
+                    '¥${formatMoney(totalPrice)}',
                     style: AppText.titleMedium(context).copyWith(
                         fontWeight: FontWeight.w600,
                         color: Theme.of(context).colorScheme.primary),
@@ -530,7 +531,7 @@ Widget itemGridCard({
         }
       }
       final priceText =
-          '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}';
+          '¥${formatMoney(totalPrice)}';
       return _gridItemCardBody(
         context: context,
         item: item,

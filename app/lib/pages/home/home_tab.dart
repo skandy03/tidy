@@ -16,6 +16,7 @@ import '../../providers/loan_provider.dart';
 import '../../models/models.dart';
 import '../../domain/expiry_semantics.dart';
 import '../../utils/quantity_actions.dart';
+import '../../utils/money_format.dart';
 import '../item/item_detail_page.dart';
 import '../loan/loan_list_page.dart';
 import '../notification/notification_page.dart';

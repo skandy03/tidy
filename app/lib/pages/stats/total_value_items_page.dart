@@ -13,6 +13,7 @@ import '../../providers/attribute_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../models/models.dart';
 import '../../utils/quantity_actions.dart';
+import '../../utils/money_format.dart';
 import '../../widgets/item_thumbnail.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/slidable_action_button.dart';
@@ -355,7 +356,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
-                        '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',
+                        '¥${formatMoney(totalPrice)}',
                         style: AppText.headlineMedium(context).copyWith(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onPrimaryContainer),
                       ),
                     ],
@@ -402,7 +403,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
           ),
           title: Text(item.name),
           subtitle: Text(
-            '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',
+            '¥${formatMoney(totalPrice)}',
             style: AppText.bodyMedium(context).copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w500),
           ),
           onTap: () => _toggleItemSelection(item.id),
@@ -534,7 +535,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                 const SizedBox(width: AppSpacing.md),
                 Flexible(
                   child: Text(
-                    '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}',
+                    '¥${formatMoney(totalPrice)}',
                     style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                     overflow: TextOverflow.ellipsis,
                   ),

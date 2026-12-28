@@ -13,7 +13,7 @@ mixin HomeStatisticsBanner on State<HomeTab> {
     final totalPrice = items.fold(0.0, (sum, item) => sum + (item.price ?? 0) * item.quantity);
     {
       final dailyCost = _calculateTotalDailyCost(items);
-        final value1 = '¥${totalPrice >= 10000 ? totalPrice.toInt() : totalPrice.toStringAsFixed(2)}';
+        final value1 = '¥${formatMoney(totalPrice)}'; // v1.13.13 第 7 项：千分位 + 两位小数
         final value2 = dailyCost > 0 ? '¥${dailyCost.toStringAsFixed(2)}' : '¥--';
         final screenWidth = MediaQuery.of(context).size.width;
         final cardWidth = (screenWidth - 32 - 12) / 2 - 32;
