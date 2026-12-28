@@ -26,11 +26,11 @@ Authorization: Bearer <access_token>
 | `登录已过期，请重新登录` | token 过期 / 签名无效 / 格式错误（PyJWT 校验失败统一返回此文案） |
 | `用户不存在` | token 合法但 `sub` 对应的用户已被删除 |
 
-响应头带 `WWW-Authenticate: Bearer`。v1.13.8 起所有响应带 `X-Content-Type-Options: nosniff` / `X-Frame-Options: DENY` / `Referrer-Policy: no-referrer`；`Cache-Control` 默认 `no-store`，v1.13.9 起图片三档（`/api/images/{original,medium,thumb}/…`）与文档下载（`GET /api/documents/{id}`）改 `private, max-age=86400, immutable`；`429` 登录/邀请码类补 `Retry-After: 300`，v1.13.9 起 AI 配额类 `Retry-After` 指向家庭本地次日 0 点；`422` 只回 `loc`+`msg`（剥 `input` 防密码/Key 回显）；锁库映射 `409 {"detail": "数据库繁忙，请稍后重试"}`、只读目录映射 `503`。其他常见错误码：`400` 参数/校验错误、`403` 注册已关闭 / 角色无编辑或屋主权限、`404` 资源不存在（非成员也按 404 处理，不透露家庭存在性）、`409` CAS 冲突（`expected_updated_at` 不匹配）或数据库繁忙、`413` 上传超限、`422` 参数范围越界。客户端请求统一带 `X-Tidy-Client-Version`。
+响应头带 `WWW-Authenticate: Bearer`。v1.13.8 起所有响应带 `X-Content-Type-Options: nosniff` / `X-Frame-Options: DENY` / `Referrer-Policy: no-referrer`；`Cache-Control` 默认 `no-store`，v1.13.9 起图片三档（`/api/images/{original,medium,thumb}/…`）与文档下载（`GET /api/documents/{id}`）改 `private, max-age=86400, immutable`；`429` 登录/邀请码类补 `Retry-After: 300`，v1.13.9 起 AI 配额类 `Retry-After` 指向家庭本地次日 0 点；`422` 只回 `loc`+`msg`（剥 `input` 防密码/Key 回显）；锁库映射 `409 {"detail": "数据库繁忙，请稍后重试"}`、只读目录映射 `503`。其他常见错误码：`400` 参数/校验错误、`403` 注册已关闭 / 角色无编辑或屋主权限、`404` 统一文案 `资源不存在或无权访问`（非成员也按 404 处理，不透露家庭存在性）、`409` CAS 冲突（`expected_updated_at` 不匹配）或数据库繁忙、`413` 上传超限、`422` 参数范围越界。客户端请求统一带 `X-Tidy-Client-Version`。
 
 ## 首用户注册制
 
-`POST /api/auth/register` 仅当 `users` 表为空时放行（第一个注册的用户即管理员）。之后一律返回 `403 {"detail": "系统已初始化，注册已关闭"}`。后续新增账号走邀请制（v6 起）：未登录用户凭码 `POST /api/auth/join`（建号 + 入家庭一步完成），已登录用户凭码 `POST /api/houses/{house_id}/join`。邀请码由屋主在家庭页生成；校验失败按 IP 限速（5 次锁定 5 分钟）。**v1.13.11 用户名归一化（第 7 项）**：注册与邀请码注册先 strip 再判长度与唯一性，唯一性/登录查找精确匹配优先、未命中按 casefold 兜底，撞归一化重名 → `400 用户名已被使用`。
+`POST /api/auth/register` 仅当 `users` 表为空时放行（第一个注册的用户即管理员）。之后一律返回 `403 {"detail": "系统已初始化，注册已关闭"}`。后续新增账号走邀请制（v6 起）：未登录用户凭码 `POST /api/auth/join`（建号 + 入家庭一步完成），已登录用户凭码 `POST /api/houses/join`（body `{"invite_code"}`；邀请码自带家庭、路径不带 house_id）。邀请码由屋主在家庭页生成；校验失败按 IP 限速（5 次锁定 5 分钟）。**v1.13.11 用户名归一化（第 7 项）**：注册与邀请码注册先 strip 再判长度与唯一性，唯一性/登录查找精确匹配优先、未命中按 casefold 兜底，撞归一化重名 → `400 用户名已被使用`。
 
 ---
 
@@ -105,15 +105,16 @@ username=admin&password=secret123
 | GET | `/api/houses/{house_id}/members` | 列出家庭成员（成员均可读） |
 | PATCH | `/api/houses/{house_id}/members/{user_id}` | 改角色 / 改家庭昵称（角色仅屋主，限 `editor`/`viewer`；本人可改自己 `display_name`，v1.9.1 自助改昵称） |
 | DELETE | `/api/houses/{house_id}/members/{user_id}` | 移除成员（仅屋主，目标旧 token 立即失效） |
-| POST | `/api/houses/{house_id}/join` | 已登录用户凭邀请码加入家庭（body `{"invite_code": "ABCD"}`） |
+| POST | `/api/houses/join` | 已登录用户凭邀请码加入家庭（body `{"invite_code": "ABCD"}`；邀请码自带家庭，路径不带 house_id） |
 | POST | `/api/houses/{house_id}/invites` | 创建邀请码（仅屋主，body `{"role":"editor\|viewer","expires_hours":72,"max_uses":1}`） |
 | GET | `/api/houses/{house_id}/invites` | 邀请码列表（仅屋主，含 `used_at`/`used_by` 回执与撤销状态） |
 | DELETE | `/api/houses/{house_id}/invites/{code}` | 撤销邀请（仅屋主） |
-| DELETE | `/api/houses/{house_id}/leave` | 当前用户自助退出家庭（非屋主，v1.9.1；屋主返回 400 防无主家庭） |
+| POST | `/api/houses/{house_id}/leave` | 当前用户自助退出家庭（非屋主，v1.9.1；屋主返回 400 防无主家庭） |
 | POST | `/api/houses/{house_id}/transfer-owner` | 屋主转移（v1.9.1，body `{"user_id","password"}`，密码二次确认） |
-| GET | `/api/houses/{house_id}/activity?limit=50&before=` | 家庭动态流水（成员可读，自增 id 倒序游标，`limit` 1~200） |
+| GET | `/api/houses/{house_id}/activity?limit=50&before=` | 家庭动态流水（成员可读，自增 id 倒序游标，`limit` 1~200；viewer 视图脱敏价格，v1.13.12 第 4 项） |
+| DELETE | `/api/houses/{house_id}/activity` | 屋主删除家庭动态（v1.13.6）：body `{"all": true}` 全清或 `{"ids": [1,2]}` 指定删除，返回 `{"deleted": n}`；非屋主 `403 只有屋主可以删除家庭动态`；既不给 `all` 也不给 `ids` → `400` |
 
-成员 / 邀请 / 动态留痕为 **v6 起新增**（`house_memberships` / `house_invites` / `house_activity_logs` 三表支撑）；自助退出、屋主转移、自助改家庭昵称为 **v1.9.1 补齐**（无 schema 变更）。邀请码入口有两处：`POST /api/auth/join`（未登录，建号 + 入家庭）与 `POST /api/houses/{house_id}/join`（已登录，仅入家庭）。邀请码为 4 位 Crockford Base32；成员管理 / 邀请 / 退出 / 转移均要求服务端 ≥ v1.8.0，退出 / 转移要求服务端 ≥ v1.9.1。
+成员 / 邀请 / 动态留痕为 **v6 起新增**（`house_memberships` / `house_invites` / `house_activity_logs` 三表支撑）；自助退出、屋主转移、自助改家庭昵称为 **v1.9.1 补齐**（无 schema 变更）。邀请码入口有两处：`POST /api/auth/join`（未登录，建号 + 入家庭）与 `POST /api/houses/join`（已登录，仅入家庭）。邀请码为 4 位 Crockford Base32；成员管理 / 邀请 / 退出 / 转移均要求服务端 ≥ v1.8.0，退出 / 转移要求服务端 ≥ v1.9.1。
 
 ### v7 新增：家庭 AI 配置（Key 只存服务端）
 
@@ -170,7 +171,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 **旧 App 写保护**：`PUT /api/spaces/{id}` 仅当请求体**显式包含** `is_box` / `box_no` 键时才修改对应列——旧版 APK 不带这两键的全字段 PUT 不会清掉搬家箱标记；显式 `is_box=false` 只清标记、`box_no` 保留。
 **`POST /api/spaces/{space_id}/box-no`**：非搬家箱 `400 请先标记为搬家箱`；viewer `403`；非成员按空间归属反查 `404`；已有箱号原样返回；同家庭最多 20 次软避让，极端碰撞仍生成（不建唯一索引，冲突容忍）。
 
-校验：家庭不存在 → `404 资源不存在或无权访问`；`type` 是特殊类型 → `400 不能手动创建特殊空间`；名称为空 → `400`；`parent_id` 无效或跨家庭 → `400 父空间无效`。
+校验：家庭不存在 → `404 资源不存在或无权访问`；`type` 白名单 `room`/`container`/`sub_container`（默认 `container`），白名单之外 `422`；`type` 是特殊类型（`pending`/`trash`/`recycle`，在 `SpaceType` 内）→ `400 不能手动创建特殊空间`；名称为空 → `400`；`parent_id` 无效或跨家庭 → `400 父空间无效`。
 
 **PUT /api/spaces/{space_id}** 特殊行为：
 
@@ -206,7 +207,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 | GET | `/api/items/{item_id}/quantity-logs` | 数量变更流水（只追加，倒序） |
 | POST | `/api/items/{item_id}/move` | 移动物品到目标空间（支持跨家庭） |
 | POST | `/api/items/fix-missing-categories` | **v1.13.10 批量补分类**：body 为 `[{"item_id", "category_id"}]` 数组，单事务校验+写入，返回 `{"fixed": N}`；跨家庭 / 无权 403、分类不存在 400、空数组返回 0 |
-| PUT | `/api/items/{item_id}/attributes` | 整体替换物品自定义属性 |
+| PUT | `/api/items/{item_id}/attributes` | 物品自定义属性 **merge-upsert**（未出现的键保留，见下） |
 | GET | `/api/items/{item_id}/attributes` | 读取物品自定义属性 |
 | DELETE | `/api/items/{item_id}?permanent=false` | 默认软删进回收站；`permanent=true` 物理删除 |
 
@@ -257,7 +258,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 { "attributes": [ { "attribute_id": "...", "value": "..." } ] }
 ```
 
-整体替换（先删后插，对齐客户端模式）。两个接口响应均为 `[{"item_id", "attribute_id", "value"}]`。
+**merge-upsert**（v1.13.0 起，取代旧的整表替换）：`value == ""` → 删除该键；其余按 `(item_id, attribute_id)` 不存在则插、存在则改；**请求体未出现的键保留**（旧客户端「不发键 = 保留」语义不变，避免并发另一设备的写入被覆盖）。两个接口响应均为 `[{"item_id", "attribute_id", "value"}]`。
 
 **DELETE /api/items/{item_id}?permanent=true** 特殊行为：
 
@@ -397,8 +398,8 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/api/attributes` | 列表 |
-| POST | `/api/attributes` | `{"name", "type"="text", "hint"?, "options"?, "required"=false, "sort_order"?}`；`options` 为 JSON 数组字符串；`type` 如 text/number/date/select；重名 `400` |
-| PUT | `/api/attributes/{attribute_id}` | 更新 |
+| POST | `/api/attributes` | `{"name", "type"="text", "hint"?, "options"?, "required"=false, "sort_order"?}`；`options` 为 JSON 数组字符串；`type` 白名单 `text`/`number`/`date`/`select`/`multi_select`/`duration`/`link`（默认 `text`），非法 `422`；重名 `400` |
+| PUT | `/api/attributes/{attribute_id}` | 更新（整字段覆盖：`name`/`type`/`hint`/`options`/`required`/`sort_order` 全以请求体为准，缺省取默认值；`type` 同白名单，非法 `422`） |
 | DELETE | `/api/attributes/{attribute_id}` | 级联删除 category_attributes 绑定与 item_attributes 值 |
 | GET | `/api/attributes/bind/{category_id}` | 该分类绑定的属性列表（按绑定 sort_order） |
 | PUT | `/api/attributes/bind/{category_id}` | **整体替换**该分类的属性绑定 |
@@ -415,7 +416,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 | PUT | `/api/notifications/read-all` | 全部标记已读，`204` |
 | DELETE | `/api/notifications/{notification_id}` | 删除单条 |
 
-`item_id` 为纯字符串引用（无外键，对齐原设计）。`type` 除默认 `expire` 外，**v1.11.0 新增 `loan_due`（借出到期提醒）**——由借出创建时预写，归还 / 取消 / 延期后服务端把该借用人未读的 `loan_due` 标记已读，避免陈旧提醒。
+`type` 白名单 `expire`/`low_stock`/`update`/`loan_due`（默认 `expire`），非法 `422`；`title` 1~120 字符、`body` ≤500 字符（v1.13.12 第 4 项）。`item_id` 为纯字符串引用（无外键，对齐原设计）。`type` 除默认 `expire` 外，**v1.11.0 新增 `loan_due`（借出到期提醒）**——由借出创建时预写，归还 / 取消 / 延期后服务端把该借用人未读的 `loan_due` 标记已读，避免陈旧提醒。
 - **v1.13.7 清理守卫**：仅当该物品/借用人在当前家庭**没有其它 active 借单**时才清理旧 `loan_due` 通知（多笔 active 并存时保留）；延期成功后服务端按新到期日重写该借用人的未读 `loan_due`（先清旧再写新，`item_id` 关联）。
 
 ## images（图片）
@@ -515,6 +516,17 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 | GET | `/api/books/covers/{name}` | 图书封面文件，不存在 `404` |
 
 缓存与下载的封面落在数据卷 `booksvc/` 子目录（随数据卷一起备份，见 `docs/DATABASE.md`）。
+
+## 兼容与弃用标注（v1.13.12 第 13 项）
+
+全量端点对账（服务端 111 条路由 + `/api/health` 的 GET/HEAD vs 客户端 `app/lib/**` 调用点）：**未发现无调用方的删除型死端点**——每条路由都有调用方（`books/*` 经 `books_api.dart` 传输层组合路径调用、`images/{original,medium}` 与 `maintenance/image-gc/image` 由 URL 拼接调用），故本版**不删任何端点**，仅作下列标注：
+
+| 端点 / 参数 | 标注 | 说明 |
+| --- | --- | --- |
+| `POST /api/items/{item_id}/quantity` 的 `source=barcode` | 保留兼容 | v1.13.12 第 11 项起新口径为 `scan`；旧客户端仍发 `barcode`，白名单保留并原样记账 |
+| `PUT /api/items/{item_id}/attributes` 的旧「整表替换」语义 | 已弃用（v1.13.0 起） | 现为 merge-upsert：`value=""` 删键、其余 upsert、未出现的键保留 |
+| `GET /api/items/attributes?house_id=` | 保留（批量读取） | v1.9 新增的批量读，仍被客户端调用 |
+| `POST /api/houses/join`、`POST /api/houses/{house_id}/leave`、`DELETE /api/houses/{house_id}/activity` | 保留（本版补齐/订正文档） | 此前文档误记为 `POST /api/houses/{house_id}/join` 与 `DELETE …/leave`，本版按实现订正 |
 
 ## CORS 说明
 

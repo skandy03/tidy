@@ -399,6 +399,9 @@
 
 其余关联（items↔house/space、categories↔subcategories、绑定表等）**没有数据库级外键**，一致性全部由路由层代码维护（先查后改、批量置 null、级联 delete 语句等）。`PRAGMA foreign_keys=ON` 只影响上述十四条真实外键（`item_documents.item_id` 不建 DB 级 FK，由路由层维护）。
 
+**边界（v1.13.12 第 13 项）**：DB 级外键只覆盖上表 14 条——`PRAGMA foreign_keys=ON` 生效时由 SQLite 在 `ondelete=CASCADE` 下完成级联，应用层不应重复删除；其余关联（`items`↔`house`/`space`、分类树、绑定表、借单/盘点/文档的引用列等）**没有任何 DB 级约束**，一致性一律由路由层显式维护（先查后改、批量置 null、级联 delete 语句），删父行前不清理就会留下孤儿行。新增表请二选一并写进本节：挂 FK（删父行交给 SQLite）或不挂 FK（路由层负责清理）。
+
+
 ## 迁移机制
 
 见 `server/app/migrations.py`，启动时（FastAPI lifespan）自动执行：

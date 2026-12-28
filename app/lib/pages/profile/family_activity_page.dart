@@ -23,6 +23,16 @@ import '../../widgets/filter_chip.dart';
 import '../../widgets/member_avatar.dart';
 import '../../theme/app_spacing.dart';
 
+/// v1.13.12 第 13 项：动态条目主文案兜底。
+/// 服务端新增动作类型（当前 20+ 种）或旧数据缺 `summary` 时条目不能空白——
+/// 统一显示「发生了动态变更」；不逐一实现各动作文案（`_actionLabel` 已按四类归并）。
+const String kUnknownActivitySummary = '发生了动态变更';
+
+String activitySummaryText(Map<String, dynamic> log) {
+  final summary = log['summary']?.toString().trim() ?? '';
+  return summary.isEmpty ? kUnknownActivitySummary : summary;
+}
+
 /// 家庭动态页（v1.8.3 C：从成员管理页独立，真机反馈「动态里不要混成员和邀请」）。
 /// - 全员可见；一键撤销——屋主与操作者本人（CAS + is_undo 收敛）。
 /// - 只含动态内容，无成员/邀请 tab。
@@ -549,7 +559,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
           ),
         ],
       ),
-      title: _summaryView(log['summary']?.toString() ?? ''),
+      title: _summaryView(activitySummaryText(log)),
       // F4：时刻从独占 subtitle 行移到行尾；F5：多条合并显示「共 N 次」徽标
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -660,7 +670,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
                           else _selectedIds.remove(id);
                         }),
                       ),
-                      title: _summaryView(log['summary']?.toString() ?? ''),
+                      title: _summaryView(activitySummaryText(log)),
                       subtitle: Text(
                         '$name · $timeText',
                         style: AppText.bodySmall(context)

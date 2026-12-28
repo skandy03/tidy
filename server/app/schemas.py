@@ -162,13 +162,22 @@ class ActivityLogOut(ORMModel):
 
 # ---------- spaces ----------
 
+# v1.13.12 第 13 项：空间 / 属性 / 通知三类 type 枚举白名单（非法值由 Pydantic 直接 422）。
+# 空间白名单含特殊空间（pending/trash/recycle）：路由层仍以 400「不能手动创建特殊空间」
+# 拒绝手工创建，业务语义不变（先白名单 422、再业务 400）；models.Space.REGULAR_TYPES 与之对齐。
+SpaceType = Literal["room", "container", "sub_container", "pending", "trash", "recycle"]
+AttributeType = Literal[
+    "text", "number", "date", "select", "multi_select", "duration", "link"
+]
+
+
 class SpaceIn(BaseModel):
     house_id: str
     name: str
     icon: Optional[str] = None
     image_file: Optional[str] = None
     parent_id: Optional[str] = None
-    type: str = "container"
+    type: SpaceType = "container"
     position: Optional[str] = None
     default_category_id: Optional[str] = None
     # v10 搬家箱：is_box 标记 + box_no 人类可读箱号
@@ -448,7 +457,7 @@ class TagIn(BaseModel):
 
 class AttributeIn(BaseModel):
     name: str
-    type: str = "text"
+    type: AttributeType = "text"
     hint: Optional[str] = None
     options: Optional[str] = None
     required: bool = False

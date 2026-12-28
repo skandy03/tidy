@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:tidy/domain/expiry_semantics.dart';
 import 'package:tidy/models/models.dart';
+import 'package:tidy/pages/profile/family_activity_page.dart';
 import 'package:tidy/providers/ai_provider.dart';
 import 'package:tidy/services/prefs_store.dart';
 import 'package:tidy/services/settings_backup_service.dart';
@@ -195,6 +197,38 @@ void main() {
       // aiDefaults 经重映射指向本地 id，而不是失效的旧 UUID
       final sp = await SharedPreferences.getInstance();
       expect(sp.getString('default_chat_model_id'), 'local-m');
+    });
+  });
+
+  // v1.13.12 第 13 项：服务端新增动作类型 / 旧数据缺 summary 时条目不空白。
+  group('④ 家庭动态未知动作兜底', () {
+    test('有 summary 原样返回，空 / 缺失时显示「发生了动态变更」', () {
+      expect(kUnknownActivitySummary, '发生了动态变更');
+      expect(
+        activitySummaryText({'action': 'item_add', 'summary': '添加了「牛奶」'}),
+        '添加了「牛奶」',
+      );
+      expect(
+        activitySummaryText({'action': 'item_archive_v9'}),
+        kUnknownActivitySummary,
+      );
+      expect(
+        activitySummaryText({'action': 'item_archive_v9', 'summary': '   '}),
+        kUnknownActivitySummary,
+      );
+      expect(
+        activitySummaryText({'action': '', 'summary': null}),
+        kUnknownActivitySummary,
+      );
+      expect(activitySummaryText({}), kUnknownActivitySummary);
+    });
+
+    test('兜底只作用于主文案：未知动作仍归入「其他」筛选与 sync 图标', () {
+      final src = File('lib/pages/profile/family_activity_page.dart')
+          .readAsStringSync();
+      expect(src.contains('_summaryView(activitySummaryText(log))'), isTrue);
+      expect(src.contains("return '其他';"), isTrue);
+      expect(src.contains('_ => Icons.sync_outlined,'), isTrue);
     });
   });
 }

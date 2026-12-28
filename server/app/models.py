@@ -80,6 +80,8 @@ class Space(Base):
 
     # 特殊空间类型：pending(待整理) / trash(垃圾桶) / recycle(回收站)，不可删除
     SPECIAL_TYPES = ("pending", "trash", "recycle")
+    # v1.13.12 第 13 项：常规空间类型（schemas.SpaceType 白名单 = REGULAR_TYPES ∪ SPECIAL_TYPES）
+    REGULAR_TYPES = ("room", "container", "sub_container")
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     house_id: Mapped[str] = mapped_column(ForeignKey("houses.id", ondelete="CASCADE"))

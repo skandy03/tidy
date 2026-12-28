@@ -97,7 +97,7 @@ services:
 3. 注册账号：**首个注册的用户即管理员**。用户名 2~50 字符、密码至少 6 位。
 4. 登录使用（JWT 有效期 30 天，过期后重新登录即可）。
 
-**邀请码注册制规则（v6 起）**：`users` 表为空时可直接 `POST /api/auth/register` 注册首个账号（自动成为屋主）；此后新用户**必须凭家庭邀请码**走 `POST /api/auth/join` 注册，公开注册接口返回 403"系统已初始化"。已登录用户凭邀请码 `POST /api/houses/{house_id}/join` 加入家庭。
+**邀请码注册制规则（v6 起）**：`users` 表为空时可直接 `POST /api/auth/register` 注册首个账号（自动成为屋主）；此后新用户**必须凭家庭邀请码**走 `POST /api/auth/join` 注册，公开注册接口返回 403"系统已初始化"。已登录用户凭邀请码 `POST /api/houses/join` 加入家庭（body `{"invite_code"}`，邀请码自带家庭）。
 
 > ⚠️ 不要通过「清空 users 表」来加账号——这会连带使 house_memberships / 邀请码 / AI 配置失去归属，且已发 JWT 的签名密钥仍在，易造成悬空数据。正确做法是在 App 内由屋主生成邀请码（「家庭管理 → 邀请成员」）。
 
@@ -106,8 +106,8 @@ services:
 **不要把 8630 端口直接暴露到公网。** 原因：
 
 - 服务端无 HTTPS，JWT 与密码以 HTTP 明文传输，公网链路可被窃听；
-- 登录接口无防爆破限流；
-- CORS 为局域网场景全开（`allow_origins=["*"]`）。
+- 登录接口**已有**失败限流，但只是单进程内存计数（v1.13.6 按 IP、v1.13.7 增加账号维度：5 次失败锁 5 分钟，返回 `429` + `Retry-After: 300`；邀请码校验同样按 IP 锁定），重启即清零、多 worker 不共享——**不能当作公网防护**；
+- CORS 默认仍为 `allow_origins=["*"]`（`allow_credentials=False`，v1.13.6 起不再与 credentials 同开），可用 `TIDY_CORS_ORIGINS` 收紧为来源白名单。
 
 推荐两种方案：
 
