@@ -20,6 +20,7 @@ from ..deps import (
     user_house_ids,
 )
 from ..services import activity
+from ..services.archive_guard import ensure_not_archived
 
 router = APIRouter(prefix="/api", tags=["codes"])
 
@@ -171,6 +172,8 @@ def bind_item_code(
     m = get_membership(db, user, item.house_id)
     if _ROLE_ORDER.get(m.role, -1) < _ROLE_ORDER["editor"]:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="没有编辑权限")
+    # v1.13.13 第 9 项（A2）：回收站/垃圾桶物品只读——禁止新绑短码（pending 待整理仍可绑）
+    ensure_not_archived(db, item, "绑定短码")
     wanted = body.code if body else None
     if item.short_code and (wanted is None or wanted.strip().upper() == item.short_code):
         return schemas.BindCodeOut(code=item.short_code)

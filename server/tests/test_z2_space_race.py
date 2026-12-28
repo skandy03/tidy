@@ -48,7 +48,9 @@ def test_delete_space_keeps_original_location():
     spaces = client.get(f"/api/spaces?house_id={house['id']}", headers=h).json()
     recycle = next(s for s in spaces if s["type"] == "recycle")
     assert item["space_id"] == recycle["id"]
-    assert item["original_space_id"] == shelf["id"], item
+    # v1.13.13 第 9 项：书架随书房一起删（同属待删子树）→ 原位置必须置 NULL 防悬空，
+    # 客户端「恢复到原位置」按钮不再出现，改由用户手动选位置
+    assert item["original_space_id"] is None, item
 
     # 恢复（移出回收站）：移到任意合法空间后记忆清空
     r = client.post(f"/api/items/{item['id']}/move", json={"space_id": keep["id"]}, headers=h)

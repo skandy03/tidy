@@ -26,6 +26,7 @@ from ..deps import (
     get_db_write,
     get_membership,
 )
+from ..services.archive_guard import ensure_not_archived
 
 router = APIRouter(prefix="/api", tags=["documents"])
 logger = logging.getLogger(__name__)
@@ -94,6 +95,8 @@ async def upload_document(
     # 并发上传在 count 处串行化（首个 commit 后第二个才 count），保证 ≤MAX_DOCS_PER_ITEM 不被并发击穿；
     # 样例同 items.py:468-476 delete_item（弱模型照抄）。
     item = _get_item_gated(db, user, item_id, "editor")
+    # v1.13.13 第 9 项（A2）：回收站/垃圾桶物品只读——禁止上传附件（pending 待整理仍可传）
+    ensure_not_archived(db, item, "上传附件")
     count = (
         db.query(models.ItemDocument)
         .filter(models.ItemDocument.item_id == item.id)

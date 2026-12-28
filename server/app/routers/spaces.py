@@ -430,7 +430,10 @@ def delete_space(
         ).update(
             {
                 models.Item.space_id: recycle.id,
-                models.Item.original_space_id: models.Item.space_id,
+                # v1.13.13 第 9 项：待删子树里的物品，原位置就在 doomed 里，删完必然悬空
+                # （客户端「恢复到原位置」查不到空间 → 404）→ 置 NULL，
+                # 恢复时由用户手动选位置（可回退到家庭「待整理」空间）
+                models.Item.original_space_id: None,
                 models.Item.original_house_id: models.Item.house_id,
             },
             synchronize_session=False,
