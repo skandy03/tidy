@@ -29,6 +29,10 @@ class ItemProvider extends ChangeNotifier {
   // v1.13.7 第 8 项：家庭切换代次保护——每次 loadItems 递增，await 后仅最新代次可写状态
   int _generation = 0;
   String? _loadedHouseId;
+  // v1.13.14 第 4 项：写后增量同步游标——本地缓存里最大的 updated_at（UTC）。
+  // 同家庭再次 loadItems 时只拉「游标之后」的变更 + 删除墓碑，不再全量重载。
+  DateTime? _syncCursor;
+  String? _syncHouseId;
   int get loadGeneration => _generation;
   String? get loadedHouseId => _loadedHouseId;
 
@@ -53,10 +57,24 @@ class ItemProvider extends ChangeNotifier {
   Future<void> loadItems(String houseId) async {
     // v1.13.7 第 8 项：代次保护——A→B→C 快速切家且 A 的响应最后返回时，A 不得覆盖 C 的数据
     final gen = ++_generation;
+    // v1.13.14 第 4 项：同家庭且已有游标 → 增量（只拉游标之后的变更 + 删除墓碑）；
+    // 首次加载 / 切家 / 增量失败一律回落全量，行为与旧版一致。
+    final canIncremental = _loadedHouseId == houseId &&
+        _syncHouseId == houseId &&
+        _syncCursor != null &&
+        _items.isNotEmpty;
     _loadedHouseId = houseId;
+    if (canIncremental && await _loadIncremental(houseId, gen)) {
+      if (_stale(gen, houseId)) return;
+      _applyFilters();
+      return;
+    }
+    _syncCursor = null;
+    _syncHouseId = null;
     final items = await _itemsApi.list(houseId: houseId);
     if (gen != _generation || houseId != _loadedHouseId) return;
     _items = items;
+    _rememberCursor(houseId, items);
 
     // 自动修复旧数据：categoryId 为 null 但 category 有值时，补全 categoryId
     await _fixMissingCategoryIds(houseId, gen);
@@ -67,6 +85,47 @@ class ItemProvider extends ChangeNotifier {
     if (gen != _generation || houseId != _loadedHouseId) return;
 
     _applyFilters();
+  }
+
+  /// v1.13.14 第 4 项：记住同步游标——取本次结果里最大的 updated_at（UTC）。
+  void _rememberCursor(String houseId, List<Item> items) {
+    DateTime? maxTs;
+    for (final it in items) {
+      if (maxTs == null || it.updatedAt.isAfter(maxTs)) maxTs = it.updatedAt;
+    }
+    _syncHouseId = houseId;
+    _syncCursor = maxTs;
+  }
+
+  /// v1.13.14 第 4 项：增量拉取——只取游标之后的变更行 + 物理删除墓碑，本地合并。
+  /// 回看 2 秒重叠窗口，避免同秒写入（naive UTC 秒级）被游标漏掉；重复返回的行按 id 覆盖。
+  /// 返回 false 表示增量不可用/失败，由调用方回落全量。
+  Future<bool> _loadIncremental(String houseId, int gen) async {
+    final cursor = _syncCursor;
+    if (cursor == null) return false;
+    try {
+      final since =
+          cursor.subtract(const Duration(seconds: 2)).toUtc().toIso8601String();
+      final changed =
+          await _itemsApi.list(houseId: houseId, updatedSince: since);
+      final removed =
+          (await _itemsApi.changes(houseId: houseId, since: since)).toSet();
+      if (_stale(gen, houseId)) return true; // 已切家：丢弃本次结果
+      final byId = {for (final it in changed) it.id: it};
+      final merged = <Item>[];
+      for (final it in _items) {
+        if (removed.contains(it.id)) continue;
+        merged.add(byId.remove(it.id) ?? it);
+      }
+      merged.addAll(byId.values);
+      _items = merged;
+      _rememberCursor(houseId, merged);
+      // 属性仍整包拉一次（远小于物品列表），保持详情页属性缓存新鲜
+      await _loadItemAttributes(houseId, gen);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// v1.13.10 第 4 项（H-8 残留）：内部写入点也要过代次+家庭双复核。

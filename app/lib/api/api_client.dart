@@ -40,6 +40,10 @@ class ApiClient {
   /// （挂起表现为界面「假死」——点了没反应也不报错）。
   static const Duration _timeout = Duration(seconds: 20);
 
+  /// v1.13.14 第 4 项：大文件端点（导入/导出）专用长超时——5000 件备份导入
+  /// 20 秒固定超时会假失败，改为 5 分钟且不打断操作。
+  static const Duration longTimeout = Duration(minutes: 5);
+
   final http.Client _client = http.Client();
 
   String _baseUrl = '';
@@ -189,13 +193,15 @@ class ApiClient {
     return _decodeBody(response);
   }
 
-  /// 统一超时包装：任何请求 20 秒无响应即抛错，绝不无限等待
-  Future<T> _guard<T>(Future<T> future) async {
+  /// 统一超时包装：任何请求 20 秒无响应即抛错，绝不无限等待。
+  /// v1.13.14 第 4 项：[timeout] 可按端点覆盖（大文件导入/导出走 [longTimeout]）。
+  Future<T> _guard<T>(Future<T> future, {Duration? timeout}) async {
+    final limit = timeout ?? _timeout;
     try {
-      return await future.timeout(_timeout);
+      return await future.timeout(limit);
     } on TimeoutException {
       throw ApiException(
-          0, '请求超时（20 秒无响应）：请检查手机与服务器网络是否互通、服务器是否在线');
+          0, '请求超时（${limit.inSeconds} 秒无响应）：请检查手机与服务器网络是否互通、服务器是否在线');
     }
   }
 
@@ -374,20 +380,23 @@ class ApiClient {
     File file, {
     String fileField = 'file',
     Map<String, String> fields = const {},
+    Duration? timeout,
   }) async {
     final request = http.MultipartRequest('POST', _uri(path))
       ..headers.addAll(_headers())
       ..fields.addAll(fields)
       ..files.add(await http.MultipartFile.fromPath(fileField, file.path));
-    final streamed = await _guard(_client.send(request));
-    final response = await _guard(http.Response.fromStream(streamed));
+    final streamed = await _guard(_client.send(request), timeout: timeout);
+    final response = await _guard(http.Response.fromStream(streamed), timeout: timeout);
     return _check(response);
   }
 
   /// 下载二进制（导出 zip / 图片），需鉴权时走这里。
+  /// v1.13.14 第 4 项：[timeout] 可覆盖默认 20 秒（导出走 [longTimeout]）。
   Future<http.Response> getBytes(String path,
-      [Map<String, String>? query]) async {
-    final r = await _guard(_client.get(_uri(path, query), headers: _headers()));
+      [Map<String, String>? query, Duration? timeout]) async {
+    final r = await _guard(_client.get(_uri(path, query), headers: _headers()),
+        timeout: timeout);
     // 不走 _check：二进制响应由调用方按 statusCode 处理
     if (r.statusCode == 401) {
       // v1.13.9 第 14 项：getBytes 也走同一把 401 闩锁（此前直接 +1，

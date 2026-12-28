@@ -123,10 +123,17 @@ def _parse_cas(expected: str | None, current: datetime) -> None:
 def list_items(
     house_id: str | None = None,
     space_id: str | None = None,
+    updated_since: str | None = Query(
+        None, description="v1.13.14 第 4 项：ISO8601 naive UTC，仅返回 updated_at 晚于该时刻的物品（增量拉取）"
+    ),
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """列表按成员资格过滤：不传 house_id = 我所有家庭的物品；传则过闸。"""
+    """列表按成员资格过滤：不传 house_id = 我所有家庭的物品；传则过闸。
+
+    v1.13.14 第 4 项：updated_since（ISO8601，naive UTC）仅返回 updated_at > 该时刻的物品，
+    供客户端写后增量拉取（替代全量重载）；不传则返回全量（旧行为不变）。
+    """
     if house_id:
         get_membership(db, user, house_id)
         ids = [house_id]
@@ -135,7 +142,52 @@ def list_items(
     q = db.query(models.Item).filter(models.Item.house_id.in_(ids))
     if space_id:
         q = q.filter(models.Item.space_id == space_id)
+    if updated_since:
+        try:
+            since = datetime.fromisoformat(updated_since)
+        except ValueError:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail="updated_since 格式非法"
+            )
+        q = q.filter(models.Item.updated_at > since)
     return q.order_by(models.Item.created_at.desc()).all()
+
+
+@router.get("/changes", response_model=dict)
+def item_changes(
+    house_id: str,
+    updated_since: str = Query(..., description="v1.13.14 第 4 项：ISO8601 naive UTC"),
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """v1.13.14 第 4 项：删除墓碑——返回 updated_since 之后被物理删除的物品 id。
+
+    墓碑取自家庭动态流水（item_delete）：软删进回收站的物品仍存在于 items 表（走增量列表），
+    物理删除才需客户端从本地缓存移除。动态流水保留 90 天，超出窗口请回落全量。
+    """
+    get_membership(db, user, house_id)
+    try:
+        since = datetime.fromisoformat(updated_since)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="updated_since 格式非法"
+        )
+    rows = db.query(models.HouseActivityLog).filter(
+        models.HouseActivityLog.house_id == house_id,
+        models.HouseActivityLog.action == "item_delete",
+        models.HouseActivityLog.target_type == "item",
+        models.HouseActivityLog.created_at > since,
+    ).all()
+    ids = {r.target_id for r in rows if r.target_id}
+    # 软删进回收站的物品仍在 items 表（回收站空间同属本家庭）→ 不算墓碑；
+    # 只有物理删除（行已消失）才返回给客户端从本地缓存移除。
+    live = set(
+        r[0]
+        for r in db.query(models.Item.id)
+        .filter(models.Item.house_id == house_id)
+        .all()
+    )
+    return {"deleted_ids": sorted(i for i in ids if i not in live)}
 
 
 @router.get("/attributes", response_model=list[schemas.ItemAttributeOut])
@@ -820,6 +872,8 @@ def delete_item(
     activity.log_activity(
         house_id, user.id, "item_delete", "item", item_name,
         activity.summary_item_permanent_delete(db, user.id, item_name, house_id),
+        # v1.13.14 第 4 项：物理删除也记 target_id——GET /api/items/changes 以此为墓碑来源
+        target_id=item_id,
     )
     if image_file and ref_count == 0:
         delete_image_files(image_file)

@@ -23,7 +23,7 @@ class _RecordingItemsApi extends ItemsApi {
   }
 
   @override
-  Future<List<Item>> list({String? houseId, String? spaceId}) async => [];
+  Future<List<Item>> list({String? houseId, String? spaceId, String? updatedSince}) async => [];
 
   @override
   Future<List<ItemAttribute>> listAllAttributes({String? houseId}) async => [];

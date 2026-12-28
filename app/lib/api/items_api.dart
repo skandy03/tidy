@@ -11,13 +11,26 @@ class ItemsApi {
   final ApiClient client;
   ItemsApi(this.client);
 
-  Future<List<Item>> list({String? houseId, String? spaceId}) async {
+  /// [updatedSince] 为 ISO8601 UTC 字符串；传入则只返回该时刻之后有变更的物品
+  /// （v1.13.14 第 4 项：写后增量拉取，替代全量重载）。
+  Future<List<Item>> list({String? houseId, String? spaceId, String? updatedSince}) async {
     final query = <String, String>{
       if (houseId != null && houseId.isNotEmpty) 'house_id': houseId,
       if (spaceId != null && spaceId.isNotEmpty) 'space_id': spaceId,
+      if (updatedSince != null && updatedSince.isNotEmpty) 'updated_since': updatedSince,
     };
     final data = await client.get('/api/items', query);
     return (data as List).map((e) => Item.fromJson(e)).toList();
+  }
+
+  /// v1.13.14 第 4 项：删除墓碑——返回 [since] 之后被物理删除的物品 id（软删进回收站的不算）。
+  Future<List<String>> changes({required String houseId, required String since}) async {
+    final data = await client.get('/api/items/changes', {
+      'house_id': houseId,
+      'updated_since': since,
+    });
+    final raw = (data is Map ? data['deleted_ids'] : null) ?? const [];
+    return (raw as List).map((e) => e.toString()).toList();
   }
 
   Future<Item> get(String id) async {
