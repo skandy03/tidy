@@ -238,7 +238,7 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 
 **PUT /api/items/{item_id}**：对 name/quantity/unit/price/日期/分类/标签/图片/备注等全部业务字段做整体覆盖；可选查询参数 `expected_updated_at`（v6 CAS：与库内 `updated_at` 不一致 → `409`）、`is_undo=true`（撤销产生的反向写，不再显示撤销按钮）。`space_id` 非空时更新；服务端自动记 `modifier_id` 并写家庭动态。`space_id` 更新前校验**目标空间必须属于该物品当前家庭**，跨家庭 → `400 目标空间不属于该物品所在家庭`（跨家庭移动只走 `/move` 端点，v1.7.21 起强制）。`short_code` 同 spaces：服务端管理、客户端只读。
 
-**POST /api/items/{item_id}/quantity** 请求体 `{"delta": -1, "source": "manual"}`（`source` 可选，manual / barcode / ai / import）：
+**POST /api/items/{item_id}/quantity** 请求体 `{"delta": -1, "source": "manual"}`（`source` 可选，白名单 manual / scan / barcode / ai / import / loan，缺省 manual；**v1.13.12 第 11 项**：非法值不再静默落回 manual，直接 `422 source 只能是 manual/scan/barcode/ai/import/loan`，且不改数量、不写流水）：
 
 - `delta = 0` → `400 delta 不能为 0`。
 - 服务端单事务内计算 `quantity + delta`，**防多端并发丢失更新**；PUT 全量编辑不计流水，只有本端点写 `quantity_logs`。

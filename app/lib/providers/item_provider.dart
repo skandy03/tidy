@@ -32,8 +32,10 @@ class ItemProvider extends ChangeNotifier {
   int get loadGeneration => _generation;
   String? get loadedHouseId => _loadedHouseId;
 
-  ItemProvider(this._api) {
-    _itemsApi = ItemsApi(_api);
+  /// v1.13.12 第 11 项：`itemsApi` 可注入（单测用假实现断言改量 source 传参），
+  /// 生产路径不传时行为不变。
+  ItemProvider(this._api, {ItemsApi? itemsApi}) {
+    _itemsApi = itemsApi ?? ItemsApi(_api);
     _spacesApi = SpacesApi(_api);
     _metaApi = MetaApi(_api);
   }
@@ -550,23 +552,29 @@ class ItemProvider extends ChangeNotifier {
     _applyFilters();
   }
 
-  Future<void> incrementQuantity(Item item) async {
-    final updated = await _itemsApi.changeQuantity(item.id, 1);
+  /// v1.13.12 第 11 项：`source` 透传改量流水来源（默认 manual）。
+  Future<void> incrementQuantity(Item item, {String? source}) async {
+    final updated =
+        await _itemsApi.changeQuantity(item.id, 1, source: source ?? 'manual');
     await _patchItem(updated);
   }
 
   /// A 项（v1.7.14）：按任意增量补货（购物清单勾买即入库用）。
   /// 增量必须为正；成功后仅增量替换该物品（v1.9.11 P1-a1）。
-  Future<void> restockItem(Item item, int delta) async {
+  /// v1.13.12 第 11 项：补货默认记 `import`（购物清单勾买入库），调用方可覆盖。
+  Future<void> restockItem(Item item, int delta, {String? source}) async {
     if (delta <= 0) return;
-    final updated = await _itemsApi.changeQuantity(item.id, delta);
+    final updated = await _itemsApi
+        .changeQuantity(item.id, delta, source: source ?? 'import');
     await _patchItem(updated);
   }
 
-  Future<void> decrementQuantity(Item item) async {
+  /// v1.13.12 第 11 项：`source` 透传改量流水来源（默认 manual）。
+  Future<void> decrementQuantity(Item item, {String? source}) async {
     // 服务端原子增减：减至 0 自动移入垃圾桶并重置为 1，
     // 返回的 Item 已带新 spaceId，_patchItem 后由 _applyFilters 过滤出当前视图。
-    final updated = await _itemsApi.changeQuantity(item.id, -1);
+    final updated =
+        await _itemsApi.changeQuantity(item.id, -1, source: source ?? 'manual');
     await _patchItem(updated);
   }
 
@@ -583,7 +591,8 @@ class ItemProvider extends ChangeNotifier {
     if (trashSpace != null) {
       await _itemsApi.move(item.id, trashSpace.id);
       if (item.quantity > 1) {
-        await _itemsApi.changeQuantity(item.id, -(item.quantity - 1));
+        await _itemsApi.changeQuantity(item.id, -(item.quantity - 1),
+            source: 'manual');
       }
       await loadItems(item.houseId);
     }

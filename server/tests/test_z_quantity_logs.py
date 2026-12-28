@@ -53,24 +53,23 @@ def test_quantity_logs_and_consumption():
     assert r1.status_code == 200 and r1.json()["quantity"] == 3
     r2 = client.post(f"/api/items/{item['id']}/quantity", json={"delta": 1, "source": "barcode"}, headers=h)
     assert r2.json()["quantity"] == 4
-    # 未知 source 落回 manual
+    # v1.13.12 第 11 项：未知 source 直接 422（不再静默落回 manual）
     r3 = client.post(f"/api/items/{item['id']}/quantity", json={"delta": 1, "source": "hack"}, headers=h)
-    assert r3.json()["quantity"] == 5
+    assert r3.status_code == 422, r3.text
+    assert r3.json()["detail"] == "source 只能是 manual/scan/barcode/ai/import/loan"
 
     logs = client.get(f"/api/items/{item['id']}/quantity-logs", headers=h).json()
-    assert len(logs) == 3
+    assert len(logs) == 2
     # 新→旧
-    assert logs[0]["delta"] == 1 and logs[0]["before"] == 4 and logs[0]["after"] == 5
-    assert logs[0]["source"] == "manual"  # hack -> manual
-    assert logs[1]["delta"] == 1 and logs[1]["before"] == 3 and logs[1]["after"] == 4
-    assert logs[1]["source"] == "barcode"
-    assert logs[2]["delta"] == -2 and logs[2]["before"] == 5 and logs[2]["after"] == 3
+    assert logs[0]["delta"] == 1 and logs[0]["before"] == 3 and logs[0]["after"] == 4
+    assert logs[0]["source"] == "barcode"
+    assert logs[1]["delta"] == -2 and logs[1]["before"] == 5 and logs[1]["after"] == 3
 
     # 分页
     paged = client.get(
         f"/api/items/{item['id']}/quantity-logs?limit=1&offset=1", headers=h
     ).json()
-    assert len(paged) == 1 and paged[0]["delta"] == 1 and paged[0]["before"] == 3
+    assert len(paged) == 1 and paged[0]["delta"] == -2 and paged[0]["before"] == 5
 
     # 消耗聚合：今天只消耗了 2（只有 r1 是负 delta）
     cons = client.get(

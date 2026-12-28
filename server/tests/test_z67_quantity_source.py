@@ -50,3 +50,43 @@ def test_01_viewer_cannot_change_quantity_or_attributes():
     r = client.post(f"/api/items/{item}/quantity", json={"delta": 1}, headers=editor_h)
     assert r.status_code == 200, r.text
     assert r.json()["quantity"] == 4
+
+
+def test_02_quantity_source_whitelist_recorded():
+    owner_h, _viewer_h, _house, _room, item = _setup("src")
+    # 缺省（不传 source）→ manual
+    r = client.post(f"/api/items/{item}/quantity", json={"delta": 1}, headers=owner_h)
+    assert r.status_code == 200, r.text
+    # 显式合法值全部记账
+    for src in ("manual", "scan", "barcode", "ai", "import", "loan"):
+        r = client.post(
+            f"/api/items/{item}/quantity", json={"delta": 1, "source": src}, headers=owner_h
+        )
+        assert r.status_code == 200, (src, r.text)
+    # 大小写/空白归一；空串按缺省 manual
+    assert client.post(
+        f"/api/items/{item}/quantity", json={"delta": 1, "source": " SCAN "}, headers=owner_h
+    ).status_code == 200
+    assert client.post(
+        f"/api/items/{item}/quantity", json={"delta": 1, "source": ""}, headers=owner_h
+    ).status_code == 200
+
+    logs = client.get(f"/api/items/{item}/quantity-logs", headers=owner_h).json()
+    # 新→旧：""→manual、SCAN→scan、loan、import、ai、barcode、scan、manual、缺省 manual
+    assert [l["source"] for l in logs] == [
+        "manual", "scan", "loan", "import", "ai", "barcode", "scan", "manual", "manual",
+    ]
+
+
+def test_03_invalid_source_rejected_with_422():
+    owner_h, _viewer_h, _house, _room, item = _setup("bad")
+    before = client.get(f"/api/items/{item}", headers=owner_h).json()["quantity"]
+    for bad in ("hack", "wechat", "1", "手动"):
+        r = client.post(
+            f"/api/items/{item}/quantity", json={"delta": 1, "source": bad}, headers=owner_h
+        )
+        assert r.status_code == 422, (bad, r.text)
+        assert r.json()["detail"] == "source 只能是 manual/scan/barcode/ai/import/loan"
+    # 422 不改数量、不写流水
+    assert client.get(f"/api/items/{item}", headers=owner_h).json()["quantity"] == before
+    assert client.get(f"/api/items/{item}/quantity-logs", headers=owner_h).json() == []

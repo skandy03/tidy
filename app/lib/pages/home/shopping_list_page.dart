@@ -210,7 +210,8 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     final buyCount = _buyCountFor(item, threshold);
     final itemProvider = context.read<ItemProvider>();
     try {
-      await itemProvider.restockItem(item, buyCount);
+      // v1.13.12 第 11 项：勾买入库在流水里记 import，与手动 ±1 区分来源
+      await itemProvider.restockItem(item, buyCount, source: 'import');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('已入库 ${item.name} ×$buyCount')),

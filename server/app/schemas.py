@@ -283,7 +283,8 @@ class ItemOut(ORMModel):
 
 class QuantityIn(BaseModel):
     delta: int
-    source: Optional[str] = "manual"  # manual/barcode/ai/import
+    # v1.13.12 第 11 项：manual/scan/barcode/ai/import/loan，非法值 422
+    source: Optional[str] = "manual"
 
 
 class QuantityLogOut(ORMModel):

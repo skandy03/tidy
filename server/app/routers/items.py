@@ -326,7 +326,9 @@ def update_item(
     return item
 
 
-_ALLOWED_SOURCES = {"manual", "barcode", "ai", "import"}
+# v1.13.12 第 11 项：改量来源白名单（scan 为新口径；barcode 保留兼容旧客户端）
+_ALLOWED_SOURCES = {"manual", "scan", "barcode", "ai", "import", "loan"}
+_SOURCE_DETAIL = "source 只能是 manual/scan/barcode/ai/import/loan"
 
 
 @router.post("/{item_id}/quantity", response_model=schemas.ItemOut)
@@ -351,7 +353,9 @@ def change_quantity(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="delta 不能为 0")
     source = (body.source or "manual").strip().lower()
     if source not in _ALLOWED_SOURCES:
-        source = "manual"
+        # v1.13.12 第 11 项：非法 source 不再静默落回 manual——消耗统计会悄悄串来源，
+        # 显式 422 让客户端在联调期就发现传错值
+        raise HTTPException(status_code=422, detail=_SOURCE_DETAIL)
     item = _get_item_or_404(db, item_id)
     _gate_item(db, user, item, min_role="editor")
     # 幂等域按「用户 + 端点 + 物品」隔离：同 key 用在不同物品上不串响应

@@ -50,10 +50,19 @@ class ItemsApi {
   }
 
   /// 服务端原子增减；减至 0 自动移入垃圾桶并重置为 1。
-  Future<Item> changeQuantity(String id, int delta) async {
-    final data = await client.post('/api/items/$id/quantity', {'delta': delta});
+  /// v1.13.12 第 11 项：可选 `source` 透传（manual/scan/barcode/ai/import/loan），
+  /// 不传时服务端按 manual 记流水。
+  Future<Item> changeQuantity(String id, int delta, {String? source}) async {
+    final data =
+        await client.post('/api/items/$id/quantity', quantityBody(delta, source));
     return Item.fromJson(data);
   }
+
+  /// 改量请求体：source 缺省不传（服务端默认 manual），传了才带上。
+  static Map<String, dynamic> quantityBody(int delta, String? source) => {
+        'delta': delta,
+        'source': ?source,
+      };
 
   Future<Item> move(String id, String spaceId) async {
     final data =
