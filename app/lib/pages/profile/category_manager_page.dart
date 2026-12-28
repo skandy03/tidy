@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../api/api_client.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../models/models.dart' as models;
@@ -52,6 +53,15 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('分类管理'),
+        actions: [
+          // v1.13.14 第 5 项：默认分类只在首次初始化（分类字典为空）时补一次，
+          // 之后用户的删改一律作数；需要补回时由这里手动触发。
+          IconButton(
+            tooltip: '恢复默认分类',
+            icon: const Icon(Icons.restore),
+            onPressed: _confirmRestoreDefaults,
+          ),
+        ],
       ),
       body: FutureBuilder(
         future: _loadFuture,
@@ -253,6 +263,35 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
         ),
       ),
     );
+  }
+
+  /// v1.13.14 第 5 项：手动恢复默认分类——只补回缺失的默认分类与默认属性绑定，
+  /// 不删除用户自建分类，也不覆盖已编辑的「涵盖内容」说明。
+  Future<void> _confirmRestoreDefaults() async {
+    final confirmed = await showActionConfirmDialog(
+      context: context,
+      title: '恢复默认分类',
+      message: '将补回缺失的默认分类（食品、药品、日用品等）及其默认属性绑定。\n\n'
+          '已存在的分类与自定义分类不受影响，不会删除任何内容。',
+      confirmLabel: '恢复',
+    );
+    if (confirmed != true || !mounted) return;
+    final houseProvider = context.read<HouseProvider>();
+    final categoryProvider = context.read<CategoryProvider>();
+    try {
+      await houseProvider.restoreDefaultCategories();
+      await categoryProvider.loadCategories();
+      await _refreshUsageCache(categoryProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('已补回缺失的默认分类')),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('恢复失败：${e.message}')),
+      );
+    }
   }
 
   void _confirmDeleteCategory(BuildContext context, CategoryProvider provider, models.Category category) {

@@ -95,7 +95,9 @@ class HouseProvider extends ChangeNotifier {
       }
       if (_currentHouse != null) {
         await _saveLastHouseId(_currentHouse!.id);
-        await _createDefaultCategories(_currentHouse!.id);
+        // v1.13.14 第 5 项：默认分类只在分类字典为空时补一次（此前每次加载无条件补，
+        // 串行发 68 个请求，且用户删掉的默认分类/解绑的属性下次打开又长回来）
+        await _seedDefaultCategoriesOnce(_currentHouse!.id);
       }
       _isInitialized = true;
       notifyListeners();
@@ -253,6 +255,30 @@ class HouseProvider extends ChangeNotifier {
     '证件票据': '户口本、护照、出生证明、房产证、合同发票及保修卡。',
     '其他': '纪念品、收藏品及暂未归类的特殊杂物。',
   };
+
+  /// v1.13.14 第 5 项：默认分类一次性 seed 门控。
+  ///
+  /// 分类是**全局字典**（name 全局唯一，不按家庭隔离），因此「已初始化」的判据就是
+  /// 字典非空：首次安装（字典为空）才补默认分类与属性绑定；此后用户删掉的默认分类、
+  /// 解绑的属性一律作数，不再自动复活。零迁移，不需要额外标记列。
+  Future<void> _seedDefaultCategoriesOnce(String houseId) async {
+    try {
+      final existing = await _metaApi.listCategories();
+      if (existing.isNotEmpty) return;
+      await _createDefaultCategories(houseId);
+    } catch (e) {
+      // 尽力而为：seed 失败不得中断家庭加载
+      debugPrint('HouseProvider seed default categories failed: $e');
+    }
+  }
+
+  /// v1.13.14 第 5 项：手动「恢复默认分类」入口——只补缺失的默认分类与属性绑定，
+  /// 不删除用户自建分类，也不覆盖用户已编辑的「涵盖内容」说明。
+  Future<void> restoreDefaultCategories() async {
+    final id = _currentHouse?.id;
+    if (id == null) return;
+    await _createDefaultCategories(id);
+  }
 
   Future<void> _createDefaultCategories(String houseId) async {
     final categoryNames = [
