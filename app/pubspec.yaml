@@ -19,7 +19,9 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 1.13.13+116
 
 environment:
-  sdk: ^3.11.5
+  # v1.13.14 第 12 项：与 pubspec.lock 的 sdks 段对齐（此前 ^3.11.5 与 lock 冲突）。
+  sdk: '>=3.14.0 <4.0.0'
+  flutter: '>=3.47.0'
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions

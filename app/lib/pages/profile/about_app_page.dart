@@ -146,6 +146,20 @@ class _AboutAppPageState extends State<AboutAppPage> {
             onTap: _isChecking ? null : _checkForUpdates,
           ),
           const Divider(),
+          // v1.13.14 第 12 项：第三方许可清单入口（OFL 等随包分发的许可证可在应用内查看）
+          ListTile(
+            leading: _tintedIcon(Icons.article_outlined, scheme.primary),
+            title: const Text('开源许可'),
+            subtitle: const Text('查看随包分发的第三方许可证'),
+            trailing: const Icon(Icons.chevron_right_outlined),
+            onTap: () => showLicensePage(
+              context: context,
+              applicationName: '简物 Tidy',
+              applicationVersion: AppInfo.version,
+              applicationLegalese: 'AGPL-3.0',
+            ),
+          ),
+          const Divider(),
           // v1.9.5 L2：淡色圆底图标（全库 v1.9.3 基准）
           ListTile(
             leading: _tintedIcon(Icons.code_outlined, scheme.primary),
