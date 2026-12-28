@@ -114,5 +114,17 @@ void main() {
       expect(items.single.price, 4.8);
       svc.close();
     });
+
+    test('parseDraftItemsDetailed：退款行不计入失败行（v1.13.14 第 8 项）', () {
+      final svc = OrderExtractService();
+      final r = svc.parseDraftItemsDetailed(jsonEncode([
+        {'name': '抽纸', 'quantity': 3},
+        {'name': '退货-洗衣液', 'quantity': -2, 'type': 'return'},
+      ]));
+      expect(r.items.length, 1);
+      expect(r.droppedRows, isEmpty);
+      expect(r.totalRows, 1);
+      svc.close();
+    });
   });
 }

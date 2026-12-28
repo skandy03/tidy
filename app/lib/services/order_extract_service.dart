@@ -46,6 +46,19 @@ class OrderExtractException implements Exception {
   String toString() => message;
 }
 
+/// v1.13.14 第 8 项：解析结果 + 失败行清单。
+///
+/// [droppedRows] 为「数组里存在、但解析/校验失败被跳过」的 0-based 行号，
+/// 便于上层提示「有 N 行未解析成功」而不是静默丢行。
+class OrderParseResult {
+  OrderParseResult({required this.items, required this.droppedRows});
+
+  final List<OrderDraftItem> items;
+  final List<int> droppedRows;
+
+  int get totalRows => items.length + droppedRows.length;
+}
+
 /// 订单截图 AI 提取服务（v1.7.15 E3）。
 ///
 /// 平台无关：prompt 不出现任何电商/购物平台名。借鉴竞品订单导入的
@@ -81,7 +94,7 @@ class OrderExtractService {
   ///
   /// v1.11.1：改走识图候选链（本机 → 家庭）+ 失败自动换源，
   /// 候选为空 / 用户关了自动换源时的口径与其它三个调用点一致。
-  Future<List<OrderDraftItem>> extractFromImage({
+  Future<OrderParseResult> extractFromImage({
     required File imageFile,
     required AiProviderProvider aiProvider,
     required FamilyAiProvider family,
@@ -149,7 +162,7 @@ class OrderExtractService {
       });
     }
 
-    List<OrderDraftItem>? lastResult;
+    OrderParseResult? lastResult;
     String? lastParseError;
 
     final response = await AiGateway.postCompletionWithFallback(
@@ -166,7 +179,7 @@ class OrderExtractService {
           final decoded = jsonDecode(r.body) as Map<String, dynamic>;
           final content =
               decoded['choices']?[0]?['message']?['content'] as String? ?? '';
-          lastResult = parseDraftItems(content);
+          lastResult = parseDraftItemsDetailed(content);
           return true;
         } catch (e) {
           lastParseError = e is OrderExtractException ? e.message : null;
@@ -195,34 +208,56 @@ class OrderExtractService {
   }
 
   /// 解析 AI 返回内容为草稿列表。与识图链同款容错：
-  /// `<think>` 清理 → 代码块剥离 → 首尾中括号截取 → JSON 数组解析。
+  /// `<think>` 清理 → 代码块剥离 → 括号配平扫描候选数组 → JSON 解析。
+  ///
+  /// v1.13.14 第 8 项：旧实现从**第一个** `[` 截到**最后一个** `]`，说明文字里
+  /// 出现 `[注]`、数组末尾多个逗号、或尾部多一段引用，都会让整张订单丢失。
+  /// 现在逐个候选尝试（含去尾逗号变体），整段解析失败时再逐对象打捞；
+  /// 打捞不出的行号记入 [OrderParseResult.droppedRows]。
   /// 提取不到任何条目时抛 [OrderExtractException]。
-  List<OrderDraftItem> parseDraftItems(String content) {
+  OrderParseResult parseDraftItemsDetailed(String content) {
     var s = content.trim();
     s = s.replaceAll(
         RegExp(r'<think>[\s\S]*?</think>', caseSensitive: false), '');
     final fence = RegExp(r'```(?:json)?\s*([\s\S]*?)```').firstMatch(s);
     if (fence != null) s = fence.group(1)!.trim();
-    final start = s.indexOf('[');
-    final end = s.lastIndexOf(']');
-    if (start < 0 || end <= start) {
+
+    final candidates = _jsonArrayCandidates(s);
+    if (candidates.isEmpty) {
       throw OrderExtractException('AI 返回格式异常，未能提取到条目');
     }
-    s = s.substring(start, end + 1);
 
-    List<dynamic> raw;
-    try {
-      raw = jsonDecode(s) as List<dynamic>;
-    } catch (_) {
-      throw OrderExtractException('AI 返回格式异常，未能解析条目');
+    List<dynamic>? raw;
+    for (final c in candidates) {
+      final decoded = _tryDecodeList(c);
+      if (decoded != null) {
+        raw = decoded;
+        break;
+      }
+    }
+
+    final dropped = <int>[];
+    if (raw == null) {
+      // 整段数组解析失败（某一行语法坏了）：逐对象打捞，保住能解析的行
+      raw = _salvageObjects(candidates, dropped);
+      if (raw.isEmpty) {
+        throw OrderExtractException('AI 返回格式异常，未能解析条目');
+      }
     }
 
     final result = <OrderDraftItem>[];
     final seenKeys = <String>{};
-    for (final e in raw) {
-      if (e is! Map<String, dynamic>) continue;
+    for (var i = 0; i < raw.length; i++) {
+      final e = raw[i];
+      if (e is! Map<String, dynamic>) {
+        dropped.add(i);
+        continue;
+      }
       final name = e['name']?.toString().trim() ?? '';
-      if (name.isEmpty) continue;
+      if (name.isEmpty) {
+        dropped.add(i);
+        continue;
+      }
       // v1.13.12 第 12 项（F5）：退款 / 退货行直接跳过——此前负值被取绝对值后
       // 当成入库行，退货也变成了进货
       if (_isRefundEntry(e)) continue;
@@ -239,8 +274,159 @@ class OrderExtractService {
     if (result.isEmpty) {
       throw OrderExtractException('本张截图没有提取到商品条目');
     }
-    return result;
+    return OrderParseResult(items: result, droppedRows: dropped);
   }
+
+  /// 兼容旧签名：只要条目，不要失败行清单。
+  List<OrderDraftItem> parseDraftItems(String content) =>
+      parseDraftItemsDetailed(content).items;
+
+  /// v1.13.14 第 8 项：括号配平扫描出所有「像数组」的片段。
+  ///
+  /// 字符串字面量里的 `[` `]` 不参与配平；找不到配平则从下一个 `[` 继续，
+  /// 因此说明文字里的 `[注]` 只会产生一个无法解析的候选，不会吞掉真数组。
+  static List<String> _jsonArrayCandidates(String s) {
+    final out = <String>[];
+    var i = 0;
+    while (i < s.length) {
+      final start = s.indexOf('[', i);
+      if (start < 0) break;
+      var depth = 0;
+      var inStr = false;
+      var escaped = false;
+      var end = -1;
+      for (var j = start; j < s.length; j++) {
+        final ch = s[j];
+        if (inStr) {
+          if (escaped) {
+            escaped = false;
+          } else if (ch == '\\') {
+            escaped = true;
+          } else if (ch == '"') {
+            inStr = false;
+          }
+          continue;
+        }
+        if (ch == '"') {
+          inStr = true;
+          continue;
+        }
+        if (ch == '[') {
+          depth++;
+        } else if (ch == ']') {
+          depth--;
+          if (depth == 0) {
+            end = j;
+            break;
+          }
+        }
+      }
+      if (end > start) {
+        final slice = s.substring(start, end + 1);
+        for (final cand in _candidateVariants(slice)) {
+          if (!out.contains(cand)) out.add(cand);
+        }
+        i = end + 1;
+      } else {
+        i = start + 1;
+      }
+    }
+    return out;
+  }
+
+  /// 一个数组片段的可用变体：原样 → 去尾逗号 → 去尾逗号 + 去行尾注释符。
+  static List<String> _candidateVariants(String slice) {
+    final out = <String>[slice];
+    final noTrailingComma = slice.replaceAllMapped(
+        RegExp(r',\s*([\]}])'), (m) => m.group(1)!);
+    if (noTrailingComma != slice) out.add(noTrailingComma);
+    final trimmed = slice.replaceAll(RegExp(r',\s*$'), '');
+    if (!out.contains(trimmed)) out.add(trimmed);
+    return out;
+  }
+
+  static List<dynamic>? _tryDecodeList(String s) {
+    try {
+      final decoded = jsonDecode(s);
+      if (decoded is List) return decoded;
+    } catch (_) {}
+    return null;
+  }
+
+  /// v1.13.14 第 8 项：整段数组解析失败时，逐对象打捞能解析的行。
+  /// 解析失败的对象按出现顺序记入 [dropped]。
+  static List<dynamic> _salvageObjects(
+      List<String> candidates, List<int> dropped) {
+    for (final cand in candidates) {
+      final objs = _balancedObjects(cand);
+      if (objs.isEmpty) continue;
+      final out = <dynamic>[];
+      var okCount = 0;
+      for (final o in objs) {
+        try {
+          final decoded = jsonDecode(o);
+          if (decoded is Map<String, dynamic>) {
+            out.add(decoded);
+            okCount++;
+          } else {
+            dropped.add(out.length);
+          }
+        } catch (_) {
+          dropped.add(out.length);
+        }
+      }
+      if (okCount > 0) return out;
+    }
+    return const [];
+  }
+
+  /// 从片段里按括号配平切出所有顶层 `{...}`（字符串内的括号不计数）。
+  static List<String> _balancedObjects(String s) {
+    final out = <String>[];
+    var i = 0;
+    while (i < s.length) {
+      final start = s.indexOf('{', i);
+      if (start < 0) break;
+      var depth = 0;
+      var inStr = false;
+      var escaped = false;
+      var end = -1;
+      for (var j = start; j < s.length; j++) {
+        final ch = s[j];
+        if (inStr) {
+          if (escaped) {
+            escaped = false;
+          } else if (ch == '\\') {
+            escaped = true;
+          } else if (ch == '"') {
+            inStr = false;
+          }
+          continue;
+        }
+        if (ch == '"') {
+          inStr = true;
+          continue;
+        }
+        if (ch == '{') {
+          depth++;
+        } else if (ch == '}') {
+          depth--;
+          if (depth == 0) {
+            end = j;
+            break;
+          }
+        }
+      }
+      if (end > start) {
+        out.add(s.substring(start, end + 1));
+        i = end + 1;
+      } else {
+        i = start + 1;
+      }
+    }
+    return out;
+  }
+
 
   /// v1.13.12 第 12 项（F5）：严格数值提取。
   ///

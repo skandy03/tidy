@@ -104,13 +104,15 @@ class _OrderCsvMappingPageState extends State<OrderCsvMappingPage> {
     );
   }
 
-  /// 品名列保持唯一：选新列时旧列自动改为忽略。
+  /// 角色列保持唯一：选新列时同角色旧列自动改为忽略。
+  /// v1.13.14 第 8 项：此前只对「品名」去重，数量/单价/日期可多列同角色，
+  /// 生成时 indexOf 只取第一列，用户改了也没反应。
   void _setRole(int col, _FieldRole role) {
     setState(() {
       _generateError = null; // v1.11.8 N4：调整映射即清错
-      if (role == _FieldRole.name) {
+      if (role != _FieldRole.ignore) {
         for (var i = 0; i < _roles.length; i++) {
-          if (i != col && _roles[i] == _FieldRole.name) {
+          if (i != col && _roles[i] == role) {
             _roles[i] = _FieldRole.ignore;
           }
         }

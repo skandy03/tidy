@@ -236,6 +236,8 @@ class _OrderImportPageState extends State<OrderImportPage> {
     final appDir = await getApplicationDocumentsDirectory();
     final drafts = <OrderDraftItem>[];
     var failed = 0;
+    // v1.13.14 第 8 项：解析失败被跳过的行（“第N张第M行”）
+    final droppedRows = <String>[];
     var processed = 0; // v1.9.9 A1：已处理张数（取消汇总口径）
 
     try {
@@ -250,13 +252,16 @@ class _OrderImportPageState extends State<OrderImportPage> {
             '${appDir.path}/order_${DateTime.now().millisecondsSinceEpoch}_$i.jpg';
         final compressed = await _compressImage(picked[i].path, targetPath);
         try {
-          final items = await service.extractFromImage(
+          final result = await service.extractFromImage(
             imageFile: File(compressed),
             aiProvider: aiProvider,
             family: familyAi,
             houseId: context.read<HouseProvider>().currentHouse?.id,
           );
-          drafts.addAll(items);
+          drafts.addAll(result.items);
+          for (final row in result.droppedRows) {
+            droppedRows.add('第${i + 1}张第${row + 1}行');
+          }
         } on OrderExtractException {
           failed++;
         } catch (_) {
@@ -304,10 +309,20 @@ class _OrderImportPageState extends State<OrderImportPage> {
         ));
       return;
     }
-    if (failed > 0) {
+    final summary = <String>[];
+    if (failed > 0) summary.add('$failed 张截图提取失败');
+    if (droppedRows.isNotEmpty) {
+      final shown = droppedRows.take(3).join('、');
+      final more = droppedRows.length > 3 ? ' 等' : '';
+      summary.add('${droppedRows.length} 行未解析成功（$shown$more）已跳过');
+    }
+    if (summary.isNotEmpty) {
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('$failed 张截图提取失败，其余已进入确认页')));
+        ..showSnackBar(SnackBar(
+          content: Text('${summary.join('；')}，其余已进入确认页'),
+          duration: const Duration(seconds: 5),
+        ));
     }
     await Navigator.push(
       context,
