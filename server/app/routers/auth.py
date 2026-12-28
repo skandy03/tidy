@@ -25,6 +25,8 @@ from ..rate_limit import (
     login_limiter,
     password_limiter,
 )
+from ..services import activity as activity_svc
+from ..services.activity import log_activity
 from ..services.invites import (
     INVITE_FAIL_DETAIL,
     INVITE_LOCK_DETAIL,
@@ -210,6 +212,126 @@ def revoke_all_sessions(
 @router.get("/me", response_model=schemas.UserOut)
 def me(user: models.User = Depends(get_current_user)):
     return user
+
+
+@router.put("/me", response_model=schemas.UserOut)
+def update_me(
+    body: schemas.NicknameIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """v1.13.13 第 4 项：自助改昵称（1~40 字，去首尾空白后判定；无迁移）。
+
+    只改 users.nickname，不动各家庭 membership.display_name（家庭内显示名独立）。
+    """
+    nickname = (body.nickname or "").strip()
+    if len(nickname) < 1 or len(nickname) > 40:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="昵称长度需在 1~40 字符"
+        )
+    user.nickname = nickname
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@router.delete("/me")
+def delete_me(
+    body: schemas.DeleteAccountIn,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """v1.13.13 第 4 项：注销账号（最小口径）。
+
+    - 登录密码二次确认（错 403，在任何写操作之前；独立限速）；
+    - 名下仍有 owner 家庭 / 未归还借单 / 未完成盘点分派 → 409，先交接；
+    - 删成员资格、作废本人创建的邀请码；历史动态署名是写入时快照，原样保留。
+    """
+    pwd_key = f"del:{user.id}"
+    if password_limiter.remaining_lock(pwd_key) > 0:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="密码错误次数过多，请 5 分钟后再试",
+        )
+    if not body.password or not auth.verify_password(body.password, user.hashed_password):
+        password_limiter.record_failure(pwd_key)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="登录密码错误，注销已取消"
+        )
+    password_limiter.clear(pwd_key)
+
+    owned = (
+        db.query(models.HouseMembership)
+        .filter(
+            models.HouseMembership.user_id == user.id,
+            models.HouseMembership.role == "owner",
+        )
+        .count()
+    )
+    if owned:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"你名下还有 {owned} 个家庭，请先转移屋主或删除家庭后再注销",
+        )
+    active_loans = (
+        db.query(models.ItemLoan)
+        .filter(
+            models.ItemLoan.borrower_user_id == user.id,
+            models.ItemLoan.status == "active",
+        )
+        .count()
+    )
+    if active_loans:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"你名下还有 {active_loans} 笔未归还借单，请先归还后再注销",
+        )
+    open_assignments = (
+        db.query(models.InventoryAssignment)
+        .join(
+            models.InventorySession,
+            models.InventorySession.id == models.InventoryAssignment.session_id,
+        )
+        .filter(
+            models.InventoryAssignment.assignee_user_id == user.id,
+            models.InventoryAssignment.status != "done",
+            models.InventorySession.status == "active",
+        )
+        .count()
+    )
+    if open_assignments:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"你还有 {open_assignments} 个未完成的盘点分派，"
+                "请先完成或请屋主关闭后再注销"
+            ),
+        )
+
+    memberships = (
+        db.query(models.HouseMembership)
+        .filter(models.HouseMembership.user_id == user.id)
+        .all()
+    )
+    # 删除前快照各家庭显示名：删完 _display_name 只能回退成「有人」
+    snapshot = [
+        (m.house_id, activity_svc._display_name(db, user.id, m.house_id), m.role)
+        for m in memberships
+    ]
+    for m in memberships:
+        db.delete(m)
+    db.query(models.HouseInvite).filter(
+        models.HouseInvite.created_by == user.id
+    ).update({"revoked": True}, synchronize_session=False)
+    db.delete(user)
+    db.commit()
+    for house_id, name, role in snapshot:
+        log_activity(
+            house_id, user.id, "member_leave", "member", name,
+            f"{name} 注销了账号",
+            meta={"account_deleted": True, "role": role},
+        )
+    return {"deleted": True}
 
 
 @router.put("/me/avatar", response_model=schemas.UserOut)

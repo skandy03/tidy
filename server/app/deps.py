@@ -6,6 +6,8 @@ v6 家庭共享：
 - get_house_member：house-scoped 路由统一裁决闸——非成员 404（不透露存在性），
   角色不够 403（服务端唯一裁决者，客户端隐藏入口只是体验层）
 """
+import logging
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import text
@@ -16,9 +18,12 @@ import os
 
 from . import auth, models
 from .database import SessionLocal, WriteSessionLocal
+from .services import activity as activity_svc
 
 # tokenUrl 仅为 OpenAPI 文档展示用
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
+
+logger = logging.getLogger("tidy.deps")
 
 ROLE_ORDER = {"viewer": 0, "editor": 1, "owner": 2}
 
@@ -102,6 +107,62 @@ def bump_token_version(db: Session, user_id: str) -> None:
         user.token_version = (user.token_version or 0) + 1
 
 
+def ensure_house_owner(db: Session, house_id: str) -> bool:
+    """v1.13.13 第 4 项：无主家庭自救（best-effort）。
+
+    屋主账号被 DB 直删后，house.owner_id 悬空且成员表里没有 owner：由最早加入的
+    editor 自动认领屋主并留一条 owner_claim 动态。返回是否改写了成员角色。
+    任何异常只记日志并回滚，不影响主请求。
+    """
+    try:
+        house = db.get(models.House, house_id)
+        if house is None:
+            return False
+        owner_m = (
+            db.query(models.HouseMembership)
+            .filter(
+                models.HouseMembership.house_id == house_id,
+                models.HouseMembership.role == "owner",
+            )
+            .first()
+        )
+        if owner_m is not None:
+            if not house.owner_id:
+                house.owner_id = owner_m.user_id
+                db.commit()
+            return False
+        candidate = (
+            db.query(models.HouseMembership)
+            .filter(
+                models.HouseMembership.house_id == house_id,
+                models.HouseMembership.role == "editor",
+            )
+            .order_by(
+                models.HouseMembership.joined_at.asc(),
+                models.HouseMembership.id.asc(),
+            )
+            .first()
+        )
+        if candidate is None:
+            return False
+        candidate.role = "owner"
+        house.owner_id = candidate.user_id
+        db.commit()
+        log_activity = activity_svc.log_activity
+        log_activity(
+            house_id, candidate.user_id, "owner_claim", "member",
+            activity_svc._display_name(db, candidate.user_id, house_id),
+            activity_svc.summary_owner_claim(db, candidate.user_id, house_id),
+            target_id=candidate.user_id,
+            meta={"reason": "ownerless_auto_claim"},
+        )
+        return True
+    except Exception:  # noqa: BLE001
+        db.rollback()
+        logger.exception("ownerless house claim failed (house=%s)", house_id)
+        return False
+
+
 def get_membership(
     db: Session, user: models.User, house_id: str
 ) -> models.HouseMembership:
@@ -116,6 +177,12 @@ def get_membership(
     )
     if not m:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=RESOURCE_NOT_FOUND_DETAIL)
+    # v1.13.13 第 4 项：屋主不是本人时顺带确认家庭有没有主（无主则自动接手）
+    if m.role != "owner" and ensure_house_owner(db, house_id):
+        try:
+            db.refresh(m)
+        except Exception:  # noqa: BLE001 行被并发删除时按原成员资格返回
+            pass
     return m
 
 

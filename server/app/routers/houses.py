@@ -6,6 +6,7 @@
 - POST /join 已登录用户凭邀请码加入（决策 2 范围定案）
 - GET /{id}/activity 家庭动态：自增 id 游标分页（before=<id>）
 """
+import json
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -371,6 +372,35 @@ def list_members(
     ]
 
 
+def _role_before_owner(db: Session, house_id: str, user_id: str) -> str | None:
+    """v1.13.13 第 4 项：该成员「当初升任屋主前」的角色（viewer/editor）。
+
+    依据最近一条 owner_transfer 动态的 meta.roles_before 快照（零迁移，不新增列）。
+    查无记录返回 None，调用方按默认 editor 处理。
+    """
+    rows = (
+        db.query(models.HouseActivityLog)
+        .filter(
+            models.HouseActivityLog.house_id == house_id,
+            models.HouseActivityLog.action == "owner_transfer",
+        )
+        .order_by(models.HouseActivityLog.id.desc())
+        .all()
+    )
+    for row in rows:
+        if not row.meta:
+            continue
+        try:
+            meta = json.loads(row.meta)
+        except (TypeError, ValueError):
+            continue
+        if meta.get("to_user_id") != user_id:
+            continue
+        prev = (meta.get("roles_before") or {}).get(user_id)
+        return prev if prev in ("editor", "viewer") else None
+    return None
+
+
 def _active_borrowed_loans(db: Session, house_id: str, user_id: str) -> int:
     """v1.13.11 第 8 项（T427/T430）：该成员在本家庭名下仍未归还的借单数。
 
@@ -574,14 +604,25 @@ def transfer_owner(
     # 改角色前快照两人显示名
     old_name = activity_svc._display_name(db, user.id, house_id)
     new_name = activity_svc._display_name(db, body.user_id, house_id)
+    # v1.13.13 第 4 项：快照双方转移前角色；旧屋主让位时还原其「当初的非屋主角色」，
+    # 避免 viewer 升屋主再让位后被无条件降成 editor（原屋主查无记录仍降 editor）。
+    roles_before = {user.id: m.role, body.user_id: target.role}
+    restore_role = _role_before_owner(db, house_id, user.id) or "editor"
     target.role = "owner"
-    m.role = "editor"
+    m.role = restore_role
     bump_token_version(db, target.user_id)
     bump_token_version(db, user.id)
     db.commit()
     log_activity(
         house_id, user.id, "owner_transfer", "member", new_name,
         activity_svc.summary_owner_transfer(db, user.id, body.user_id, house_id, old_name, new_name),
+        target_id=body.user_id,
+        meta={
+            "from_user_id": user.id,
+            "to_user_id": body.user_id,
+            "roles_before": roles_before,
+            "restored_role": restore_role,
+        },
     )
     db.refresh(target)
     u = db.get(models.User, target.user_id)

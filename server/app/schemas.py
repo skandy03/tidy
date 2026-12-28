@@ -49,6 +49,18 @@ class AvatarIn(BaseModel):
     original: str
 
 
+class NicknameIn(BaseModel):
+    """v1.13.13 第 4 项：自助改昵称（去首尾空白后 1~40 字）。"""
+
+    nickname: str
+
+
+class DeleteAccountIn(BaseModel):
+    """v1.13.13 第 4 项：注销账号——登录密码二次确认。"""
+
+    password: str
+
+
 class UserOut(ORMModel):
     id: str
     username: str

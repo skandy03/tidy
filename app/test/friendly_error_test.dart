@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tidy/api/api_client.dart';
 import 'package:tidy/widgets/error_state_view.dart';
 
 /// v1.13.0 D：异常口径统一（P2-1）。
@@ -63,6 +67,31 @@ void main() {
 
     test('中文服务端消息原样保留', () {
       expect(friendlyActionDetail('参数校验失败：维护标签超过 20 字'), '参数校验失败：维护标签超过 20 字');
+    });
+  });
+
+  group('v1.13.13 第 4 项：401 兜底文案', () {
+    test('服务端无 detail 的 401 → 登录已失效，请重新登录', () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((req) async {
+        req.response.statusCode = 401;
+        await req.response.close();
+      });
+      HttpOverrides.global = null;
+      SharedPreferences.setMockInitialValues({});
+      final api = ApiClient.instance;
+      await api.setServerUrl('http://127.0.0.1:${server.port}');
+      await api.setToken('t');
+      try {
+        await expectLater(
+          api.get('/api/items'),
+          throwsA(isA<ApiException>()
+              .having((e) => e.statusCode, 'statusCode', 401)
+              .having((e) => e.message, 'message', '登录已失效，请重新登录')),
+        );
+      } finally {
+        await server.close(force: true);
+      }
     });
   });
 }

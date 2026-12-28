@@ -152,10 +152,12 @@ class ApiClient {
       }
       // v6：优先透传服务端 detail——token_version 失效时是"权限已变更，请重新登录"，
       // 与普通"登录已过期"区分（5.1 降级路径口径）。
+      // v1.13.13 第 4 项：兜底文案统一为「登录已失效，请重新登录」——
+      // 401 多数是 token 失效/权限变更，不再是「密码错了」，别再引导去改服务器地址。
       final body = _decodeBody(response);
       final detail = (body is Map && body['detail'] is String)
           ? body['detail'] as String
-          : '登录已过期，请重新配置服务器';
+          : '登录已失效，请重新登录';
       throw ApiException(401, detail, response.headers);
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -374,7 +376,7 @@ class ApiClient {
         _unauthorizedNotified = true;
         onUnauthorized.value = onUnauthorized.value + 1;
       }
-      throw ApiException(401, '登录已过期，请重新配置服务器');
+      throw ApiException(401, '登录已失效，请重新登录');
     }
     if (r.statusCode < 200 || r.statusCode >= 300) {
       throw ApiException(r.statusCode, '下载失败（${r.statusCode}）');

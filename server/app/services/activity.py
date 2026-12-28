@@ -192,6 +192,12 @@ def summary_owner_transfer(db, old_id: str, new_id: str, house_id: str,
     return f"屋主由 {old} 转移给 {new}"
 
 
+def summary_owner_claim(db, user_id: str, house_id: str) -> str:
+    """v1.13.13 第 4 项：无主家庭自救——最早加入的 editor 自动认领屋主。"""
+    who = _display_name(db, user_id, house_id)
+    return f"{who} 成为屋主（原屋主已离开，自动接手）"
+
+
 # ---------- v8 家庭协作（A 盘点 / B 借出） ----------
 
 def summary_inventory_create(db, user_id: str, title: str, assignee_count: int, house_id: str) -> str:
