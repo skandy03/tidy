@@ -38,9 +38,20 @@ class NoHouseGuideView extends StatelessWidget {
                   .copyWith(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: AppSpacing.xxl),
+            // v1.13.14 第 2 项：新账号先引导「创建家庭」为主按钮
+            // （此前主推扫码加入、创建排第三，注册完容易卡在无家可归）
             SizedBox(
               width: 220,
               child: FilledButton.icon(
+                onPressed: () => _createHouse(context),
+                icon: const Icon(Icons.add_home_outlined),
+                label: const Text('创建我的家庭'),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            SizedBox(
+              width: 220,
+              child: OutlinedButton.icon(
                 onPressed: () => _scanJoin(context),
                 icon: const Icon(Icons.qr_code_scanner_outlined),
                 label: const Text('扫邀请码加入'),
@@ -53,15 +64,6 @@ class NoHouseGuideView extends StatelessWidget {
                 onPressed: () => _inputJoin(context),
                 icon: const Icon(Icons.keyboard_outlined),
                 label: const Text('输入邀请码加入'),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            SizedBox(
-              width: 220,
-              child: OutlinedButton.icon(
-                onPressed: () => _createHouse(context),
-                icon: const Icon(Icons.add_home_outlined),
-                label: const Text('创建我的家庭'),
               ),
             ),
           ],

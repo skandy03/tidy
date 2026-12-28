@@ -485,11 +485,19 @@ mixin ItemFormSubmitFlow on State<ItemFormPage> {
     );
 
     // 保存反馈（P1-6）：含物品名/数量。
+    // v1.13.14 第 2 项：补上位置路径，写清「已存入 客厅 / 储物间 / 箱A」
     final savedName = _nameController.text.trim();
     final savedQty = int.tryParse(_quantityController.text) ?? 1;
+    final savedSpaceProvider = context.read<SpaceProvider>();
+    final savedLocation = _selectedSpaceId == null
+        ? ''
+        : formatSpacePath(savedSpaceProvider.spaces, _selectedSpaceId,
+            separator: ' / ');
     final savedHint = savedName.isEmpty
-        ? '物品添加成功'
-        : '已添加「$savedName」× $savedQty';
+        ? (savedLocation.isEmpty ? '物品添加成功' : '已存入 $savedLocation')
+        : (savedLocation.isEmpty
+            ? '已添加「$savedName」× $savedQty'
+            : '已添加「$savedName」× $savedQty，已存入 $savedLocation');
     // 静默保存路径（扫码/识图连续录入）经 store 传递给目标页做页面内提示
     EntryDefaultsStore.instance.lastSavedHint = savedHint;
 

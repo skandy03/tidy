@@ -247,11 +247,35 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
 
   Widget _buildSpaceEmptyState(BuildContext context) {
     // v1.13.3：接入 EmptyStateView（页面级默认：96dp 圆 + 64dp 图标 + titleLarge）。
+    // v1.13.14 第 2 项：新家庭一键建「客厅 / 厨房」，建完家庭不必逐个添加空间
     return EmptyStateView(
       icon: Icons.folder_open_outlined,
       title: '暂无空间',
-      message: '点击右下角"+"添加空间',
+      message: '点击右下角"+"添加空间，或一键建好「客厅 / 厨房」',
+      actionLabel: '一键建客厅和厨房',
+      onAction: () => _quickCreateRooms(context),
     );
+  }
+
+  /// v1.13.14 第 2 项：空态一键建两个最常用房间。
+  Future<void> _quickCreateRooms(BuildContext context) async {
+    final houseId = context.read<HouseProvider>().currentHouse?.id;
+    if (houseId == null) return;
+    final spaceProvider = context.read<SpaceProvider>();
+    try {
+      for (final name in const ['客厅', '厨房']) {
+        await spaceProvider.addSpace(houseId: houseId, name: name);
+      }
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('已建好「客厅」「厨房」')),
+      );
+    } on ApiException catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('创建失败：${e.message}')),
+      );
+    }
   }
 
   Widget _buildItemsTitle(BuildContext context, int count) {

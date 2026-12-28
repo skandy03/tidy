@@ -81,6 +81,8 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
             _buildImportSection(context),
             const SizedBox(height: AppSpacing.xl),
           ],
+          // v1.13.14 第 2 项：非屋主不再「点了没反应也不解释」——明确说明原因与替代
+          if (!canRestore) _buildOwnerOnlyNotice(context),
           // v1.12.0 改动 2：只读清单快照对所有成员开放（不受上方 owner-only 闸限制）
           AppSectionTitle('只读快照', first: !canRestore),
           Card(
@@ -119,6 +121,21 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         shape: BoxShape.circle,
       ),
       child: Icon(icon, size: AppIconSize.md, color: color),
+    );
+  }
+
+  /// v1.13.14 第 2 项：非屋主看到的解释卡（服务器备份/恢复仅屋主可操作）。
+  Widget _buildOwnerOnlyNotice(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      color: scheme.surfaceContainerLow,
+      child: ListTile(
+        leading: _tintedIcon(Icons.lock_outline, scheme.outline),
+        title: const Text('服务器备份与恢复仅屋主可操作'),
+        subtitle: const Text(
+            '家人可用下方「只读快照」导出清单；需要备份/恢复请让屋主操作，\n'
+            '或在「家庭管理 → 成员」转让屋主身份'),
+      ),
     );
   }
 

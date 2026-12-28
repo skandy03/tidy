@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
@@ -43,6 +44,11 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
   bool _isLoading = false;
   bool _isProbingInit = false;
   bool? _initialized; // /api/auth/status 探测结果
+  // v1.13.14 第 2 项：探测防抖 400ms + 代次守卫——每敲一个字不再立刻打请求，
+  // 旧响应也不会覆盖新输入；探测失败明确提示「无法连接服务器」，不再误报「已初始化」
+  Timer? _probeDebounce;
+  int _probeGen = 0;
+  String? _probeError;
   String? _error;
 
   /// v1.13.12 第 9 项：邀请码/加入入口 500ms 防连点（连点不重复提交、不重复压栈）。
@@ -68,6 +74,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
 
   @override
   void dispose() {
+    _probeDebounce?.cancel();
     _serverUrlController.dispose();
     _usernameController.dispose();
     _passwordController.dispose();
@@ -76,29 +83,41 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
     super.dispose();
   }
 
+  /// v1.13.14 第 2 项：地址输入防抖 400ms，避免每敲一个字就探测一次。
+  void _scheduleProbe() {
+    _probeDebounce?.cancel();
+    _probeDebounce = Timer(const Duration(milliseconds: 400), _probeInitialized);
+  }
+
   Future<void> _probeInitialized() async {
+    final gen = ++_probeGen;
     final url = _serverUrlController.text.trim();
     if (url.isEmpty) {
-      setState(() => _initialized = null);
+      setState(() {
+        _initialized = null;
+        _probeError = null;
+      });
       return;
     }
-    setState(() => _isProbingInit = true);
+    setState(() {
+      _isProbingInit = true;
+      _probeError = null;
+    });
     final server = context.read<ServerSettingsProvider>();
-    final oldUrl = server.serverUrl;
-    bool result;
+    bool? result;
     try {
       result = await server.fetchInitializedAt(url);
     } catch (_) {
-      result = true;
+      // 探测失败：不再当作「已初始化」（那会误导首用户以为注册被关）
+      result = null;
     }
-    if (!mounted) return;
+    // 代次守卫：输入已变则丢弃本次结果，避免旧响应覆盖新输入
+    if (!mounted || gen != _probeGen) return;
     setState(() {
       _initialized = result;
+      _probeError = result == null ? '无法连接服务器，请检查地址' : null;
       _isProbingInit = false;
     });
-    if (oldUrl != url) {
-      // 探测不改当前连接（fetchInitializedAt 用临时地址），无需恢复
-    }
   }
 
   Future<void> _scanInviteCode() async {
@@ -377,7 +396,8 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                     onChanged: (_) {
                       // 地址改了，上一次的测试结论就失效了
                       if (_testResult != null) setState(() => _testResult = null);
-                      _probeInitialized();
+                      // v1.13.14 第 2 项：防抖探测（此前每个字符都打一次请求）
+                      _scheduleProbe();
                     },
                   ),
                   // v1.13.6 第 1 项：仅提示，不阻断保存（局域网/Tailscale 明文是产品前提）
@@ -650,6 +670,8 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
       case _EntryMode.join:
         return '邀请码由屋主在「家庭管理 → 成员」里生成，72 小时内有效';
       case _EntryMode.register:
+        // v1.13.14 第 2 项：探测失败给出准确原因，而不是笼统的「已初始化」
+        if (_probeError != null) return _probeError!;
         return _initialized == false
             ? '全新服务器：创建第一个（屋主）账号'
             : '仅全新服务器可用；已初始化的服务器请登录或用邀请码加入';
