@@ -38,7 +38,8 @@ mixin ItemDetailCover on State<ItemDetailPage> {
               child: _localPickedFile != null
                   ? ClipRRect(
                       borderRadius: radius,
-                      child: Image.file(_localPickedFile!, fit: BoxFit.cover),
+                      child: BudgetedFileImage(_localPickedFile!,
+                          width: coverWidth, height: coverHeight, fit: BoxFit.cover),
                     )
                   : _imagePath != null && _imagePath!.isNotEmpty
                       ? ClipRRect(

@@ -11,6 +11,7 @@ import '../../providers/space_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../widgets/remote_image.dart';
+import '../../widgets/budgeted_file_image.dart';
 import '../../widgets/category_icon.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../qr/qr_label_page.dart';
@@ -276,7 +277,8 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
           child: _localPickedFile != null
               ? ClipRRect(
                   borderRadius: BorderRadius.circular(AppRadius.sm),
-                  child: Image.file(_localPickedFile!, fit: BoxFit.cover),
+                  child: BudgetedFileImage(_localPickedFile!,
+                      width: 60, height: 60, fit: BoxFit.cover),
                 )
               : _imagePath != null && _imagePath!.isNotEmpty
                   ? ClipRRect(

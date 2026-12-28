@@ -34,6 +34,7 @@ import '../../widgets/item_maintenance_section.dart';
 import '../../utils/maintenance_cycle.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/error_state_view.dart';
+import '../../widgets/budgeted_file_image.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_icon_size.dart';

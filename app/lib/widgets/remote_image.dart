@@ -21,6 +21,10 @@ class RemoteImage extends StatelessWidget {
   final Widget? placeholder;
   final BorderRadius? borderRadius;
 
+  /// v1.13.12 第 10 项（M-18）：解码预算透传（按展示尺寸限制解码边长）。
+  final int? memCacheWidth;
+  final int? memCacheHeight;
+
   /// 全屏预览等用户主动点开的场景传 false：省流量模式下仍加载 medium，保清晰度。
   /// 默认 true：省流量开启时把 medium 降级为 thumb（200px）。
   final bool respectDataSaver;
@@ -41,6 +45,8 @@ class RemoteImage extends StatelessWidget {
     this.height,
     this.placeholder,
     this.borderRadius,
+    this.memCacheWidth,
+    this.memCacheHeight,
     this.respectDataSaver = true,
     this.urlBuilder,
   });
@@ -86,6 +92,8 @@ class RemoteImage extends StatelessWidget {
       height: height,
       fit: fit,
       cacheManager: AppImageCacheManager.instance,
+      memCacheWidth: memCacheWidth,
+      memCacheHeight: memCacheHeight,
       placeholder: (context, url) =>
           placeholder ??
           Container(

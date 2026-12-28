@@ -65,7 +65,8 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(AppRadius.md),
                       child: _localPickedFile != null
-                          ? Image.file(_localPickedFile!, fit: BoxFit.cover)
+                          ? BudgetedFileImage(_localPickedFile!,
+                              width: 100, height: 100, fit: BoxFit.cover)
                           : RemoteImage(
                               imageFile: _imagePath,
                               tier: ImageTier.thumb,

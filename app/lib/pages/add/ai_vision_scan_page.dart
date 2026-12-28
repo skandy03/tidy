@@ -21,6 +21,7 @@ import 'item_form_page.dart';
 import 'entry_mode.dart';
 import '../profile/ai_settings_page.dart';
 import '../../widgets/error_state_view.dart';
+import '../../widgets/budgeted_file_image.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_icon_size.dart';
@@ -222,7 +223,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
         child: Stack(
           children: [
             // 本地图片仅用于刚挑选的待识别图片（AI 推理输入），非业务存储图片
-            Image.file(
+            BudgetedFileImage(
               _selectedImage!,
               width: double.infinity,
               height: 300,

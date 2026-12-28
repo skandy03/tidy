@@ -23,6 +23,7 @@ import 'ai_vision_scan_page.dart';
 import 'item_form_page.dart';
 import '../../widgets/duplicate_check.dart';
 import '../../widgets/empty_state_view.dart';
+import '../../widgets/budgeted_file_image.dart';
 import 'entry_mode.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
@@ -1483,7 +1484,7 @@ class _AiChatPageState extends State<AiChatPage> {
                     // 本地图片仅用于刚挑选的待识别图片（AI 推理输入），非业务存储图片
                     ClipRRect(
                       borderRadius: BorderRadius.circular(AppRadius.sm),
-                      child: Image.file(
+                      child: BudgetedFileImage(
                         File(_compressedImagePath!),
                         height: 80,
                         width: 80,
