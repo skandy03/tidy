@@ -84,10 +84,11 @@ class AttributeProvider extends ChangeNotifier {
   }
 
   Future<void> updateAttributeOptions(String attributeId, String newOptions) async {
-    final attr = _attributes.firstWhere(
-      (a) => a.id == attributeId,
-      orElse: () => _attributes.first,
-    );
+    // v1.13.15 G3：未命中直接返回，绝不回退首项（空列表 first 会 StateError，
+    // 非空则把首项的 name/type 等原样写到目标 id 上，误覆盖首项）。
+    final idx = _attributes.indexWhere((a) => a.id == attributeId);
+    if (idx == -1) return;
+    final attr = _attributes[idx];
     await _metaApi.updateAttribute(
       attributeId,
       name: attr.name,
