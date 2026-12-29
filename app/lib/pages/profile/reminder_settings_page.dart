@@ -20,7 +20,8 @@ class ReminderSettingsPage extends StatefulWidget {
   State<ReminderSettingsPage> createState() => _ReminderSettingsPageState();
 }
 
-class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
+class _ReminderSettingsPageState extends State<ReminderSettingsPage>
+    with WidgetsBindingObserver {
   static const List<int> _warningOffsetOptions = [1, 3, 7, 15, 30];
   static const String _exactAlarmPermissionKey = 'exact_alarm_permission_granted';
   
@@ -34,8 +35,21 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _checkPermissions();
     _loadBackupInfo();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // v1.14.2 G16 前半：从系统设置返回时实查，避免开关与真实权限失同步
+    if (state == AppLifecycleState.resumed) _checkPermissions();
   }
 
   Future<void> _loadBackupInfo() async {
@@ -51,11 +65,12 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
 
   Future<void> _checkPermissions() async {
     final notificationStatus = await Permission.notification.status;
-    final prefs = await NamespacedPrefs.getInstance();
-    
+    final exactAlarmStatus = await Permission.scheduleExactAlarm.status;
+    if (!mounted) return;
+    // v1.14.2 A3：不再依赖 `_exactAlarmPermissionKey` 缓存，实查系统权限
     setState(() {
       _notificationPermissionGranted = notificationStatus.isGranted;
-      _exactAlarmPermissionGranted = prefs.getBool(_exactAlarmPermissionKey) ?? false;
+      _exactAlarmPermissionGranted = exactAlarmStatus.isGranted;
     });
   }
 

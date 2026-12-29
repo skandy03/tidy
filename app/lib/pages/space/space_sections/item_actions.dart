@@ -37,7 +37,9 @@ mixin SpaceItemActions on State<SpaceTab> {
           backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
 
           foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
-          label: '-1',
+          // v1.14.2 G4：数量 ≤1 时视觉与读屏同步为回收
+          label: item.quantity <= 1 ? '回收' : '-1',
+          icon: item.quantity <= 1 ? Icons.delete_outline : null,
           // v1.8.2 B4：语义与实际行为一致——库存 1 时该动作触发回收站确认
           semanticsLabel: item.quantity <= 1 ? '移入回收站' : '减少数量',
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -109,7 +111,7 @@ mixin SpaceItemActions on State<SpaceTab> {
     }
     return ActionPane(
       motion: const ScrollMotion(),
-      // 恒定映射（§4.9）：右 = 复制/拆分，2 个动作固定 0.4
+      // 恒定映射（§4.9）：右 = 复制/拆分，2 个动作固定 0.32
       extentRatio: 0.32,
       children: [
         SlidableActionButton(
@@ -161,7 +163,7 @@ mixin SpaceItemActions on State<SpaceTab> {
   ActionPane _buildSpecialSpaceItemSlideActions(BuildContext context, Item item) {
     return ActionPane(
       motion: const ScrollMotion(),
-      // 特殊空间（回收站/垃圾桶）：2 个动作固定 0.4（§4.9 几何规则）
+      // 特殊空间（回收站/垃圾桶）：2 个动作固定 0.32（§4.9 几何规则）
       extentRatio: 0.32,
       children: [
         SlidableActionButton(

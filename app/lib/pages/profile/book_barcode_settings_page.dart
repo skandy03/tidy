@@ -233,9 +233,10 @@ class _BookBarcodeSettingsPageState extends State<BookBarcodeSettingsPage> {
               const SizedBox(height: AppSpacing.md),
               _buildTestResultBanner(
                 _bookSvcTestResult!,
-                isSuccess: _bookSvcTestResult!.startsWith('已连接：') ||
+                isSuccess: _bookSvcTestResult!.startsWith('已连接：'),
+                // v1.14.2 R24⑧：本机兜底不是主服务成功，用中性提示色
+                isWarning: _bookSvcTestResult!.startsWith('已连接') ||
                     _bookSvcTestResult!.startsWith('本机兜底命中：'),
-                isWarning: _bookSvcTestResult!.startsWith('已连接'),
               ),
             ],
           ],

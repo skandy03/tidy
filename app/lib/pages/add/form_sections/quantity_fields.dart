@@ -103,6 +103,7 @@ mixin ItemFormQuantityFields on State<ItemFormPage> {
           selected: {_trackingMode},
           onSelectionChanged: (s) => setState(() {
             _trackingMode = s.first;
+          markTrackingModeTouched();
             if (_trackingMode == 'serial') _quantityController.text = '1';
           }),
         ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_text.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_shape.dart';
 
 /// 破坏性 / 可逆操作的统一二次确认框（§2.3 / §4.8）。
 ///
@@ -25,9 +26,8 @@ Future<bool?> showActionConfirmDialog({
     // v1.8.3 B2：观感对齐 M3 默认对话框——正文/按钮字号提档 + 最小宽 280，
     // 解决真机反馈「确认框字小、框小」。
     builder: (ctx) => AlertDialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
+      // v1.14.2 R23①：与全局核心卡同族超椭圆形状
+      shape: AppShape.card(const BorderRadius.all(Radius.circular(AppRadius.lg))),
       title: Text(title, style: AppText.titleLarge(ctx)),
       content: ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 280),

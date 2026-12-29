@@ -462,6 +462,8 @@ class _InventoryCheckPageState extends State<InventoryCheckPage> {
     final scheme = Theme.of(context).colorScheme;
     final busy = _busyItemId == item.itemId;
     return Card(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(

@@ -756,7 +756,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
         groupTag: 'ai_model_list',
         endActionPane: ActionPane(
           motion: const ScrollMotion(),
-          // 恒定映射（§4.9）：2 个动作固定 0.4
+          // 恒定映射（§4.9）：2 个动作固定 0.32
           extentRatio: 0.32,
           children: [
             SlidableActionButton(

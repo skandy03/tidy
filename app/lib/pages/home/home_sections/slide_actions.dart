@@ -43,7 +43,9 @@ mixin HomeSlideActions on State<HomeTab> {
           // 动态语义：数量 ≤1 时这个动作实际是「移至回收站」（见 onPressed 分支），
           // 语义标签必须与真实动作一致，不能照抄视觉文案「-1」。
           semanticsLabel: item.quantity <= 1 ? '移至回收站' : '减少数量',
-          label: '-1',
+          // v1.14.2 G4：数量 ≤1 时实际动作是回收，视觉文案与图标同步
+          label: item.quantity <= 1 ? '回收' : '-1',
+          icon: item.quantity <= 1 ? Icons.delete_outline : null,
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         SlidableActionButton(
@@ -100,7 +102,7 @@ mixin HomeSlideActions on State<HomeTab> {
 
     return ActionPane(
       motion: const ScrollMotion(),
-      // 恒定映射（§4.9）：右 = 复制/拆分，2 个动作固定 0.4，不随显示模式变化
+      // 恒定映射（§4.9）：右 = 复制/拆分，2 个动作固定 0.32，不随显示模式变化
       extentRatio: 0.32,
       children: [
         SlidableActionButton(

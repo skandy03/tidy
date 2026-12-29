@@ -171,6 +171,7 @@ class _InventorySessionPageState extends State<InventorySessionPage> {
               }
               final a = mine[index - 4];
               return Card(
+                margin: const EdgeInsets.only(bottom: AppSpacing.sm),
                 key: ValueKey('inv-mine-${a.id}'),
                 child: ListTile(
                   onTap: () => Navigator.push(

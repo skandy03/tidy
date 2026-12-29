@@ -52,16 +52,19 @@ class NotificationService {
     return true;
   }
 
-  /// 打开系统设置页让用户开启“闹钟与提醒”权限
-  Future<void> openExactAlarmSettings() async {
+  /// 打开系统设置页让用户开启“闹钟与提醒”权限。
+  /// v1.14.2 R22：失败不再静默吞，返回 false 并记录手动路径供调用方提示。
+  Future<bool> openExactAlarmSettings() async {
     try {
       const intent = AndroidIntent(
         action: 'android.settings.REQUEST_SCHEDULE_EXACT_ALARM',
         data: 'package:com.tidy.app',
       );
       await intent.launch();
-    } catch (_) {
-    // 失败不阻塞主流程
+      return true;
+    } catch (e) {
+      debugPrint('精确闹钟设置跳转失败，请手动打开：系统设置 → 应用 → 简物 Tidy → 闹钟与提醒；$e');
+      return false;
     }
   }
 

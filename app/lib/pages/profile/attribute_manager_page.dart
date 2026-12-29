@@ -243,6 +243,7 @@ class _AttributeManagerPageState extends State<AttributeManagerPage> {
             ),
             const SizedBox(width: AppSpacing.sm),
             IconButton.filled(
+              tooltip: '添加选项',
               onPressed: () {
                 final trimmed = controller.text.trim();
                 if (trimmed.isNotEmpty && !options.contains(trimmed)) {

@@ -121,6 +121,10 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
   }
 
   Widget _buildSpaceCard(BuildContext context, Space space, bool hasChildren, int level, bool isDragged, bool isDropTarget) {
+    // v1.14.2 G10：查看角色不启用长按拖动，避免松手后 403
+    if (!context.read<HouseProvider>().canEdit) {
+      return _buildSpaceItem(context, space, hasChildren);
+    }
     return LongPressDraggable<Space>(
       data: space,
       onDragStarted: () {
@@ -199,6 +203,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
 
     return DragTarget<Space>(
       onAccept: (draggedSpace) {
+        if (!context.read<HouseProvider>().canEdit) return;
         // v1.7.26 P2-6：双保险——拒绝把空间拖进自己或自己的后代（防成环）
         final forbidden = spaceProvider.collectSubtreeIds(draggedSpace.id);
         if (draggedSpace.id != space.id && !forbidden.contains(space.id)) {
@@ -210,6 +215,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
         _hoverTargetId.value = null;
       },
       onWillAccept: (data) {
+        if (!context.read<HouseProvider>().canEdit) return false;
         if (data != null && data.id != space.id) {
           // v1.7.26 P2-6：拖到自身后代时拒绝（拖放高亮也不显示）
           final forbidden = spaceProvider.collectSubtreeIds(data.id);
@@ -797,7 +803,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
             body: ErrorStateView(
               message: '未能加载家庭信息',
               detail: houseProvider.loadError ??
-                  '请检查服务器连接后重试，或到「我的 → 服务器设置」确认地址。',
+                  AppCopy.serverConnectionHint,
               onRetry: () => houseProvider.init(),
             ),
           );

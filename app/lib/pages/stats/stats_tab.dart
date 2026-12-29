@@ -55,7 +55,7 @@ class _StatsTabState extends State<StatsTab> {
             body: ErrorStateView(
               message: '未能加载家庭信息',
               detail: houseProvider.loadError ??
-                  '请检查服务器连接后重试，或到「我的 → 服务器设置」确认地址。',
+                  AppCopy.serverConnectionHint,
               onRetry: () => houseProvider.init(),
             ),
           );
@@ -116,7 +116,7 @@ class _StatsTabState extends State<StatsTab> {
                 appBar: AppBar(title: const Text('统计')),
                 body: ErrorStateView(
                   message: '未能加载统计数据',
-                  detail: snapshot.error.toString(),
+                  detail: friendlyErrorDetail(snapshot.error.toString()),
                   onRetry: () => setState(() {
                     _lowStockCountFuture = null;
                   }),
@@ -138,9 +138,10 @@ class _StatsTabState extends State<StatsTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // v1.13.14 第 1 项口径说明：统计数字按全量物品，不受首页筛选影响
+                    // v1.13.14 第 1 项 + v1.14.2 G14 口径补全
                     Text(
-                      '统计按全量物品计算（当前家庭），不受首页搜索/筛选影响',
+                      '统计按全量物品计算（当前家庭），不受首页搜索/筛选影响；'
+                      '不含回收站/垃圾桶，待整理计入；饼图按数量合计',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
@@ -312,7 +313,7 @@ class _StatsTabState extends State<StatsTab> {
                 borderRadius: BorderRadius.circular(AppRadius.lg),
                 child: _buildStatCard(
                   context,
-                  '已经过期',
+                  '已过期',
                   '$expiredCount件',
                   Icons.warning_outlined,
                   Theme.of(context).colorScheme.error,

@@ -50,6 +50,8 @@ abstract final class BarcodeSources {
       localProducts: '本机·日用品',
       localPetfood: '本机·宠物',
       localUpcitemdb: '本机·UPCitemdb',
+      // v1.14.2 R24⑧：图书免 Key 本机兜底来源补齐角标
+      '本机兜底': '本机·免Key兜底',
       serverApizero: '服务端·apizero',
       serverApizeroPro: '服务端·apizero-pro',
       serverApibyte: '服务端·apibyte',

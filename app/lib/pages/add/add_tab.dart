@@ -55,7 +55,7 @@ class _AddTabState extends State<AddTab> {
       // 这个 Tab 又在 IndexedStack 里常驻不会重建 → 永久转圈。
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _error = friendlyErrorDetail(e.toString());
         });
       }
     } finally {
@@ -417,8 +417,7 @@ class _AddTabState extends State<AddTab> {
   /// AI 识图卡同样的 tertiary 身份色，无需前置模型配置拦截——
   /// 配置检查放在通道内（E3/E4）而不是入口上。
   void _navigateToOrderImport(BuildContext context) {
-    PrefsStore().setLastEntryMode('order');
-    setState(() => _lastEntryMode = 'order');
+    // v1.14.2 A8：仅点开入口不再改写「上次录入方式」，由真正入库成功后写入
     Navigator.push(
       context,
       MaterialPageRoute(

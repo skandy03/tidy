@@ -14,6 +14,7 @@ import '../../models/models.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/space_provider.dart';
+import '../../home/shopping_scope.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/batch_progress.dart';
 import '../../widgets/filter_chip.dart';
@@ -108,8 +109,9 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
     final houseId = _currentHouseId;
     if (houseId == null) return const [];
     final spaces = context.read<SpaceProvider>().spaces;
+    // v1.14.2 G3：与购物清单/今日待办共用一份特殊空间名单（打印排除 pending）
     final specialIds = spaces
-        .where((s) => s.type == 'pending' || s.type == 'trash' || s.type == 'recycle')
+        .where((s) => ShoppingScope.specialSpaceTypes.contains(s.type))
         .map((s) => s.id)
         .toSet();
     return context
@@ -422,10 +424,13 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
   Widget build(BuildContext context) {
     final (spaceIds, items) = _targets;
     final count = spaceIds.length + items.length;
+    // v1.14.2 G9：查看角色保留只读预览，隐藏会触发绑码写操作的打印/配对入口
+    final canEdit = context.watch<HouseProvider>().canEdit;
     return Scaffold(
       appBar: AppBar(
         title: const Text('打印标签'),
         actions: [
+          if (canEdit) ...[
           // v1.7.25 P2-2：补 button 语义，读屏能听出主操作
           Semantics(
             button: true,
@@ -444,6 +449,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
                   : const Icon(Icons.print_outlined, size: AppIconSize.lg),
             ),
           ),
+          ],
         ],
       ),
       body: SingleChildScrollView(
@@ -466,7 +472,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
             const SizedBox(height: AppSpacing.lg),
             _buildPaperRow(),
             const SizedBox(height: AppSpacing.sm),
-            _buildThermalFold(),
+            _buildThermalFold(canEdit),
             const SizedBox(height: AppSpacing.lg),
             Text('已选 $count 张', style: AppText.bodySmall(context)),
             const SizedBox(height: AppSpacing.lg),
@@ -806,7 +812,7 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
     );
   }
 
-  Widget _buildThermalFold() {
+  Widget _buildThermalFold(bool canEdit) {
     return Semantics(
       button: true,
       expanded: _thermalExpanded,
@@ -838,10 +844,12 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
             ),
             const SizedBox(height: AppSpacing.xs),
             TextButton.icon(
-              onPressed: () async {
-                await showThermalPairingSheet(context);
-                if (mounted) setState(() {});
-              },
+              onPressed: canEdit
+                  ? () async {
+                      await showThermalPairingSheet(context);
+                      if (mounted) setState(() {});
+                    }
+                  : null,
               icon: const Icon(Icons.bluetooth_outlined, size: AppIconSize.sm),
               label: Text(_pairedLabel),
             ),
@@ -849,10 +857,12 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
             SwitchListTile(
               title: const Text('启用 58mm 热敏直印'),
               value: _paper == '58mm',
-              onChanged: (v) => setState(() {
+              onChanged: canEdit
+                  ? (v) => setState(() {
                 _paper = v ? '58mm' : 'A4';
                 _thermalExpanded = true;
-              }),
+              })
+                  : null,
             ),
           ],
         ],

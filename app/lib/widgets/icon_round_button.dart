@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_icon_size.dart';
+
+import '../theme/app_icon_size.dart';
+
 /// 浅圆底图标钮（v1.8.3 D：统一层级页等处的裸 IconButton 观感）。
 ///
-/// - 视觉：36dp 圆形底（surfaceContainerLow）+ 22px 图标；
-/// - 命中：外层 IconButton 保持 48dp 触达，透明叠加不额外占视觉空间。
+/// - 视觉：36dp 圆形底（surfaceContainerLow）+ AppIconSize.md（20dp）图标；
+/// - 命中：v1.14.2 R15 补 min 48×48dp 约束，视觉不变、手指不再点空。
 /// - 深浅两态自动适配（取 colorScheme token，无硬编码色）。
 class IconRoundButton extends StatelessWidget {
   final IconData icon;
@@ -25,6 +29,7 @@ class IconRoundButton extends StatelessWidget {
       child: InkWell(
         onTap: onPressed,
         customBorder: const CircleBorder(),
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         child: Container(
           width: 36,
           height: 36,
@@ -32,7 +37,7 @@ class IconRoundButton extends StatelessWidget {
             color: cs.surfaceContainerLow,
             shape: BoxShape.circle,
           ),
-          child: Icon(icon, size: 22, color: cs.onSurfaceVariant),
+          child: Icon(icon, size: AppIconSize.md, color: cs.onSurfaceVariant),
         ),
       ),
     );

@@ -161,7 +161,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
           return ErrorStateView(
             message: '未能加载家庭信息',
             detail: houseProvider.loadError ??
-                '请检查服务器连接后重试，或到「我的 → 服务器设置」确认地址。',
+                AppCopy.serverConnectionHint,
             onRetry: () => houseProvider.init(),
           );
         }

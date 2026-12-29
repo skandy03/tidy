@@ -21,6 +21,8 @@ class ShoppingScope {
   static const String _prefix = 'shopping';
 
   /// 特殊空间类型：待整理 / 垃圾桶 / 回收站 —— 其中的物品不入购物清单。
+  /// v1.14.2 G3：购物清单、今日待办、打印中心共用；
+  /// 与 `statsExcludedSpaceTypes` 的有意差异是「统计含 pending，打印排除 pending」。
   static const Set<String> specialSpaceTypes = {'pending', 'trash', 'recycle'};
 
   /// 键名：`shopping:<username>:<houseId>:<name>`。

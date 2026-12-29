@@ -229,7 +229,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
             return ErrorStateView(
               message: '未能加载家庭信息',
               detail: houseProvider.loadError ??
-                  '请检查服务器连接后重试，或到「我的 → 服务器设置」确认地址。',
+                  AppCopy.serverConnectionHint,
               onRetry: () => houseProvider.init(),
             );
           }
@@ -401,7 +401,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
     }
     return ActionPane(
       motion: const ScrollMotion(),
-      // 恒定映射（§4.9）：右 = 复制/拆分，2 个动作固定 0.4
+      // 恒定映射（§4.9）：右 = 复制/拆分，2 个动作固定 0.32
       extentRatio: 0.32,
       children: [
         SlidableActionButton(

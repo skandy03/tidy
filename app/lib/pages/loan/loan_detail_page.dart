@@ -374,6 +374,7 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
           if (index < 4 + detail.lines.length) {
             final line = detail.lines[index - 4];
             return Card(
+              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
               key: ValueKey('loan-line-${line.id}'),
               child: ListTile(
                 leading: Icon(Icons.inventory_2_outlined,

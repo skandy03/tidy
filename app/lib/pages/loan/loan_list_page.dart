@@ -33,11 +33,14 @@ class _LoanListPageState extends State<LoanListPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('借出归还')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openCreateSheet(context),
-        icon: const Icon(Icons.add),
-        label: const Text('借出'),
-      ),
+      // v1.14.2 G9：查看角色不显示必报 403 的「借出」假入口
+      floatingActionButton: context.watch<HouseProvider>().canEdit
+          ? FloatingActionButton.extended(
+              onPressed: () => _openCreateSheet(context),
+              icon: const Icon(Icons.add),
+              label: const Text('借出'),
+            )
+          : null,
       body: Consumer<LoanProvider>(
         builder: (context, provider, _) {
           final loans = _showAll
@@ -139,7 +142,8 @@ class _LoanTile extends StatelessWidget {
       return ('已逾期', scheme.error, scheme.surfaceContainerLow);
     }
     if (dd == today) {
-      return ('今天到期', AppColors.of(context).warning, scheme.errorContainer);
+      // v1.14.2 R14：warning on surfaceContainerLow ≥4.5:1（原 errorContainer 仅 4.27:1）
+      return ('今天到期', AppColors.of(context).warning, scheme.surfaceContainerLow);
     }
     return (
       '${_dateStr(dd)}到期',

@@ -171,6 +171,7 @@ Map<String, int> aggregateRelatedTags(Iterable<dynamic> items, String tagName) {
 
 /// 统计口径排除的空间类型：回收站 / 垃圾桶。
 ///
+/// v1.14.2 G3 固定产品差异：统计含 `pending`，打印/购物清单排除 `pending`；
 /// 与 `ShoppingScope.specialSpaceTypes`（`pending`/`trash`/`recycle` 三类全排除）不同，
 /// 统计口径只排这两类——`pending`（待整理）里的物品仍算家当，计入统计。
 const Set<String> statsExcludedSpaceTypes = {'recycle', 'trash'};

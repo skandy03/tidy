@@ -59,6 +59,10 @@ part 'form_sections/basic_fields.dart';
 part 'form_sections/quantity_fields.dart';
 part 'form_sections/submit_flow.dart';
 
+/// v1.14.2 R24⑤：模板「只填空字段」——用户已显式选择追踪模式时不覆盖。
+bool shouldApplyTemplateTrackingMode(bool touched, String? templateMode) =>
+    !touched && (templateMode == 'serial' || templateMode == 'qty');
+
 class ItemFormPage extends StatefulWidget {
   final BarcodeScanResult? barcodeResult;
   final VisionScanResult? visionResult;
@@ -115,6 +119,11 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
   // v1.11.0 C2：计数方式（'qty' 按数量 / 'serial' 逐件，§2.2 A6）。
   @override
   String _trackingMode = 'qty';
+  // v1.14.2 R24⑤：用户在数量区显式切过追踪模式后，模板不再覆盖
+  bool _trackingModeTouched = false;
+
+  /// v1.14.2 R24⑤：数量区显式切换追踪模式时调用，模板不再覆盖。
+  void markTrackingModeTouched() => _trackingModeTouched = true;
 
   // ==== G3 共享区块（widgets/item_edit_shared.dart）宿主实现 ====
   @override
@@ -535,7 +544,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
         }
       }
       final tm = picked['tracking_mode'] as String?;
-      if (tm == 'serial' || tm == 'qty') _trackingMode = tm!;
+      if (shouldApplyTemplateTrackingMode(_trackingModeTouched, tm)) _trackingMode = tm!;
     });
     if (_filledOptionalCount() > optionalBefore) _expandMoreDetails();
 

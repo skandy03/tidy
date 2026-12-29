@@ -3,6 +3,14 @@ import 'package:flutter/material.dart';
 import '../domain/expiry_semantics.dart';
 import 'app_colors.dart';
 
+/// 用户可见文案单一出口（v1.14.2 G7）：真实入口名为「我的 → 服务器连接」，
+/// 避免错误提示指向不存在的「服务器设置」。
+abstract final class AppCopy {
+  static const String serverConnectionEntry = '服务器连接';
+  static const String serverConnectionHint =
+      '请检查服务器连接后重试，或到「我的 → $serverConnectionEntry」确认地址。';
+}
+
 /// 9 级具名排版 role + 专用过期文字（redesign-vision.md §2.1；v1.8.3 补 M3 标准
 /// bodyLarge 16sp 档，供对话框正文等需要提档的场景；v1.11.7 补 titleSmall 门面，
 /// 供分组标题等弱一档的场景，定义见 AppTheme.textTheme）。

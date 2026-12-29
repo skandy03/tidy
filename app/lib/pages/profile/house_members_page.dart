@@ -16,6 +16,7 @@ import '../../utils/invite_quota.dart';
 import '../../utils/server_time.dart';
 import '../../utils/tap_throttle.dart';
 import '../../widgets/danger_confirm_dialog.dart';
+import '../../widgets/error_state_view.dart';
 import '../../widgets/member_avatar.dart';
 import '../../widgets/owner_transfer_confirm_dialog.dart';
 import '../../theme/app_icon_size.dart';
@@ -137,7 +138,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
         _invites = await _familyApi.invites(widget.houseId);
       }
     } catch (e) {
-      _error = e.toString();
+      _error = friendlyErrorDetail(e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -310,7 +311,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
       await _loadAll();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorDetail(e.toString()))));
       }
     }
   }
@@ -339,7 +340,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
       if (mounted) await _loadAll();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorDetail(e.toString()))));
       }
     }
   }
@@ -395,7 +396,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
           if (e.statusCode == 403) return '登录密码错误，转移已取消';
           return e.message;
         } catch (e) {
-          return e.toString().replaceFirst('Exception: ', '');
+          return friendlyErrorDetail(e.toString());
         }
       },
     );
@@ -424,7 +425,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
       Navigator.of(context).pop(); // 退出当前家庭，成员页不再停留
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorDetail(e.toString()))));
       }
     }
   }
@@ -488,7 +489,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                   } catch (e) {
                     if (ctx.mounted) {
                       ScaffoldMessenger.of(ctx)
-                          .showSnackBar(SnackBar(content: Text(e.toString())));
+                          .showSnackBar(SnackBar(content: Text(friendlyErrorDetail(e.toString()))));
                     }
                   }
                 },
@@ -633,17 +634,10 @@ class _HouseMembersPageState extends State<HouseMembersPage>
   }
 
   Widget _errorView() {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
-          const SizedBox(height: AppSpacing.md),
-          Text(_error ?? '', style: AppText.bodySmall(context)),
-          const SizedBox(height: AppSpacing.md),
-          FilledButton(onPressed: _loadAll, child: const Text('重试')),
-        ],
-      ),
+    return ErrorStateView(
+      message: '未能加载家庭成员',
+      detail: _error,
+      onRetry: _loadAll,
     );
   }
 
@@ -764,7 +758,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                         } catch (e) {
                           if (mounted) {
                             ScaffoldMessenger.of(context)
-                                .showSnackBar(SnackBar(content: Text(e.toString())));
+                                .showSnackBar(SnackBar(content: Text(friendlyErrorDetail(e.toString()))));
                           }
                         }
                       },
@@ -808,7 +802,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
       }
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(e.toString())));
+        messenger.showSnackBar(SnackBar(content: Text(friendlyErrorDetail(e.toString()))));
       }
     }
   }

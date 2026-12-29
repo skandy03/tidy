@@ -54,19 +54,30 @@ void main() {
       debugPrint('FlutterError: ${details.exceptionAsString()}');
     };
     ErrorWidget.builder = (FlutterErrorDetails details) {
-      return Material(
-        child: Directionality(
-          textDirection: TextDirection.ltr,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                '界面渲染异常：${details.exceptionAsString()}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.redAccent, fontSize: 14),
+      debugPrint('ErrorWidget: ${details.exceptionAsString()}');
+      return Theme(
+        data: AppTheme.build(Brightness.light),
+        child: Builder(
+          builder: (context) {
+            final cs = Theme.of(context).colorScheme;
+            return Material(
+              color: cs.surface,
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Text(
+                      '界面暂时无法显示，请返回重试',
+                      textAlign: TextAlign.center,
+                      style: AppText.bodyMedium(context)
+                          .copyWith(color: cs.error),
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       );
     };
@@ -137,7 +148,7 @@ class _ConnectionFailedPage extends StatelessWidget {
           detail: detail,
           retryLabel: '重试',
           onRetry: onRetry,
-          secondaryLabel: authError ? '去重新登录' : '去服务器设置',
+          secondaryLabel: authError ? '去重新登录' : '去${AppCopy.serverConnectionEntry}',
           onSecondary: onOpenSettings,
         ),
       ),

@@ -45,7 +45,7 @@ mixin HomeEmptyStates on State<HomeTab> {
                 style: AppText.titleLarge(context).copyWith(color: colorScheme.onSurface)),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              '点右上角 + 录入第一件物品',
+              '点底部「录入」添加第一件物品',
               textAlign: TextAlign.center,
               style: AppText.bodyMedium(context).copyWith(
                     color: colorScheme.onSurfaceVariant,

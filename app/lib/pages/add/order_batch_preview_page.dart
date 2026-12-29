@@ -7,6 +7,7 @@ import '../../providers/house_provider.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../services/import_export_service.dart';
+import '../../services/prefs_store.dart';
 import '../../services/order_extract_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
@@ -193,6 +194,8 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
     try {
       final service = ImportExportService(context.read<ApiClient>());
       final result = await service.importOrderDrafts(ready, houseId: house.id);
+      // v1.14.2 A8：订单真正入库成功后才记「上次录入方式」
+      await PrefsStore().setLastEntryMode('order');
       if (!mounted) return;
       await showDialog<void>(
         context: context,

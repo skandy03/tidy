@@ -136,7 +136,14 @@ class NotificationPage extends StatelessWidget {
                     createdAt: DateTime.now(), updatedAt: DateTime.now(),
                   ),
                 );
-            if (item.id.isNotEmpty && context.mounted) {
+            if (item.id.isEmpty) {
+              // v1.14.2 G13：关联物品已不存在时给明确反馈，不再静默吞
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('关联物品已不存在')),
+                );
+              }
+            } else if (context.mounted) {
               Navigator.push(
                 context,
                 MaterialPageRoute(

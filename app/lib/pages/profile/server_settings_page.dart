@@ -12,6 +12,7 @@ import '../../utils/tap_throttle.dart';
 import 'invite_scanner_page.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_icon_size.dart';
+import '../../widgets/error_state_view.dart';
 
 /// 服务器配置页：首次启动引导 + 401 跳转。
 ///
@@ -178,7 +179,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
       widget.onConfigured?.call();
     } catch (e) {
       setState(() {
-        _error = e.toString();
+        _error = friendlyErrorDetail(e.toString());
       });
     } finally {
       if (mounted) {

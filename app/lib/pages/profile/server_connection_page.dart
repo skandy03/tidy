@@ -34,6 +34,9 @@ class ServerConnectionPage extends StatefulWidget {
 }
 
 class _ServerConnectionPageState extends State<ServerConnectionPage> {
+  // v1.14.2 R23⑦：小圆点是图形尺寸（非 4pt 间距），集中命名避免 off-grid 散布
+  static const double _badgeDotSize = 6;
+
   bool _isTesting = false;
   Map<String, dynamic>? _gcSummary;
   bool _gcChecked = false;
@@ -734,7 +737,8 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
     }    return Tooltip(
       message: tooltip,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
         decoration: BoxDecoration(
           color: color.withValues(alpha: AppDataPalette.tintSubtle),
         borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -743,11 +747,11 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 6,
-            height: 6,
+            width: _badgeDotSize,
+            height: _badgeDotSize,
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
-          const SizedBox(width: 5),
+          const SizedBox(width: AppSpacing.xs),
           Text(
             label,
             // v1.11.8 N-P3-6：textTheme 绕过改 AppText.bodySmall。
@@ -764,7 +768,8 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
   Widget _scopeBadge(String label) {
     final cs = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(AppRadius.pill),

@@ -65,10 +65,14 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
               ),
               // ① 本机 AI（源）
               _buildLocalSection(context, aiProvider),
+              // v1.14.2 R11：cardTheme.margin 归零后补页面级卡缝（不动全局主题）
+              const SizedBox(height: AppSpacing.sm),
               // 家庭公用 AI（v1.11.4 B 批：段头已移除，卡片直接平铺，卡头自带徽章）
               const FamilyAiCard(),
+              const SizedBox(height: AppSpacing.sm),
               // ② 启用线路
               _buildLineSection(context, aiProvider),
+              const SizedBox(height: AppSpacing.sm),
               // ③ 候选链（含失败自动换源）
               _buildChainSection(context, aiProvider),
             ],
