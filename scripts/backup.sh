@@ -8,12 +8,28 @@
 
 set -eu
 
+# v1.13.15 G2：备份包含数据库与密钥，权限收紧到仅属主可读写
+umask 077
+
 DATA_DIR="${1:-/volume1/docker/tidy}"
 KEEP="${2:-14}"
+# v1.13.15 G2：正整数校验（拒绝 0 / 负数 / 非数字），必须早于任何 docker stop 与备份轮转
+case "$KEEP" in
+  ''|*[!0-9]*)
+    echo "[$(date '+%F %T')] 无效的保留份数 KEEP=$KEEP（须为正整数）" >&2
+    exit 1
+    ;;
+esac
+if [ "$KEEP" -lt 1 ]; then
+  echo "[$(date '+%F %T')] 无效的保留份数 KEEP=$KEEP（须 >= 1）" >&2
+  exit 1
+fi
 CONTAINER="${3:-tidy}"
 BACKUP_DIR="$(dirname "$DATA_DIR")/tidy-backups"
 STAMP="$(date +%F-%H%M)"
 OUT="$BACKUP_DIR/tidy-backup-$STAMP.tar.gz"
+# 先写临时文件再原子改名：避免半成品 .tar.gz 参与后续轮转排序或被误用
+OUT_TMP="$BACKUP_DIR/.tidy-backup-$STAMP.tar.gz.tmp.$$"
 
 # S0-B3：trap 兜底——stop 之后若 tar 失败/磁盘满/被中断，容器必须被起回来，
 # 否则 NAS 上服务会停在 stopped 状态。只用 EXIT trap：SIGINT/TERM 未捕获时
@@ -37,7 +53,8 @@ docker stop "$CONTAINER" >/dev/null
 STOPPED=1
 
 echo "[$(date '+%F %T')] packing $DATA_DIR -> $OUT ..."
-tar czf "$OUT" -C "$(dirname "$DATA_DIR")" "$(basename "$DATA_DIR")"
+tar czf "$OUT_TMP" -C "$(dirname "$DATA_DIR")" "$(basename "$DATA_DIR")"
+mv -f "$OUT_TMP" "$OUT"
 
 echo "[$(date '+%F %T')] starting $CONTAINER ..."
 docker start "$CONTAINER" >/dev/null
