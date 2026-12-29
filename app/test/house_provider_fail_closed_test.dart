@@ -11,7 +11,7 @@ void main() {
     final provider = HouseProvider(api);
     expect(provider.canEdit, isFalse);
     expect(provider.isOwner, isFalse);
-    expect(ApiClient.clientVersion, '1.14.1');
+    expect(ApiClient.clientVersion, '1.14.2');
   });
 
   // v1.13.9 第 7 项：零家庭用户必须能进备份页的恢复入口（服务端 v1.13.8 已放行零家庭导入，
