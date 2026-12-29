@@ -5,13 +5,13 @@ import 'package:tidy/providers/house_provider.dart';
 
 /// v1.13.8 第 6 项：权限默认 fail-closed + 客户端版本头。
 void main() {
-  test('无家庭时 canEdit/isOwner 默认 false，客户端版本头为 1.13.15', () async {
+  test('无家庭时 canEdit/isOwner 默认 false，客户端版本头为 1.14.0', () async {
     SharedPreferences.setMockInitialValues({});
     final api = ApiClient.instance;
     final provider = HouseProvider(api);
     expect(provider.canEdit, isFalse);
     expect(provider.isOwner, isFalse);
-    expect(ApiClient.clientVersion, '1.13.15');
+    expect(ApiClient.clientVersion, '1.14.0');
   });
 
   // v1.13.9 第 7 项：零家庭用户必须能进备份页的恢复入口（服务端 v1.13.8 已放行零家庭导入，
