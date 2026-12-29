@@ -18,6 +18,9 @@ enum DuplicateDecision {
 
   /// 用户点了「查看已有」——已跳转详情页，调用方应中断本次保存。
   viewExisting,
+
+  /// v1.13.15 M9：点遮罩 / 系统返回 / Esc —— 用户取消，调用方必须中断保存。
+  cancel,
 }
 
 /// 在 [allItems] 里找冲突物品：
@@ -54,7 +57,8 @@ String _describeItem(Item it) {
 }
 
 /// 保存前查重守卫。返回 [DuplicateDecision.proceed] 时调用方照常保存；
-/// 返回 [DuplicateDecision.viewExisting] 时已跳转到已有物品详情，调用方中断保存。
+/// 返回 [DuplicateDecision.viewExisting] 时已跳转到已有物品详情，调用方中断保存；
+/// 返回 [DuplicateDecision.cancel]（点遮罩/系统返回）时调用方同样中断保存。
 Future<DuplicateDecision> guardDuplicateAdd(
   BuildContext context, {
   required String houseId,
@@ -128,5 +132,7 @@ Future<DuplicateDecision> guardDuplicateAdd(
     }
     return DuplicateDecision.viewExisting;
   }
-  return DuplicateDecision.proceed;
+  // v1.13.15 M9：showDialog 点遮罩/系统返回返回 null，必须按取消处理，
+  // 绝不落到 proceed（旧实现末尾无条件 return proceed，把取消当成了继续保存）。
+  return decision ?? DuplicateDecision.cancel;
 }

@@ -390,7 +390,8 @@ mixin ItemFormSubmitFlow on State<ItemFormPage> {
       name: _nameController.text,
       barcode: widget.barcodeResult?.barcode,
     );
-    if (dupDecision == DuplicateDecision.viewExisting || !mounted) return;
+    // v1.13.15 M9：viewExisting 与 cancel（点遮罩/返回）都中断本次保存
+    if (dupDecision != DuplicateDecision.proceed || !mounted) return;
 
     // 自动同步新标签到数据库
     if (_selectedTags.isNotEmpty) {

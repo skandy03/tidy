@@ -1078,15 +1078,18 @@ class _AiChatPageState extends State<AiChatPage> {
       name: result.name.isNotEmpty ? result.name : '未知物品',
     );
     if (!mounted) return;
-    if (dupDecision == DuplicateDecision.viewExisting) {
-      setState(() {
-        _extractedResult = null;
-        _messages.add(_ChatMessage(
-          text: '已跳转到已有的同名物品。如需累计数量，可在列表左滑该物品点「+1」，或到详情页编辑数量后保存。',
-          isUser: false,
-        ));
-      });
-      _scrollToBottom();
+    // v1.13.15 M9：只有明确 proceed（含无命中）才继续保存；viewExisting 与 cancel 都中断
+    if (dupDecision != DuplicateDecision.proceed) {
+      if (dupDecision == DuplicateDecision.viewExisting) {
+        setState(() {
+          _extractedResult = null;
+          _messages.add(_ChatMessage(
+            text: '已跳转到已有的同名物品。如需累计数量，可在列表左滑该物品点「+1」，或到详情页编辑数量后保存。',
+            isUser: false,
+          ));
+        });
+        _scrollToBottom();
+      }
       return;
     }
 

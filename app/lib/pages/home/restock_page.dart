@@ -258,7 +258,8 @@ class _RestockPageState extends State<RestockPage> {
       name: _nameController.text.trim(),
       excludeItemId: widget.item.id,
     );
-    if (dupDecision == DuplicateDecision.viewExisting || !mounted) return;
+    // v1.13.15 M9：viewExisting 与 cancel（点遮罩/返回）都中断本次保存
+    if (dupDecision != DuplicateDecision.proceed || !mounted) return;
 
     // 创建新物品，保留原物品的大部分信息，只更新过期日期相关字段
     await itemProvider.addItem(

@@ -7,6 +7,25 @@ import 'package:tidy/services/settings_backup_service.dart';
 String _read(String rel) => File(rel).readAsStringSync();
 
 void main() {
+  group('M9 查重弹窗取消语义', () {
+    test('null 明确等于 cancel，绝不落到 proceed', () {
+      final src = _read('lib/widgets/duplicate_check.dart');
+      expect(src, contains('cancel,'));
+      expect(src, contains('return decision ?? DuplicateDecision.cancel;'));
+      expect(src, isNot(contains('return DuplicateDecision.proceed;')));
+    });
+    test('三处调用方只在明确 proceed 时放行保存', () {
+      for (final rel in const [
+        'lib/pages/add/ai_chat_page.dart',
+        'lib/pages/add/form_sections/submit_flow.dart',
+        'lib/pages/home/restock_page.dart',
+      ]) {
+        final src = _read(rel);
+        expect(src, contains('dupDecision != DuplicateDecision.proceed'), reason: rel);
+      }
+    });
+  });
+
   group('G9 邀请码输入长度', () {
     final src = _read('lib/widgets/no_house_guide_view.dart');
     test('提示 6 位与 maxLength 6 一致（不再截断 6 位码）', () {
