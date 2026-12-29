@@ -70,6 +70,31 @@ void main() {
     });
   });
 
+  group('v1.14.3 第 8 组：TLS 握手异常按子类型分流', () {
+    test('WRONG_VERSION_NUMBER → 端口未启用 HTTPS', () {
+      const raw = 'HandshakeException: Connection terminated during handshake: '
+          'WRONG_VERSION_NUMBER(tls_record.cc:127)';
+      const expected = '该端口未启用 HTTPS 或对端协议不匹配，请检查反向代理与端口配置';
+      expect(friendlyErrorDetail(raw), expected);
+      expect(friendlyActionDetail(raw), expected);
+    });
+
+    test('CERTIFICATE_VERIFY_FAILED → 证书校验失败', () {
+      const raw = 'HandshakeException: Handshake error in client: '
+          'CERTIFICATE_VERIFY_FAILED';
+      const expected = 'HTTPS 证书校验失败，请确认地址与证书是否匹配';
+      expect(friendlyErrorDetail(raw), expected);
+      expect(friendlyActionDetail(raw), expected);
+    });
+
+    test('泛 Handshake failed 仍落原通用网络文案', () {
+      expect(
+        friendlyErrorDetail('HandshakeException: Handshake failed'),
+        '网络连接失败，请检查网络后重试',
+      );
+    });
+  });
+
   group('v1.13.13 第 4 项：401 兜底文案', () {
     test('服务端无 detail 的 401 → 登录已失效，请重新登录', () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
