@@ -176,7 +176,7 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 > 进度条端点 `batch_progress.dart:188` 已收敛至 `AppRadius.xxs`（v1.13.1 批次 1），§4.7 已同步。`ai_chat_page.dart:1493` 输入框 `24` 为组件局部形态例外，不进 token。
 ### 3.3 图标与描边
 
-- 图标统一 **outlined** 风格（v1.13.1 批次 1 消除 `check_circle` / `error` / `home` 实心残留后，全库禁止新增 filled）；尺寸阶梯 20 / 24 / 64dp，徽章与内联图标允许 16 / 18dp；v1.13.2 批次 3 已收敛至 `app/lib/theme/app_icon_size.dart` 的 `AppIconSize`（`xs=16 / sm=18 / md=20 / lg=24 / display=64`），`Icon(..., size:)` 禁止裸数字，非 Icon 参数（头像堆叠 / BoxConstraints 等）不受约束。
+- 图标统一 **outlined** 风格（v1.13.1 批次 1 消除 `check_circle` / `error` / `home` 实心残留后，全库禁止新增 filled；仅 `NavigationBar.selectedIcon` 两处按 M3 规范保留 filled 表达选中语义）；尺寸阶梯 v1.14.3 已收敛至 `app/lib/theme/app_icon_size.dart` 的 `AppIconSize` 全档清单：`micro=12 / badge=14 / xs=16 / sm=18 / md=20 / lg=24 / action=28 / section=32 / feature=36 / notice=40 / empty=48 / placeholder=56 / display=64 / qr=80`。其中 `10/11→micro(12)`、`22→lg(24)` 为 ≤2dp 栅格归整，其余逐位不变；`Icon(..., size:)` 禁止任何裸数字（含阶梯外），非 Icon 参数（头像堆叠 / BoxConstraints 等）不受约束。
 - 描边 1dp `outlineVariant`；选中/错误强调 2dp `primary` / `error`。
 - 所有 `IconButton` 需 tooltip + SemanticsLabel，命中区 ≥48×48dp；视觉图标可 24dp，靠 padding 撑开命中区。
 
@@ -397,6 +397,8 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 | 文件 | 导出 token / 定义 | 引用文件数 | 规范章节 |
 |---|---|---|---|
 | `app_theme.dart` | `AppTheme.seed`、`lightPageBackground` / `darkPageBackground` / `pageBackground`、8 级 `textTheme`、14 个 pin `ColorScheme` role、`cardTheme`、`inputDecorationTheme` | 4 | §1.2 / §1.3 / §2.1 / §3.2 |
+
+> **v1.14.3 组件字阶补充（R13 / 顶栏字阶点检）**：`AppTheme.build` 中 `appBarTheme / snackBarTheme / dialogTheme / chipTheme` 的文本样式统一取已 merge 中文行高与字体的 `textTheme`（即 §2.1 8 级 pin 字阶），**禁止回退 `base.textTheme`**（M3 默认英文字体与行高是 R12② 豆腐块的本体根因）。其中 `appBarTheme.titleTextStyle` 固定取 `textTheme.titleLarge`（22sp / w600 / 行高30 / 字距 -0.2，§2.1「页面标题」），**禁止用 `titleMedium` 16sp**；`snackBarTheme.contentTextStyle` 保留 `onInverseSurface` 色。
 | `app_colors.dart` | `AppColors` ThemeExtension（唯一字段 `warning`）、`of(context)` 兜底 light | 21 | §1.1 / §1.2 / §6 |
 | `app_spacing.dart` | `AppSpacing`（6 档 + `gutter`）、`AppRadius`（4 档，批次 1 扩 6 档） | 92 / 67 | §3.1 / §3.2 |
 | `app_text.dart` | 9 个 role 方法、`expiry` Widget、`expiryColor` | 89 | §2.1 / §6 |
