@@ -47,6 +47,60 @@ void main() {
     );
   });
 
+  /// v1.13.15 G6：最小 xlsx（workbook + rels + 指定 sheet XML 内容）
+  File writeMinimalXlsx(String sheetXml) {
+    final arc = Archive();
+    arc.addFile(ArchiveFile.string(
+      'xl/workbook.xml',
+      '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+      '<sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    ));
+    arc.addFile(ArchiveFile.string(
+      'xl/_rels/workbook.xml.rels',
+      '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+    ));
+    arc.addFile(ArchiveFile.string('xl/worksheets/sheet1.xml', sheetXml));
+    return writeXlsx(ZipEncoder().encode(arc));
+  }
+
+  test('G6 稀疏行号越界（<row r="200001">）拒绝且不建空矩阵', () {
+    final f = writeMinimalXlsx(
+      '<worksheet><sheetData><row r="200001"><c r="A200001" t="inlineStr">'
+      '<is><t>x</t></is></c></row></sheetData></worksheet>',
+    );
+    expect(
+      () => XlsxReader.read(f),
+      throwsA(isA<FormatException>()
+          .having((e) => e.message, 'message', contains('行数超过上限'))),
+    );
+  });
+
+  test('G6 稀疏列号越界（<c r="IZ1"> 第 260 列）拒绝', () {
+    final f = writeMinimalXlsx(
+      '<worksheet><sheetData><row r="1"><c r="IZ1" t="inlineStr">'
+      '<is><t>x</t></is></c></row></sheetData></worksheet>',
+    );
+    expect(
+      () => XlsxReader.read(f),
+      throwsA(isA<FormatException>()
+          .having((e) => e.message, 'message', contains('列数超过上限'))),
+    );
+  });
+
+  test('G6 正常小表仍可读取（上限不误伤）', () {
+    final f = writeMinimalXlsx(
+      '<worksheet><sheetData>'
+      '<row r="1"><c r="A1" t="inlineStr"><is><t>名称</t></is></c>'
+      '<c r="B1" t="inlineStr"><is><t>数量</t></is></c></row>'
+      '<row r="2"><c r="A2" t="inlineStr"><is><t>抽纸</t></is></c>'
+      '<c r="B2" t="inlineStr"><is><t>2</t></is></c></row>'
+      '</sheetData></worksheet>',
+    );
+    final rows = XlsxReader.read(f);
+    expect(rows.first, ['名称', '数量']);
+    expect(rows[1], ['抽纸', '2']);
+  });
+
   test('解压总量超 200MB：条目数未超但解压后膨胀（解压炸弹）', () {
     // 2000 个条目 × 110KB 零 = 解压 220MB，压缩后仅 ~1.2MB（远低于 50MB），
     // 故条目数与文件长度两档都不触发，必须由解压总量档拦住。

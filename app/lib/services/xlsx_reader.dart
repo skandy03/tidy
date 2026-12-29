@@ -17,6 +17,9 @@ class XlsxReader {
   static const int _maxFileBytes = 50 * 1024 * 1024; // 压缩文件 50MB
   static const int _maxEntries = 2000; // 归档条目数
   static const int _maxUncompressedTotal = 200 * 1024 * 1024; // 解压总量 200MB
+  // v1.13.15 G6：稀疏矩阵行列硬上限——`<row r="1048576">` 数 KB 即可让补空矩阵 OOM
+  static const int _maxRows = 100000;
+  static const int _maxCols = 256;
 
   /// 读取 .xlsx 文件，返回全部行（第一行为表头）。
   static List<List<String>> read(File file) {
@@ -108,6 +111,9 @@ class XlsxReader {
       final rowAttr = int.tryParse(row.getAttribute('r') ?? '');
       final rowIndex =
           rowAttr != null && rowAttr > 0 ? rowAttr - 1 : rows.length;
+      if (rowIndex >= _maxRows) {
+        throw FormatException('Excel 行数超过上限（$_maxRows 行），请拆分后再导入');
+      }
       while (rows.length <= rowIndex) {
         rows.add(<String>[]);
       }
@@ -115,6 +121,9 @@ class XlsxReader {
       for (final c in row.findElements('c').toList()) {
         final ref = c.getAttribute('r') ?? '';
         final colIndex = _colIndexFromRef(ref) ?? line.length;
+        if (colIndex >= _maxCols) {
+          throw FormatException('Excel 列数超过上限（$_maxCols 列），请拆分后再导入');
+        }
         while (line.length <= colIndex) {
           line.add('');
         }
@@ -138,8 +147,15 @@ class XlsxReader {
   }
 
   static XmlDocument _parse(ArchiveFile entry) {
+    // v1.13.15 G6：超预算闸不能只信中央目录声明的 entry.size（可伪报绕过）；
+    // 解压后的实际字节数同样受 200MB 总量预算约束。
+    final raw = entry.content;
+    final List<int> bytes = raw is List<int> ? raw : const <int>[];
+    if (bytes.length > _maxUncompressedTotal) {
+      throw FormatException('Excel 解压后内容过大，请拆分后再导入');
+    }
     try {
-      return XmlDocument.parse(utf8.decode(entry.content, allowMalformed: true));
+      return XmlDocument.parse(utf8.decode(bytes, allowMalformed: true));
     } catch (_) {
       throw FormatException('Excel 文件内部数据损坏');
     }
