@@ -286,10 +286,25 @@ class _DeclutterPageState extends State<DeclutterPage> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 TextButton(
+                  // v1.14.0 F3：留着可撤销（SnackBar 提供「撤销」）
                   onPressed: () async {
                     _dismissed.add(item.id);
                     await _persistIds(_keyDismissed, _dismissed);
-                    if (mounted) setState(() {});
+                    if (!mounted) return;
+                    setState(() {});
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('已标记「留着」：${item.name}'),
+                        action: SnackBarAction(
+                          label: '撤销',
+                          onPressed: () async {
+                            _dismissed.remove(item.id);
+                            await _persistIds(_keyDismissed, _dismissed);
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                      ),
+                    );
                   },
                   child: const Text('留着'),
                 ),

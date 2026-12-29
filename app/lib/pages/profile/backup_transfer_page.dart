@@ -79,6 +79,9 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
               const SizedBox(height: AppSpacing.lg),
             ],
             _buildImportSection(context),
+            const SizedBox(height: AppSpacing.lg),
+            // v1.14.0 F3-B2.2：全量恢复独立危险分区 + danger 确认
+            _buildDangerRestoreSection(context),
             const SizedBox(height: AppSpacing.xl),
           ],
           // v1.13.14 第 2 项：非屋主不再「点了没反应也不解释」——明确说明原因与替代
@@ -216,13 +219,6 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
           ),
           const Divider(height: 1),
           ListTile(
-            leading: _tintedIcon(Icons.code_outlined, scheme.primary),
-            title: const Text('导入 JSON'),
-            subtitle: const Text('全量恢复：按文件内容重建所有家庭/空间/物品，已存在的按 id 复用'),
-            trailing: const Icon(Icons.chevron_right_outlined),
-            onTap: _isProcessing ? null : () => _handleImport('json'),
-          ),
-          ListTile(
             leading: _tintedIcon(Icons.table_chart_outlined, scheme.primary),
             title: const Text('导入 CSV'),
             subtitle: const Text('在当前家庭下新增物品（单事务，失败自动回滚不留半截数据）'),
@@ -230,6 +226,27 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
             onTap: _isProcessing ? null : () => _handleImport('csv'),
           ),
         ],
+      ),
+    );
+  }
+
+  /// v1.14.0 F3-B2.2：全量恢复独立危险分区（与 CSV 新增物品分离，避免误点）。
+  Widget _buildDangerRestoreSection(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: _tintedIcon(Icons.warning_amber_outlined, scheme.error),
+        title: Text('全量恢复（JSON）',
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(color: scheme.error)),
+        subtitle: const Text(
+            '危险操作：按文件内容重建所有家庭/空间/物品，与当前所选家庭无关；'
+            '已存在记录按 id 复用，执行前请务必先导出当前备份'),
+        trailing: const Icon(Icons.chevron_right_outlined),
+        onTap: _isProcessing ? null : () => _handleImport('json'),
       ),
     );
   }
@@ -307,6 +324,17 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
   // ---------- 本地设置导入导出（迁自 BackupSettingsPage） ----------
 
   Future<void> _exportSettings() async {
+    // v1.14.0 F3-B2.3：明文 Key 警告前置到分享/生成文件之前
+    final warned = await showActionConfirmDialog(
+      context: context,
+      title: '导出含明文密钥的设置备份',
+      message: '导出文件将包含本机扫码 / AI 服务商的明文 API Key 与服务器地址。'
+          '任何拿到该文件的人都能直接使用这些密钥，请确认仅分享给可信对象并妥善保管。',
+      confirmLabel: '仍要导出',
+      danger: true,
+      dangerNote: '文件含明文密钥，泄露需立即轮换对应 API Key',
+    );
+    if (warned != true) return;
     setState(() => _isExportingSettings = true);
     try {
       final service = SettingsBackupService();
@@ -661,7 +689,10 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
             '注意：JSON 是全量恢复——按文件内容重建所有家庭/空间/物品，'
             '与当前所选家庭无关；已存在的记录按 id 复用，不会重复创建。'
             '预检不修改数据，以实际导入结果为准。';
-    final confirmed = await _showConfirmDialog('确认导入', confirmMessage);
+    // v1.14.0 F3-B2.2：JSON 全量恢复用 danger 确认，与 CSV 新增物品区分危险等级
+    final confirmed = await _showConfirmDialog(
+      '确认导入', confirmMessage, danger: format == 'json',
+    );
     if (confirmed != true) return;
 
     setState(() {
@@ -728,13 +759,15 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
     }
   }
 
-  Future<bool?> _showConfirmDialog(String title, String message) {
+  Future<bool?> _showConfirmDialog(String title, String message,
+      {bool danger = false}) {
     // 收敛到统一确认组件（§4.8）：样式/焦点/语义标签全站一致
     return showActionConfirmDialog(
       context: context,
       title: title,
       message: message,
       confirmLabel: '确认',
+      danger: danger,
     );
   }
 

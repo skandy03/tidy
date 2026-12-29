@@ -69,6 +69,14 @@ Future<bool?> showOwnerTransferConfirmDialog({
                     '转移后你将立即失去管理权限并需要重新登录。请输入你的登录密码确认这是本人操作：',
                     style: AppText.bodyMedium(ctx).copyWith(color: Theme.of(ctx).colorScheme.onSurfaceVariant),
                   ),
+                  // v1.14.0 F3-B3.1：可见后果清单，避免只说一句「失去权限」
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    '• 立即降为让位前角色，失去屋主管理与删除权限\n'
+                    '• 当前登录凭证失效，需重新登录\n'
+                    '• 不可自行撤销，需新屋主再次转移回来',
+                    style: AppText.bodySmall(ctx).copyWith(color: Theme.of(ctx).colorScheme.error),
+                  ),
                   const SizedBox(height: AppSpacing.md),
                   TextField(
                     controller: controller,
@@ -88,8 +96,9 @@ Future<bool?> showOwnerTransferConfirmDialog({
             ),
             actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             actions: [
+              // v1.14.0 F3-B3.1：提交中锁取消，防止密码校验途中关闭弹窗造成状态歧义
               TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
+                onPressed: submitting ? null : () => Navigator.pop(ctx, false),
                 child: const Text('取消'),
               ),
               // v1.11.8 N6：主按钮补 danger 语义标签——读屏要能听出
