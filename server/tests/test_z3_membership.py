@@ -322,13 +322,13 @@ def test_07_rate_limit_429():
     assert r.status_code == 429, r.text
     assert "5 分钟" in r.json()["detail"]
 
-    # v1.13.12 第 1 项：锁定期间**命中正确码仍放行**（防锁死合法加入），并清零失败计数
+    # v1.13.12 第 1 项 + v1.14.0 S5：锁定期间命中正确码仍放行，但成功不清零 IP 失败计数
     code = _make_invite(house["id"])
     r = _join_with(code, f"ratelimit_ok_user_{_uniq}")
     assert r.status_code == 201, r.text
-    # 成功清零后，再错一次应是 400 而非 429
+    # S5：保留 IP 防爆破计数，再错一次仍是 429
     r = _join_with("ZZZZ", f"ratelimit_after_clear_{_uniq}")
-    assert r.status_code == 400, r.text
+    assert r.status_code == 429, r.text
 
 
 # ---------- 5. 家庭动态：留痕 / 摘要 / 清理 / 分页 ----------
@@ -637,8 +637,8 @@ def test_12_migration_v5_to_v6_replay_and_idempotent(monkeypatch):
 
 # ---------- v1.8.1 补充：限速埋点一致性（S2） ----------
 
-def test_13_join_success_clears_failure_count():
-    """houses.py /join 成功后清零失败计数（对齐 auth.py）：
+def test_13_join_success_preserves_ip_failure_count():
+    """v1.14.0 S5：houses.py /join 成功后不清零 IP 失败计数（对齐 auth.py）：
     全程用 /api/houses/join（已登录凭码路径）制造失败，排除 auth.py 清零的干扰。"""
     h = _admin_headers()
     house_a = client.post("/api/houses", json={"name": "清零之家A"}, headers=h).json()
@@ -651,19 +651,16 @@ def test_13_join_success_clears_failure_count():
     for _ in range(4):
         r = client.post("/api/houses/join", json={"invite_code": "ZZZZ"}, headers=mh)
         assert r.status_code == 400
-    # 凭正确码加入家庭 B：成功 → 若不清零，下一步第一次错码就会 429
+    # 凭正确码加入家庭 B：S5 成功不清零 → 4 次旧失败仍计在 IP 维度
     r = client.post(
         "/api/houses/join", json={"invite_code": _make_invite(house_b["id"])}, headers=mh
     )
     assert r.status_code in (200, 201), r.text
+    # 第 5 次失败落锁（400），第 6 次即 429（旧口径成功清零则需再错 5 次才落锁）
     r = client.post("/api/houses/join", json={"invite_code": "ZZZZ"}, headers=mh)
-    assert r.status_code == 400, f"成功后应清零失败计数: {r.status_code}"
-    # 再错 4 次，第 5 次触发锁定
-    for _ in range(4):
-        r = client.post("/api/houses/join", json={"invite_code": "ZZZZ"}, headers=mh)
-        assert r.status_code == 400
+    assert r.status_code == 400, r.text
     r = client.post("/api/houses/join", json={"invite_code": "ZZZZ"}, headers=mh)
-    assert r.status_code == 429
+    assert r.status_code == 429, f"S5 应保留 IP 失败计数: {r.status_code}"
 
 
 def test_14_join_claim_failure_counts_toward_limit(monkeypatch):

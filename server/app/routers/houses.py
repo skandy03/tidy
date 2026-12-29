@@ -30,7 +30,6 @@ from ..services.invites import (
     INVITE_FAIL_DETAIL,
     INVITE_LOCK_DETAIL,
     claim_invite,
-    clear_failures,
     generate_code,
     invite_locked,
     record_invite_failure,
@@ -137,9 +136,7 @@ def join_house(
     invite.used_at = _now()
     invite.used_by = user.id
     db.commit()
-    # v1.8.1：加入成功清零失败计数（与 auth.py /join 一致，防止此前输错码的失败
-    # 被后续成功"保留"导致误锁）；v1.13.12 第 1 项起清零 IP + 账号双维
-    clear_failures(request, user=user)
+    # v1.14.0 S5：成功不无条件清零失败计数，保留 IP 防爆破计数
     house = db.get(models.House, invite.house_id)
     return _house_out(db, house, user)
 

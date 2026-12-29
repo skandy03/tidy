@@ -31,7 +31,6 @@ from ..services.invites import (
     INVITE_FAIL_DETAIL,
     INVITE_LOCK_DETAIL,
     claim_invite,
-    clear_failures,
     invite_locked,
     record_invite_failure,
     validate_invite,
@@ -444,5 +443,5 @@ def join(body: schemas.JoinIn, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="用户名已被使用，换一个试试"
         )
-    clear_failures(request, username=body.username)
+    # v1.14.0 S5：成功不无条件清零失败计数，保留 IP 防爆破计数
     return schemas.TokenOut(access_token=auth.create_access_token(user.id, user.token_version))

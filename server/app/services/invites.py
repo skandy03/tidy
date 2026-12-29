@@ -76,7 +76,7 @@ def validate_invite(
     v1.13.12 第 1 项：
     - 失败一律 `400 邀请码无效或已失效`（不泄露是哪一步失败）；
     - 限速键 = IP + 账号双维；锁定期内**命中正确码仍放行**（防锁死合法加入）；
-    - 仅失败路径计次；成功加入由路由调 clear_failures 清零。
+    - 仅失败路径计次；成功加入不清零失败计数（v1.14.0 S5：保留 IP 防爆破计数）。
     """
     keys = _invite_keys(request, user=user, username=username)
     code = (raw_code or "").strip().upper()
@@ -91,8 +91,8 @@ def validate_invite(
         and invite.expires_at >= _now()
         and invite.used_count < invite.max_uses
     ):
-        # 命中正确码直接放行（锁定期同样放行，防 DoS 合法加入）；失败计数在
-        # 路由成功路径上由 clear_failures 清零，占码失败则继续计次
+        # 命中正确码直接放行（锁定期同样放行，防 DoS 合法加入）；
+        # v1.14.0 S5：成功不清零失败计数，占码失败继续计次，保留 IP 防爆破计数
         return invite
     if _locked(keys):
         raise HTTPException(
@@ -110,6 +110,7 @@ def claim_invite(db: Session, invite: models.HouseInvite) -> bool:
             models.HouseInvite.id == invite.id,
             models.HouseInvite.used_count < models.HouseInvite.max_uses,
             models.HouseInvite.revoked.is_(False),
+            models.HouseInvite.expires_at >= _now(),
         )
         .values(used_count=models.HouseInvite.used_count + 1)
     )

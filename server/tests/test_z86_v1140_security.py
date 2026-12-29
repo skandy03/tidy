@@ -369,3 +369,32 @@ def test_s10_read_dependency_never_commits_main_session(monkeypatch):
             assert db not in committed
     finally:
         event.remove(SessionLocal, "after_commit", _on_commit)
+
+
+# ---------- S5 邀请码原子占码过期闸 ----------
+
+def test_s5_claim_invite_rejects_expired_atomic(db_session=None):
+    from datetime import timedelta
+    from app import models
+    from app.services.invites import claim_invite
+    from app.timeutil import utc_now_naive
+    from app.database import SessionLocal
+
+    with SessionLocal() as db:
+        house = db.query(models.House).first()
+        assert house is not None
+        code = "EX" + uuid.uuid4().hex[:4].upper()
+        inv = models.HouseInvite(
+            house_id=house.id, code=code, role="editor", max_uses=1, created_by="s5-test",
+            expires_at=utc_now_naive() - timedelta(seconds=1),
+        )
+        db.add(inv)
+        db.commit()
+        db.refresh(inv)
+        try:
+            assert claim_invite(db, inv) is False
+            db.refresh(inv)
+            assert inv.used_count == 0
+        finally:
+            db.delete(inv)
+            db.commit()

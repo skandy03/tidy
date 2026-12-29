@@ -167,7 +167,7 @@ def test_04_lock_by_ip_across_accounts(monkeypatch):
     assert r.status_code == 400, r.text
 
 
-def test_05_correct_code_passes_during_lock_then_clears(monkeypatch):
+def test_05_correct_code_passes_during_lock_then_keeps_ip_failures(monkeypatch):
     house_id = _new_house()
     monkeypatch.setattr(invites_mod, "client_ip", lambda req: "10.2.2.2")
     for _ in range(5):
@@ -178,8 +178,8 @@ def test_05_correct_code_passes_during_lock_then_clears(monkeypatch):
     good = _insert_invite(house_id)
     r = _join(good, f"ok_{uuid.uuid4().hex[:8]}")
     assert r.status_code == 201, r.text
-    # 成功后失败计数已清零：再错一次是 400 而不是 429
-    assert _join("ZZZZ", f"lock_{uuid.uuid4().hex[:8]}").status_code == 400
+    # v1.14.0 S5：成功不清零 IP 失败计数，再错仍是 429（保留 IP 防爆破计数）
+    assert _join("ZZZZ", f"lock_{uuid.uuid4().hex[:8]}").status_code == 429
 
 
 def test_06_reuse_cooldown_blocks_recent_expired_code(monkeypatch):
