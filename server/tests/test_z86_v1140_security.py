@@ -50,3 +50,71 @@ def test_s1_base_userinfo_blocked(monkeypatch):
     house, owner_h = _setup(monkeypatch, "s1user", "https://trusted.example@evil.example/v1")
     r = client.post("/api/ai/proxy", json=_proxy_body(house), headers=owner_h)
     assert r.status_code == 400 and "接口地址无效" in r.json()["detail"], r.text
+
+
+# ---------- S2：已验 IP 绑定建连（防 DNS Rebinding/TOCTOU） ----------
+
+def test_s2_validate_returns_pinned_ips(monkeypatch):
+    import socket
+    monkeypatch.delenv(ai_router._ALLOW_PRIVATE_ENV, raising=False)
+    monkeypatch.setattr(
+        ai_router.socket, "getaddrinfo",
+        lambda *a, **kw: [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0)),
+        ],
+    )
+    problem, host, ips = ai_router._validate_upstream_host("https://api.example.com/v1")
+    assert problem is None and host == "api.example.com" and ips == ["93.184.216.34"]
+    monkeypatch.setattr(
+        ai_router.socket, "getaddrinfo",
+        lambda *a, **kw: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.1.2.3", 0))],
+    )
+    problem, host, ips = ai_router._validate_upstream_host("https://api.example.com/v1")
+    assert "内网" in problem and ips == []
+
+
+def test_s2_pinned_backend_uses_verified_ip(monkeypatch):
+    import asyncio
+    import httpcore
+    import httpx
+    from app import net_guard
+    from app.booksvc import cover as cover_mod
+
+    seen = []
+    orig_sync = httpcore.SyncBackend.connect_tcp
+
+    def fake_sync(self, host, port, timeout=None, local_address=None, socket_options=None):
+        seen.append(("sync", host, port))
+        return None
+
+    monkeypatch.setattr(httpcore.SyncBackend, "connect_tcp", fake_sync)
+    tr = net_guard.pinned_sync_transport("api.example.com", ["93.184.216.34"])
+    assert tr._pool._network_backend.connect_tcp("api.example.com", 443) is None
+    assert seen == [("sync", "93.184.216.34", 443)]
+    # 非目标 host 原样透传
+    tr._pool._network_backend.connect_tcp("other.example.com", 443)
+    assert seen[-1] == ("sync", "other.example.com", 443)
+
+    async def fake_async(self, host, port, timeout=None, local_address=None, socket_options=None):
+        seen.append(("async", host, port))
+        return None
+
+    monkeypatch.setattr(net_guard.httpcore._backends.auto.AutoBackend, "connect_tcp", fake_async)
+    atr = net_guard.pinned_async_transport("api.example.com", ["93.184.216.34"])
+    asyncio.run(atr._pool._network_backend.connect_tcp("api.example.com", 443))
+    assert seen[-1] == ("async", "93.184.216.34", 443)
+
+    # cover 逐跳解析返回已验 IP，真实客户端得到 owned pinned client
+    import socket
+    monkeypatch.setattr(
+        cover_mod.socket, "getaddrinfo",
+        lambda *a, **kw: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))],
+    )
+    assert cover_mod._check_and_resolve("https://img.example.com/a.jpg") == ["93.184.216.34"]
+    real_client = httpx.AsyncClient()
+    pinned, owned = cover_mod._pinned_client_for(real_client, "https://img.example.com/a.jpg", ["93.184.216.34"])
+    assert owned is True and pinned is not real_client
+    assert isinstance(pinned._transport._pool._network_backend, net_guard._PinnedAsyncBackend)
+    asyncio.run(pinned.aclose())
+    asyncio.run(real_client.aclose())

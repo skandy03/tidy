@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from .. import models, schemas
 from ..database import WriteSessionLocal
 from ..deps import ROLE_ORDER, get_current_user, get_db, get_membership
+from ..net_guard import pinned_sync_transport
 from ..rate_limit import FailureLimiter
 from ..timeutil import utc_now_naive
 
@@ -358,7 +359,7 @@ def test_ai_config(
     if not key:
         return schemas.AiTestOut(ok=False, message="尚未配置 Key，请先填写并保存")
     base = (provider.get("api_base_url") or "").rstrip("/")
-    problem = _upstream_base_problem(base)  # v1.13.10 第 2 项：SSRF 闸
+    problem, host, pinned_ips = _validate_upstream_host(base)  # v1.13.10 S2 + v1.14.0 S2
     if problem:
         return schemas.AiTestOut(ok=False, message=problem)
     path = provider.get("api_path") or "/chat/completions"
@@ -369,7 +370,10 @@ def test_ai_config(
     headers.update(_custom_headers(provider))
     payload = {"model": body.model_id, "messages": [{"role": "user", "content": "hi"}], "max_tokens": 5}
     try:
-        with httpx.Client(timeout=_TIMEOUT, follow_redirects=False) as client:
+        with httpx.Client(
+            timeout=_TIMEOUT, follow_redirects=False,
+            transport=pinned_sync_transport(host, pinned_ips) if pinned_ips else None,
+        ) as client:
             resp = client.post(base + path, headers=headers, json=payload)
         if resp.status_code < 400:
             return schemas.AiTestOut(ok=True, message="连接成功")
@@ -404,30 +408,38 @@ def _ip_is_blocked(ip) -> bool:
     )
 
 
-def _upstream_base_problem(base: str) -> str | None:
-    """返回上游地址的问题描述；None = 可用。供 test_ai_config（转 message）与 proxy（转 400）。"""
+def _validate_upstream_host(base: str) -> tuple[str | None, str, list[str]]:
+    """v1.14.0 S2：校验上游主机并一次性返回已验 IP，供建连绑定防 DNS Rebinding。
+
+    返回 (problem, host, pinned_ips)。pinned_ips 非空时，出网点必须使用
+    pinned_sync_transport(host, pinned_ips) 绑定 TCP 建连，避免校验与建连之间
+    域名改指向内网（TOCTOU）。
+    """
     parts = urlsplit(base or "")
     if parts.scheme not in ("http", "https") or not parts.hostname:
-        return "接口地址无效，请检查 Base URL"
+        return "接口地址无效，请检查 Base URL", "", []
     if parts.username or parts.password:
-        return "接口地址无效，请检查 Base URL"
-    if _private_network_allowed():
-        return None
+        return "接口地址无效，请检查 Base URL", "", []
     host = parts.hostname.strip().lower()
+    if _private_network_allowed():
+        return None, host, []
     if host in _LOCAL_HOSTS or host.endswith(_LOCAL_HOST_SUFFIXES):
-        return "接口地址不允许指向内网"
+        return "接口地址不允许指向内网", host, []
     try:
         literal = ipaddress.ip_address(host)
     except ValueError:
         literal = None
     if literal is not None:
-        return "接口地址不允许指向内网" if _ip_is_blocked(literal) else None
+        if _ip_is_blocked(literal):
+            return "接口地址不允许指向内网", host, []
+        return None, host, [str(literal)]
     # 域名：解析后校验，防 DNS 指向内网。解析失败**不拦截**——本机离线/测试用假域名时
     # httpx 会自然失败；不因 DNS 不可用把配置错误伪装成「地址无效」。
     try:
         infos = socket.getaddrinfo(host, None)
     except OSError:
-        return None
+        return None, host, []
+    pinned: list[str] = []
     for info in infos:
         addr = info[4][0]
         try:
@@ -435,8 +447,16 @@ def _upstream_base_problem(base: str) -> str | None:
         except ValueError:
             continue
         if _ip_is_blocked(ip):
-            return "接口地址不允许指向内网"
-    return None
+            return "接口地址不允许指向内网", host, []
+        value = str(ip)
+        if value not in pinned:
+            pinned.append(value)
+    return None, host, pinned
+
+
+def _upstream_base_problem(base: str) -> str | None:
+    """返回上游地址的问题描述；None = 可用。供 test_ai_config（转 message）与 proxy（转 400）。"""
+    return _validate_upstream_host(base)[0]
 
 
 def _upstream_path_problem(path: str, base: str = "") -> str | None:
@@ -539,7 +559,7 @@ def ai_proxy(
     # v1.13.12 第 2 项：配置类确定性错误（SSRF/Base URL 非法等）全部前置到配额预占之前。
     # 此前预占先于校验：400 直接返回时 reserved=True 的预占不会扣回，重复触发可耗尽家庭配额
     base = (provider.get("api_base_url") or "").rstrip("/")
-    problem = _upstream_base_problem(base)  # v1.13.10 第 2 项：SSRF 闸
+    problem, host, pinned_ips = _validate_upstream_host(base)  # v1.13.10 S2 + v1.14.0 S2
     if problem:
         # P2-8：配置类确定性错误不计入失败限流
         raise HTTPException(
@@ -585,7 +605,10 @@ def ai_proxy(
     headers.update(_custom_headers(provider))
 
     try:
-        with httpx.Client(timeout=_TIMEOUT, follow_redirects=False) as client:
+        with httpx.Client(
+            timeout=_TIMEOUT, follow_redirects=False,
+            transport=pinned_sync_transport(host, pinned_ips) if pinned_ips else None,
+        ) as client:
             resp = client.post(base + path, headers=headers, json=payload)
         resp.raise_for_status()
         result = resp.json()

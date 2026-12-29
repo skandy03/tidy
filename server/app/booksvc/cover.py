@@ -23,6 +23,8 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from ..net_guard import pinned_async_transport
+
 _NAME_RE = re.compile(r"^[0-9a-f-]{36}\.(jpg|png|webp)$")
 _DEFAULT_REFERER = "https://m.douban.com/"
 _DEFAULT_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15"
@@ -47,33 +49,42 @@ def _ip_blocked(ip) -> bool:
     )
 
 
-def cover_url_blocked(url: str) -> bool:
-    """True = 拒绝下载：非 https / 本地主机名 / 内网回环字面量 / 域名解析到内网。"""
+def _check_and_resolve(url: str) -> list[str] | None:
+    """校验封面 URL 并一次性返回已验 IP；None = 拒绝下载（v1.14.0 S2）。"""
     parts = urlsplit(url or "")
-    if parts.scheme != "https" or not parts.hostname:
-        return True
+    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
+        return None
     host = parts.hostname.strip().lower()
     if host in _LOCAL_HOSTS or host.endswith(_LOCAL_HOST_SUFFIXES):
-        return True
+        return None
     try:
         literal = ipaddress.ip_address(host)
     except ValueError:
         literal = None
     if literal is not None:
-        return _ip_blocked(literal)
+        return None if _ip_blocked(literal) else [str(literal)]
     try:
         infos = socket.getaddrinfo(host, None)
     except OSError:
         # 解析失败按不可信处理：封面是可放弃的附件，宁可缺图也不冒险直连
-        return True
+        return None
+    pinned: list[str] = []
     for info in infos:
         try:
             ip = ipaddress.ip_address(str(info[4][0]).split("%")[0])
         except (ValueError, IndexError):
             continue
         if _ip_blocked(ip):
-            return True
-    return False
+            return None
+        value = str(ip)
+        if value not in pinned:
+            pinned.append(value)
+    return pinned
+
+
+def cover_url_blocked(url: str) -> bool:
+    """True = 拒绝下载：非 https / 本地主机名 / 内网回环字面量 / 域名解析到内网。"""
+    return _check_and_resolve(url) is None
 
 
 def detect_image_ext(data: bytes) -> str | None:
@@ -85,6 +96,20 @@ def detect_image_ext(data: bytes) -> str | None:
     if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "webp"
     return None
+
+
+def _pinned_client_for(
+    client: httpx.AsyncClient, url: str, ips: list[str]
+) -> tuple[httpx.AsyncClient, bool]:
+    """真实网络客户端绑定已验 IP；MockTransport 测试客户端原样返回。"""
+    if not ips or isinstance(getattr(client, "_transport", None), httpx.MockTransport):
+        return client, False
+    host = (urlsplit(url).hostname or "").lower()
+    return httpx.AsyncClient(
+        transport=pinned_async_transport(host, ips),
+        timeout=client.timeout,
+        follow_redirects=False,
+    ), True
 
 
 class LocalCoverStore:
@@ -105,10 +130,13 @@ class LocalCoverStore:
         headers = {"Referer": referer or _DEFAULT_REFERER, "User-Agent": _DEFAULT_UA}
         current = url
         for _ in range(MAX_COVER_REDIRECTS + 1):
-            if cover_url_blocked(current):
+            # 逐跳重验并把已验 IP 绑定到该跳 TCP 建连，防 DNS Rebinding/TOCTOU
+            pinned_ips = _check_and_resolve(current)
+            if pinned_ips is None:
                 return None
+            hop_client, owned = _pinned_client_for(client, current, pinned_ips)
             try:
-                async with client.stream(
+                async with hop_client.stream(
                     "GET",
                     current,
                     headers=headers,
@@ -137,6 +165,9 @@ class LocalCoverStore:
                             return None
             except Exception:
                 return None
+            finally:
+                if owned:
+                    await hop_client.aclose()
             data = bytes(buf)
             ext = detect_image_ext(data)
             if ext is None:
