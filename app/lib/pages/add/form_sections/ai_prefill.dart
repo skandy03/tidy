@@ -7,6 +7,9 @@ part of '../item_form_page.dart';
 mixin ItemAiPrefill on ItemFormCoverBook {
   // ==== 宿主 State 私有成员 ====
   bool get _pinnedSpace;
+  String? get selectedCategory;
+  String? get selectedCategoryId;
+  String? get selectedSpaceId;
   set _selectedCategory(String? v);
   set _selectedSpaceId(String? v);
   TextEditingController get _priceController;
@@ -16,6 +19,50 @@ mixin ItemAiPrefill on ItemFormCoverBook {
 
   void _sanitizeSubcategory();
   void _onSpaceChanged(models.Space space);
+
+  // v1.14.0 F1：AI/扫码预填覆盖前快照 + 来源提示 + 一键撤销
+  Map<String, String>? _aiPrefillBefore;
+
+  Map<String, String> _aiPrefillSnapshot() => {
+        'name': _nameController.text,
+        'quantity': _quantityController.text,
+        'unit': _unitController.text,
+        'price': _priceController.text,
+        'totalPrice': _totalPriceController.text,
+        'note': _noteController.text,
+        'category': selectedCategory ?? '',
+        'categoryId': selectedCategoryId ?? '',
+        'space': selectedSpaceId ?? '',
+      };
+
+  void _showAiPrefillUndo(Map<String, String>? before, String source) {
+    if (before == null || !mounted) return;
+    final changed = _aiPrefillSnapshot().entries
+        .where((e) => e.value != before[e.key])
+        .length;
+    if (changed == 0) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('已按$source填入 $changed 个字段（来源：$source，请核对）'),
+        action: SnackBarAction(
+          label: '撤销',
+          onPressed: () {
+            _nameController.text = before['name'] ?? '';
+            _quantityController.text = before['quantity'] ?? '';
+            _unitController.text = before['unit'] ?? '';
+            _priceController.text = before['price'] ?? '';
+            _totalPriceController.text = before['totalPrice'] ?? '';
+            _noteController.text = before['note'] ?? '';
+            setState(() {
+              _selectedCategory = before['category'];
+              _selectedCategoryId = before['categoryId'];
+              _selectedSpaceId = before['space'];
+            });
+          },
+        ),
+      ),
+    );
+  }
   // ==== 折叠组联动（命中选填字段时自动展开）====
   // ignore: unused_element
   int _filledOptionalCount();
@@ -24,6 +71,7 @@ mixin ItemAiPrefill on ItemFormCoverBook {
 
   // ignore: unused_element — 被其它分节 mixin 调用
   Future<void> _applyBarcodeResult(BarcodeScanResult result) async {
+    _aiPrefillBefore = _aiPrefillSnapshot();
     final categoryProvider = context.read<CategoryProvider>();
     final attributeProvider = context.read<AttributeProvider>();
 
@@ -145,10 +193,13 @@ mixin ItemAiPrefill on ItemFormCoverBook {
     _sanitizeSubcategory();
     setState(() {});
     if (_filledOptionalCount() > 0) _expandMoreDetails();
+    _showAiPrefillUndo(_aiPrefillBefore, '识别');
+    _aiPrefillBefore = null;
   }
 
   // ignore: unused_element — 被其它分节 mixin 调用
   Future<void> _applyVisionResult(VisionScanResult result) async {
+    _aiPrefillBefore = _aiPrefillSnapshot();
     final categoryProvider = context.read<CategoryProvider>();
     final attributeProvider = context.read<AttributeProvider>();
 
@@ -294,9 +345,12 @@ mixin ItemAiPrefill on ItemFormCoverBook {
     _sanitizeSubcategory();
     setState(() {});
     if (_filledOptionalCount() > 0) _expandMoreDetails();
+    _showAiPrefillUndo(_aiPrefillBefore, '识别');
+    _aiPrefillBefore = null;
   }
 
   Future<void> _applyChatResult(VisionScanResult result) async {
+    _aiPrefillBefore = _aiPrefillSnapshot();
     final categoryProvider = context.read<CategoryProvider>();
     final attributeProvider = context.read<AttributeProvider>();
     final spaceProvider = context.read<SpaceProvider>();
@@ -502,5 +556,7 @@ mixin ItemAiPrefill on ItemFormCoverBook {
     _sanitizeSubcategory();
     setState(() {});
     if (_filledOptionalCount() > 0) _expandMoreDetails();
+    _showAiPrefillUndo(_aiPrefillBefore, '识别');
+    _aiPrefillBefore = null;
   }
 }
