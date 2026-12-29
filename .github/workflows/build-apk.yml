@@ -184,8 +184,19 @@ jobs:
           set -o pipefail
           analyze_out=$(flutter analyze --no-fatal-infos 2>&1)
           printf '%s\n' "$analyze_out"
-          info_count=$(printf '%s\n' "$analyze_out" | grep -cE '^[[:space:]]+info - ' || true)
-          echo "ANALYZE_INFO_COUNT=$info_count"
+          # Windows 输出 "info - "，Linux runner 输出 "info • "，两种分隔符都要计
+          info_count=$(printf '%s\n' "$analyze_out" | grep -cE '^[[:space:]]+info [•-] ' || true)
+          if printf '%s\n' "$analyze_out" | grep -q 'No issues found!'; then
+            summary_count=0
+          else
+            summary_count=$(printf '%s\n' "$analyze_out" | grep -oE '[0-9]+ issues? found' | tail -1 | grep -oE '[0-9]+' || true)
+          fi
+          echo "ANALYZE_INFO_COUNT=$info_count ANALYZE_SUMMARY_COUNT=$summary_count"
+          # 防止输出格式变化导致计数为 0 的假绿：逐行计数必须与 flutter analyze 汇总一致
+          if [ -z "$summary_count" ] || [ "$info_count" -ne "$summary_count" ]; then
+            echo "CHECK_FAIL: flutter analyze 计数无法核对（info 行=$info_count，汇总=$summary_count）" >&2
+            exit 1
+          fi
           if [ "$info_count" -gt 243 ]; then
             echo "CHECK_FAIL: flutter analyze info 超过 243（$info_count）" >&2
             exit 1
