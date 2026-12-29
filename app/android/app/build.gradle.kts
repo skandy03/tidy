@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -19,6 +20,15 @@ kotlin {
 // 使用：CI 传 .book / 简物 Book 得到并存验证包。正式包不传 → com.tidy.app / 简物。
 val appIdSuffix = System.getenv("TIDY_APP_ID_SUFFIX") ?: ""
 val appLabel = System.getenv("TIDY_APP_LABEL") ?: "简物"
+
+// v1.14.0 正式签名：app/android/key.properties 由本地 keystore 或 CI Secret 还原提供。
+// 缺配置直接构建失败，禁止静默回退 debug 签名（会导致覆盖安装证书冲突）。
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
+}
 
 android {
     namespace = "com.nestback.shouna"
@@ -44,9 +54,26 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            val storeFilePath = keystoreProperties.getProperty("storeFile")
+                ?: throw GradleException("缺少 app/android/key.properties 的 storeFile：正式包必须使用持久化 keystore，禁止回退 debug 签名")
+            val storePass = keystoreProperties.getProperty("storePassword")
+                ?: throw GradleException("缺少 app/android/key.properties 的 storePassword")
+            val keyAliasProp = keystoreProperties.getProperty("keyAlias")
+                ?: throw GradleException("缺少 app/android/key.properties 的 keyAlias")
+            val keyPass = keystoreProperties.getProperty("keyPassword")
+                ?: throw GradleException("缺少 app/android/key.properties 的 keyPassword")
+            storeFile = rootProject.file(storeFilePath)
+            storePassword = storePass
+            keyAlias = keyAliasProp
+            keyPassword = keyPass
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 

@@ -36,3 +36,4 @@ id_rsa
 id_ed25519
 credentials.json
 backup.tar.gz
+key.properties

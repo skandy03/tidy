@@ -167,7 +167,35 @@ jobs:
       # 单元测试（expiry_semantics 过期语义等）。失败即终止，不让坏契约进构建。
       - name: Test
         working-directory: app
-        run: flutter test
+        # v1.14.0 Golden 预览测试用 ui_golden 标签隔离，常规门禁不跑出图用例
+        run: flutter test --no-pub --exclude-tags ui_golden
+
+      # v1.14.0 正式签名：release 构建前由 4 项 Repository Secret 还原持久化 keystore。
+      # Secret 无一个月有效期；轮换写回同一份 .jks 不影响已装 APK 覆盖升级。
+      - name: Restore release keystore
+        if: ${{ inputs.build_mode == 'release' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [ -n "$ANDROID_KEYSTORE_BASE64" ] || { echo "CHECK_FAIL: 缺少 ANDROID_KEYSTORE_BASE64 Secret" >&2; exit 1; }
+          [ -n "$ANDROID_KEYSTORE_PASSWORD" ] || { echo "CHECK_FAIL: 缺少 ANDROID_KEYSTORE_PASSWORD Secret" >&2; exit 1; }
+          [ -n "$ANDROID_KEY_ALIAS" ] || { echo "CHECK_FAIL: 缺少 ANDROID_KEY_ALIAS Secret" >&2; exit 1; }
+          [ -n "$ANDROID_KEY_PASSWORD" ] || { echo "CHECK_FAIL: 缺少 ANDROID_KEY_PASSWORD Secret" >&2; exit 1; }
+          mkdir -p app/android
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/android/tidy-release.jks
+          chmod 600 app/android/tidy-release.jks
+          {
+            printf 'storeFile=tidy-release.jks\n'
+            printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
+          } > app/android/key.properties
+          chmod 600 app/android/key.properties
+          echo "keystore restored sha256: $(sha256sum app/android/tidy-release.jks | awk '{print $1}')"
 
       # 2026-12-12 额度治理：push 只做门禁不出包；试验包走手动 dispatch（debug 模式）
       - name: Build (debug, 仅手动 dispatch 选 debug 时出试验包)
@@ -190,6 +218,8 @@ jobs:
       # 仅手动 dispatch 执行（push 门禁无 APK 产物）
       - name: Assert APK artifacts
         if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          BUILD_MODE: ${{ inputs.build_mode }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -200,17 +230,29 @@ jobs:
             echo "$f: $((size / 1048576))MB"
             [ "$size" -ge 10485760 ] || { echo "CHECK_FAIL: $f 小于 10MB 下限（疑似截断产物）" >&2; exit 1; }
           done
+          if [ "$BUILD_MODE" = "release" ]; then
+            EXPECTED='47:B8:0B:A2:AD:1C:8A:5D:4B:E3:4B:EB:43:85:84:2C:51:B9:47:B9:3E:E5:04:26:5F:D9:30:CF:05:91:E5:80'
+            ACTUAL=$(apksigner verify --print-certs "${apks[0]}" \
+              | grep -m1 'Certificate SHA-256 digest:' | awk '{print $NF}' | tr '[:lower:]' '[:upper:]')
+            echo "cert SHA-256: $ACTUAL"
+            [ "$ACTUAL" = "$EXPECTED" ] || { echo "CHECK_FAIL: 正式签名证书指纹不符（疑似回退 debug 签名）" >&2; exit 1; }
+            BADGING=$(aapt dump badging "${apks[0]}" | head -1)
+            echo "$BADGING"
+            echo "$BADGING" | grep -q "package: name='com.tidy.app'" || { echo "CHECK_FAIL: 包名不符" >&2; exit 1; }
+            VERSION=$(grep -E '^version:' app/pubspec.yaml | head -1 | awk '{print $2}' | cut -d '+' -f 1)
+            echo "$BADGING" | grep -q "versionName='$VERSION'" || { echo "CHECK_FAIL: versionName 与 pubspec.yaml 不一致" >&2; exit 1; }
+          fi
 
       - name: Publish APK to Release
         if: ${{ inputs.release_tag != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
+          BUILD_MODE: ${{ inputs.build_mode }}
         run: |
           set -euo pipefail
           # v1.7.16 B2 守卫：仅 release 构建可发版（防止 dispatch 传
           # build_mode=debug + release_tag 把 debug APK 命名成 release 资产）
-          BUILD_MODE="${{ inputs.build_mode }}"
           [ "$BUILD_MODE" = "release" ] || { echo "CHECK_FAIL: 仅 release 构建可发布（当前 build_mode=$BUILD_MODE）" >&2; exit 1; }
           # 产物带项目名+版本号，如 tidy-v1.2.3-arm64.apk（版本取自 pubspec.yaml）
           VERSION=$(grep -E '^version:' app/pubspec.yaml | head -1 | awk '{print $2}' | cut -d '+' -f 1)
