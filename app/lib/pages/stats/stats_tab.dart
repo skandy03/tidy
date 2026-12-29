@@ -62,21 +62,18 @@ class _StatsTabState extends State<StatsTab> {
         }
 
         // v1.13.14 第 1 项：统计按全量物品（当前家庭）计算，不受首页搜索/筛选影响；
-        // 仅「首页列表多选/全选」保留筛选后列表。低库存计数走服务端，本就全量口径。
-        final items = itemProvider.allItemsSnapshot
-            .where((item) => item.houseId == currentHouse.id)
-            .toList();
+        // v1.13.15 M1：统一走 stats_aggregation 的过滤 helper——排除回收站/垃圾桶
+        // （pending 待整理仍计入），总数/总价/待估值/饼图/低库存同一口径。
+        final excludedSpaceIds = excludedStatsSpaceIds(spaceProvider.spaces);
+        final items = filterStatsItems(
+          itemProvider.allItemsSnapshot,
+          houseId: currentHouse.id,
+          excludedSpaceIds: excludedSpaceIds,
+        );
 
         // 获取过期和即将过期物品
         final expiredItems = itemProvider.getExpiredItems(currentHouse.id);
         final expiringItems = itemProvider.getExpiringItems(currentHouse.id, settingsProvider.expiringThresholdDays);
-
-        // 过滤掉回收站和垃圾桶空间的物品
-        final excludedSpaceTypes = {'recycle', 'trash'};
-        final excludedSpaceIds = spaceProvider.spaces
-            .where((s) => excludedSpaceTypes.contains(s.type))
-            .map((s) => s.id)
-            .toSet();
 
         final filteredExpiredItems = expiredItems.where((item) => !excludedSpaceIds.contains(item.spaceId)).toList();
         final filteredExpiringItems = expiringItems.where((item) => !excludedSpaceIds.contains(item.spaceId)).toList();
@@ -90,12 +87,17 @@ class _StatsTabState extends State<StatsTab> {
         final pendingValueItems =
             items.where((item) => item.price == null).length;
 
-        if (_lowStockCountHouseId != currentHouse.id) {
-          _lowStockCountHouseId = currentHouse.id;
+        // v1.13.15 M1/M14：低库存计数同口径排除回收站/垃圾桶；空间集合变化时重算
+        final lowStockScopeKey =
+            '${currentHouse.id}|${(excludedSpaceIds.toList()..sort()).join(',')}';
+        if (_lowStockCountHouseId != lowStockScopeKey) {
+          _lowStockCountHouseId = lowStockScopeKey;
           _lowStockCountFuture = null;
         }
-        _lowStockCountFuture ??=
-            itemProvider.getLowStockItemsCount(currentHouse.id);
+        _lowStockCountFuture ??= itemProvider.getLowStockItemsCount(
+          currentHouse.id,
+          excludedSpaceIds: excludedSpaceIds,
+        );
 
         if (_consumptionHouseId != currentHouse.id) {
           _consumptionHouseId = currentHouse.id;

@@ -21,6 +21,7 @@ import '../item/item_detail_page.dart';
 import '../loan/loan_list_page.dart';
 import '../notification/notification_page.dart';
 import '../stats/total_value_items_page.dart';
+import '../stats/stats_aggregation.dart';
 import '../qr/qr_print_center_page.dart';
 import 'expired_items_page.dart';
 import 'shopping_scope.dart';

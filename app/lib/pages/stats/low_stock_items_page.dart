@@ -23,6 +23,7 @@ import '../../widgets/batch_progress.dart';
 import '../../providers/settings_provider.dart';
 import '../home/shopping_list_page.dart';
 import '../home/shopping_scope.dart';
+import 'stats_aggregation.dart';
 import '../../domain/expiry_semantics.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/empty_state_view.dart';
@@ -80,8 +81,12 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
   Future<void> _batchMoveItems(BuildContext context, ItemProvider itemProvider,
       SpaceProvider spaceProvider) async {
     // v1.13.14 第 1 项：批量移动按全量物品解析选中项，不受首页筛选影响
+    // v1.13.15 M1：同统计口径排除回收站/垃圾桶
+    final excludedSpaceIds = excludedStatsSpaceIds(spaceProvider.spaces);
     final selectedItems = itemProvider.allItemsSnapshot
-        .where((item) => _selectedItemIds.contains(item.id))
+        .where((item) =>
+            _selectedItemIds.contains(item.id) &&
+            !excludedSpaceIds.contains(item.spaceId))
         .toList();
     if (selectedItems.isEmpty) return;
 
@@ -118,8 +123,12 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
   Future<void> _batchDeleteItems(BuildContext context, ItemProvider itemProvider,
       SpaceProvider spaceProvider) async {
     // v1.13.14 第 1 项：批量删除按全量物品解析选中项，不受首页筛选影响
+    // v1.13.15 M1：同统计口径排除回收站/垃圾桶
+    final excludedSpaceIds = excludedStatsSpaceIds(spaceProvider.spaces);
     final selectedItems = itemProvider.allItemsSnapshot
-        .where((item) => _selectedItemIds.contains(item.id))
+        .where((item) =>
+            _selectedItemIds.contains(item.id) &&
+            !excludedSpaceIds.contains(item.spaceId))
         .toList();
     if (selectedItems.isEmpty) return;
 

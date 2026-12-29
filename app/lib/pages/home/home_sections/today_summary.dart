@@ -11,7 +11,12 @@ mixin HomeTodaySummary on State<HomeTab> {
   set _shoppingCountHouseId(String? v);
   String get _displayMode;
   // ==== 跨分节 ====
-  Widget _buildPriceStatCards(BuildContext context, List<dynamic> items);
+  Widget _buildPriceStatCards(
+    BuildContext context,
+    List<dynamic> items, {
+    String? houseId,
+    Set<String>? excludedSpaceIds,
+  });
 
   /// v1.13.12 第 7 项（F5）：待购角标 = 未勾选的低库存候选数。
   Future<int> _loadShoppingPendingCount(
@@ -140,7 +145,10 @@ mixin HomeTodaySummary on State<HomeTab> {
                 buildTodaySummaryView(context, cells, _buildTodayCell),
                 if (_displayMode == 'price')
                   // v1.13.14 第 1 项：今日价格卡按全量物品统计
-                  _buildPriceStatCards(context, itemProvider.allItemsSnapshot),
+                  // v1.13.15 M14：补 houseId + 排除回收站/垃圾桶（与统计页同口径）
+                  _buildPriceStatCards(context, itemProvider.allItemsSnapshot,
+                      houseId: houseId,
+                      excludedSpaceIds: excludedStatsSpaceIds(spaceProvider.spaces)),
               ],
             );
           },

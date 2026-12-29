@@ -14,6 +14,7 @@ class _FakeItem {
   final String? spaceId;
   final String? tags;
   final String? subcategoryId;
+  final String houseId;
 
   const _FakeItem({
     this.quantity = 1,
@@ -21,7 +22,14 @@ class _FakeItem {
     this.spaceId,
     this.tags,
     this.subcategoryId,
+    this.houseId = 'h1',
   });
+}
+
+class _FakeSpace {
+  final String id;
+  final String type;
+  const _FakeSpace(this.id, this.type);
 }
 
 int _total(Map<String, int> m) => m.values.fold<int>(0, (s, v) => s + v);
@@ -181,6 +189,71 @@ void main() {
     test('饼图提示写明数量口径与多标签口径', () {
       expect(src.contains('按数量合计，混合单位仅供参考'), isTrue);
       expect(src.contains('多标签物品按每个标签各计一次'), isTrue);
+    });
+  });
+
+  // v1.13.15 M1：统计口径统一排除回收站/垃圾桶（pending 待整理仍计入）
+  group('M1 统计口径排除回收站/垃圾桶', () {
+    test('excludedStatsSpaceIds 只收 recycle / trash', () {
+      const spaces = [
+        _FakeSpace('s-room', 'room'),
+        _FakeSpace('s-pending', 'pending'),
+        _FakeSpace('s-trash', 'trash'),
+        _FakeSpace('s-recycle', 'recycle'),
+      ];
+      expect(excludedStatsSpaceIds(spaces), {'s-trash', 's-recycle'});
+    });
+
+    test('filterStatsItems：同家庭 + 排除 trash/recycle，pending 保留', () {
+      final items = [
+        const _FakeItem(quantity: 3, category: '食材', spaceId: 's-room'),
+        const _FakeItem(quantity: 2, category: '食材', spaceId: 's-pending'),
+        const _FakeItem(quantity: 1, category: '食材', spaceId: 's-trash'),
+        const _FakeItem(quantity: 4, category: '食材', spaceId: 's-recycle'),
+        const _FakeItem(quantity: 5, category: '食材', spaceId: 's-room', houseId: 'h2'),
+      ];
+      final scoped = filterStatsItems(
+        items,
+        houseId: 'h1',
+        excludedSpaceIds: {'s-trash', 's-recycle'},
+      );
+      expect(scoped.map((e) => e.spaceId).toList(), ['s-room', 's-pending']);
+      expect(_total(aggregateByCategory(scoped)), 5);
+    });
+
+    test('统计页统一走 helper（防回退）', () {
+      for (final rel in [
+        'lib/pages/stats/stats_tab.dart',
+        'lib/pages/stats/declutter_page.dart',
+        'lib/pages/stats/low_stock_items_page.dart',
+        'lib/pages/stats/pending_value_items_page.dart',
+        'lib/pages/stats/total_value_items_page.dart',
+      ]) {
+        final s = File(rel).readAsStringSync();
+        expect(s.contains('excludedStatsSpaceIds('), isTrue, reason: rel);
+      }
+      for (final rel in [
+        'lib/pages/stats/stats_tab.dart',
+        'lib/pages/stats/declutter_page.dart',
+        'lib/pages/stats/pending_value_items_page.dart',
+        'lib/pages/stats/total_value_items_page.dart',
+      ]) {
+        final s = File(rel).readAsStringSync();
+        expect(s.contains('filterStatsItems('), isTrue, reason: rel);
+      }
+    });
+
+    test('今日价格卡补 houseId 与特殊空间过滤（M14 共用 helper）', () {
+      final today = File('lib/pages/home/home_sections/today_summary.dart')
+          .readAsStringSync();
+      expect(today.contains('excludedStatsSpaceIds(spaceProvider.spaces)'), isTrue);
+      final banner = File('lib/pages/home/home_sections/statistics_banner.dart')
+          .readAsStringSync();
+      expect(banner.contains('filterStatsItems('), isTrue);
+      expect(
+        File('lib/pages/home/home_tab.dart').readAsStringSync(),
+        contains("import '../stats/stats_aggregation.dart';"),
+      );
     });
   });
 }

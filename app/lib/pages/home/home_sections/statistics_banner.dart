@@ -9,10 +9,23 @@ mixin HomeStatisticsBanner on State<HomeTab> {
   // ignore: unused_element
   double _quantizeToStatLadder(double size);
   // ignore: unused_element — 由 HomeTodaySummary 混合同库调用
-  Widget _buildPriceStatCards(BuildContext context, List<dynamic> items) {
-    final totalPrice = items.fold(0.0, (sum, item) => sum + (item.price ?? 0) * item.quantity);
+  Widget _buildPriceStatCards(
+    BuildContext context,
+    List<dynamic> items, {
+    String? houseId,
+    Set<String>? excludedSpaceIds,
+  }) {
+    // v1.13.15 M14：今日价格卡补 houseId + 排除回收站/垃圾桶（与统计页同一 helper）
+    final scoped = houseId == null
+        ? items
+        : filterStatsItems(
+            items,
+            houseId: houseId,
+            excludedSpaceIds: excludedSpaceIds ?? const <String>{},
+          );
+    final totalPrice = scoped.fold(0.0, (sum, item) => sum + (item.price ?? 0) * item.quantity);
     {
-      final dailyCost = _calculateTotalDailyCost(items);
+      final dailyCost = _calculateTotalDailyCost(scoped);
         final value1 = '¥${formatMoney(totalPrice)}'; // v1.13.13 第 7 项：千分位 + 两位小数
         final value2 = dailyCost > 0 ? '¥${dailyCost.toStringAsFixed(2)}' : '¥--';
         final screenWidth = MediaQuery.of(context).size.width;

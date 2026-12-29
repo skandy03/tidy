@@ -5,12 +5,14 @@ import '../../models/models.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/attribute_provider.dart';
+import '../../providers/space_provider.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../utils/prefs_namespace.dart';
+import 'stats_aggregation.dart';
 
 /// 断舍离助手（B 项 / v1.7.14，统计 Tab 第四张子页）：
 /// 聚合「购买超过 X 天 且 使用次数 ≤ Y」的物品，辅助冷静决策。
@@ -105,8 +107,13 @@ class _DeclutterPageState extends State<DeclutterPage> {
     final itemProvider = context.read<ItemProvider>();
     if (_candidatesHouseId != houseId || _candidatesFuture == null) {
       _candidatesHouseId = houseId;
-      _candidatesFuture =
-          _loadCandidates(itemProvider, houseId, context.read<AttributeProvider>());
+      _candidatesFuture = _loadCandidates(
+        itemProvider,
+        houseId,
+        context.read<AttributeProvider>(),
+        excludedSpaceIds:
+            excludedStatsSpaceIds(context.read<SpaceProvider>().spaces),
+      );
     }
 
     return FutureBuilder<List<_Candidate>>(
@@ -350,8 +357,9 @@ class _DeclutterPageState extends State<DeclutterPage> {
   Future<List<_Candidate>> _loadCandidates(
     ItemProvider itemProvider,
     String houseId,
-    AttributeProvider attributeProvider,
-  ) async {
+    AttributeProvider attributeProvider, {
+    Set<String> excludedSpaceIds = const <String>{},
+  }) async {
     // 属性 id 解析一次（购买日期 / 使用次数是元数据属性，按名字找 id）
     String? purchaseAttrId;
     String? usageAttrId;
@@ -365,10 +373,12 @@ class _DeclutterPageState extends State<DeclutterPage> {
     final candidates = <_Candidate>[];
 
     // v1.13.14 第 1 项：断舍离候选按全量物品取，不受首页筛选影响
-    final items =
-        itemProvider.allItemsSnapshot
-            .where((item) => item.houseId == houseId)
-            .toList();
+    // v1.13.15 M1：同统计口径排除回收站/垃圾桶（pending 待整理仍计入）
+    final items = filterStatsItems(
+      itemProvider.allItemsSnapshot,
+      houseId: houseId,
+      excludedSpaceIds: excludedSpaceIds,
+    );
     for (final item in items) {
       if (purchaseAttrId == null && usageAttrId == null) break;
       final attrs = await itemProvider.getItemAttributes(item.id);

@@ -166,3 +166,33 @@ Map<String, int> aggregateRelatedTags(Iterable<dynamic> items, String tagName) {
   if (result.isEmpty && matched > 0) return {'无其他标签': matched};
   return result;
 }
+
+// ==================== v1.13.15 M1：统计口径统一排除特殊空间 ====================
+
+/// 统计口径排除的空间类型：回收站 / 垃圾桶。
+///
+/// 与 `ShoppingScope.specialSpaceTypes`（`pending`/`trash`/`recycle` 三类全排除）不同，
+/// 统计口径只排这两类——`pending`（待整理）里的物品仍算家当，计入统计。
+const Set<String> statsExcludedSpaceTypes = {'recycle', 'trash'};
+
+/// 由空间列表解析统计需要排除的空间 id 集合。
+Set<String> excludedStatsSpaceIds(Iterable<dynamic> spaces) => spaces
+    .where((s) => statsExcludedSpaceTypes.contains(s.type))
+    .map((s) => s.id as String)
+    .toSet();
+
+/// 统计口径取数：同家庭 + 排除回收站/垃圾桶（`pending` 待整理仍计入）。
+List<T> filterStatsItems<T>(
+  Iterable<T> items, {
+  required String houseId,
+  Set<String> excludedSpaceIds = const <String>{},
+}) {
+  final out = <T>[];
+  for (final item in items) {
+    final dynamic it = item;
+    if (it.houseId != houseId) continue;
+    if (excludedSpaceIds.contains(it.spaceId)) continue;
+    out.add(item);
+  }
+  return out;
+}

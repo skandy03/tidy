@@ -25,6 +25,7 @@ import '../../widgets/empty_state_view.dart';
 import '../../theme/app_spacing.dart';
 import '../../services/asset_report_service.dart';
 import '../../theme/app_shape.dart';
+import 'stats_aggregation.dart';
 
 class TotalValueItemsPage extends StatefulWidget {
   const TotalValueItemsPage({super.key});
@@ -182,9 +183,12 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
         }
 
         // v1.13.14 第 1 项：总价值按全量物品统计，不受首页筛选影响
-        final items = itemProvider.allItemsSnapshot
-            .where((item) => item.houseId == currentHouse.id && item.price != null)
-            .toList();
+        // v1.13.15 M1：排除回收站/垃圾桶（pending 待整理仍计入）
+        final items = filterStatsItems(
+          itemProvider.allItemsSnapshot,
+          houseId: currentHouse.id,
+          excludedSpaceIds: excludedStatsSpaceIds(spaceProvider.spaces),
+        ).where((item) => item.price != null).toList();
 
         items.sort((a, b) {
           final totalA = (a.price ?? 0) * a.quantity;

@@ -21,6 +21,7 @@ import '../../domain/expiry_semantics.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../theme/app_spacing.dart';
+import 'stats_aggregation.dart';
 
 class PendingValueItemsPage extends StatefulWidget {
   const PendingValueItemsPage({super.key});
@@ -186,12 +187,16 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
                     onPressed: () {
                       final itemProvider = Provider.of<ItemProvider>(context, listen: false);
                       final houseProvider = Provider.of<HouseProvider>(context, listen: false);
+                      final spaceProvider = Provider.of<SpaceProvider>(context, listen: false);
                       final currentHouse = houseProvider.currentHouse;
                       if (currentHouse == null) return;
                       // v1.13.14 第 1 项：按全量物品统计待估值
-                      final items = itemProvider.allItemsSnapshot
-                          .where((item) => item.houseId == currentHouse.id && item.price == null)
-                          .toList();
+                      // v1.13.15 M1：排除回收站/垃圾桶（pending 待整理仍计入）
+                      final items = filterStatsItems(
+                        itemProvider.allItemsSnapshot,
+                        houseId: currentHouse.id,
+                        excludedSpaceIds: excludedStatsSpaceIds(spaceProvider.spaces),
+                      ).where((item) => item.price == null).toList();
                       _selectAll(items);
                     },
                     tooltip: '全选',
@@ -230,9 +235,12 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
           }
 
           // v1.13.14 第 1 项：按全量物品统计待估值
-          final items = itemProvider.allItemsSnapshot
-              .where((item) => item.houseId == currentHouse.id && item.price == null)
-              .toList();
+          // v1.13.15 M1：排除回收站/垃圾桶（pending 待整理仍计入）
+          final items = filterStatsItems(
+            itemProvider.allItemsSnapshot,
+            houseId: currentHouse.id,
+            excludedSpaceIds: excludedStatsSpaceIds(spaceProvider.spaces),
+          ).where((item) => item.price == null).toList();
 
           if (items.isEmpty) {
             return const EmptyStateView(

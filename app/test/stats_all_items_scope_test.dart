@@ -36,7 +36,10 @@ void main() {
     expect(readRel('lib/pages/stats/total_value_items_page.dart'),
         contains('itemProvider.allItemsSnapshot'));
     expect(readRel('lib/pages/home/home_sections/today_summary.dart'),
-        contains('_buildPriceStatCards(context, itemProvider.allItemsSnapshot)'));
+        contains('_buildPriceStatCards(context, itemProvider.allItemsSnapshot,'));
+    // v1.13.15 M14：价格卡补 houseId + 排除回收站/垃圾桶
+    expect(readRel('lib/pages/home/home_sections/today_summary.dart'),
+        contains('excludedStatsSpaceIds(spaceProvider.spaces)'));
   });
 
   test('统计页不再直读筛选后 items；首页多选/全选保留 items 口径', () {
