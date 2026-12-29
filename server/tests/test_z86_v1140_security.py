@@ -92,9 +92,11 @@ def test_s2_pinned_backend_uses_verified_ip(monkeypatch):
     tr = net_guard.pinned_sync_transport("api.example.com", ["93.184.216.34"])
     assert tr._pool._network_backend.connect_tcp("api.example.com", 443) is None
     assert seen == [("sync", "93.184.216.34", 443)]
-    # 非目标 host 原样透传
-    tr._pool._network_backend.connect_tcp("other.example.com", 443)
-    assert seen[-1] == ("sync", "other.example.com", 443)
+    # v1.14.1 S2：非目标 host 不再回退未绑定 DNS（fail-closed）
+    import pytest
+    with pytest.raises(httpcore.ConnectError):
+        tr._pool._network_backend.connect_tcp("other.example.com", 443)
+    assert seen[-1] == ("sync", "93.184.216.34", 443)
 
     async def fake_async(self, host, port, timeout=None, local_address=None, socket_options=None):
         seen.append(("async", host, port))
