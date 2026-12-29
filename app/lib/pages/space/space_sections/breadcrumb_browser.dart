@@ -134,7 +134,7 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
                 sliver: SliverList(delegate: SliverChildListDelegate(topItems)),
               ),
             if (hasItems) _buildItemsTitleSliver(context, currentSpaceItems.length),
-            if (hasItems) _buildItemGridSliver(context, currentSpaceItems, currentSpace!.type),
+            if (hasItems) _buildItemGridSliver(context, currentSpaceItems, currentSpace.type),
           ],
         );
       }
@@ -153,7 +153,7 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
           final item = currentSpaceItems[i - 1];
           return KeyedSubtree(
             key: ValueKey('space-item-${item.id}'),
-            child: _buildItemCard(context, item, currentSpace!.type),
+            child: _buildItemCard(context, item, currentSpace.type),
           );
         },
       );
