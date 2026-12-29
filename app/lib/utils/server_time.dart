@@ -26,7 +26,7 @@ DateTime? parseServerTime(String? raw) {
   if (parsed == null) return null;
   if (hasZone) return parsed.toLocal();
   // naive → 服务端 UTC
-  return DateTime.parse(t + 'Z').toLocal();
+  return DateTime.parse('${t}Z').toLocal();
 }
 
 /// 解析服务端日历日期字段（purchase_date 等）→ 本地 DateTime（00:00）。

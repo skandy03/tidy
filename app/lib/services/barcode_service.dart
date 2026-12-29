@@ -116,7 +116,7 @@ class BarcodeService {
   static set client(http.Client c) => _client = c;
 
   /// OFF 四库：type token -> 域名 与 source 名。
-  /// token 为 `status_verbose` 里 "different product type: <type>" 的实测值
+  /// token 为 `status_verbose` 里 `"different product type: <type>"` 的实测值
   /// （food/beauty/product/petfood，勿用 other）。
   static const Map<String, String> _factsHosts = {
     'food': 'world.openfoodfacts.org',

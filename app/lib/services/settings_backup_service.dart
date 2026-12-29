@@ -549,7 +549,7 @@ class SettingsBackupService {
           : '已恢复 ${parts.join(' · ')}';
       return (true, message, providerCount, modelCount);
     } catch (e) {
-      debugPrint('设置备份导入失败: ' + e.toString());
+      debugPrint('设置备份导入失败: $e');
       // v1.13.12 第 8 项（F7）：中途失败回滚到导入前快照，不留半套设置。
       if (snapshot != null) {
         try {

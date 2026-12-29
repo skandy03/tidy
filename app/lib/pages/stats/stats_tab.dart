@@ -267,7 +267,7 @@ class _StatsTabState extends State<StatsTab> {
               child: _buildStatCard(
                 context,
                 '物品总数',
-                '${totalItems}件',
+                '$totalItems件',
                 Icons.inventory_2_outlined,
                 Theme.of(context).colorScheme.primary,
               ),
@@ -313,7 +313,7 @@ class _StatsTabState extends State<StatsTab> {
                 child: _buildStatCard(
                   context,
                   '已经过期',
-                  '${expiredCount}件',
+                  '$expiredCount件',
                   Icons.warning_outlined,
                   Theme.of(context).colorScheme.error,
                 ),
@@ -334,7 +334,7 @@ class _StatsTabState extends State<StatsTab> {
                 child: _buildStatCard(
                   context,
                   '即将过期',
-                  '${expiringCount}件',
+                  '$expiringCount件',
                   Icons.schedule_outlined,
                   AppColors.of(context).warning,
                 ),
@@ -512,7 +512,7 @@ class _StatsTabState extends State<StatsTab> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${pendingValueItems}件',
+                      '$pendingValueItems件',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.w600,
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -552,7 +552,7 @@ class _StatsTabState extends State<StatsTab> {
                     const SizedBox(height: 2),
                     // v1.13.15 M14：未取到前显示占位「…」，不再假装 0 件
                     Text(
-                      lowStockItems == null ? '…' : '${lowStockItems}件',
+                      lowStockItems == null ? '…' : '$lowStockItems件',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.w600,
                             color: (lowStockItems ?? 0) > 0

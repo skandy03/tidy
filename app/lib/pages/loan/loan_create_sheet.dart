@@ -111,7 +111,7 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
               Expanded(
                 child: ListView.separated(
                   itemCount: items.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final item = items[index];
                     return ListTile(

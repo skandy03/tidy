@@ -537,7 +537,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         _statusIsSuccess = true;
       });
     } catch (e) {
-      debugPrint('导出失败: ' + e.toString());
+      debugPrint('导出失败: $e');
       setState(() {
         _statusMessage = '导出失败，请重试；若持续失败请检查存储权限';
         _statusIsSuccess = false;
@@ -649,7 +649,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
           : await service.previewImportFile(filePath);
     } catch (e) {
       if (!mounted) return;
-      debugPrint('导入预检失败: ' + e.toString());
+      debugPrint('导入预检失败: $e');
       setState(() {
         _isProcessing = false;
         _statusMessage = '预检失败：文件可能不完整或已损坏';
@@ -732,7 +732,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         _statusIsSuccess = importResult.success;
       });
     } catch (e) {
-      debugPrint('导入失败: ' + e.toString());
+      debugPrint('导入失败: $e');
       setState(() {
         _statusMessage = '导入失败：数据已回滚，请重试';
         _statusIsSuccess = false;

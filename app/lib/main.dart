@@ -81,7 +81,7 @@ void main() {
 /// ⚠️ 任意时刻全树只能有一个 MaterialApp。
 /// 之前这里还包了一层外层 MaterialApp，导致 showDialog（默认
 /// useRootNavigator: true）把弹窗挂到外层导航器上——那棵树里没有任何
-/// Provider，弹窗里 context.read<HouseProvider>() 必然 ProviderNotFoundException
+/// Provider，弹窗里 `context.read<HouseProvider>()` 必然 ProviderNotFoundException
 /// （「创建新家庭报错」的根因）。现在加载页/配置页各自短暂持有独立的
 /// MaterialApp，进入主应用后只剩内层（带 Provider 的）那一个。
 class _BootstrapApp extends StatelessWidget {

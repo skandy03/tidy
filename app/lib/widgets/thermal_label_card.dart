@@ -53,7 +53,7 @@ class ThermalLabelCard extends StatelessWidget {
               size: qrSizeDots.toDouble(),
               backgroundColor: Colors.white,
               gapless: true,
-              errorStateBuilder: (_, __) => SizedBox(
+              errorStateBuilder: (_, _) => SizedBox(
                 width: qrSizeDots.toDouble(),
                 height: qrSizeDots.toDouble(),
                 child: const Center(child: Icon(Icons.qr_code, size: 80, color: Colors.black)),

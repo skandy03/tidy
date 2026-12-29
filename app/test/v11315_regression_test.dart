@@ -252,7 +252,7 @@ void main() {
       expect(
           src,
           contains(
-              r"lowStockItems == null ? '…' : '${lowStockItems}件'"));
+              r"lowStockItems == null ? '…' : '$lowStockItems件'"));
     });
     test('低库存计数按统一 helper 排除特殊空间', () {
       expect(src, contains('excludedSpaceIds: excludedSpaceIds'));

@@ -279,8 +279,8 @@ class _ProfileTabState extends State<ProfileTab> {
           width: 72,
           height: 72,
           fit: BoxFit.cover,
-          placeholder: (_, __) => _defaultAvatar(context),
-          errorWidget: (_, __, ___) =>
+          placeholder: (_, _) => _defaultAvatar(context),
+          errorWidget: (_, _, _) =>
               hasLocal ? _localAvatar(avatarPath) : _defaultAvatar(context),
         ),
       );

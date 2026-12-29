@@ -60,12 +60,16 @@ class SpaceTab extends StatefulWidget {
 }
 
 class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadcrumbBrowser, SpaceCards, SpaceItemActions, SpaceDialogs {
+  @override
   bool _isSelectionMode = false;
+  @override
   final Set<String> _selectedItemIds = {};
   String _displayMode = 'default'; // default, expire, price
 
   // 网格拖拽排序状态
+  @override
   int? _hoveredGridIndex;
+  @override
   bool _isGridDragging = false;
 
 
@@ -74,6 +78,7 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
 
 
   /// 全部选中物品都在回收站、原位置一致且原空间仍存在时，返回该原空间；否则 null。
+  @override
   Space? _sharedOriginalLocation(List<Item> selectedItems, SpaceProvider spaceProvider) {
     if (selectedItems.isEmpty) return null;
     String? original;
@@ -164,6 +169,7 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
 
   /// [reloadItems] 默认 true；批量移动后 items 已由 moveItems 内部刷新一次，
   /// 传 false 避免重复全量请求（v1.9.11 P1-a4）。
+  @override
   Future<void> _refreshData({bool reloadItems = true}) async {
     final houseProvider = context.read<HouseProvider>();
     final currentHouse = houseProvider.currentHouse;
@@ -347,6 +353,7 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
 
 
 
+  @override
   SliverPadding _buildItemGridSliver(
       BuildContext context, List<Item> items, String? spaceType) {
     return SliverPadding(
@@ -403,6 +410,7 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
     );
   }
 
+  @override
   Widget _buildItemCard(BuildContext context, Item item, [String? spaceType]) {
     final isExpired = isExpiredByCalendarDay(item);
     final isSpecialSpace = spaceType == 'recycle' || spaceType == 'trash';

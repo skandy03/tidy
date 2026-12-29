@@ -335,7 +335,7 @@ class _BookBarcodeSettingsPageState extends State<BookBarcodeSettingsPage> {
     } on BookSvcUnavailable catch (_) {
       await reportUnavailable('未连接：请检查主服务地址与登录状态');
     } catch (e) {
-      debugPrint('查书服务连接失败: ' + e.toString());
+      debugPrint('查书服务连接失败: $e');
       await reportUnavailable('未连接：请检查主服务地址与登录状态');
     }
   }

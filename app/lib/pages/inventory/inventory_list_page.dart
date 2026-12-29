@@ -105,7 +105,7 @@ class _InventoryListPageState extends State<InventoryListPage> {
         padding: const EdgeInsets.fromLTRB(
             AppSpacing.gutter, AppSpacing.xs, AppSpacing.gutter, AppSpacing.xxl),
         itemCount: sessions.length,
-        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+        separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
         itemBuilder: (context, index) =>
             _SessionTile(session: sessions[index]),
       ),

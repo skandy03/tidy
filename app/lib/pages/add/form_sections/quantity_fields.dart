@@ -120,8 +120,8 @@ mixin ItemFormQuantityFields on State<ItemFormPage> {
   }
 
   Widget _buildUnitSelector() {
-    final List<String> _commonUnits = ['件', '个', '瓶', '盒', '箱', '包', '袋', '罐', '支', '本', '台', '套'];
-    final isInCommonUnits = _commonUnits.contains(_unitController.text);
+    final List<String> commonUnits = ['件', '个', '瓶', '盒', '箱', '包', '袋', '罐', '支', '本', '台', '套'];
+    final isInCommonUnits = commonUnits.contains(_unitController.text);
     
     return DropdownButtonFormField<String>(
       value: isInCommonUnits ? _unitController.text : null,
@@ -133,7 +133,7 @@ mixin ItemFormQuantityFields on State<ItemFormPage> {
       ),
       hint: Text(_unitController.text.isNotEmpty ? _unitController.text : '单位'),
       items: [
-        ..._commonUnits.map((unit) => DropdownMenuItem<String>(
+        ...commonUnits.map((unit) => DropdownMenuItem<String>(
               value: unit,
               child: SizedBox(
                 width: 70,
@@ -224,7 +224,7 @@ mixin ItemFormQuantityFields on State<ItemFormPage> {
     final durationValue = valueParts.isNotEmpty ? valueParts[0] : '';
     final selectedUnit = valueParts.length > 1 ? valueParts[1] : options.first;
 
-    void _updateTargetDate() {
+    void updateTargetDate() {
       if (targetDateField.isEmpty || sourceDateField.isEmpty) return;
       
       final sourceDateAttr = _findAttributeByName(sourceDateField);
@@ -285,7 +285,7 @@ mixin ItemFormQuantityFields on State<ItemFormPage> {
               final parts = _customAttributes[attribute.id]?.split('|') ?? [];
               final currentUnit = parts.length > 1 ? parts[1] : selectedUnit;
               _customAttributes[attribute.id] = '$value|$currentUnit';
-              _updateTargetDate();
+              updateTargetDate();
             },
           ),
         ),
@@ -308,7 +308,7 @@ mixin ItemFormQuantityFields on State<ItemFormPage> {
                 final parts = _customAttributes[attribute.id]?.split('|') ?? [];
                 final currentDuration = parts.isNotEmpty ? parts[0] : durationValue;
                 _customAttributes[attribute.id] = '$currentDuration|$value';
-                _updateTargetDate();
+                updateTargetDate();
               }
             },
           ),

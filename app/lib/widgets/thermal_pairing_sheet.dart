@@ -150,7 +150,7 @@ class _ThermalPairingSheetState extends State<_ThermalPairingSheet> {
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: _devices.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
+                separatorBuilder: (_, _) => const Divider(height: 1),
                 itemBuilder: (_, i) {
                   final d = _devices[i];
                   return ListTile(

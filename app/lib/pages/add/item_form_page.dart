@@ -81,24 +81,39 @@ class ItemFormPage extends StatefulWidget {
 }
 
 class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFormCoverBook, ItemAiPrefill, ItemFormVisionFlow, ItemFormBasicFields, ItemFormQuantityFields, ItemFormSubmitFlow {
+  @override
   final _formKey = GlobalKey<FormState>();
+  @override
   final _nameController = TextEditingController();
+  @override
   final _quantityController = TextEditingController(text: '1');
+  @override
   final _unitController = TextEditingController(text: '件');
+  @override
   final _priceController = TextEditingController();
+  @override
   final _totalPriceController = TextEditingController();
+  @override
   final _noteController = TextEditingController();
 
+  @override
   String? _selectedCategory;
+  @override
   String? _selectedCategoryId;
+  @override
   String? _selectedSubcategoryId;
+  @override
   String? _selectedSpaceId;
   // v1.13.1 批次 2：选填折叠组默认收起；模板/预填/校验命中时自动展开。
+  @override
   bool _moreDetailsExpanded = false;
+  @override
   List<String> _selectedTags = [];
+  @override
   Map<String, String> _customAttributes = {};
 
   // v1.11.0 C2：计数方式（'qty' 按数量 / 'serial' 逐件，§2.2 A6）。
+  @override
   String _trackingMode = 'qty';
 
   // ==== G3 共享区块（widgets/item_edit_shared.dart）宿主实现 ====
@@ -144,37 +159,54 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
   };
 
   // 薄包装器：宿主 build 内调用点保持不变
+  @override
   Widget _buildTagSection() => buildTagSection();
+  @override
   Widget _buildNoteField() => buildNoteField();
+  @override
   Widget _buildPriceSection() => buildPriceSection();
   Widget _buildExtendedInfoSection() => buildExtendedInfoSection();
 
+  @override
   String? _imagePath;
   // 刚拍照/选图后尚未上传成功时的本地预览文件
+  @override
   File? _localPickedFile;
+  @override
   bool _isRotatingCover = false;
+  @override
   bool _isCroppingCover = false; // v1.9.4 I11：表单封面裁剪中
 
   // ISBN 查书兜底状态
   bool _showBookNotFoundHint = false;
+  @override
   bool _isRetryingBook = false;
 
   // 防重复提交：保存按钮在 await addItem 期间仍可点击，连点会写出两条记录。
+  @override
   bool _isSubmitting = false;
+  @override
   final _lowStockThresholdController = TextEditingController();
 
   // ---- inline 校验（§6.1-1）：字段级错误，提交时写入，修改对应字段时清除 ----
+  @override
   Map<String, String> _fieldErrors = {};
+  @override
   final _nameFieldKey = GlobalKey();
+  @override
   final _spaceFieldKey = GlobalKey();
+  @override
   final _categoryFieldKey = GlobalKey();
+  @override
   final _quantityFieldKey = GlobalKey();
 
   // ---- 未保存离开保护（§6.1-2）----
   /// 表单基线签名：默认值/沿用值应用完成后快照一次；
   /// 保存继续重置表单后重新快照。扫码/AI 预填不重新快照 → 预填内容受离开保护。
+  @override
   String? _baselineSignature;
   /// 刚保存成功：本次离开是保存后的正常返回，不再弹确认。
+  @override
   bool _justSaved = false;
 
 
@@ -184,6 +216,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
 
   /// 滚动到第一个有错误的字段（布局顺序：名称 → 位置 → 分类 → 数量）。
 
+  @override
   void _clearFieldError(String key) {
     if (_fieldErrors.containsKey(key)) {
       setState(() => _fieldErrors.remove(key));
@@ -213,6 +246,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
 
   /// 位置是否已确定（空间页上下文 / 沿用上一件 / AI 识别），
   /// 已确定时不再让后续结果或默认逻辑覆盖。
+  @override
   bool _pinnedSpace = false;
 
   /// 位置是「沿用上一件」静默带入的（非空间页上下文固定）→ 显示提示条，
@@ -325,6 +359,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
 
   /// 二级分类必须属于当前分类：沿用上一件的「小说」后把分类改成「工具」时，
   /// 旧的二级分类 id 不能一起提交（否则数据脏）。
+  @override
   void _sanitizeSubcategory() {
     final subId = _selectedSubcategoryId;
     if (subId == null) return;
@@ -443,9 +478,9 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
     final storage = picked['storage_method'] as String?;
     if (storage != null && storage.isNotEmpty) extraNote.add('储藏方式: $storage');
     final shelf = picked['shelf_life'];
-    if (shelf is int && shelf > 0) extraNote.add('保质期: ${shelf} 天');
+    if (shelf is int && shelf > 0) extraNote.add('保质期: $shelf 天');
     final warranty = picked['warranty_months'];
-    if (warranty is int && warranty > 0) extraNote.add('保修: ${warranty} 个月');
+    if (warranty is int && warranty > 0) extraNote.add('保修: $warranty 个月');
 
     final optionalBefore = _filledOptionalCount();
     setState(() {
@@ -581,6 +616,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
 
 
 
+  @override
   VisionScanResult? _parseAiVisionResponse(String content, String imagePath) {
     try {
       String jsonStr = content.trim();
@@ -763,6 +799,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
 
 
 
+  @override
   bool _isCalculating = false;
 
   // v1.13.14 第 6 项：表单 7 个 controller 此前从未释放（反复进出录入页持续泄漏）。

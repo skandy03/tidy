@@ -615,7 +615,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
       if (mounted) setState(() => _isRetryingBook = false);
       _showBookSnack('查书服务未连接');
     } catch (e) {
-      debugPrint('重查失败: ' + e.toString());
+      debugPrint('重查失败: $e');
       if (mounted) setState(() => _isRetryingBook = false);
       _showBookSnack('重查失败，请稍后重试');
     }
@@ -641,7 +641,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: candidates.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
+                separatorBuilder: (_, _) => const Divider(height: 1),
                 itemBuilder: (_, index) {
                   final candidate = candidates[index];
                   return ListTile(
@@ -653,8 +653,8 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
                             height: 50,
                             fit: BoxFit.cover,
                             cacheManager: AppImageCacheManager.instance,
-                            placeholder: (_, __) => const Icon(Icons.book_outlined),
-                            errorWidget: (_, __, ___) => const Icon(Icons.book_outlined),
+                            placeholder: (_, _) => const Icon(Icons.book_outlined),
+                            errorWidget: (_, _, _) => const Icon(Icons.book_outlined),
                           )
                         : const Icon(Icons.book_outlined),
                     title: Text(candidate.title),

@@ -109,7 +109,7 @@ BatchProgressHandle showBatchProgress(
         duration: const Duration(minutes: 5),
         content: ValueListenableBuilder<int>(
           valueListenable: handle.done,
-          builder: (_, d, __) => Row(
+          builder: (_, d, _) => Row(
             children: [
               const SizedBox(
                 width: AppSpacing.lg,
@@ -178,10 +178,10 @@ class _BatchTopProgress extends StatelessWidget {
                         // 轨道 4dp，L2 底由 trackColor 承担
                         ValueListenableBuilder<bool>(
                           valueListenable: handle._cancelled,
-                          builder: (_, cancelled, __) =>
+                          builder: (_, cancelled, _) =>
                               ValueListenableBuilder<int>(
                             valueListenable: handle.done,
-                            builder: (_, d, ___) {
+                            builder: (_, d, _) {
                               final clamped = d.clamp(0, total);
                               return ClipRRect(
                                 borderRadius: BorderRadius.circular(AppRadius.xxs),
@@ -199,10 +199,10 @@ class _BatchTopProgress extends StatelessWidget {
                         const SizedBox(height: 6),
                         ValueListenableBuilder<bool>(
                           valueListenable: handle._cancelled,
-                          builder: (_, cancelled, __) =>
+                          builder: (_, cancelled, _) =>
                               ValueListenableBuilder<int>(
                             valueListenable: handle.done,
-                            builder: (_, d, ___) => Text(
+                            builder: (_, d, _) => Text(
                               cancelled
                                   ? '$label 已取消（${d.clamp(0, total)}/$total 件已完成）'
                                   : '$label ${d.clamp(0, total)}/$total 件',
@@ -218,7 +218,7 @@ class _BatchTopProgress extends StatelessWidget {
                   ),
                   ValueListenableBuilder<bool>(
                     valueListenable: handle._cancelled,
-                    builder: (_, cancelled, __) => TextButton(
+                    builder: (_, cancelled, _) => TextButton(
                       onPressed: cancelled ? null : handle.cancel,
                       style: TextButton.styleFrom(
                         foregroundColor: scheme.onSurfaceVariant,

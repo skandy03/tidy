@@ -1046,7 +1046,7 @@ class AiProviderProvider extends ChangeNotifier {
         return (false, errorMsg);
       }
     } catch (e) {
-      debugPrint('模型连接测试失败: ' + e.toString());
+      debugPrint('模型连接测试失败: $e');
       return (false, '连接失败：请检查网络与模型配置');
     }
   }

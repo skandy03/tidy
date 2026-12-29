@@ -173,7 +173,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_submitLabel(_mode) + '成功')),
+        SnackBar(content: Text('${_submitLabel(_mode)}成功')),
       );
       widget.onConfigured?.call();
     } catch (e) {
@@ -219,7 +219,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
       result = await ApiClient.instance
           .checkHealthAt(_serverUrlController.text.trim());
     } catch (e) {
-      debugPrint('服务端健康检查异常: ' + e.toString());
+      debugPrint('服务端健康检查异常: $e');
       result = HealthCheckResult(
           ok: false, elapsedMs: 0, message: '连接失败，请检查地址与网络');
     }

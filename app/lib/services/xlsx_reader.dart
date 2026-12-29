@@ -161,7 +161,7 @@ class XlsxReader {
     }
   }
 
-  /// 取单元格显示值：t="s" 共享字符串 / t="inlineStr" 内联 / 其余取 <v>。
+  /// 取单元格显示值：t="s" 共享字符串 / t="inlineStr" 内联 / 其余取 `<v>`。
   static String _cellValue(XmlElement c, List<String> sharedStrings) {
     final t = c.getAttribute('t');
     if (t == 's') {

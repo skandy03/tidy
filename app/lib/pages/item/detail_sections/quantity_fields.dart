@@ -27,7 +27,7 @@ mixin DetailQuantityFields on State<ItemDetailPage> {
           child: TextFormField(
             controller: _quantityController,
             decoration: InputDecoration(
-              hintText: widget.isSplit ? '拆分数量（最大${maxQuantity}）' : '数量',
+              hintText: widget.isSplit ? '拆分数量（最大$maxQuantity）' : '数量',
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadius.md),
               ),
@@ -151,8 +151,8 @@ mixin DetailQuantityFields on State<ItemDetailPage> {
   }
 
   Widget _buildUnitSelector() {
-    final List<String> _commonUnits = ['件', '个', '瓶', '盒', '箱', '包', '袋', '罐', '支', '本', '台', '套'];
-    final isInCommonUnits = _commonUnits.contains(_unitController.text);
+    final List<String> commonUnits = ['件', '个', '瓶', '盒', '箱', '包', '袋', '罐', '支', '本', '台', '套'];
+    final isInCommonUnits = commonUnits.contains(_unitController.text);
     
     return DropdownButtonFormField<String>(
       value: isInCommonUnits ? _unitController.text : null,
@@ -164,7 +164,7 @@ mixin DetailQuantityFields on State<ItemDetailPage> {
       ),
       hint: Text(_unitController.text.isNotEmpty ? _unitController.text : '单位'),
       items: [
-        ..._commonUnits.map((unit) => DropdownMenuItem<String>(
+        ...commonUnits.map((unit) => DropdownMenuItem<String>(
               value: unit,
               child: SizedBox(
                 width: 70,
@@ -230,7 +230,7 @@ mixin DetailQuantityFields on State<ItemDetailPage> {
     final durationValue = valueParts.isNotEmpty ? valueParts[0] : '';
     final selectedUnit = valueParts.length > 1 ? valueParts[1] : options.first;
 
-    void _updateTargetDate() {
+    void updateTargetDate() {
       if (targetDateField.isEmpty || sourceDateField.isEmpty) return;
       
       final sourceDateAttr = _findAttributeByName(sourceDateField);
@@ -291,7 +291,7 @@ mixin DetailQuantityFields on State<ItemDetailPage> {
             keyboardType: TextInputType.number,
             onChanged: (value) {
               _customAttributes[attribute.id] = '$value|$selectedUnit';
-              _updateTargetDate();
+              updateTargetDate();
             },
           ),
         ),
@@ -312,7 +312,7 @@ mixin DetailQuantityFields on State<ItemDetailPage> {
             onChanged: (value) {
               if (value != null) {
                 _customAttributes[attribute.id] = '$durationValue|$value';
-                _updateTargetDate();
+                updateTargetDate();
               }
             },
           ),

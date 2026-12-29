@@ -61,13 +61,17 @@ class HomeTab extends StatefulWidget {
 }
 
 class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatisticsBanner, HomeSearchFilter, HomeEmptyStates, HomeSlideActions, HomeBatchActions, HomeHouseTopBar {
+  @override
   final TextEditingController _searchController = TextEditingController();
+  @override
   final FocusNode _searchFocus = FocusNode();
+  @override
   Timer? _searchDebounce;
 
   // v1.7.19 S2：搜索历史——最近 10 条，去重最新在前，SharedPreferences 持久化。
   static const String _kSearchHistoryPref = 'home_search_history';
   static const int _kSearchHistoryMax = 10;
+  @override
   List<String> _searchHistory = [];
 
   @override
@@ -103,7 +107,9 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
   int _lastSpaceCount = 0;
   // v1.13.4：空间 id:name 签名（与 _lastSpaceCount 同源 spaceProvider.spaces），重命名空间时触发路径缓存刷新
   String _lastSpaceSignature = '';
+  @override
   bool _isSelectionMode = false;
+  @override
   final Set<String> _selectedItemIds = {};
 
 
@@ -415,7 +421,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
   /// 过期统计卡常驻可见：任何显示模式都显示「已过期 / 即将过期」两张卡；
   /// price 模式在下方追加「物品总价 / 日均成本」，功能不丢失。
   /// 去掉全部 LinearGradient / Colors.white / 阴影，改用 primaryContainer 表面分层。
-  /// G1 拆区：横幅自带 Consumer3<Item, Space, Settings>，原顶层构建期的
+  /// G1 拆区：横幅自带 `Consumer3<Item, Space, Settings>`，原顶层构建期的
   /// 过期/临期计算原样搬入（纯函数，逻辑不变），设置变化只重建本区块。
 
   /// A 项：购物清单入口卡——待购数为低库存计数（按家庭缓存，避免每次重建 N+1）。
@@ -428,6 +434,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
   /// 连续无级收缩会破坏字阶节奏，收缩结果对齐到本阶梯。
   static const List<double> _statFontLadder = [28, 24, 22, 20, 18, 16, 14];
 
+  @override
   double _quantizeToStatLadder(double size) {
     for (final step in _statFontLadder) {
       if (size >= step) return step;
@@ -435,6 +442,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
     return _statFontLadder.last;
   }
 
+  @override
   double _calculateUniformFontSize(List<String> values, double maxWidth, {double baseFontSize = 32}) {
     final maxTextWidth = values.map((value) {
       final textPainter = TextPainter(
@@ -702,6 +710,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
 
 
   /// v1.13.14 第 3 项：收敛到公共实现（带 visited 环守卫；旧实现成环会死循环）
+  @override
   String _getSpacePath(Space space, SpaceProvider spaceProvider) {
     return formatSpacePath(spaceProvider.spaces, space.id, separator: ' - ');
   }
@@ -725,6 +734,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
   /// 因此这里必须用页面自身的 [context]（State.context），
   /// 并在异步循环开始前就取好 ScaffoldMessenger 句柄。
 
+  @override
   void _setSpecialSpaceIds(SpaceProvider spaceProvider, ItemProvider itemProvider, String houseId) {
     final specialSpaceIds = <String>[];
     

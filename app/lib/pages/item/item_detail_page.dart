@@ -65,30 +65,46 @@ class ItemDetailPage extends StatefulWidget {
 }
 
 class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, ItemDetailCover, ItemDetailQuantityLog, ItemDetailMoveActions, DetailSummarySections, DetailCategoryFields, DetailLocationFields, DetailQuantityFields, DetailSaveFlow {
+  @override
   final _formKey = GlobalKey<FormState>();
+  @override
   final _nameController = TextEditingController();
+  @override
   final _quantityController = TextEditingController();
+  @override
   final _unitController = TextEditingController();
+  @override
   final _priceController = TextEditingController();
+  @override
   final _totalPriceController = TextEditingController();
+  @override
   final _noteController = TextEditingController();
 
+  @override
   String? _selectedCategory;
+  @override
   String? _selectedCategoryId;
+  @override
   String? _selectedSubcategoryId;
+  @override
   String? _selectedSpaceId;
 
   // v1.11.0 C2：计数方式（'qty' 按数量 / 'serial' 逐件，§2.2 A6）。
+  @override
   String _trackingMode = 'qty';
 
   // 扩展属性 Future 必须缓存：写在 build 里每次重建都重发请求，错误态也显示不出来
   // 数量流水（同样缓存，避免 rebuild 重发）
+  @override
   Future<List<models.QuantityLog>>? _quantityLogsFuture;
 
+  @override
   List<String> _selectedTags = [];
+  @override
   Map<String, String> _customAttributes = {};
 
   // v1.13.2 批次 2：附件区加载回调计数（null = 未加载；仅在 >0 时头部显示胶囊）
+  @override
   int? _documentCount;
 
   // ==== G3 共享区块（widgets/item_edit_shared.dart）宿主实现 ====
@@ -153,15 +169,22 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
   };
 
   // 薄包装器：宿主 build 内调用点保持不变
+  @override
   Widget _buildTagSection() => buildTagSection();
+  @override
   Widget _buildNoteField() => buildNoteField();
+  @override
   Widget _buildPriceSection() => buildPriceSection();
   Widget _buildExtendedInfoSection() => buildExtendedInfoSection();
+  @override
   String? _imagePath;
   // 刚拍照/选图后尚未上传完成时的本地预览文件
+  @override
   File? _localPickedFile;
+  @override
   final _lowStockThresholdController = TextEditingController();
 
+  @override
   bool _isCalculating = false;
 
   @override
@@ -470,6 +493,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     );
   }
 
+  @override
   models.Attribute? _findAttributeByName(String name) {
     final attributeProvider = Provider.of<AttributeProvider>(context, listen: false);
     final houseProvider = Provider.of<HouseProvider>(context, listen: false);

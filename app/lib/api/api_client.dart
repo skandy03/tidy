@@ -275,7 +275,7 @@ class ApiClient {
       );
     } catch (e) {
       sw.stop();
-      debugPrint('健康检查失败: ' + e.toString());
+      debugPrint('健康检查失败: $e');
       return HealthCheckResult(
         ok: false,
         elapsedMs: sw.elapsedMilliseconds,

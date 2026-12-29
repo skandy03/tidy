@@ -168,7 +168,7 @@ class _AiChatPageState extends State<AiChatPage> {
         }
       });
     } catch (e) {
-      debugPrint('AI 聊天处理失败: ' + e.toString());
+      debugPrint('AI 聊天处理失败: $e');
       setState(() {
         _isProcessing = false;
         _addAiMessage('抱歉，处理时出了点问题，请稍后重试。');

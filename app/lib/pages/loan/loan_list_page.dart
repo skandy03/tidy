@@ -101,7 +101,7 @@ class _LoanListPageState extends State<LoanListPage> {
         padding: const EdgeInsets.fromLTRB(
             AppSpacing.gutter, AppSpacing.xs, AppSpacing.gutter, AppSpacing.xxl),
         itemCount: loans.length,
-        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+        separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
         itemBuilder: (context, index) => _LoanTile(loan: loans[index]),
       ),
     );

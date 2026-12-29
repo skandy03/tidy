@@ -198,7 +198,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
           _diagnostic = null;
           _testResult = '诊断失败：请检查网络与 API 配置';
         });
-        debugPrint('条码诊断失败: ' + e.toString());
+        debugPrint('条码诊断失败: $e');
       }
     }
   }
