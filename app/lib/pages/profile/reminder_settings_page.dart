@@ -412,6 +412,8 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                               const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                           dense: true,
                           title: const Text('保修将至'),
+                          // v1.13.15 M15：开关同时门控逐件提醒与每日汇总，副标题写明
+                          subtitle: const Text('逐件提醒与每日巡检汇总'),
                           value: settingsProvider.summaryIncludeWarranty,
                           onChanged: (value) {
                             settingsProvider.setSummaryIncludeWarranty(value);
@@ -423,7 +425,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage> {
                               const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                           dense: true,
                           title: const Text('周期维护 / 换电池'),
-                          subtitle: const Text('按物品设置的维护周期提醒'),
+                          subtitle: const Text('按物品维护周期（逐件提醒与每日巡检汇总）'),
                           value: settingsProvider.summaryIncludeMaintenance,
                           onChanged: (value) {
                             settingsProvider.setSummaryIncludeMaintenance(value);

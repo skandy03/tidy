@@ -195,11 +195,29 @@ void main() {
       expect(src, contains('同一天已排保修提醒时不再排维护提醒'));
     });
 
+    test('M15 保修 / 维护开关真正门控逐件排程与当天提醒', () {
+      expect(src, contains('final includeWarranty = settingsProvider.summaryIncludeWarranty;'));
+      expect(src, contains('final includeMaintenance = settingsProvider.summaryIncludeMaintenance;'));
+      expect(src, contains('!includeWarranty'));
+      expect(src, contains('!includeMaintenance'));
+      expect(src, contains('const <ReminderPlan>[]'));
+      expect(src, contains('if (includeWarranty)'));
+      expect(src, contains('if (includeMaintenance)'));
+    });
+
     test('未授通知权限时不写「今天发过了」标记', () {
       expect(src, contains('Future<bool> showNotification('));
       expect(src, contains('if (await showNotification(notificationId, item.name, body)) {'));
       expect(src, contains('return false;'));
       expect(src, isNot(contains('await showNotification(notificationId, item.name, body);\n              notificationCount++')));
+    });
+  });
+
+  group('M15 设置页开关文案（静态）', () {
+    test('保修 / 维护开关副标题写明同时作用于逐件提醒与每日汇总', () {
+      final s = File('lib/pages/profile/reminder_settings_page.dart').readAsStringSync();
+      expect(s, contains('逐件提醒与每日巡检汇总'));
+      expect(s, contains('按物品维护周期（逐件提醒与每日巡检汇总）'));
     });
   });
 

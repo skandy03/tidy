@@ -427,6 +427,10 @@ class NotificationService {
 
       final now = DateTime.now();
       final scheduled = <int>{};
+      // v1.13.15 M15：保修 / 维护开关真正门控逐件排程（此前只门控每日汇总）；
+      // 关掉后下方计划为空，_reconcileExpireSchedule 会把已排的旧提醒撤掉。
+      final includeWarranty = settingsProvider.summaryIncludeWarranty;
+      final includeMaintenance = settingsProvider.summaryIncludeMaintenance;
       final notificationTime = TimeOfDay(
         hour: settingsProvider.expireNotificationTime.hour,
         minute: settingsProvider.expireNotificationTime.minute,
@@ -499,11 +503,13 @@ class NotificationService {
         // v1.13.14 第 9 项：保修到期 / 周期维护到期——同一套偏移、文案与稳定 id，
         // 与过期提醒共用同一份对账表（取消/改期同样走全量对账）。
         for (final item in allItems) {
-          final warrantyPlans = warrantyReminderPlan(
-            item,
-            offsets: settingsProvider.expireWarningOffsets,
-            time: notificationTime,
-          );
+          final warrantyPlans = !includeWarranty
+              ? const <ReminderPlan>[]
+              : warrantyReminderPlan(
+                  item,
+                  offsets: settingsProvider.expireWarningOffsets,
+                  time: notificationTime,
+                );
           final warrantyDays = <DateTime>{
             for (final p in warrantyPlans)
               DateTime(p.when.year, p.when.month, p.when.day),
@@ -514,12 +520,14 @@ class NotificationService {
                 plan.id, plan.title, plan.when, plan.body);
             scheduled.add(plan.id);
           }
-          final maintenancePlans = maintenanceReminderPlan(
-            item,
-            attrsByItem[item.id] ?? const <String, String>{},
-            offsets: settingsProvider.expireWarningOffsets,
-            time: notificationTime,
-          );
+          final maintenancePlans = !includeMaintenance
+              ? const <ReminderPlan>[]
+              : maintenanceReminderPlan(
+                  item,
+                  attrsByItem[item.id] ?? const <String, String>{},
+                  offsets: settingsProvider.expireWarningOffsets,
+                  time: notificationTime,
+                );
           for (final plan in maintenancePlans) {
             // 去重：同一物品同一天已排保修提醒时不再排维护提醒
             final day = DateTime(plan.when.year, plan.when.month, plan.when.day);
@@ -633,15 +641,20 @@ class NotificationService {
           hour: settingsProvider.expireNotificationTime.hour,
           minute: settingsProvider.expireNotificationTime.minute,
         );
+        // v1.13.15 M15：与排程同口径——开关关掉则当天也不弹该类提醒
+        final includeWarranty = settingsProvider.summaryIncludeWarranty;
+        final includeMaintenance = settingsProvider.summaryIncludeMaintenance;
         for (final item in allItems) {
           final plans = <ReminderPlan>[
-            ...warrantyReminderPlan(item,
-                offsets: settingsProvider.expireWarningOffsets,
-                time: notificationTime),
-            ...maintenanceReminderPlan(
-                item, attrsByItem[item.id] ?? const <String, String>{},
-                offsets: settingsProvider.expireWarningOffsets,
-                time: notificationTime),
+            if (includeWarranty)
+              ...warrantyReminderPlan(item,
+                  offsets: settingsProvider.expireWarningOffsets,
+                  time: notificationTime),
+            if (includeMaintenance)
+              ...maintenanceReminderPlan(
+                  item, attrsByItem[item.id] ?? const <String, String>{},
+                  offsets: settingsProvider.expireWarningOffsets,
+                  time: notificationTime),
           ];
           final seenDays = <DateTime>{};
           for (final plan in plans) {
