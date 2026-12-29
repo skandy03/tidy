@@ -14,6 +14,7 @@ import 'package:tidy/services/xlsx_reader.dart';
 /// 纯 Dart：只写临时文件、不解压真实 xlsx，不依赖 Flutter binding / 网络。
 void main() {
   final tmpDir = Directory.systemTemp.createTempSync('tidy-xlsx-budget-');
+  tearDownAll(() => tmpDir.deleteSync(recursive: true));
   var seq = 0;
 
   /// 把字节写成临时 .xlsx（走文件系统，模拟用户选中的真实文件）。

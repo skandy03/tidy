@@ -1,8 +1,7 @@
 // v1.14.0 Golden UI 预览批：5 个一级入口 × 浅/深 = 10 张静态预览图。
-// 出图：flutter test --no-pub --tag ui_golden --update-goldens
+// 出图：flutter test --no-pub --tags ui_golden --update-goldens
 // 常规门禁用 --exclude-tags ui_golden 隔离，不依赖出图环境字体路径。
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
