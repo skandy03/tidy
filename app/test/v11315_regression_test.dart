@@ -7,6 +7,15 @@ import 'package:tidy/services/settings_backup_service.dart';
 String _read(String rel) => File(rel).readAsStringSync();
 
 void main() {
+  group('G9 邀请码输入长度', () {
+    final src = _read('lib/widgets/no_house_guide_view.dart');
+    test('提示 6 位与 maxLength 6 一致（不再截断 6 位码）', () {
+      expect(src, contains('屋主分享的 6 位邀请码'));
+      expect(src, contains('maxLength: 6,'));
+      expect(src, isNot(contains('maxLength: 4,')));
+    });
+  });
+
   group('G7 设置备份键白名单', () {
     test('恶意 extras 键无法覆写 token/serverUrl 等 dev 键', () {
       expect(

@@ -92,7 +92,9 @@ class NoHouseGuideView extends StatelessWidget {
         labelText: '邀请码',
         hintText: '屋主分享的 6 位邀请码',
         confirmLabel: '加入',
-        maxLength: 4,
+        // v1.13.15 G9：服务端 v1.13.12 起新邀请码 6 位（INVITE_CODE_LEN=6），
+        // 旧上限 4 会把 6 位码截断；上限 6 同时兼容存量 4 位码输入。
+        maxLength: 6,
         capitalization: TextCapitalization.characters,
         validator: (v) => v.isEmpty ? '请输入邀请码' : null,
       ),
