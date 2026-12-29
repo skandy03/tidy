@@ -112,10 +112,7 @@ def test_g2_backup_script_rejects_bad_keep_without_stopping(tmp_path):
         return t
 
     fake_docker.write_text(
-        '#!/bin/sh
-echo "" >> "' + _posix(docker_log) + '"
-exit 0
-',
+        "#!/bin/sh\necho \"$@\" >> \"" + _posix(docker_log) + "\"\nexit 0\n",
         encoding="utf-8",
     )
     os.chmod(fake_docker, 0o755)
@@ -124,8 +121,8 @@ exit 0
     data_dir.mkdir()
     (data_dir / "tidy.db").write_text("fake", encoding="utf-8")
 
-    wrapper = 'export PATH=":D:\Program Files\WorkBuddyersions.13.2esourcespp.asar.unpacked\cliendor\sandbox-center-runtime-kit\shim\safe-bin:/c/Users/Administrator/.workbuddy/binaries/node/versions/22.23.4-6:/c/Users/Administrator/.workbuddy/binaries/node/versions/.locks:/c/Users/Administrator/.workbuddy/binaries/python/versions/3.13.12:/c/Users/Administrator/.workbuddy/binaries/python/versions/.locks:/c/Users/Administrator/.workbuddy/binaries/node/cli-connector-packages:/c/Users/Administrator/.workbuddy/binaries/python/envs/default/Scripts:/c/Users/Administrator/.workbuddy/external-packages/pdf-cli:D:\Program Files\WorkBuddyersions.13.2esourcespp.asar.unpacked\cliendor\sandbox-center-runtime-kit\shim\safe-bin:/mingw64/bin:/usr/bin:/c/Users/Administrator/bin:/d/Program Files/WorkBuddy/versions/5.13.2/resources/app.asar.unpacked/cli/vendor/sandbox-center-runtime-kit/shim/safe-bin:/c/Users/Administrator/.workbuddy/plugins/cache/workbuddy-builtin/weixinpay/1.11.107/bin:/c/Users/Administrator/.workbuddy/binaries/node/versions/22.23.4-6:/c/Users/Administrator/.workbuddy/binaries/node/versions/.locks:/c/Users/Administrator/.workbuddy/binaries/python/versions/3.13.12:/c/Users/Administrator/.workbuddy/binaries/python/versions/.locks:/c/Users/Administrator/.workbuddy/binaries/node/cli-connector-packages:/c/Users/Administrator/.workbuddy/binaries/python/envs/default/Scripts:/c/Users/Administrator/.workbuddy/external-packages/pdf-cli:/c/Users/Administrator/.workbuddy/binaries/node/versions/22.23.4-6:/c/Users/Administrator/.workbuddy/binaries/node/versions/.locks:/c/MarkAny/Document SAFER:/c/Program Files (x86)/Common Files/Oracle/Java/javapath:/c/Windows/system32:/c/Windows:/c/Windows/System32/Wbem:/c/Windows/System32/WindowsPowerShell/v1.0/:/c/Windows/System32/OpenSSH/:/c/Program Files/nodejs/:/c/Program Files/dotnet/:/c/Users/Administrator/AppData/Local/Programs/Python/Python313/Scripts/:/c/Users/Administrator/AppData/Local/Programs/Python/Python313/:/c/Users/Administrator/AppData/Local/Programs/Python/Launcher/:/e/Programs/Python/Python314/Scripts:/e/Programs/Python/Python314:/c/Users/Administrator/AppData/Roaming/Python/Scripts:/c/Users/Administrator/AppData/Roaming/npm:/c/Users/Administrator/AppData/Local/Programs/Ollama:/c/Users/Administrator/.workbuddy/binaries/PortableGit/versions/1.3.0/bin:/c/Users/Administrator/.workbuddy/binaries/PortableGit/versions/1.3.0/usr/bin"; shift; exec sh ""'
-    base_cmd = [sh, "-c", wrapper, "v11315-sh", _posix(fakebin), _posix(script), _posix(data_dir)]
+    wrapper = 'export PATH="$1:$PATH"; shift; exec sh "$@"'
+    base_cmd =     base_cmd = [sh, "-c", wrapper, "v11315-sh", _posix(fakebin), _posix(script), _posix(data_dir)]
 
     for bad in ("0", "-1", "abc", "1.5"):
         r = subprocess.run(
