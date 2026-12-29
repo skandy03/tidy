@@ -118,7 +118,7 @@ def test_g2_backup_script_rejects_bad_keep_without_stopping(tmp_path):
     env = dict(os.environ)
     env["PATH"] = str(fakebin) + os.pathsep + env.get("PATH", "")
 
-    for bad in ("0", "-1", "abc", ""):
+    for bad in ("0", "-1", "abc", "1.5"):
         r = subprocess.run(
             [sh, str(script), str(data_dir), bad, "tidy-fake"],
             capture_output=True, text=True, env=env, timeout=30,
