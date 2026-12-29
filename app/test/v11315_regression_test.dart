@@ -171,6 +171,17 @@ void main() {
     });
   });
 
+  group('G11 批量移动读返回值（静态）', () {
+    test('两处 moveItems 都解构 (ok, failed)，按结果分别提示', () {
+      final src = _read('lib/pages/space/space_sections/batch_actions.dart');
+      expect('final (ok, failed)'.allMatches(src).length, 2);
+      expect(src, isNot(contains("Text('已移动 \${selectedItems.length} 个物品')")));
+      expect(src, contains("恢复失败（\$failed 件），请检查网络后重试"));
+      expect(src, contains("移动失败（\$failed 件），请检查网络后重试"));
+      expect(src, contains('另有 \$failed 件失败'));
+    });
+  });
+
   group('G10 首次盘点说明不被裁切（静态）', () {
     test('不再是固定高度 SizedBox 包 Text', () {
       final src = _read('lib/pages/inventory/inventory_session_page.dart');

@@ -81,14 +81,21 @@ mixin SpaceBatchActions on State<SpaceTab> {
       );
       if (choice == 'restore') {
         // v1.9.11 P1-a4：批量移动一次调用，内部末尾只刷新一次物品
-        await itemProvider.moveItems(selectedItems, sharedOriginal.id);
+        // v1.13.15 G11：读取 (ok, failed)，全失败不再谎报「已恢复」
+        final (ok, failed) =
+            await itemProvider.moveItems(selectedItems, sharedOriginal.id);
         _clearSelection();
         _toggleSelectionMode();
         // 物品已刷新，这里只刷空间层级
         await _refreshData(reloadItems: false);
         if (mounted) {
+          final message = ok == 0
+              ? '恢复失败（$failed 件），请检查网络后重试'
+              : failed > 0
+                  ? '已恢复 $ok 个物品到「${sharedOriginal.name}」（另有 $failed 件失败）'
+                  : '已恢复 $ok 个物品到「${sharedOriginal.name}」';
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('已恢复 ${selectedItems.length} 个物品到「${sharedOriginal.name}」')),
+            SnackBar(content: Text(message)),
           );
         }
         return;
@@ -107,14 +114,20 @@ mixin SpaceBatchActions on State<SpaceTab> {
 
     if (result != null) {
       // v1.9.11 P1-a4：批量移动一次调用，内部末尾只刷新一次物品
-      await itemProvider.moveItems(selectedItems, result);
+      // v1.13.15 G11：读取 (ok, failed)，全失败不再谎报「已移动」
+      final (ok, failed) = await itemProvider.moveItems(selectedItems, result);
       _clearSelection();
       _toggleSelectionMode();
       // 物品已刷新，这里只刷空间层级
       await _refreshData(reloadItems: false);
       if (mounted) {
+        final message = ok == 0
+            ? '移动失败（$failed 件），请检查网络后重试'
+            : failed > 0
+                ? '已移动 $ok 个物品（另有 $failed 件失败）'
+                : '已移动 $ok 个物品';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已移动 ${selectedItems.length} 个物品')),
+          SnackBar(content: Text(message)),
         );
       }
     }
