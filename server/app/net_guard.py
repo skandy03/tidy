@@ -22,9 +22,8 @@ class _PinnedSyncBackend(httpcore.SyncBackend):
         self, host, port, timeout=None, local_address=None, socket_options=None
     ):
         if host.lower() != self._host or not self._ips:
-            return super().connect_tcp(
-                host, port, timeout=timeout, local_address=local_address,
-                socket_options=socket_options,
+            raise httpcore.ConnectError(
+                f'pinned backend refuses unbound connect: expected {self._host}, got {host}'
             )
         last = None
         for ip in self._ips:
@@ -48,9 +47,8 @@ class _PinnedAsyncBackend(httpcore.AsyncNetworkBackend):
         self, host, port, timeout=None, local_address=None, socket_options=None
     ):
         if host.lower() != self._host or not self._ips:
-            return await self._inner.connect_tcp(
-                host, port, timeout=timeout, local_address=local_address,
-                socket_options=socket_options,
+            raise httpcore.ConnectError(
+                f'pinned backend refuses unbound connect: expected {self._host}, got {host}'
             )
         last = None
         for ip in self._ips:

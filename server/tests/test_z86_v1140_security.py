@@ -634,3 +634,28 @@ def test_s11_delete_house_activity_protects_owner_transfer():
             for m in db.query(models.HouseMembership).filter_by(house_id=house).all()
         }
     assert roles[a_id] == "owner" and roles[b_id] == "viewer", roles
+
+
+# ---------- v1.14.1 S2：net_guard fail-closed（不再回退未绑定 DNS） ----------
+
+def test_v1141_pinned_backend_fail_closed_sync():
+    import httpcore
+    import pytest
+    from app.net_guard import _PinnedSyncBackend
+
+    for ips, host in [([], "api.example.com"), (["93.184.216.34"], "evil.example")]:
+        backend = _PinnedSyncBackend("api.example.com", ips)
+        with pytest.raises(httpcore.ConnectError, match="refuses unbound connect"):
+            backend.connect_tcp(host, 443)
+
+
+def test_v1141_pinned_backend_fail_closed_async():
+    import asyncio
+    import httpcore
+    import pytest
+    from app.net_guard import _PinnedAsyncBackend
+
+    for ips, host in [([], "api.example.com"), (["93.184.216.34"], "evil.example")]:
+        backend = _PinnedAsyncBackend("api.example.com", ips)
+        with pytest.raises(httpcore.ConnectError, match="refuses unbound connect"):
+            asyncio.run(backend.connect_tcp(host, 443))
