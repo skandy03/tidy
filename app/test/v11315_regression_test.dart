@@ -7,6 +7,14 @@ import 'package:tidy/services/settings_backup_service.dart';
 String _read(String rel) => File(rel).readAsStringSync();
 
 void main() {
+  group('M10 备份清单含 documents/', () {
+    test('快速清单列出 tidy.db + .secret_key + images/ + documents/', () {
+      final src = _read('lib/pages/profile/backup_guide_page.dart');
+      expect(src, contains('tidy.db + .secret_key + images/ + documents/'));
+      expect(src, isNot(contains('三样必备')));
+    });
+  });
+
   group('M9 查重弹窗取消语义', () {
     test('null 明确等于 cancel，绝不落到 proceed', () {
       final src = _read('lib/widgets/duplicate_check.dart');

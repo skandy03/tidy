@@ -88,7 +88,8 @@ class BackupGuidePage extends StatelessWidget {
               context,
               icon: Icons.inventory_2_outlined,
               label: '备份什么',
-              text: 'tidy.db + .secret_key + images/ 三样必备（medium/thumbs 可不备）',
+              // v1.13.15 M10：服务端 DATA_DIR/documents 存物品文档附件，旧清单漏列会丢附件
+              text: 'tidy.db + .secret_key + images/ + documents/ 四样必备（medium/thumbs 可不备）',
             ),
             _quickSummaryRow(
               context,
