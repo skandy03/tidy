@@ -312,7 +312,11 @@ def delete_house(
             .filter(models.Item.house_id == house_id)
             .all()
         }
-        for it_id in {l.item_id for l in house_loans if l.status == "active"}:
+        for it_id in {
+            l.item_id
+            for l in house_loans
+            if l.status in ("active", "overdue", "partial")
+        }:
             cancel_active_loans_for_item(
                 db, it_id, name_by_item.get(it_id, "借出物品"), user.id, "所属家庭已删除"
             )

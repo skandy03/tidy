@@ -398,3 +398,71 @@ def test_s5_claim_invite_rejects_expired_atomic(db_session=None):
         finally:
             db.delete(inv)
             db.commit()
+
+
+# ---------- S6：裁决 A 不自动销账 + 条件更新覆盖 overdue/partial ----------
+
+def test_s6_move_item_to_recycle_does_not_cancel_loans():
+    from tests.collab_helpers import new_item, new_space
+    from app import models
+    from app.database import SessionLocal
+    from app.services.recycle import move_item_to_recycle
+
+    owner_h, owner_id = make_user(_tag("s6o"))
+    house_id = new_house(owner_h, _tag("s6h"))
+    space_id = new_space(owner_h, house_id, "工具间")
+    item_id = new_item(owner_h, house_id, space_id, "电钻", quantity=5)
+    r = client.post(
+        f"/api/houses/{house_id}/loans",
+        json={"item_id": item_id, "quantity": 2, "borrower_name": "张三"},
+        headers=owner_h,
+    )
+    assert r.status_code == 201, r.text
+    loan_id = r.json()["id"]
+    with SessionLocal() as db:
+        item = db.get(models.Item, item_id)
+        assert move_item_to_recycle(db, item, user_id=owner_id) is True
+        assert move_item_to_recycle(db, item, user_id=owner_id) is False
+        db.commit()
+        loan = db.get(models.ItemLoan, loan_id)
+        assert loan.status == "active", "裁决 A：移入回收站不得静默取消借单"
+
+
+def test_s6_cancel_active_loans_covers_overdue_and_partial_conditionally():
+    from tests.collab_helpers import new_item, new_space
+    from app import models
+    from app.database import SessionLocal
+    from app.services.loan_lifecycle import cancel_active_loans_for_item
+
+    owner_h, _ = make_user(_tag("s6co"))
+    house_id = new_house(owner_h, _tag("s6ch"))
+    space_id = new_space(owner_h, house_id, "工具间")
+    created = []
+    for st in ("overdue", "partial", "returned"):
+        item_id = new_item(owner_h, house_id, space_id, "物品-" + st, quantity=5)
+        r = client.post(
+            f"/api/houses/{house_id}/loans",
+            json={"item_id": item_id, "quantity": 2, "borrower_name": "李四"},
+            headers=owner_h,
+        )
+        assert r.status_code == 201, r.text
+        created.append((r.json()["id"], item_id, st))
+    with SessionLocal() as db:
+        for loan_id, _, st in created:
+            if st != "returned":
+                db.get(models.ItemLoan, loan_id).status = st
+        db.commit()
+        for loan_id, item_id, st in created[:2]:
+            n = cancel_active_loans_for_item(db, item_id, "物品-" + st, "actor", "显式核销")
+            assert n == 1, f"{st} 应被取消，实际 {n}"
+            # 条件更新防并发：二次调用不再重复取消/不再追加 cancelled 事件
+            assert cancel_active_loans_for_item(db, item_id, "物品-" + st, "actor", "显式核销") == 0
+            db.commit()
+            assert db.get(models.ItemLoan, loan_id).status == "cancelled"
+            ev = db.query(models.LoanEvent).filter(
+                models.LoanEvent.loan_id == loan_id,
+                models.LoanEvent.event_type == "cancelled",
+            ).count()
+            assert ev == 1
+        # 其余状态（active 之外的 returned/lost 等）不被误取消
+        assert db.get(models.ItemLoan, created[2][0]).status == "active"

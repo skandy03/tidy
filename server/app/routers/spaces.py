@@ -417,6 +417,8 @@ def delete_space(
     space_name = space.name
     doomed = _descendant_ids(db, space_id, house_id)  # 含 root：root 下的物品也要进回收站
     # 物品移入回收站；首次进回收站的记住原位置（恢复语义完整）。
+    # v1.14.0 S6 / 裁决 A：删空间批量移**不强制取消借单**（维持 v1.13.10 §3-G1 定稿，
+    # 避免静默替用户销账；409 建借闸保持），仅由用户显式核销路径触发。
     # SQL 单语句 SET 里 original_space_id=space_id 取的是行旧值，顺序安全；
     # 已在回收站的物品排除在外，防止原位置被记成回收站自己（对齐 items.delete_item）。
     recycle = (

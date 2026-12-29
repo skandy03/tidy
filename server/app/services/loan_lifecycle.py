@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """借出生命周期共享逻辑（v8，B 组）。
 
-- cancel_active_loans_for_item：物品删除/进回收站时联动——该物品所有 active 借出
+- cancel_active_loans_for_item：显式核销/物理删除联动——覆盖 active/overdue/partial 借出
   自动置 cancelled、写 loan_events(cancelled)、给有账号的借用人写说明通知（v7 C7）。
   与调用方同事务（不单独 commit），失败由调用方整体回滚。
 - add_loan_notification：创建/取消借用时写 AppNotification（借用人可见）。
@@ -9,6 +9,7 @@
 """
 from datetime import date, timedelta
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from .. import models
@@ -61,20 +62,33 @@ def add_loan_notification(
 def cancel_active_loans_for_item(
     db: Session, item_id: str, item_name: str, actor_user_id: str, reason: str
 ) -> int:
-    """该物品所有 active 借出 → cancelled（联动物品删除/进回收站，v7 C7）。
+    """该物品 active/overdue/partial 借出 → cancelled（v1.14.0 S6 / 裁决 A）。
 
-    返回取消的借用笔数。写 loan_events + 通知；调用方负责 commit/回滚。
+    裁决 A：仅由显式核销/物理删除路径触发；move_item 进回收站与删空间批量移
+    **不调用本函数**，避免静默替用户销账。条件 UPDATE 保障并发下只取消一次；
+    返回实际取消的借用笔数，写 loan_events + 通知；调用方负责 commit/回滚。
     """
+    statuses = ("active", "overdue", "partial")
     loans = (
         db.query(models.ItemLoan)
-        .filter(models.ItemLoan.item_id == item_id, models.ItemLoan.status == "active")
+        .filter(models.ItemLoan.item_id == item_id, models.ItemLoan.status.in_(statuses))
         .all()
     )
     now = utc_now_naive()
+    cancelled = 0
     for loan in loans:
-        loan.status = "cancelled"
-        loan.returned_at = now
-        loan.note = ((loan.note + "；") if loan.note else "") + reason
+        # 条件更新防并发：若已被归还/核销改走状态，rowcount=0 则不写事件/通知
+        res = db.execute(
+            update(models.ItemLoan)
+            .where(models.ItemLoan.id == loan.id, models.ItemLoan.status.in_(statuses))
+            .values(
+                status="cancelled",
+                returned_at=now,
+                note=((loan.note + "；") if loan.note else "") + reason,
+            )
+        )
+        if res.rowcount != 1:
+            continue
         db.add(
             models.LoanEvent(
                 loan_id=loan.id,
@@ -93,4 +107,5 @@ def cancel_active_loans_for_item(
                 f"「{item_name}」的借用已取消：{reason}",
                 item_id=item_id,
             )
-    return len(loans)
+        cancelled += 1
+    return cancelled

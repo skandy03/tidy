@@ -30,6 +30,7 @@ from ..images_utils import delete_image_files, is_safe_filename
 from ..timeutil import utc_now_naive
 from ..services import activity
 from ..services.loan_lifecycle import cancel_active_loans_for_item
+from ..services.recycle import move_item_to_recycle
 
 router = APIRouter(prefix="/api/items", tags=["items"])
 
@@ -661,16 +662,16 @@ def move_item(
     current = db.get(models.Space, item.space_id)
     target_is_recycle = target.type == "recycle"
     current_is_recycle = current is not None and current.type == "recycle"
+    # v1.14.0 S6 / 裁决 A：进回收站走统一 helper，且不自动取消借单（避免静默销账）
     if target_is_recycle and not current_is_recycle:
-        # 进回收站：记住原位置（服务端管理字段）
-        item.original_space_id = item.space_id
-        item.original_house_id = item.house_id
-    elif current_is_recycle and not target_is_recycle:
-        # 移出回收站：清空记忆，避免陈旧数据
-        item.original_space_id = None
-        item.original_house_id = None
-    item.space_id = target.id
-    item.house_id = target.house_id
+        move_item_to_recycle(db, item, user_id=user.id)
+    else:
+        if current_is_recycle and not target_is_recycle:
+            # 移出回收站：清空记忆，避免陈旧数据
+            item.original_space_id = None
+            item.original_house_id = None
+        item.space_id = target.id
+        item.house_id = target.house_id
     if old_house_id != target.house_id:
         # v10：附件冗余归属随物品跨家庭移动同步（文件按 uuid 落在 documents 目录，不搬盘）
         db.query(models.ItemDocument).filter(
@@ -804,20 +805,15 @@ def delete_item(
     if not permanent:
         recycle = _special_space(db, house_id, "recycle")
         if recycle:
-            was_in_recycle = item.space_id == recycle.id
-            if not was_in_recycle:
-                # 首次进回收站：记住原位置；重复软删不覆盖（防止记成回收站自己）
-                item.original_space_id = item.space_id
-                item.original_house_id = item.house_id
-                item.space_id = recycle.id
-                item.house_id = recycle.house_id
-                item.modifier_id = user.id  # v1.13.13 第 2 项：写端点统一记操作人
-                # v7 C7：活跃借用自动取消 + 通知（同一事务，失败整体回滚）
+            # v1.14.0 S6 / 裁决 A：位置逻辑收敛到统一 helper；
+            # v7 C7 既有「显式删除入口联动取消借用」保留，move_item/删空间不自动销账
+            first_entry = move_item_to_recycle(db, item, user_id=user.id)
+            if first_entry:
                 cancel_active_loans_for_item(
                     db, item_id, item_name, user.id, "物品已移入回收站"
                 )
             db.commit()
-            if not was_in_recycle:
+            if first_entry:
                 summary = activity.summary_item_delete(db, user.id, item)
                 activity.log_activity(
                     house_id, user.id, "item_trash", "item", item_name, summary,
