@@ -7,6 +7,15 @@ import 'package:tidy/services/settings_backup_service.dart';
 String _read(String rel) => File(rel).readAsStringSync();
 
 void main() {
+  group('M11 识图「识别」按钮可见性', () {
+    test('按钮由显式状态驱动，不再依赖「识别失败」文案前缀', () {
+      final src = _read('lib/pages/add/ai_vision_scan_page.dart');
+      expect(src, contains('final bool showRecognize = _selectedImage != null && !_isProcessing;'));
+      expect(src, contains('if (showRecognize) {'));
+      expect(src, isNot(contains("_statusText.startsWith('识别失败')")));
+    });
+  });
+
   group('M10 备份清单含 documents/', () {
     test('快速清单列出 tidy.db + .secret_key + images/ + documents/', () {
       final src = _read('lib/pages/profile/backup_guide_page.dart');

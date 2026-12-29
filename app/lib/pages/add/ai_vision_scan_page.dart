@@ -303,7 +303,10 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
   }
 
   Widget _buildActionButtons() {
-    final bool recognitionFailed = _statusText.startsWith('识别失败');
+    // v1.13.15 M11：有图且未在处理中就显示「识别」（显式状态，不再依赖文案前缀）。
+    // 旧实现仅在 _statusText 以「识别失败」开头时显示按钮，裁剪/旋转写入
+    // 「图片已更新，点「识别」重新识别」后按钮不可达。
+    final bool showRecognize = _selectedImage != null && !_isProcessing;
     final buttons = <Widget>[
       Expanded(
         child: OutlinedButton.icon(
@@ -321,7 +324,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
         ),
       ),
     ];
-    if (recognitionFailed) {
+    if (showRecognize) {
       buttons.addAll([
         const SizedBox(width: AppSpacing.md),
         Expanded(
