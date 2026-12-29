@@ -22,24 +22,40 @@ def get_secret_key() -> str:
     from .database import DATA_DIR
     key_file = os.path.join(DATA_DIR, ".secret_key")
     if os.path.exists(key_file):
-        _SECRET_KEY = open(key_file, encoding="utf-8").read().strip()
+        # v1.14.0 S10：禁空密钥（空文件会导致 HS256 以空串签名，fail-closed）
+        with open(key_file, encoding="utf-8") as f:
+            stored = f.read().strip()
+        if not stored:
+            raise RuntimeError(f"SECRET_KEY 文件为空，拒绝启动：{key_file}")
+        _SECRET_KEY = stored
     else:
         _SECRET_KEY = uuid.uuid4().hex + uuid.uuid4().hex
         try:
-            with open(key_file, "w", encoding="utf-8") as f:
+            # v1.14.0 S10：以 0o600 创建，防同机其他用户读取 JWT 签名密钥
+            fd = os.open(key_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
                 f.write(_SECRET_KEY)
         except OSError:
             pass  # 只读盘等极端场景：用进程内随机 key（重启掉线）
     return _SECRET_KEY
 
 
+BCRYPT_MAX_PASSWORD_BYTES = 72  # v1.14.0 S10：bcrypt 硬上限，超限不得 500
+
+
 def hash_password(password: str) -> str:
-    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    raw = password.encode("utf-8")
+    if len(raw) > BCRYPT_MAX_PASSWORD_BYTES:
+        raise ValueError(f"密码超过 bcrypt {BCRYPT_MAX_PASSWORD_BYTES} 字节上限")
+    return bcrypt.hashpw(raw, bcrypt.gensalt()).decode("utf-8")
 
 
 def verify_password(password: str, hashed: str) -> bool:
+    raw = password.encode("utf-8")
+    if len(raw) > BCRYPT_MAX_PASSWORD_BYTES:
+        return False
     try:
-        return bcrypt.checkpw(password.encode("utf-8"), hashed.encode("utf-8"))
+        return bcrypt.checkpw(raw, hashed.encode("utf-8"))
     except ValueError:
         return False
 

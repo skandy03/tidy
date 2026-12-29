@@ -119,7 +119,23 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     # v6：token_version 不一致 = 权限已变更（被移出/降级/重置），旧 token 全端点失效
-    if int(payload.get("tv", 0) or 0) != user.token_version:
+    # v1.14.0 S10：tv 非数字返回 401 而非 500；user.token_version 为 None 按 0 处理
+    raw_tv = payload.get("tv", 0)
+    if isinstance(raw_tv, bool) or not isinstance(raw_tv, (int, str)):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="登录凭证无效，请重新登录",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    try:
+        token_tv = int(raw_tv)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="登录凭证无效，请重新登录",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if token_tv != (user.token_version or 0):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="权限已变更，请重新登录",
@@ -140,7 +156,9 @@ def ensure_house_owner(db: Session, house_id: str) -> bool:
 
     屋主账号被 DB 直删后，house.owner_id 悬空且成员表里没有 owner：由最早加入的
     editor 自动认领屋主并留一条 owner_claim 动态。返回是否改写了成员角色。
-    任何异常只记日志并回滚，不影响主请求。
+    v1.14.0 S10：所有实际写操作隔离到独立 WriteSessionLocal 写事务，
+    主读依赖传入的 db 全程只读、不写库、不 commit；写后结束只读快照以便当前请求读到新角色。
+    任何异常只记日志，不影响主请求。
     """
     try:
         house = db.get(models.House, house_id)
@@ -155,9 +173,16 @@ def ensure_house_owner(db: Session, house_id: str) -> bool:
             .first()
         )
         if owner_m is not None:
-            if not house.owner_id:
-                house.owner_id = owner_m.user_id
-                db.commit()
+            if house.owner_id:
+                return False
+            with WriteSessionLocal() as wdb:
+                wdb.execute(text("BEGIN IMMEDIATE"))
+                wdb.query(models.House).filter(
+                    models.House.id == house_id,
+                    models.House.owner_id.is_(None),
+                ).update({"owner_id": owner_m.user_id}, synchronize_session=False)
+                wdb.commit()
+            db.rollback()  # 结束只读快照
             return False
         candidate = (
             db.query(models.HouseMembership)
@@ -173,20 +198,41 @@ def ensure_house_owner(db: Session, house_id: str) -> bool:
         )
         if candidate is None:
             return False
-        candidate.role = "owner"
-        house.owner_id = candidate.user_id
-        db.commit()
-        log_activity = activity_svc.log_activity
-        log_activity(
+        with WriteSessionLocal() as wdb:
+            try:
+                wdb.execute(text("BEGIN IMMEDIATE"))
+                # 写锁内复核并发下仍无主且候选者仍是 editor
+                still_owner = (
+                    wdb.query(models.HouseMembership)
+                    .filter(
+                        models.HouseMembership.house_id == house_id,
+                        models.HouseMembership.role == "owner",
+                    )
+                    .first()
+                )
+                if still_owner is not None:
+                    wdb.rollback()
+                    return False
+                cand = wdb.get(models.HouseMembership, candidate.id)
+                if cand is None or cand.role != "editor":
+                    wdb.rollback()
+                    return False
+                cand.role = "owner"
+                wdb.get(models.House, house_id).owner_id = cand.user_id
+                wdb.commit()
+            except Exception:
+                wdb.rollback()
+                raise
+        activity_svc.log_activity(
             house_id, candidate.user_id, "owner_claim", "member",
             activity_svc._display_name(db, candidate.user_id, house_id),
             activity_svc.summary_owner_claim(db, candidate.user_id, house_id),
             target_id=candidate.user_id,
             meta={"reason": "ownerless_auto_claim"},
         )
+        db.rollback()  # 结束只读快照，让 get_membership 的 refresh 看到新角色
         return True
     except Exception:  # noqa: BLE001
-        db.rollback()
         logger.exception("ownerless house claim failed (house=%s)", house_id)
         return False
 

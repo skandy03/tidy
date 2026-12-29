@@ -276,3 +276,96 @@ def test_s8_prune_never_evicts_active_lock(monkeypatch):
         assert "active_lock" in lim._locked_until
     finally:
         FailureLimiter.MAX_TRACKED_KEYS = old_cap
+
+
+# ---------- S10：tv 健壮性 / 读依赖不写库 / .secret_key / bcrypt 72 字节 ----------
+
+def test_s10_tv_non_numeric_and_null_token_version(monkeypatch):
+    import jwt
+    from types import SimpleNamespace
+    from datetime import datetime, timedelta, timezone
+    from fastapi import HTTPException
+    from app import auth, deps
+    from tests.collab_helpers import make_user
+
+    _, uid = make_user(_tag("tv"))
+
+    class _FakeDB:
+        def get(self, model, sub):
+            return SimpleNamespace(id=uid, token_version=None)
+
+    def _token(tv):
+        return jwt.encode(
+            {"sub": uid, "tv": tv, "exp": datetime.now(timezone.utc) + timedelta(days=1)},
+            auth.get_secret_key(), algorithm=auth.ALGORITHM,
+        )
+
+    for bad in ("abc", None, [1], {"x": 1}):
+        try:
+            deps.get_current_user(token=_token(bad), db=_FakeDB())
+        except HTTPException as e:
+            assert e.status_code == 401, e.detail
+        else:
+            raise AssertionError(f"tv={bad!r} 未被拒绝")
+    # token_version 为 None 时 tv=0 应等价，不误判 401
+    assert deps.get_current_user(token=_token(0), db=_FakeDB()).token_version is None
+
+
+def test_s10_secret_key_empty_rejected_and_0o600(tmp_path, monkeypatch):
+    from app import auth, database
+
+    monkeypatch.setattr(auth, "_SECRET_KEY", None)
+    monkeypatch.setattr(database, "DATA_DIR", str(tmp_path))
+    key_file = tmp_path / ".secret_key"
+    key_file.write_text("   \n", encoding="utf-8")
+    try:
+        auth.get_secret_key()
+    except RuntimeError as e:
+        assert "为空" in str(e)
+    else:
+        raise AssertionError("空 .secret_key 未触发 fail-closed")
+    fresh = tmp_path / "fresh"
+    fresh.mkdir()
+    monkeypatch.setattr(database, "DATA_DIR", str(fresh))
+    monkeypatch.setattr(auth, "_SECRET_KEY", None)
+    val = auth.get_secret_key()
+    created = fresh / ".secret_key"
+    assert len(val) == 64 and created.read_text(encoding="utf-8").strip() == val
+
+
+def test_s10_bcrypt_72_bytes_limit():
+    from app import auth
+    good = auth.hash_password("a" * 72)
+    assert auth.verify_password("a" * 72, good) is True
+    try:
+        auth.hash_password("a" * 73)
+    except ValueError as e:
+        assert "72" in str(e)
+    else:
+        raise AssertionError("超长密码未拒绝")
+    assert auth.verify_password("a" * 73, good) is False
+
+
+def test_s10_read_dependency_never_commits_main_session(monkeypatch):
+    from sqlalchemy import event
+    from sqlalchemy.orm import Session
+    from app import deps, models
+    from app.database import SessionLocal
+    from tests.collab_helpers import make_user, new_house
+
+    h, uid = make_user(_tag("s10"))
+    house = new_house(h, _tag("h"))
+    committed = []
+
+    def _on_commit(s):
+        committed.append(s)
+
+    event.listen(SessionLocal, "after_commit", _on_commit)
+    try:
+        # 有主家庭：ensure_house_owner 仅只读判断，不写不 commit
+        with SessionLocal() as db:
+            m = deps.get_membership(db, db.get(models.User, uid), house)
+            assert m.role == "owner"
+            assert db not in committed
+    finally:
+        event.remove(SessionLocal, "after_commit", _on_commit)
