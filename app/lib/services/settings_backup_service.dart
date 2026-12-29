@@ -72,12 +72,24 @@ class SettingsBackupService {
       if (extras is! Map) {
         throw const FormatException('extras 段格式不正确');
       }
-      for (final group in extras.values) {
+      // v1.13.15 G7：只校验值类型不校验键名时，任意键（如 token/serverUrl）可经
+      // extras 覆写 dev: 前缀键；这里按 extraKeyGroups 白名单逐键拦截。
+      for (final groupEntry in extras.entries) {
+        final groupName = groupEntry.key.toString();
+        final allowedKeys = extraKeyGroups[groupName];
+        if (allowedKeys == null) {
+          throw FormatException('extras 含有未知分组：$groupName');
+        }
+        final group = groupEntry.value;
         if (group is! Map) {
           throw const FormatException('extras 分组格式不正确');
         }
-        for (final v in group.values) {
-          if (!_isSupportedPrefValue(v)) {
+        for (final e in group.entries) {
+          final key = e.key.toString();
+          if (!allowedKeys.contains(key)) {
+            throw FormatException('extras 含有未知键：$key');
+          }
+          if (!_isSupportedPrefValue(e.value)) {
             throw const FormatException('设置值类型不受支持');
           }
         }
@@ -88,8 +100,12 @@ class SettingsBackupService {
       if (shopping is! Map) {
         throw const FormatException('购物清单段格式不正确');
       }
-      for (final v in shopping.values) {
-        if (!_isSupportedPrefValue(v)) {
+      for (final e in shopping.entries) {
+        final key = e.key.toString();
+        if (!key.startsWith(shoppingKeyPrefix)) {
+          throw FormatException('shoppingList 含有非法键：$key');
+        }
+        if (!_isSupportedPrefValue(e.value)) {
           throw const FormatException('设置值类型不受支持');
         }
       }
@@ -496,16 +512,28 @@ class SettingsBackupService {
       final prefsWrite = await NamespacedPrefs.getInstance();
       if (data.containsKey('extras')) {
         final extras = data['extras'] as Map;
-        for (final group in extras.values) {
-          for (final e in (group as Map).entries) {
-            await _writePref(prefsWrite, e.key.toString(), e.value);
+        // v1.13.15 G7：写入侧二次白名单（validatePayload 之外的双保险，
+        // 即使被绕过校验也不得写入白名单外的键）。
+        for (final groupEntry in extras.entries) {
+          final allowedKeys =
+              extraKeyGroups[groupEntry.key.toString()] ?? const <String>[];
+          for (final e in (groupEntry.value as Map).entries) {
+            final key = e.key.toString();
+            if (!allowedKeys.contains(key)) {
+              throw FormatException('extras 含有未知键：$key');
+            }
+            await _writePref(prefsWrite, key, e.value);
           }
         }
       }
       if (data.containsKey('shoppingList')) {
         final shopping = data['shoppingList'] as Map;
         for (final e in shopping.entries) {
-          await _writePref(prefsWrite, e.key.toString(), e.value);
+          final key = e.key.toString();
+          if (!key.startsWith(shoppingKeyPrefix)) {
+            throw FormatException('shoppingList 含有非法键：$key');
+          }
+          await _writePref(prefsWrite, key, e.value);
         }
       }
       // 成功标识：全部段写入成功后才落盘（近似原子）

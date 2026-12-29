@@ -2,10 +2,64 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tidy/services/settings_backup_service.dart';
 
 String _read(String rel) => File(rel).readAsStringSync();
 
 void main() {
+  group('G7 设置备份键白名单', () {
+    test('恶意 extras 键无法覆写 token/serverUrl 等 dev 键', () {
+      expect(
+        () => SettingsBackupService.validatePayload({
+          'extras': {
+            'reminders': {'token': 'x'},
+          },
+        }),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => SettingsBackupService.validatePayload({
+          'extras': {
+            'evilGroup': {'a': 1},
+          },
+        }),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('shoppingList 键必须以 shopping: 开头', () {
+      expect(
+        () => SettingsBackupService.validatePayload({
+          'shoppingList': {'token': 'x'},
+        }),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => SettingsBackupService.validatePayload({
+          'shoppingList': {'serverUrl': 'https://evil'},
+        }),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('合法 extras / shoppingList 照常通过', () {
+      SettingsBackupService.validatePayload({
+        'extras': {
+          'display': {'list_view_mode': 'grid'},
+          'reminders': {'expiring_threshold_days': 5},
+        },
+        'shoppingList': {'shopping:alice:h1:manual_items': '[]'},
+      });
+    });
+
+    test('写入循环有二次白名单（缺校验也不落盘）', () {
+      final src = _read('lib/services/settings_backup_service.dart');
+      final writeBlock = src.substring(src.indexOf("data.containsKey('extras')", src.indexOf('prefsWrite')));
+      expect(writeBlock, contains('if (!allowedKeys.contains(key))'));
+      expect(writeBlock, contains('if (!key.startsWith(shoppingKeyPrefix))'));
+    });
+  });
+
   group('G5 面包屑环守卫（静态）', () {
     final src = _read('lib/providers/space_provider.dart');
     test('_updateBreadcrumb 不再用 orElse: () => space! 原地打转', () {
