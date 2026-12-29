@@ -144,4 +144,19 @@ void main() {
       expect(src, contains('final attr = _attributes[idx];'));
     });
   });
+
+  group('M2 新家庭空态一键建房（静态）', () {
+    final src = _read('lib/pages/space/space_sections/breadcrumb_browser.dart');
+    test('空态按「无普通空间」判断，不再被特殊卡挡住', () {
+      expect(src, isNot(contains('if (topItems.isEmpty && !hasItems)')));
+      expect(src, contains('if (currentSpace == null || !hasItems) return _buildSpaceEmptyState(context);'));
+    });
+    test('建房带 parentId 且防连点', () {
+      expect(src, contains('if (_quickCreatingRooms) return;'));
+      expect(src, contains('final parentId = spaceProvider.currentSpace?.id;'));
+      expect(src, contains('houseId: houseId, name: name, parentId: parentId'));
+      expect(src, contains('_quickCreatingRooms = true;'));
+      expect(src, contains('_quickCreatingRooms = false;'));
+    });
+  });
 }

@@ -4,6 +4,8 @@ part of '../space_tab.dart';
 
 mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
   // ==== 宿主 State 私有字段（同库字段满足抽象声明）====
+  /// v1.13.15 M2：一键建房防连点闸（同一时刻只跑一轮，避免重复建「客厅/厨房」）。
+  bool _quickCreatingRooms = false;
   // ==== 跨分节 / 宿主方法（ignore unused）====
   // ignore: unused_element
   Widget _buildGridSpaceCard(BuildContext context, dynamic space,
@@ -119,7 +121,9 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
     }
 
     if (currentSpaces.isEmpty) {
-      if (topItems.isEmpty && !hasItems) return _buildSpaceEmptyState(context);
+      // v1.13.15 M2：空态按「当前层级无普通空间」判断——新家庭恒有「待整理 / 回收站」
+      // 两张特殊卡，旧条件 topItems.isEmpty && !hasItems 导致一键建房永不显示。
+      if (currentSpace == null || !hasItems) return _buildSpaceEmptyState(context);
       if (isGrid) {
         return CustomScrollView(
           slivers: [
@@ -268,13 +272,18 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
   }
 
   /// v1.13.14 第 2 项：空态一键建两个最常用房间。
+  /// v1.13.15 M2：建在当前层级（带 parentId），并加防连点闸。
   Future<void> _quickCreateRooms(BuildContext context) async {
+    if (_quickCreatingRooms) return;
     final houseId = context.read<HouseProvider>().currentHouse?.id;
     if (houseId == null) return;
     final spaceProvider = context.read<SpaceProvider>();
+    final parentId = spaceProvider.currentSpace?.id;
+    _quickCreatingRooms = true;
     try {
       for (final name in const ['客厅', '厨房']) {
-        await spaceProvider.addSpace(houseId: houseId, name: name);
+        await spaceProvider.addSpace(
+            houseId: houseId, name: name, parentId: parentId);
       }
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -285,6 +294,8 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('创建失败：${e.message}')),
       );
+    } finally {
+      _quickCreatingRooms = false;
     }
   }
 
