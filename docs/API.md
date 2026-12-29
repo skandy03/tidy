@@ -38,7 +38,7 @@ Authorization: Bearer <access_token>
 
 | 方法 | 路径 | 认证 | 说明 |
 | --- | --- | --- | --- |
-| GET / HEAD | `/api/health` | 否 | 健康检查，返回 `{"status": "ok", "version": "1.13.12", "schema_version": 11, "min_client_version": "1.13.6"}`。容器 HEALTHCHECK 与 HEAD 型监控均可打此端点。 |
+| GET / HEAD | `/api/health` | 否 | 健康检查，返回 `{"status": "ok", "version": "1.14.1", "schema_version": 11, "min_client_version": "1.13.6"}`。容器 HEALTHCHECK 与 HEAD 型监控均可打此端点。 |
 
 ## auth（认证）
 
@@ -60,7 +60,7 @@ Authorization: Bearer <access_token>
 { "username": "admin", "password": "secret123", "email": "a@b.c", "nickname": "阿明" }
 ```
 
-- `username`：2~50 字符（否则 `400`）；`password`：至少 6 位（否则 `400`）；`email`/`nickname` 可选，nickname 缺省取 username。
+- `username`：2~50 字符（否则 `400`）；`password`：至少 6 位且不超过 72 UTF-8 字节（bcrypt 上限，否则 `400`）；`email`/`nickname` 可选，nickname 缺省取 username。
 - 成功 `201`：`{"access_token": "...", "token_type": "bearer"}`
 
 **POST /api/auth/login** — 注意是 **OAuth2 form-data**（`application/x-www-form-urlencoded`），不是 JSON：
@@ -76,10 +76,10 @@ username=admin&password=secret123
 **POST /api/auth/join**（`application/json`，无需登录）
 
 ```json
-{ "invite_code": "ABCD", "username": "mom", "password": "secret123", "nickname": "妈妈" }
+{ "invite_code": "AB3CD7", "username": "mom", "password": "secret123", "nickname": "妈妈" }
 ```
 
-- 邀请码无效 / 过期 / 次数用完 → `400`，连续失败按 IP 限速；用户名重复 → `400`。
+- 邀请码无效 / 过期 / 次数用完 → `400`，连续失败按 IP + 账号双维限速；用户名重复 → `400`。
 - 成功 `201`：建用户 + 写 `house_memberships`（角色取邀请码的 `editor` / `viewer`）并直接返回 `TokenOut`。
 
 **GET /api/auth/me** → `{"id", "username", "email", "nickname", "avatar_file", "created_at"}`（`avatar_file` 为 v7 服务端头像文件名，null 时客户端回退首字母）
@@ -105,7 +105,7 @@ username=admin&password=secret123
 | GET | `/api/houses/{house_id}/members` | 列出家庭成员（成员均可读） |
 | PATCH | `/api/houses/{house_id}/members/{user_id}` | 改角色 / 改家庭昵称（角色仅屋主，限 `editor`/`viewer`；本人可改自己 `display_name`，v1.9.1 自助改昵称） |
 | DELETE | `/api/houses/{house_id}/members/{user_id}` | 移除成员（仅屋主，目标旧 token 立即失效） |
-| POST | `/api/houses/join` | 已登录用户凭邀请码加入家庭（body `{"invite_code": "ABCD"}`；邀请码自带家庭，路径不带 house_id） |
+| POST | `/api/houses/join` | 已登录用户凭邀请码加入家庭（body `{"invite_code": "AB3CD7"}`；邀请码为 6 位 Crockford Base32，存量 4 位有效期内仍可校验；自带家庭，路径不带 house_id） |
 | POST | `/api/houses/{house_id}/invites` | 创建邀请码（仅屋主，body `{"role":"editor\|viewer","expires_hours":72,"max_uses":1}`） |
 | GET | `/api/houses/{house_id}/invites` | 邀请码列表（仅屋主，含 `used_at`/`used_by` 回执与撤销状态） |
 | DELETE | `/api/houses/{house_id}/invites/{code}` | 撤销邀请（仅屋主） |

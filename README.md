@@ -63,7 +63,7 @@
 ### 账号与数据
 
 - 🌐 **多服务器地址档案**：内网 / 公网多地址独立凭证，下拉快速切换；登录 / 注册 / 邀请码加入失败整组回滚，不留 401 脏状态
-- 📦 **一键导出 / 导入**：JSON 全量 + 图片与文档 zip（v4 / 17 表），导入支持 dry_run 预览与幂等去重；家庭公用 AI Key 与扫码源 Key 不进导出包
+- 📦 **一键导出 / 导入**：JSON 全量 + 图片与文档 zip（**v5 / 18 表**，含库存数量流水表；v4 / v3 / v2 / v1 历史备份仍可导入），导入支持 dry_run 预览与幂等去重；家庭公用 AI Key 与扫码源 Key 不进导出包
 - 🔐 **登录鉴权**：JWT（30 天）+ bcrypt；首用户注册制——users 表为空时开放注册，之后凭家庭邀请码加入（家庭自用模型）
 
 ## 快速部署（NAS 一条命令）
@@ -201,7 +201,7 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 
 ### 🖼️ UI 预览（v1.14.0 Golden 出图）
 
-首页 / 空间 / 录入 / 统计 / 我的五个一级入口的浅色与深色预览见 [docs/images/](docs/images/)：[首页浅色](docs/images/home_light.png) · [空间浅色](docs/images/space_light.png) · [录入浅色](docs/images/entry_light.png) · [统计浅色](docs/images/stats_light.png) · [我的浅色](docs/images/profile_light.png)（同名 `_dark.png` 为深色版）。
+首页 / 空间 / 录入 / 统计 / 我的五个一级入口的浅色与深色预览（390×844，**浅/深设计示意稿，非真机截图**；真机复拍见并行批）见 [docs/images/](docs/images/)：[首页浅色](docs/images/home_light.png) · [空间浅色](docs/images/space_light.png) · [录入浅色](docs/images/entry_light.png) · [统计浅色](docs/images/stats_light.png) · [我的浅色](docs/images/profile_light.png)（同名 `_dark.png` 为深色版）。
 
 ### 🤖 AI 部署助手提示词
 
@@ -277,6 +277,7 @@ tidy/
 - [x] 家庭 AI 日配额本地日界（v1.12.1）：按客户端时区偏移自然日归零，服务端与 APK 双端升级、无迁移
 - [x] 图书本机免 Key 兜底 + 58mm 热敏标签机直印（v1.12.2）：纯客户端，服务端零改动、schema 当时仍 v10，NAS 无需升级（58mm 热敏入口已于 v1.13.5 收起并标注未真机验证）
 - [x] 服务端 AI 配额可信日界与写锁加固（v1.13.0）：配额按家庭可信时区归零、转发前原子预占与失败扣回、写事务串行化，schema v10→v11 自动迁移，服务端与 APK 需同步升级
+- [x] 首个正式签名版 + 服务端 P0 安全闸（v1.14.0）：持久化正式 keystore 与 CI 固定签名、出站 HTTP 已验 IP 绑定防 SSRF/DNS Rebinding、邀请码原子占码与幂等请求体哈希、回收站不自动销账、主题层九类槽位收口与 Golden UI 预览批，schema 仍 v11
 
 ### 后续评估
 

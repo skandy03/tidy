@@ -12,6 +12,8 @@
 
 真机复核（M3/M7/M13/D3）与离线双份备份等人工项见计划并行批，不阻断本版发版。
 
+已知限制沿用 v1.14.0：58mm 热敏 BLE 仍为折叠入口且标注「尚未真机验证」；服务端并发写锁、AI 配额 fail-open、标签删除服务端清洗 `items.tags` 与 D7 组件字阶二轮等中大型项已归口 v1.15.0（检索总台账 `tidy_后续更新计划_v1139及以后.md` §十一~§十三）。
+
 
 ## v1.14.0
 
@@ -26,7 +28,7 @@
 3. **客户端平台与假状态收口（批次 3，S12/S14/F1~F5）**：S12 精确闹钟权限改委托 `canScheduleExactAlarms()` 并保护设置跳转；S14 `rendered.dispose()` try/finally、透明底混白灰度、全角标点覆盖与全局 SnackBar/错误兜底；F1 AI/扫码预填覆盖前快照、来源提示与一键撤销；F2 条码诊断对准正在编辑的源、ISBN-10 尾 X 校验与数据源标注、服务器连接拆「未验证/验证失败/已验证 · HH:mm」三态；F3 备份危险区独立分区与 danger 确认、设置导出含明文 Key 警告前置到分享前、屋主转移后果清单与提交中锁取消、「留着」可撤销；F4 `CategoryIcon` 收敛到 11 项 `categoryIconData` 映射修复 7/11 默认分类变箱子；F5 四项管理页删除确认补影响物品数与统一分类文案、家庭动态普通列表显式显示操作者姓名。
 4. **主题层槽位收口（批次 4，D7）**：`app_theme.dart` 补齐 `appBarTheme`/`snackBarTheme`/`dialogTheme`/`bottomSheetTheme`/`chipTheme`、`CardThemeData.margin` 显式收口消除默认 `all(4.0)`、`inputDecorationTheme.disabledBorder`；全库未显式配色的 244 处 SnackBar 统一命中主题；`ColorScheme` 冻结数值与 `ThemeExtension` 唯一 `warning` 契约保持不变。
 5. **正式 APK 签名与 CI 固定 keystore（批次 5）**：生成持久化 JKS（alias `tidy`、RSA 2048、有效期至 2054-05-16）并完成本机与 D 盘备份、配置 4 项 GitHub Actions Secret（无一个月有效期）；根 `.gitignore` 补 `key.properties`；`build.gradle.kts` 读取 `key.properties` 建立 release `signingConfig`，缺 keystore 直接失败禁止静默回退 debug；`build-apk.yml` release 构建前由 Secret 还原 `.jks`（`chmod 600`）与 `key.properties`，Test 步加 `--exclude-tags ui_golden`，`Assert APK artifacts` 增纯 Python 解析 APK Signing Block v2 证书 SHA-256 指纹断言与 merged manifest 包名/`versionName` 校验（不依赖 `apksigner` / `keytool`）；README/CHANGELOG 醒目提示换签需卸载重装并先导出设置备份。
-6. **Golden UI 预览批、文档上迁与 lint 清零（批次 6）**：新增 `app/test/ui_golden_preview_test.dart` 出 10 张 780×1688 浅/深预览图到 `docs/images/`（`home`/`space`/`entry`/`stats`/`profile` × `light`/`dark`，`--tags ui_golden` 与常规门禁隔离）；`app/docs/API说明/` 两份上迁 `docs/BARCODE_SOURCES.md` 与 `docs/AI_PROVIDERS.md`（按代码同步 9 家提供商 / 47 个模型，注明仓库不内置任何厂商 Key），根 README 补文档表两行与 UI 预览入口；清零 129 条零风险 lint info，`flutter analyze` 371 → 242（0 error / 0 warning 不变）。
+6. **Golden UI 预览批、文档上迁与 lint 清零（批次 6）**：新增 `app/test/ui_golden_preview_test.dart` 出 10 张 390×844 浅/深预览图（设计示意稿，非真机截图）到 `docs/images/`（`home`/`space`/`entry`/`stats`/`profile` × `light`/`dark`，`--tags ui_golden` 与常规门禁隔离）；`app/docs/API说明/` 两份上迁 `docs/BARCODE_SOURCES.md` 与 `docs/AI_PROVIDERS.md`（按代码同步 9 家提供商 / 47 个模型，注明仓库不内置任何厂商 Key），根 README 补文档表两行与 UI 预览入口；清零 129 条零风险 lint info，`flutter analyze` 371 → 242（v1.14.1 进一步收敛至 243 info；0 error / 0 warning 不变）。
 
 
 ## v1.13.15
