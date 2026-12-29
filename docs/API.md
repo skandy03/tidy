@@ -423,6 +423,12 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 `type` 白名单 `expire`/`low_stock`/`update`/`loan_due`（默认 `expire`），非法 `422`；`title` 1~120 字符、`body` ≤500 字符（v1.13.12 第 4 项）。`item_id` 为纯字符串引用（无外键，对齐原设计）。`type` 除默认 `expire` 外，**v1.11.0 新增 `loan_due`（借出到期提醒）**——由借出创建时预写，归还 / 取消 / 延期后服务端把该借用人未读的 `loan_due` 标记已读，避免陈旧提醒。
 - **v1.13.7 清理守卫**：仅当该物品/借用人在当前家庭**没有其它 active 借单**时才清理旧 `loan_due` 通知（多笔 active 并存时保留）；延期成功后服务端按新到期日重写该借用人的未读 `loan_due`（先清旧再写新，`item_id` 关联）。
 
+## v1.13.15 变更摘要
+
+- **借单 `extend_loan` 空值防御**：`due_date is None` 时返回 `400`（HTTP 入口 `LoanExtendIn.due_date` 必填，`null` 仍 `422`；仅内部直调/未来 schema 放宽时生效）。
+- **图片路由**：`server/app/routers/images.py` 删除重复遮蔽的第二份 `_load_image` 定义，行为不变。
+- **备份脚本**：`scripts/backup.sh` 的 `KEEP` 须为正整数（`0`/负数/非数字回退默认 14 且在 `docker stop` 之前校验），`umask 077`，临时包原子 `mv` 落盘。
+
 ## v1.13.14 变更摘要
 
 - **通知类型白名单**：`NotificationType` 扩 `warranty_due` / `maintenance_due`（客户端排程，服务端只收白名单）。

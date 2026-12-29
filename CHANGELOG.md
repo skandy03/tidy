@@ -1,4 +1,15 @@
 # 更新说明
+## v1.13.15
+
+回归止血、假成功与假状态收口、服务端防御与 lint 基线下降：统计口径统一排除回收站/垃圾桶、新家庭一键建房、批量移动与家庭管理不再谎报成功、改每日汇总时刻必重排、盘点并发不丢结果、订单与 CSV 导入不丢行、备份脚本 KEEP 校验，`flutter analyze` 401 → 370：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11）**，NAS 需 pull 新镜像并重启（`server/app/routers/loans.py`、`server/app/routers/images.py`、`scripts/backup.sh` 有改动）。
+
+此版本更新内容包括：
+
+1. **服务端防御与脚本止血（批次 1，G1 / G2 / M6）**：`extend_loan` 对 `due_date` 空值补 `400` 防御（HTTP 入口 `LoanExtendIn.due_date` 必填仍 422，仅作内部直调防线）；`scripts/backup.sh` 对 `KEEP` 做正整数前置校验且放在 `docker stop` 之前（`KEEP=0`/负数/非数字不再轮转掉全部历史备份）+ `umask 077` + 临时包原子 `mv` 落盘；删除 `images.py` 中重复遮蔽的第二份 `_load_image` 定义。
+2. **客户端崩溃与数据丢失（批次 2，G3~G9 / G15 / M4 / M5 / M9~M12）**：`updateAttributeOptions` 未命中不再回退首项；删除当前房屋后清 `_currentHouse` 并触发切换回调；`_updateBreadcrumb` 断链/成环立即终止；XLSX 稀疏行列硬上限 + 解压字节实测上限；备份 `extras`/`shoppingList` 键双重白名单；远端图片守卫去尾点/拒 `userInfo`/逐跳重定向复验；邀请码输入 6 位对齐服务端（兼容存量 4 位）；订单缺 `line_no` 用稳定键不再静默丢同订单多商品；CSV 别名命中的主列排除出自定义属性列；打捞路径失败行号统一按原始下标；查重弹窗点遮罩/返回按取消处理；备份指南清单补 `documents/`；识图「识别」按钮改状态驱动、裁剪/旋转后可见；展示层 3 处未估价不再显示 `¥0.00`。
+3. **假成功与状态一致性（批次 3，M1 / M2 / M8 / M14 / M15 / G10~G14 / G16 / G17）**：统计总数/总价/待估值/饼图/低库存/待购/断舍离/今日价格卡统一排除回收站与垃圾桶（`pending` 待整理仍计入，今日价格卡补 `houseId` 与空间过滤）；新家庭空态按「无普通空间」判断可见一键建房，建在当前层级并防连点；协作模块徽章改「仅本设备」；统计页低库存去掉假 0 初值改占位；保修/维护开关真正门控逐件排程与当天提醒；盘点首屏说明不再被固定高度裁切；空间页批量移动/恢复读返回值区分成功与失败；添加二级分类回车走同一提交分支；家庭管理更名/删除补 `await` 与失败提示、弹窗改用 `dialogContext`；属性管理页改生命周期一次性加载 + 防重入；盘点 `loadSessions`/`loadMyAssignments` 各自独立代次、并发不再丢结果；改每日汇总时刻（hour/minute）触发重排。
+4. **lint 基线下降（批次 4）**：清零 30 条零风险 info（`await_only_futures` / `unnecessary_import` / `prefer_contains` / `sized_box_for_whitespace` / `dangling_library_doc_comments` / `use_super_parameters` / `curly_braces_in_flow_control_structures` / `prefer_is_empty` / `prefer_null_aware_operators` / `use_null_aware_elements`），`flutter analyze` 401 → 370，0 error / 0 warning。
+
 ## v1.13.14
 
 统计全量物品、四处旅程摩擦、选择器路径与环路守卫、写后增量与大文件超时、默认分类 seed、长列表懒加载与资源回收、CSV 编码嗅探与往返保真、订单 AI JSON 容错、保修/维护新提醒类型与排程可靠性、回收站与图片管线残留、SharedPreferences 三作用域命名空间、工程合规快赢：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11）**，NAS 需 pull 新镜像并重启；旧服务端配新 APK 时 `warranty_due` / `maintenance_due` 新通知类型、EXIF/透明通道如实降级、头像归属闸等新口径不生效，请同批升级。
