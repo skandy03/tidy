@@ -171,6 +171,25 @@ void main() {
     });
   });
 
+  group('G13 家庭管理页 await/失活 context（静态）', () {
+    final src = _read('lib/pages/profile/house_manager_page.dart');
+    test('更名 / 删除补 await + try/catch，失败不再谎报成功', () {
+      expect(src, contains('await houseProvider.updateHouse(house.id, newName);'));
+      expect(src, contains('await houseProvider.deleteHouse(house.id);'));
+      expect(src, contains("更名失败，请稍后重试"));
+      expect(src, contains("删除失败，请稍后重试"));
+      expect(RegExp(r'^\s*houseProvider\.updateHouse\(', multiLine: true).hasMatch(src), isFalse);
+      expect(RegExp(r'^\s*houseProvider\.deleteHouse\(', multiLine: true).hasMatch(src), isFalse);
+    });
+    test('弹窗均用 dialogContext，pop 后不再复用失活 context', () {
+      expect(src, contains('builder: (dialogContext) => SimpleDialog('));
+      expect(src, contains('Navigator.pop(dialogContext);'));
+      expect(src, contains('await _switchHouse(context, house);'));
+      expect(src, contains('final errorColor = Theme.of(context).colorScheme.error;'));
+      expect(src, isNot(contains('backgroundColor: Theme.of(context).colorScheme.error,')));
+    });
+  });
+
   group('G12 二级分类回车提交落库（静态）', () {
     test('onSubmitted 与按钮都走 submit()，不再直接 pop(value)', () {
       final src = _read('lib/pages/item/detail_sections/category_fields.dart');

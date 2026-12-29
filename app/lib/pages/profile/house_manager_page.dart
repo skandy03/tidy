@@ -421,13 +421,15 @@ class HouseManagerPage extends StatelessWidget {
 
     showDialog(
       context: context,
-      builder: (context) => SimpleDialog(
+      // v1.13.15 G13：dialog 内统一用 dialogContext，pop 后用页面 context 切家
+      // （此前 pop 后继续用已失活的 dialog context 调 _switchHouse，路由已卸载）。
+      builder: (dialogContext) => SimpleDialog(
         title: const Text('选择当前家庭'),
         children: houses.map((house) {
           final isCurrent = house.id == houseProvider.currentHouse?.id;
           return SimpleDialogOption(
             onPressed: () async {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
               await _switchHouse(context, house);
             },
             child: Container(
@@ -436,7 +438,7 @@ class HouseManagerPage extends StatelessWidget {
               decoration: BoxDecoration(
                 // 已选中家庭加深底色
                 color: isCurrent
-                    ? Theme.of(context).colorScheme.primary.withValues(alpha: AppDataPalette.tintSubtle) // alpha: 品牌色淡填充
+                    ? Theme.of(dialogContext).colorScheme.primary.withValues(alpha: AppDataPalette.tintSubtle) // alpha: 品牌色淡填充
                     : null,
                 borderRadius: BorderRadius.circular(AppRadius.md),
               ),
@@ -444,19 +446,19 @@ class HouseManagerPage extends StatelessWidget {
                 children: [
                   Icon(
                     isCurrent ? Icons.check_circle_outline : Icons.circle_outlined,
-                    color: isCurrent ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline,
+                    color: isCurrent ? Theme.of(dialogContext).colorScheme.primary : Theme.of(dialogContext).colorScheme.outline,
                     size: 20,
                   ),
                   const SizedBox(width: AppSpacing.md),
                   Text(
                     house.name,
-                    style: AppText.bodyLarge(context).copyWith(fontWeight: isCurrent ? FontWeight.w600 : FontWeight.normal),
+                    style: AppText.bodyLarge(dialogContext).copyWith(fontWeight: isCurrent ? FontWeight.w600 : FontWeight.normal),
                   ),
                   if (isCurrent) ...[
                     const SizedBox(width: AppSpacing.sm),
                     Text(
                       '(当前)',
-                      style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.primary),
+                      style: AppText.bodySmall(dialogContext).copyWith(color: Theme.of(dialogContext).colorScheme.primary),
                     ),
                   ],
                 ],
@@ -487,16 +489,26 @@ class HouseManagerPage extends StatelessWidget {
             child: const Text('取消'),
           ),
           FilledButton(
-            onPressed: () {
+            onPressed: () async {
+              // v1.13.15 G13：await 更名结果并区分失败；pop 前预取 navigator/messenger，
+              // 不再在 pop 后复用已失活的 dialog context。
               final newName = controller.text.trim();
-              if (newName.isNotEmpty && newName != house.name) {
-                houseProvider.updateHouse(house.id, newName);
+              if (newName.isEmpty || newName == house.name) {
                 Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
+                return;
+              }
+              final navigator = Navigator.of(context);
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                await houseProvider.updateHouse(house.id, newName);
+                if (navigator.canPop()) navigator.pop();
+                messenger.showSnackBar(
                   SnackBar(content: Text('已更名为"$newName"')),
                 );
-              } else {
-                Navigator.pop(context);
+              } catch (_) {
+                messenger.showSnackBar(
+                  const SnackBar(content: Text('更名失败，请稍后重试')),
+                );
               }
             },
             child: const Text('保存'),
@@ -519,10 +531,17 @@ class HouseManagerPage extends StatelessWidget {
       danger: true,
     );
     if (confirmed != true) return;
-    houseProvider.deleteHouse(house.id);
-    messenger.showSnackBar(
-      SnackBar(content: Text('已删除"${house.name}"')),
-    );
+    // v1.13.15 G13：await 删除结果并区分失败，失败不再报「已删除」
+    try {
+      await houseProvider.deleteHouse(house.id);
+      messenger.showSnackBar(
+        SnackBar(content: Text('已删除"${house.name}"')),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('删除失败，请稍后重试')),
+      );
+    }
   }
 
   void _showCreateHouseDialog(BuildContext context) {
@@ -550,6 +569,8 @@ class HouseManagerPage extends StatelessWidget {
               if (name.isEmpty) return;
               final provider = context.read<HouseProvider>();
               final messenger = ScaffoldMessenger.of(context);
+              // v1.13.15 G13：pop 前预取错误色，不再在 catch 里用已失活的 dialog context
+              final errorColor = Theme.of(context).colorScheme.error;
               Navigator.pop(context);
               try {
                 await provider.createHouse(name);
@@ -560,7 +581,7 @@ class HouseManagerPage extends StatelessWidget {
                 messenger.showSnackBar(
                   SnackBar(
                     content: const Text('创建失败，请稍后重试'),
-                    backgroundColor: Theme.of(context).colorScheme.error,
+                    backgroundColor: errorColor,
                   ),
                 );
               }
