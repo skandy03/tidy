@@ -19,6 +19,10 @@ class InventoryProvider extends ChangeNotifier {
   String? _error;
   // v1.13.7 第 8 项：家庭切换代次保护
   int _generation = 0;
+  // v1.13.15 G16：会话列表与我的分派各自独立代次——此前共用 _generation，
+  // Future.wait 并发加载时后发起的那个会把先发起的结果作废、_error 也互相覆写。
+  int _sessionsGeneration = 0;
+  int _assignmentsGeneration = 0;
   int get loadGeneration => _generation;
 
   InventoryProvider(this._api) {
@@ -32,7 +36,10 @@ class InventoryProvider extends ChangeNotifier {
 
   /// 切家后调用：清空并重载（新家庭不残留旧家庭数据）。
   Future<void> loadForHouse(String houseId) async {
-    _generation++; // 切家即作废所有在途请求
+    // 切家即作废所有在途请求（两条加载链各自作废）
+    _generation++;
+    _sessionsGeneration++;
+    _assignmentsGeneration++;
     _loadedHouseId = houseId;
     _sessions = [];
     _myAssignments = [];
@@ -43,20 +50,21 @@ class InventoryProvider extends ChangeNotifier {
   }
 
   Future<void> loadSessions(String houseId, {String? status}) async {
-    final gen = ++_generation;
+    // v1.13.15 G16：独立代次，并发加载时不再被 loadMyAssignments 作废
+    final gen = ++_sessionsGeneration;
     _loadedHouseId = houseId;
     _loading = true;
     _error = null;
     notifyListeners();
     try {
       final list = await _inventoryApi.listSessions(houseId, status: status);
-      if (gen != _generation || houseId != _loadedHouseId) return;
+      if (gen != _sessionsGeneration || houseId != _loadedHouseId) return;
       _sessions = list;
     } catch (e) {
-      if (gen != _generation || houseId != _loadedHouseId) return;
+      if (gen != _sessionsGeneration || houseId != _loadedHouseId) return;
       _error = e.toString();
     } finally {
-      if (gen == _generation && houseId == _loadedHouseId) {
+      if (gen == _sessionsGeneration && houseId == _loadedHouseId) {
         _loading = false;
         notifyListeners();
       }
@@ -64,20 +72,21 @@ class InventoryProvider extends ChangeNotifier {
   }
 
   Future<void> loadMyAssignments(String houseId) async {
-    final gen = ++_generation;
+    // v1.13.15 G16：独立代次，并发加载时不再作废会话列表结果
+    final gen = ++_assignmentsGeneration;
     _loadedHouseId = houseId;
     _loading = true;
     _error = null;
     notifyListeners();
     try {
       final list = await _inventoryApi.myAssignments(houseId);
-      if (gen != _generation || houseId != _loadedHouseId) return;
+      if (gen != _assignmentsGeneration || houseId != _loadedHouseId) return;
       _myAssignments = list;
     } catch (e) {
-      if (gen != _generation || houseId != _loadedHouseId) return;
+      if (gen != _assignmentsGeneration || houseId != _loadedHouseId) return;
       _error = e.toString();
     } finally {
-      if (gen == _generation && houseId == _loadedHouseId) {
+      if (gen == _assignmentsGeneration && houseId == _loadedHouseId) {
         _loading = false;
         notifyListeners();
       }
