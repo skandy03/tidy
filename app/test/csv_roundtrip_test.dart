@@ -219,6 +219,22 @@ void main() {
       );
       expect(plan.rows.single.extendedValues, {'保质期': '365'});
     });
+
+    test('M4 别名命中的主列不再作为自定义属性重复导入', () {
+      final rows = parseCsvRows('名称,品名,数量,价格\r\n抽纸,品名列,2,12.9\r\n');
+      final plan = planCsvRows(
+        rows: rows,
+        existingIds: {},
+        shortCodeToId: {},
+        newId: () => 'n1',
+      );
+      final r = plan.rows.single;
+      expect(r.name, '抽纸');
+      expect(r.quantity, 2);
+      expect(r.price, 12.9);
+      expect(r.extendedValues, isEmpty,
+          reason: '品名/价格已映射主字段，不得再进自定义属性');
+    });
   });
 
   group('接入点', () {

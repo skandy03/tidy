@@ -77,6 +77,21 @@ const Set<String> csvBaseHeaders = {
   '最低库存阈值', '短码', '条码', '品牌', '颜色', '计数方式', '备注', '创建时间', '更新时间',
 };
 
+/// v1.13.15 M4：表头是否属于固定列（主名，或任一主列的别名）。
+/// 别名列（如「品名」「价格」）已映射到主字段，不得再作为自定义属性列重复导入。
+bool isCsvBaseHeader(String header) {
+  final h = header.trim();
+  if (h.isEmpty) return false;
+  if (csvBaseHeaders.contains(h)) return true;
+  final lower = h.toLowerCase();
+  for (final aliases in kCsvHeaderAliases.values) {
+    for (final a in aliases) {
+      if (a == h || a.toLowerCase() == lower) return true;
+    }
+  }
+  return false;
+}
+
 /// 按别名找列下标；找不到返回 -1。
 int findCsvHeaderIndex(List<String> header, String name) {
   final aliases = kCsvHeaderAliases[name] ?? <String>[name];
@@ -247,11 +262,12 @@ CsvImportPlan planCsvRows({
     return CsvImportPlan(rows: planned, errors: errors);
   }
 
-  // 其余列一律按自定义属性导入
+  // 其余列一律按自定义属性导入（v1.13.15 M4：别名命中的主列须排除，否则
+  // 「品名/价格」在映射主字段后又作为自定义属性重复导入）
   final extendedNames = <String>[];
   for (final h in header) {
     if (h.isNotEmpty &&
-        !csvBaseHeaders.contains(h) &&
+        !isCsvBaseHeader(h) &&
         !extendedNames.contains(h)) {
       extendedNames.add(h);
     }
