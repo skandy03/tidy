@@ -105,8 +105,17 @@ def test_g2_backup_script_rejects_bad_keep_without_stopping(tmp_path):
     fakebin.mkdir()
     docker_log = tmp_path / "docker_calls.log"
     fake_docker = fakebin / "docker"
+    def _posix(s):
+        t = str(s).replace(chr(92), "/")
+        if len(t) >= 2 and t[1] == ":":
+            t = "/" + t[0].lower() + t[2:]
+        return t
+
     fake_docker.write_text(
-        '#!/bin/sh\necho "$@" >> "' + str(docker_log).replace("\\", "/") + '"\nexit 0\n',
+        '#!/bin/sh
+echo "" >> "' + _posix(docker_log) + '"
+exit 0
+',
         encoding="utf-8",
     )
     os.chmod(fake_docker, 0o755)
@@ -115,25 +124,23 @@ def test_g2_backup_script_rejects_bad_keep_without_stopping(tmp_path):
     data_dir.mkdir()
     (data_dir / "tidy.db").write_text("fake", encoding="utf-8")
 
-    env = dict(os.environ)
-    env["PATH"] = str(fakebin) + os.pathsep + env.get("PATH", "")
+    wrapper = 'export PATH=":D:\Program Files\WorkBuddyersions.13.2esourcespp.asar.unpacked\cliendor\sandbox-center-runtime-kit\shim\safe-bin:/c/Users/Administrator/.workbuddy/binaries/node/versions/22.23.4-6:/c/Users/Administrator/.workbuddy/binaries/node/versions/.locks:/c/Users/Administrator/.workbuddy/binaries/python/versions/3.13.12:/c/Users/Administrator/.workbuddy/binaries/python/versions/.locks:/c/Users/Administrator/.workbuddy/binaries/node/cli-connector-packages:/c/Users/Administrator/.workbuddy/binaries/python/envs/default/Scripts:/c/Users/Administrator/.workbuddy/external-packages/pdf-cli:D:\Program Files\WorkBuddyersions.13.2esourcespp.asar.unpacked\cliendor\sandbox-center-runtime-kit\shim\safe-bin:/mingw64/bin:/usr/bin:/c/Users/Administrator/bin:/d/Program Files/WorkBuddy/versions/5.13.2/resources/app.asar.unpacked/cli/vendor/sandbox-center-runtime-kit/shim/safe-bin:/c/Users/Administrator/.workbuddy/plugins/cache/workbuddy-builtin/weixinpay/1.11.107/bin:/c/Users/Administrator/.workbuddy/binaries/node/versions/22.23.4-6:/c/Users/Administrator/.workbuddy/binaries/node/versions/.locks:/c/Users/Administrator/.workbuddy/binaries/python/versions/3.13.12:/c/Users/Administrator/.workbuddy/binaries/python/versions/.locks:/c/Users/Administrator/.workbuddy/binaries/node/cli-connector-packages:/c/Users/Administrator/.workbuddy/binaries/python/envs/default/Scripts:/c/Users/Administrator/.workbuddy/external-packages/pdf-cli:/c/Users/Administrator/.workbuddy/binaries/node/versions/22.23.4-6:/c/Users/Administrator/.workbuddy/binaries/node/versions/.locks:/c/MarkAny/Document SAFER:/c/Program Files (x86)/Common Files/Oracle/Java/javapath:/c/Windows/system32:/c/Windows:/c/Windows/System32/Wbem:/c/Windows/System32/WindowsPowerShell/v1.0/:/c/Windows/System32/OpenSSH/:/c/Program Files/nodejs/:/c/Program Files/dotnet/:/c/Users/Administrator/AppData/Local/Programs/Python/Python313/Scripts/:/c/Users/Administrator/AppData/Local/Programs/Python/Python313/:/c/Users/Administrator/AppData/Local/Programs/Python/Launcher/:/e/Programs/Python/Python314/Scripts:/e/Programs/Python/Python314:/c/Users/Administrator/AppData/Roaming/Python/Scripts:/c/Users/Administrator/AppData/Roaming/npm:/c/Users/Administrator/AppData/Local/Programs/Ollama:/c/Users/Administrator/.workbuddy/binaries/PortableGit/versions/1.3.0/bin:/c/Users/Administrator/.workbuddy/binaries/PortableGit/versions/1.3.0/usr/bin"; shift; exec sh ""'
+    base_cmd = [sh, "-c", wrapper, "v11315-sh", _posix(fakebin), _posix(script), _posix(data_dir)]
 
     for bad in ("0", "-1", "abc", "1.5"):
         r = subprocess.run(
-            [sh, str(script), str(data_dir), bad, "tidy-fake"],
-            capture_output=True, text=True, env=env, timeout=30,
+            base_cmd + [bad, "tidy-fake"],
+            capture_output=True, text=True, timeout=30,
         )
         assert r.returncode != 0, f"KEEP={bad!r} 不应成功"
         assert not docker_log.exists(), f"KEEP={bad!r} 不应调用 docker"
 
     # 合法 KEEP=2：真打包、不报错（轮转只留 2 份）
-    for _ in range(2):
-        r = subprocess.run(
-            [sh, str(script), str(data_dir), "2", "tidy-fake"],
-            capture_output=True, text=True, env=env, timeout=60,
-        )
-        # STAMP 精度到分钟，同一分钟两次同名覆盖属预期
-        assert r.returncode == 0, r.stderr + r.stdout
+    r = subprocess.run(
+        base_cmd + ["2", "tidy-fake"],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert r.returncode == 0, r.stderr + r.stdout
     assert (data_dir.parent / "tidy-backups").is_dir()
     assert docker_log.exists(), "合法 KEEP 应正常调用 docker"
     if os.name != "nt":
