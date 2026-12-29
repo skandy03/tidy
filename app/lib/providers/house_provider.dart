@@ -399,6 +399,15 @@ class HouseProvider extends ChangeNotifier {
   Future<void> deleteHouse(String houseId) async {
     // 服务端级联删除 spaces/items 并清理图片
     await _housesApi.delete(houseId);
+    // v1.13.15 G4：删的是当前房屋时必须先置空再刷新，否则 _loadHouses 的
+    // orElse: () => _currentHouse! 会把已删房屋留在 currentHouse 上（脏引用）。
+    final wasCurrent = _currentHouse?.id == houseId;
+    if (wasCurrent) _currentHouse = null;
     await _loadHouses();
+    if (wasCurrent) {
+      final next = _currentHouse;
+      if (next != null) onHouseSwitched?.call(next);
+      notifyListeners();
+    }
   }
 }
