@@ -109,7 +109,7 @@ class _StatsTabState extends State<StatsTab> {
 
         return FutureBuilder<int>(
           future: _lowStockCountFuture,
-          // v1.13.15 M14：去掉 initialData: 0 —— 加载中不再先闪一帧假「0件」
+          // v1.13.15 M14：去掉假 0 初值 —— 加载中不再先闪一帧「0件」
           builder: (context, snapshot) {
             if (snapshot.hasError) {
               return Scaffold(

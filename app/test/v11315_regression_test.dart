@@ -228,7 +228,8 @@ void main() {
   group('G11 批量移动读返回值（静态）', () {
     test('两处 moveItems 都解构 (ok, failed)，按结果分别提示', () {
       final src = _read('lib/pages/space/space_sections/batch_actions.dart');
-      expect('final (ok, failed)'.allMatches(src).length, 2);
+      expect('itemProvider.moveItems(selectedItems,'.allMatches(src).length, 2);
+      expect('final (ok, failed) ='.allMatches(src).length, greaterThanOrEqualTo(2));
       expect(src, isNot(contains("Text('已移动 \${selectedItems.length} 个物品')")));
       expect(src, contains("恢复失败（\$failed 件），请检查网络后重试"));
       expect(src, contains("移动失败（\$failed 件），请检查网络后重试"));

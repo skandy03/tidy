@@ -68,7 +68,8 @@ void main() {
     expect(src, contains('onAction: () => _quickCreateRooms(context)'));
     expect(src, contains('Future<void> _quickCreateRooms(BuildContext context) async'));
     expect(src, contains("const ['客厅', '厨房']"));
-    expect(src, contains('spaceProvider.addSpace(houseId: houseId, name: name)'));
+    // v1.13.15 M2：建房带 parentId（建在当前层级）
+    expect(src, contains('houseId: houseId, name: name, parentId: parentId'));
     expect(src, contains('已建好「客厅」「厨房」'));
     // 失败要可感知
     expect(src, contains(r'创建失败：${e.message}'));
