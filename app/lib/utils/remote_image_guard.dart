@@ -42,7 +42,13 @@ bool isAllowedRemoteImageUrl(String url) {
   final uri = Uri.tryParse(url.trim());
   if (uri == null || !uri.hasScheme) return false;
   if (uri.scheme.toLowerCase() != 'https') return false;
-  final host = uri.host.toLowerCase();
+  // v1.13.15 G8：拒绝 userinfo（https://trusted@evil/ 混淆），
+  // 并去掉 FQDN 末尾点（https://localhost./a.jpg 旧实现按普通域名放行）。
+  if (uri.userInfo.isNotEmpty) return false;
+  var host = uri.host.toLowerCase();
+  while (host.endsWith('.')) {
+    host = host.substring(0, host.length - 1);
+  }
   if (host.isEmpty) return false;
   if (host == 'localhost' ||
       host.endsWith('.localhost') ||
@@ -100,9 +106,33 @@ Future<GuardedImage> fetchRemoteImage(
   final ownClient = client == null;
   final c = client ?? http.Client();
   try {
-    final request = http.Request('GET', Uri.parse(url.trim()));
-    request.headers.addAll(headers);
-    final response = await c.send(request).timeout(const Duration(seconds: 15));
+    // v1.13.15 G8：禁自动跟随 3xx，手动逐跳复用 isAllowedRemoteImageUrl。
+    // 旧实现 http.Request 默认 followRedirects=true，首跳公网可被 302 引到内网。
+    const int maxRedirects = 5;
+    var currentUrl = url.trim();
+    late http.StreamedResponse response;
+    var redirects = 0;
+    while (true) {
+      if (!isAllowedRemoteImageUrl(currentUrl)) {
+        throw const RemoteImageRejected('仅支持 https 公网图片地址');
+      }
+      final request = http.Request('GET', Uri.parse(currentUrl));
+      request.headers.addAll(headers);
+      request.followRedirects = false;
+      response = await c.send(request).timeout(const Duration(seconds: 15));
+      final status = response.statusCode;
+      if (status < 300 || status >= 400) break;
+      final location = response.headers['location'];
+      await response.stream.drain<void>();
+      if (location == null || location.trim().isEmpty) {
+        throw RemoteImageRejected('图片下载失败（$status）');
+      }
+      redirects++;
+      if (redirects > maxRedirects) {
+        throw const RemoteImageRejected('图片重定向次数过多');
+      }
+      currentUrl = Uri.parse(currentUrl).resolve(location.trim()).toString();
+    }
     if (response.statusCode != 200) {
       await response.stream.drain<void>();
       throw RemoteImageRejected('图片下载失败（${response.statusCode}）');

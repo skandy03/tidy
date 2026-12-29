@@ -2,6 +2,7 @@
 //
 // 覆盖「扫码/图书候选 image_url 直接下载即上传」收紧后的三件事：
 // 仅 https 公网、≤5MB、JPEG/PNG/WebP 魔数。
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +44,70 @@ void main() {
       for (final url in bad) {
         expect(isAllowedRemoteImageUrl(url), isFalse, reason: url);
       }
+    });
+  });
+
+  group('G8 绕过收口', () {
+    test('FQDN 尾点与 userInfo 一律拒绝', () {
+      for (final url in <String>[
+        'https://localhost./a.jpg',
+        'https://nas.local./a.jpg',
+        'https://img.aliyun.internal./a.jpg',
+        'https://user@img.alicdn.com/a.jpg',
+        'https://user:pass@img.alicdn.com/a.jpg',
+      ]) {
+        expect(isAllowedRemoteImageUrl(url), isFalse, reason: url);
+      }
+    });
+
+    test('302 跳内网被拒（只发过首跳一次请求）', () async {
+      var calls = 0;
+      final client = MockClient((req) async {
+        calls++;
+        return http.Response('', 302, headers: {
+          'location': 'http://192.168.1.10/cover.jpg',
+        });
+      });
+      await expectLater(
+        fetchRemoteImage('https://img.example.com/a.jpg', client: client),
+        throwsA(isA<RemoteImageRejected>()),
+      );
+      expect(calls, 1, reason: '不得跟随到内网地址');
+    });
+
+    test('302 跳公网 https 且 200 图片：手动跟随成功', () async {
+      var calls = 0;
+      final client = MockClient((req) async {
+        calls++;
+        if (req.url.path == '/a.jpg') {
+          return http.Response('', 302, headers: {
+            'location': 'https://cdn.example.com/real.jpg',
+          });
+        }
+        return http.Response.bytes(_jpeg(), 200);
+      });
+      final img = await fetchRemoteImage(
+          'https://img.example.com/a.jpg', client: client);
+      expect(img.ext, 'jpg');
+      expect(calls, 2);
+    });
+
+    test('重定向超过 5 跳被拒', () async {
+      final client = MockClient((req) async => http.Response('', 302, headers: {
+            'location': 'https://img.example.com/loop.jpg',
+          }));
+      await expectLater(
+        fetchRemoteImage('https://img.example.com/a.jpg', client: client),
+        throwsA(predicate((e) =>
+            e is RemoteImageRejected && e.reason.contains('重定向次数过多'))),
+      );
+    });
+
+    test('源码守卫：禁止自动跟随重定向', () {
+      expect(
+        File('lib/utils/remote_image_guard.dart').readAsStringSync(),
+        contains('request.followRedirects = false;'),
+      );
     });
   });
 
