@@ -133,11 +133,11 @@ class _InventorySessionPageState extends State<InventorySessionPage> {
                       if (diff.previousSessionTitle != null) ...[
                         const SizedBox(height: AppSpacing.xs),
                         Text('上次盘点：${diff.previousSessionTitle}（${_dateStr(diff.previousClosedAt)}）'),
-                      ] else
-                        const SizedBox(
-                          height: AppSpacing.xs,
-                          child: Text('首次盘点（无上次快照可比）'),
-                        ),
+                      ] else ...[
+                        // v1.13.15 G10：普通文本行，不再塞进 height: xs 的 SizedBox 被裁切
+                        const SizedBox(height: AppSpacing.xs),
+                        Text('首次盘点（无上次快照可比）'),
+                      ],
                       const SizedBox(height: AppSpacing.md),
                       Row(
                         children: [

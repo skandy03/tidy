@@ -171,6 +171,14 @@ void main() {
     });
   });
 
+  group('G10 首次盘点说明不被裁切（静态）', () {
+    test('不再是固定高度 SizedBox 包 Text', () {
+      final src = _read('lib/pages/inventory/inventory_session_page.dart');
+      expect(RegExp(r"height:\s*AppSpacing\.xs,\s*child:\s*Text\('首次盘点").hasMatch(src), isFalse);
+      expect(src, contains("Text('首次盘点（无上次快照可比）')"));
+    });
+  });
+
   group('M14 统计页不显示假 0（静态）', () {
     final src = _read('lib/pages/stats/stats_tab.dart');
     test('去掉 initialData: 0，加载中显示占位', () {
