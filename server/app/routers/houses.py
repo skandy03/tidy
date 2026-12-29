@@ -773,6 +773,18 @@ def house_activity(
     return out
 
 
+def _protected_activity_filter():
+    """v1.14.0 S11 / 裁决 B：owner_transfer 角色快照动态不可删（零迁移保护）。
+
+    同时匹配 action=owner_transfer 与 meta 含 roles_before 的记录，
+    使 _role_before_owner 读取的快照不可被屋主全清/指定删除后静默回退 editor 提权。
+    """
+    return or_(
+        models.HouseActivityLog.action == "owner_transfer",
+        func.coalesce(models.HouseActivityLog.meta, "").like("%roles_before%"),
+    )
+
+
 @router.delete("/{house_id}/activity")
 def delete_house_activity(
     house_id: str,
@@ -780,7 +792,7 @@ def delete_house_activity(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """v1.13.6：屋主删除家庭动态（仅删日志行，不改 schema、不写新动态）。"""
+    """v1.13.6 + v1.14.0 S11：屋主删除家庭动态，owner_transfer 角色快照受保护不可删。"""
     m = get_membership(db, user, house_id)  # 非成员 404（不透露家庭存在性）
     if m.role != "owner":
         raise HTTPException(
@@ -790,9 +802,21 @@ def delete_house_activity(
     q = db.query(models.HouseActivityLog).filter(
         models.HouseActivityLog.house_id == house_id
     )
+    protected_q = q.filter(_protected_activity_filter())
     if body.all:
-        deleted = q.delete(synchronize_session=False)
+        protected = protected_q.count()
+        # 全清时自动保留角色快照，只删其余动态，并在响应中明示受保护条数
+        deleted = q.filter(~_protected_activity_filter()).delete(
+            synchronize_session=False
+        )
     elif body.ids:
+        # 指定删除若命中受保护行 → 409 清晰报错，整批不执行，避免部分删除歧义
+        if protected_q.filter(models.HouseActivityLog.id.in_(body.ids)).count():
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="屋主让位角色快照动态受保护，不可删除",
+            )
+        protected = 0
         deleted = q.filter(models.HouseActivityLog.id.in_(body.ids)).delete(
             synchronize_session=False
         )
@@ -802,4 +826,4 @@ def delete_house_activity(
             detail="请指定要删除的动态或选择全部",
         )
     db.commit()
-    return {"deleted": deleted}
+    return {"deleted": deleted, "protected": protected}

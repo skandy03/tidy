@@ -567,3 +567,70 @@ def test_s9_replay_ttl_bad_snapshot_and_body_hash():
             models.IdempotencyKey.key == key,
         ).delete(synchronize_session=False)
         db.commit()
+
+
+# ---------- S11 / 裁决 B：owner_transfer 角色快照不可删（零迁移） ----------
+
+def test_s11_delete_house_activity_protects_owner_transfer():
+    import json
+    from tests.collab_helpers import PWD, add_member
+    from app import models
+    from app.database import SessionLocal
+
+    a_name, b_name = _tag("s11a"), _tag("s11b")
+    a_h, a_id = make_user(a_name)
+    _b_h, b_id = make_user(b_name)
+    house = new_house(a_h, _tag("s11h"))
+    add_member(house, b_id, "viewer")
+
+    def _token(name):
+        return {
+            "Authorization": "Bearer "
+            + client.post("/api/auth/login", data={"username": name, "password": PWD}).json()["access_token"]
+        }
+
+    r = client.post(
+        f"/api/houses/{house}/transfer-owner",
+        json={"user_id": b_id, "password": PWD}, headers=a_h,
+    )
+    assert r.status_code == 200, r.text
+    b_h = _token(b_name)
+    with SessionLocal() as db:
+        logs = db.query(models.HouseActivityLog).filter_by(
+            house_id=house, action="owner_transfer"
+        ).all()
+        assert len(logs) == 1
+        protected_id = logs[0].id
+
+    # ids 路径命中受保护动态 → 409 且整批不删
+    r = client.request(
+        "DELETE", f"/api/houses/{house}/activity",
+        json={"ids": [protected_id]}, headers=b_h,
+    )
+    assert r.status_code == 409 and "受保护" in r.json()["detail"], r.text
+
+    # all 路径自动保留受保护动态
+    r = client.request(
+        "DELETE", f"/api/houses/{house}/activity",
+        json={"all": True}, headers=b_h,
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["protected"] == 1, r.json()
+    with SessionLocal() as db:
+        assert db.get(models.HouseActivityLog, protected_id) is not None
+        assert json.loads(db.get(models.HouseActivityLog, protected_id).meta)["roles_before"] == {
+            a_id: "owner", b_id: "viewer"
+        }
+
+    # 快照仍在 → B 转回 A 时还原 viewer，不回退 editor 提权
+    r = client.post(
+        f"/api/houses/{house}/transfer-owner",
+        json={"user_id": a_id, "password": PWD}, headers=_token(b_name),
+    )
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        roles = {
+            m.user_id: m.role
+            for m in db.query(models.HouseMembership).filter_by(house_id=house).all()
+        }
+    assert roles[a_id] == "owner" and roles[b_id] == "viewer", roles
