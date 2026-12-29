@@ -271,53 +271,55 @@ mixin DetailCategoryFields on State<ItemDetailPage> {
     final controller = TextEditingController();
     return showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('添加二级分类'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            hintText: '请输入二级分类名称',
-          ),
-          autofocus: true,
-          onSubmitted: (value) {
-            if (value.trim().isNotEmpty) {
-              Navigator.pop(context, value.trim());
-            }
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final name = controller.text.trim();
-              if (name.isEmpty) return;
+      builder: (dialogContext) {
+        // v1.13.15 G12：回车与「添加」按钮共用同一提交——先 addSubcategory 落库再 pop，
+        // 此前 onSubmitted 直接 pop(value) 导致回车提交静默不落库。
+        Future<void> submit() async {
+          final name = controller.text.trim();
+          if (name.isEmpty) return;
 
-              if (currentHouse != null && _selectedCategoryId != null) {
-                try {
-                  await categoryProvider.addSubcategory(
-                    categoryId: _selectedCategoryId!,
-                    name: name,
-                  );
-                } catch (e) {
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: const Text('添加失败，请稍后重试'),
-                      backgroundColor: Theme.of(context).colorScheme.error,
-                    ),
-                  );
-                  return;
-                }
-              }
-              if (context.mounted) Navigator.pop(context, name);
-            },
-            child: const Text('添加'),
+          if (currentHouse != null && _selectedCategoryId != null) {
+            try {
+              await categoryProvider.addSubcategory(
+                categoryId: _selectedCategoryId!,
+                name: name,
+              );
+            } catch (e) {
+              if (!dialogContext.mounted) return;
+              ScaffoldMessenger.of(dialogContext).showSnackBar(
+                SnackBar(
+                  content: const Text('添加失败，请稍后重试'),
+                  backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                ),
+              );
+              return;
+            }
+          }
+          if (dialogContext.mounted) Navigator.pop(dialogContext, name);
+        }
+
+        return AlertDialog(
+          title: const Text('添加二级分类'),
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(
+              hintText: '请输入二级分类名称',
+            ),
+            autofocus: true,
+            onSubmitted: (_) => submit(),
           ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => submit(),
+              child: const Text('添加'),
+            ),
+          ],
+        );
+      },
     );
   }
 }

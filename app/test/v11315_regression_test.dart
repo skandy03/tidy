@@ -171,6 +171,17 @@ void main() {
     });
   });
 
+  group('G12 二级分类回车提交落库（静态）', () {
+    test('onSubmitted 与按钮都走 submit()，不再直接 pop(value)', () {
+      final src = _read('lib/pages/item/detail_sections/category_fields.dart');
+      expect(src, contains('Future<void> submit() async {'));
+      expect(src, contains('onSubmitted: (_) => submit(),'));
+      expect(src, contains('onPressed: () => submit(),'));
+      expect(src, contains('await categoryProvider.addSubcategory('));
+      expect(src, isNot(contains('Navigator.pop(context, value.trim())')));
+    });
+  });
+
   group('G11 批量移动读返回值（静态）', () {
     test('两处 moveItems 都解构 (ok, failed)，按结果分别提示', () {
       final src = _read('lib/pages/space/space_sections/batch_actions.dart');
