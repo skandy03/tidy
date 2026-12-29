@@ -51,9 +51,13 @@ class MainActivity : FlutterActivity() {
                     }
                     startActivity(intent)
                 } catch (e2: Exception) {
-                    // 方式三：跳转到应用设置
-                    val intent = Intent(Settings.ACTION_APPLICATION_SETTINGS)
-                    startActivity(intent)
+                    // 方式三：跳转到应用设置（v1.14.0 S12：补 try-catch 防跳转失败崩溃）
+                    try {
+                        val intent = Intent(Settings.ACTION_APPLICATION_SETTINGS)
+                        startActivity(intent)
+                    } catch (e3: Exception) {
+                        // 所有跳转均不可用时不崩溃，由 Flutter 侧读真实权限状态提示用户
+                    }
                 }
             }
         }
@@ -67,11 +71,6 @@ class MainActivity : FlutterActivity() {
         return true
     }
     
-    private fun hasScheduleExactAlarmPermission(): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            return checkSelfPermission(android.Manifest.permission.SCHEDULE_EXACT_ALARM) == 
-                   android.content.pm.PackageManager.PERMISSION_GRANTED
-        }
-        return true
-    }
+    // v1.14.0 S12：checkSelfPermission 对 SCHEDULE_EXACT_ALARM 不可靠，直接委托系统真实判定
+    private fun hasScheduleExactAlarmPermission(): Boolean = canScheduleExactAlarms()
 }
