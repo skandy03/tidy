@@ -261,7 +261,7 @@ class OrderExtractService {
       // v1.13.12 第 12 项（F5）：退款 / 退货行直接跳过——此前负值被取绝对值后
       // 当成入库行，退货也变成了进货
       if (_isRefundEntry(e)) continue;
-      final key = _dedupeKey(e);
+      final key = _dedupeKey(e, ordinal: i);
       if (key != null && !seenKeys.add(key)) continue;
       result.add(OrderDraftItem(
         name: name,
@@ -473,7 +473,9 @@ class OrderExtractService {
 
   /// 批内去重键：订单号 + 行号（AI 重复输出同一行时只留一条）。
   /// 没有订单号时不参与去重，避免不同订单的同一行号被误合并。
-  static String? _dedupeKey(Map<String, dynamic> e) {
+  /// v1.13.15 G15：有订单号但缺行号时旧实现返回 '$orderNo#'（空行号），
+  /// 同订单全部商品共键、第 2 件起被静默丢弃；改用数组位置序号生成逐行唯一键。
+  static String? _dedupeKey(Map<String, dynamic> e, {int? ordinal}) {
     final orderNo =
         (e['order_no'] ?? e['order_id'] ?? e['order'] ?? '').toString().trim();
     if (orderNo.isEmpty) return null;
@@ -481,6 +483,7 @@ class OrderExtractService {
         (e['line_no'] ?? e['line'] ?? e['row'] ?? e['seq'] ?? '')
             .toString()
             .trim();
+    if (lineNo.isEmpty) return '$orderNo#@${ordinal ?? 0}';
     return '$orderNo#$lineNo';
   }
 

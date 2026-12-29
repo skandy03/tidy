@@ -72,6 +72,36 @@ void main() {
         throwsA(isA<OrderExtractException>()));
   });
 
+  test('G15 同订单缺 line_no 的多件商品不得共键被丢行', () {
+    final svc = OrderExtractService();
+    const content = '['
+        '{"name": "抽纸", "order_no": "A100", "quantity": 2},'
+        '{"name": "洗衣液", "order_no": "A100", "quantity": 1},'
+        '{"name": "垃圾袋", "order_no": "A100", "quantity": 3}'
+        ']';
+    final r = svc.parseDraftItemsDetailed(content);
+    expect(r.items.map((e) => e.name).toList(), ['抽纸', '洗衣液', '垃圾袋']);
+    expect(r.droppedRows, isEmpty);
+  });
+
+  test('G15 有 line_no 时去重语义不变（同订单同行只留一条）', () {
+    final svc = OrderExtractService();
+    const content = '['
+        '{"name": "抽纸", "order_no": "A100", "line_no": 1, "quantity": 2},'
+        '{"name": "抽纸", "order_no": "A100", "line_no": 1, "quantity": 2},'
+        '{"name": "洗衣液", "order_no": "A100", "line_no": 2, "quantity": 1}'
+        ']';
+    final r = svc.parseDraftItemsDetailed(content);
+    expect(r.items.map((e) => e.name).toList(), ['抽纸', '洗衣液']);
+  });
+
+  test('G15 无 order_no 时仍不参与去重', () {
+    final svc = OrderExtractService();
+    const content = '[{"name": "抽纸", "quantity": 1}, {"name": "抽纸", "quantity": 2}]';
+    final r = svc.parseDraftItemsDetailed(content);
+    expect(r.items.length, 2);
+  });
+
   test('列映射：所有角色一列只许一个（不再只有品名去重）', () {
     final src = File('lib/pages/add/order_csv_mapping_page.dart').readAsStringSync();
     expect(src, contains('if (role != _FieldRole.ignore)'));
