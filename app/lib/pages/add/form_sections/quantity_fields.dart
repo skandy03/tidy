@@ -221,7 +221,7 @@ mixin ItemFormQuantityFields on State<ItemFormPage> {
 
   Widget _buildDurationField(models.Attribute attribute, String currentValue, List<String> options, String targetDateField, String sourceDateField) {
     final valueParts = currentValue.split('|');
-    final durationValue = valueParts.length > 0 ? valueParts[0] : '';
+    final durationValue = valueParts.isNotEmpty ? valueParts[0] : '';
     final selectedUnit = valueParts.length > 1 ? valueParts[1] : options.first;
 
     void _updateTargetDate() {

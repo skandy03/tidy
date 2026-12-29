@@ -271,7 +271,7 @@ class _RestockPageState extends State<RestockPage> {
       price: price,
       category: widget.item.category,
       categoryId: widget.item.categoryId,
-      tags: widget.item.tags != null ? widget.item.tags!.split(',').where((t) => t.isNotEmpty).toList() : null,
+      tags: widget.item.tags?.split(',').where((t) => t.isNotEmpty).toList(),
       imagePath: widget.item.imagePath,
       note: widget.item.note,
       expireDate: expireDate,

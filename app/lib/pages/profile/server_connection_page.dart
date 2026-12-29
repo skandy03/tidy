@@ -701,7 +701,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
             ],
           ),
         ),
-        if (badge != null) badge,
+        ?badge,
       ],
     );
   }

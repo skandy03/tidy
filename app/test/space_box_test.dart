@@ -14,8 +14,8 @@ Map<String, dynamic> _spaceJson({bool? isBox, String? boxNo}) => {
       'type': 'container',
       'created_at': '2026-01-01T00:00:00Z',
       'updated_at': '2026-01-01T00:00:00Z',
-      if (isBox != null) 'is_box': isBox,
-      if (boxNo != null) 'box_no': boxNo,
+      'is_box': ?isBox,
+      'box_no': ?boxNo,
     };
 
 void main() {

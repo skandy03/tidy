@@ -13,7 +13,7 @@ import 'package:tidy/widgets/family_barcode_card.dart';
 /// v1.13.0 F（P3-5）：慢网络 provider——fetchConfig 挂起直到测试放行。
 /// 验证「load 完成 → 卡片回填服务端值而非默认值」。
 class _SlowProvider extends FamilyBarcodeProvider {
-  _SlowProvider(ApiClient api) : super(api);
+  _SlowProvider(super.api);
 
   final Completer<void> gate = Completer<void>();
 

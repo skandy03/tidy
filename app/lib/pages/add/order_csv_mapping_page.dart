@@ -307,7 +307,7 @@ class _OrderCsvMappingPageState extends State<OrderCsvMappingPage> {
               // 用户不知道「哪一列算品名、该改哪个下拉」。
               errorText: _generateError != null &&
                       _roles[i] == _FieldRole.ignore &&
-                      _roles.indexOf(_FieldRole.name) < 0
+                      !_roles.contains(_FieldRole.name)
                   ? '未指定品名'
                   : null,
             ),

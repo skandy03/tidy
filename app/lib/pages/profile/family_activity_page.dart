@@ -674,8 +674,11 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
                     leading: Checkbox(
                       value: _selectedIds.contains(id),
                       onChanged: (checked) => setState(() {
-                        if (checked == true) _selectedIds.add(id);
-                        else _selectedIds.remove(id);
+                        if (checked == true) {
+                          _selectedIds.add(id);
+                        } else {
+                          _selectedIds.remove(id);
+                        }
                       }),
                     ),
                     title: _summaryView(activitySummaryText(log)),
@@ -685,8 +688,11 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
                           .copyWith(color: scheme.outline),
                     ),
                     onTap: () => setState(() {
-                      if (_selectedIds.contains(id)) _selectedIds.remove(id);
-                      else _selectedIds.add(id);
+                      if (_selectedIds.contains(id)) {
+                        _selectedIds.remove(id);
+                      } else {
+                        _selectedIds.add(id);
+                      }
                     }),
                   );
                 }),

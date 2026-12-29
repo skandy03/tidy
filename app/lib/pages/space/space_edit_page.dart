@@ -226,7 +226,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                     ],
                     Text('选择图标', style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     const SizedBox(height: AppSpacing.sm),
-                    Container(
+                    SizedBox(
                       width: double.infinity,
                       child: _buildIconSelector(),
                     ),

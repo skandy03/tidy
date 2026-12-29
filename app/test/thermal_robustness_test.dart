@@ -177,7 +177,7 @@ void main() {
         prefs: PrefsStore(),
       );
       await svc.pair(device);
-      expect(await svc.pairedMac, 'AA:BB:CC:DD:EE:FF');
+      expect(svc.pairedMac, 'AA:BB:CC:DD:EE:FF');
       expect(await PrefsStore().getThermalPrinterMac(), 'AA:BB:CC:DD:EE:FF');
       expect(
         await PrefsStore().getThermalFeatureUuid(),
@@ -194,7 +194,7 @@ void main() {
         prefs: PrefsStore(),
       );
       await expectLater(svc.pair(device), throwsA(isA<StateError>()));
-      expect(await svc.pairedMac, isNull);
+      expect(svc.pairedMac, isNull);
       expect(await PrefsStore().getThermalPrinterMac(), '');
     });
 

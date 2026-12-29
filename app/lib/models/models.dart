@@ -1,11 +1,11 @@
-/// 纯 Dart 数据模型（替代原 Drift 生成数据类）。
-/// 字段名保持与原 Drift 生成类一致（camelCase），UI 层无需改动。
-/// fromJson 做服务端 snake_case -> camelCase 映射；toJson 输出服务端 snake_case。
-/// 图片字段：JSON 的 image_file 映射到 imagePath（值为服务端文件名，如 "uuid.jpg"）。
-///
-/// 时间口径：v1.10.0 起服务端时间点输出 ISO8601 UTC Z、日历日期输出 YYYY-MM-DD。
-/// v1.11.0 新增的盘点/借出模型一律走 [parseServerTime] / [parseServerDate]
-/// （不重复 v1.8.4 的 UTC+8 老坑），CAS 链路的 `_parseDate` 保持不变。
+// 纯 Dart 数据模型（替代原 Drift 生成数据类）。
+// 字段名保持与原 Drift 生成类一致（camelCase），UI 层无需改动。
+// fromJson 做服务端 snake_case -> camelCase 映射；toJson 输出服务端 snake_case。
+// 图片字段：JSON 的 image_file 映射到 imagePath（值为服务端文件名，如 "uuid.jpg"）。
+//
+// 时间口径：v1.10.0 起服务端时间点输出 ISO8601 UTC Z、日历日期输出 YYYY-MM-DD。
+// v1.11.0 新增的盘点/借出模型一律走 [parseServerTime] / [parseServerDate]
+// （不重复 v1.8.4 的 UTC+8 老坑），CAS 链路的 `_parseDate` 保持不变。
 
 import 'dart:convert';
 
@@ -26,7 +26,7 @@ DateTime? _parseDateOrNull(dynamic v) {
 String _parseString(dynamic v, [String fallback = '']) =>
     v == null ? fallback : v.toString();
 
-String? _parseStringOrNull(dynamic v) => v == null ? null : v.toString();
+String? _parseStringOrNull(dynamic v) => v?.toString();
 
 int _parseInt(dynamic v, [int fallback = 0]) =>
     v == null ? fallback : (v is num ? v.toInt() : int.tryParse(v.toString()) ?? fallback);
@@ -1070,7 +1070,9 @@ class ServerProfile {
   /// 不再以地址为唯一键互相覆盖；未登录的占位档案（无账号）退化为仅地址键。
   String get key {
     var u = url.trim();
-    while (u.endsWith('/')) u = u.substring(0, u.length - 1);
+    while (u.endsWith('/')) {
+      u = u.substring(0, u.length - 1);
+    }
     final base = u.toLowerCase();
     final acct = username.trim().toLowerCase();
     return acct.isEmpty ? base : '$base|$acct';

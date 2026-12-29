@@ -27,8 +27,8 @@ Map<String, dynamic> buildSpaceUpdateBody({
       'type': type,
       'position': position,
       'default_category_id': defaultCategoryId,
-      if (isBox != null) 'is_box': isBox,
-      if (boxNo != null) 'box_no': boxNo,
+      'is_box': ?isBox,
+      'box_no': ?boxNo,
     };
 
 class SpacesApi {

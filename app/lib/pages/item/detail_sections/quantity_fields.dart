@@ -227,7 +227,7 @@ mixin DetailQuantityFields on State<ItemDetailPage> {
 
   Widget _buildDurationField(models.Attribute attribute, String currentValue, List<String> options, String targetDateField, String sourceDateField) {
     final valueParts = currentValue.split('|');
-    final durationValue = valueParts.length > 0 ? valueParts[0] : '';
+    final durationValue = valueParts.isNotEmpty ? valueParts[0] : '';
     final selectedUnit = valueParts.length > 1 ? valueParts[1] : options.first;
 
     void _updateTargetDate() {
@@ -245,7 +245,7 @@ mixin DetailQuantityFields on State<ItemDetailPage> {
       if (durationStr == null || durationStr.isEmpty) return;
       
       final durationParts = durationStr.split('|');
-      final durationValue = durationParts.length > 0 ? durationParts[0] : '';
+      final durationValue = durationParts.isNotEmpty ? durationParts[0] : '';
       final selectedUnit = durationParts.length > 1 ? durationParts[1] : '天';
       
       final duration = int.tryParse(durationValue);
@@ -348,7 +348,7 @@ mixin DetailQuantityFields on State<ItemDetailPage> {
     if (durationStr == null || durationStr.isEmpty) return;
     
     final durationParts = durationStr.split('|');
-    final durationValue = durationParts.length > 0 ? durationParts[0] : '';
+    final durationValue = durationParts.isNotEmpty ? durationParts[0] : '';
     final durationUnit = durationParts.length > 1 ? durationParts[1] : '天';
     
     final duration = int.tryParse(durationValue);

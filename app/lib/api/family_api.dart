@@ -22,8 +22,8 @@ class FamilyApi {
   Future<void> patchMember(String houseId, String userId,
       {String? role, String? displayName}) async {
     await client.patch('/api/houses/$houseId/members/$userId', {
-      if (role != null) 'role': role,
-      if (displayName != null) 'display_name': displayName,
+      'role': ?role,
+      'display_name': ?displayName,
     });
   }
 

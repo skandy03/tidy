@@ -135,7 +135,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
             ],
           ),
         ),
-        if (badge != null) badge,
+        ?badge,
       ],
     );
   }
