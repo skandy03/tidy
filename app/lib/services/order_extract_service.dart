@@ -238,8 +238,11 @@ class OrderExtractService {
 
     final dropped = <int>[];
     if (raw == null) {
-      // 整段数组解析失败（某一行语法坏了）：逐对象打捞，保住能解析的行
-      raw = _salvageObjects(candidates, dropped);
+      // 整段数组解析失败（某一行语法坏了）：逐对象打捞，保住能解析的行。
+      // v1.13.15 M5：打捞结果按原始对象序号保留 null 占位，失败下标统一由下方循环记录
+      // （旧实现 _salvageObjects 用 out.length 往同一 dropped 里记「成功数」，
+      //  连续坏行报重复行号，且与外层 raw 下标不是同一坐标系）。
+      raw = _salvageObjects(candidates);
       if (raw.isEmpty) {
         throw OrderExtractException('AI 返回格式异常，未能解析条目');
       }
@@ -354,9 +357,9 @@ class OrderExtractService {
   }
 
   /// v1.13.14 第 8 项：整段数组解析失败时，逐对象打捞能解析的行。
-  /// 解析失败的对象按出现顺序记入 [dropped]。
-  static List<dynamic> _salvageObjects(
-      List<String> candidates, List<int> dropped) {
+  /// v1.13.15 M5：失败对象以 null 占位保留，使返回数组下标 == 原始对象序号，
+  /// 调用方按同一下标记失败行（连续坏行行号唯一递增）。
+  static List<dynamic> _salvageObjects(List<String> candidates) {
     for (final cand in candidates) {
       final objs = _balancedObjects(cand);
       if (objs.isEmpty) continue;
@@ -369,10 +372,10 @@ class OrderExtractService {
             out.add(decoded);
             okCount++;
           } else {
-            dropped.add(out.length);
+            out.add(null);
           }
         } catch (_) {
-          dropped.add(out.length);
+          out.add(null);
         }
       }
       if (okCount > 0) return out;

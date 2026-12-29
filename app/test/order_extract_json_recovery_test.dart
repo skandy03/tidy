@@ -72,6 +72,29 @@ void main() {
         throwsA(isA<OrderExtractException>()));
   });
 
+  test('M5 连续坏行（语法破坏打捞路径）行号唯一递增', () {
+    final svc = OrderExtractService();
+    const content = '['
+        '{"name": "抽纸", "quantity": 1},'
+        '{"name":},'
+        '{"price":},'
+        '{"name": "垃圾袋", "quantity": 3}'
+        ']';
+    final r = svc.parseDraftItemsDetailed(content);
+    expect(r.items.map((e) => e.name).toList(), ['抽纸', '垃圾袋']);
+    expect(r.droppedRows, [1, 2]);
+    expect(r.totalRows, 4);
+  });
+
+  test('M5 连续空名行（正常解析路径）行号唯一递增', () {
+    final svc = OrderExtractService();
+    final r = svc.parseDraftItemsDetailed(
+      '[{"name": "", "quantity": 1}, {"name": "  "}, {"name": "抽纸", "quantity": 2}]',
+    );
+    expect(r.items.map((e) => e.name).toList(), ['抽纸']);
+    expect(r.droppedRows, [0, 1]);
+  });
+
   test('G15 同订单缺 line_no 的多件商品不得共键被丢行', () {
     final svc = OrderExtractService();
     const content = '['
