@@ -8,6 +8,7 @@ import '../theme/app_text.dart';
 import '../utils/maintenance_cycle.dart';
 import 'error_state_view.dart';
 import '../theme/app_icon_size.dart';
+import 'section_card_header.dart';
 
 /// v1.12.0 D2：详情页「周期维护」独立区（不设置 / 每周 / 每月 / 每季 / 每年）。
 ///
@@ -138,21 +139,17 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                const Icon(Icons.autorenew_outlined, size: AppIconSize.md),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(displayTitle, style: AppText.titleMedium(context)),
-                ),
-                if (next != null)
-                  Text(
-                    '下次 ${_fmt(next)}',
-                    style: AppText.bodySmall(context).copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-              ],
+            SectionCardHeader(
+              icon: Icons.autorenew_outlined,
+              title: displayTitle,
+              trailing: next != null
+                  ? Text(
+                      '下次 ${_fmt(next)}',
+                      style: AppText.bodySmall(context).copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    )
+                  : null,
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(

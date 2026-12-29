@@ -97,7 +97,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
                               child: const SizedBox(
                                 width: AppSpacing.xl,
                                 height: 24,
-                                child: Icon(Icons.edit_outlined, size: 14, color: Colors.white),
+                                child: Icon(Icons.edit_outlined, size: AppIconSize.badge, color: Colors.white),
                               ),
                             ),
                           ),
@@ -517,7 +517,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
                 ),
                 TextButton.icon(
                   onPressed: _aiDescribeBook,
-                  icon: const Icon(Icons.auto_awesome),
+                  icon: const Icon(Icons.auto_awesome_outlined),
                   label: const Text('AI 描述录入'),
                 ),
                 TextButton.icon(

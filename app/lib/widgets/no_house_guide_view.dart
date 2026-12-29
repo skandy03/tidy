@@ -7,6 +7,7 @@ import '../../theme/app_text.dart';
 import '../theme/app_spacing.dart';
 import '../../utils/tap_throttle.dart';
 import 'error_state_view.dart';
+import '../theme/app_icon_size.dart';
 
 /// v6 家庭共享空态引导（计划 5.1 ★ 空列表不自动建家）：
 /// 登录成功但尚未加入/创建任何家庭时显示三个入口——
@@ -27,7 +28,7 @@ class NoHouseGuideView extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.home_outlined, size: 64, color: cs.outline),
+            Icon(Icons.home_outlined, size: AppIconSize.display, color: cs.outline),
             const SizedBox(height: AppSpacing.lg),
             Text('还没有加入任何家庭', style: AppText.titleLarge(context)),
             const SizedBox(height: AppSpacing.sm),

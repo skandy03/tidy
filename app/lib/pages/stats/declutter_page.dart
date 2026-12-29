@@ -13,6 +13,7 @@ import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../utils/prefs_namespace.dart';
 import 'stats_aggregation.dart';
+import '../../widgets/filter_chip.dart';
 
 /// 断舍离助手（B 项 / v1.7.14，统计 Tab 第四张子页）：
 /// 聚合「购买超过 X 天 且 使用次数 ≤ Y」的物品，辅助冷静决策。
@@ -200,18 +201,10 @@ class _DeclutterPageState extends State<DeclutterPage> {
               spacing: 8,
               children: [180, 365, 730].map((d) {
                 // v1.7.26 P3-declutter：收口到统一 chip 色板（无对钩/描边/bodySmall）
-                return ChoiceChip(
-                  label: Text('$d 天', style: AppText.bodySmall(context)),
+                return AppFilterChip(
+                  label: '$d 天',
                   selected: _days == d,
-                  showCheckmark: false,
-                  selectedColor: Theme.of(context).colorScheme.primaryContainer,
-                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-                  side: BorderSide(
-                    color: _days == d
-                        ? Theme.of(context).colorScheme.primary
-                        : Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                  onSelected: (_) => _setDays(d),
+                  onTap: () => _setDays(d),
                 );
               }).toList(),
             ),
@@ -221,18 +214,10 @@ class _DeclutterPageState extends State<DeclutterPage> {
             Wrap(
               spacing: 8,
               children: [1, 2, 5].map((u) {
-                return ChoiceChip(
-                  label: Text('$u 次', style: AppText.bodySmall(context)),
+                return AppFilterChip(
+                  label: '$u 次',
                   selected: _maxUsage == u,
-                  showCheckmark: false,
-                  selectedColor: Theme.of(context).colorScheme.primaryContainer,
-                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-                  side: BorderSide(
-                    color: _maxUsage == u
-                        ? Theme.of(context).colorScheme.primary
-                        : Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                  onSelected: (_) => _setMaxUsage(u),
+                  onTap: () => _setMaxUsage(u),
                 );
               }).toList(),
             ),

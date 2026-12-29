@@ -53,7 +53,7 @@ mixin ItemDetailCover on State<ItemDetailPage> {
                         )
                       : Icon(
                           Icons.add_a_photo_outlined,
-                          size: 36,
+                          size: AppIconSize.feature,
                           color: Theme.of(context).colorScheme.outline,
                         ),
             ),
@@ -299,7 +299,7 @@ mixin ItemDetailCover on State<ItemDetailPage> {
               child: SizedBox(
                 width: AppSpacing.xl,
                 height: 24,
-                child: Icon(icon, size: 14, color: Colors.white),
+                child: Icon(icon, size: AppIconSize.badge, color: Colors.white),
               ),
             ),
           ),

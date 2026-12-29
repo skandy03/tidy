@@ -328,7 +328,7 @@ class _ProfileTabState extends State<ProfileTab> {
       backgroundColor: Theme.of(context).colorScheme.primaryContainer,
       child: Icon(
         Icons.person_outlined,
-        size: 36,
+        size: AppIconSize.feature,
         color: Theme.of(context).colorScheme.onPrimaryContainer,
       ),
     );

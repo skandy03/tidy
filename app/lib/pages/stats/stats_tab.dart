@@ -394,7 +394,8 @@ class _StatsTabState extends State<StatsTab> {
                   children: [
                     Text(
                       '$total 件',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      // v1.14.3 R25①：辅助层降 14sp，突出概览主数值
+                      style: AppText.bodyMedium(context).copyWith(
                             fontWeight: FontWeight.w600,
                             color: color,
                           ),
@@ -472,7 +473,8 @@ class _StatsTabState extends State<StatsTab> {
             const SizedBox(height: 2),
             Text(
               value,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              // v1.14.3 R25①：概览卡主数值升 28sp，与辅助层拉开层级
+              style: AppText.headlineMedium(context).copyWith(
                     fontWeight: FontWeight.w600,
                     color: color,
                   ),
@@ -514,7 +516,8 @@ class _StatsTabState extends State<StatsTab> {
                     const SizedBox(height: 2),
                     Text(
                       '$pendingValueItems件',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      // v1.14.3 R25①：次卡数值降为辅助层
+                      style: AppText.bodyMedium(context).copyWith(
                             fontWeight: FontWeight.w600,
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
@@ -554,7 +557,8 @@ class _StatsTabState extends State<StatsTab> {
                     // v1.13.15 M14：未取到前显示占位「…」，不再假装 0 件
                     Text(
                       lowStockItems == null ? '…' : '$lowStockItems件',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      // v1.14.3 R25①：次卡数值降为辅助层
+                      style: AppText.bodyMedium(context).copyWith(
                             fontWeight: FontWeight.w600,
                             color: (lowStockItems ?? 0) > 0
                               ? AppColors.of(context).warning
@@ -615,7 +619,7 @@ class _StatsTabState extends State<StatsTab> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.pie_chart_outline, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                Icon(Icons.pie_chart_outline, size: AppIconSize.display, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 const SizedBox(height: AppSpacing.lg),
                 Text(
                   '暂无数据',

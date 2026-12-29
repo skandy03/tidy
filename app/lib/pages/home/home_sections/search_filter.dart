@@ -183,7 +183,7 @@ mixin HomeSearchFilter on State<HomeTab> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.delete_outline_outlined,
-                          size: 14, color: colorScheme.onSurfaceVariant),
+                          size: AppIconSize.badge, color: colorScheme.onSurfaceVariant),
                       const SizedBox(width: AppSpacing.xs),
                       Text('清空',
                           style: AppText.bodySmall(context)

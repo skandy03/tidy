@@ -12,6 +12,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/data_palette.dart';
 import '../../theme/app_icon_size.dart';
 import '../../utils/prefs_namespace.dart';
+import '../../widgets/filter_chip.dart';
 
 class ReminderSettingsPage extends StatefulWidget {
   const ReminderSettingsPage({super.key});
@@ -231,11 +232,11 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage>
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                       child: _buildChoiceChipsGrid([
                         for (final preset in const [7, 14, 30])
-                          ChoiceChip(
-                            label: Center(child: Text('$preset 天')),
+                          AppFilterChip(
+                            label: '$preset 天',
                             selected:
                                 settingsProvider.expiringThresholdDays == preset,
-                            onSelected: (_) => settingsProvider
+                            onTap: () => settingsProvider
                                 .setExpiringThresholdDays(preset),
                           ),
                       ]),
@@ -293,12 +294,12 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage>
                       child: _buildChoiceChipsGrid(
                         _warningOffsetOptions.map((offset) {
                           final isSelected = settingsProvider.expireWarningOffsets.contains(offset);
-                          return ChoiceChip(
-                            label: Center(child: Text(_getOffsetLabel(offset))),
+                          return AppFilterChip(
+                            label: _getOffsetLabel(offset),
                             selected: isSelected,
-                            onSelected: (selected) {
+                            onTap: () {
                               final currentOffsets = List<int>.from(settingsProvider.expireWarningOffsets);
-                              if (selected) {
+                              if (!isSelected) {
                                 if (!currentOffsets.contains(offset)) {
                                   currentOffsets.add(offset);
                                   currentOffsets.sort();

@@ -357,7 +357,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                 children: [
                   Icon(
                     isJoin ? Icons.family_restroom_outlined : Icons.dns_outlined,
-                    size: 64,
+                    size: AppIconSize.display,
                     color: Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(height: AppSpacing.sm),
@@ -395,8 +395,11 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                     validator: _validateServerUrl,
                     keyboardType: TextInputType.url,
                     onChanged: (_) {
-                      // 地址改了，上一次的测试结论就失效了
-                      if (_testResult != null) setState(() => _testResult = null);
+                      // v1.14.3 第 8 组：地址改了，旧探测结论与旧登录红字一并清掉
+                      setState(() {
+                        _testResult = null;
+                        _error = null;
+                      });
                       // v1.13.14 第 2 项：防抖探测（此前每个字符都打一次请求）
                       _scheduleProbe();
                     },

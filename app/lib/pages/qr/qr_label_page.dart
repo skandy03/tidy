@@ -446,7 +446,7 @@ class _QrLabelPageState extends State<QrLabelPage> {
                   minimumSize: const Size(0, 48),
                 ),
                 onPressed: _isPrinting ? null : _printThermal,
-                icon: const Icon(Icons.print),
+                icon: const Icon(Icons.print_outlined),
                 label: const Text('直印热敏（58mm）'),
               ),
             ),

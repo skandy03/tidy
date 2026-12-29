@@ -844,7 +844,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                       ),
                       const SizedBox(width: AppSpacing.xs),
                       Icon(Icons.copy_outlined,
-                          size: 14, color: Theme.of(context).colorScheme.outline),
+                          size: AppIconSize.badge, color: Theme.of(context).colorScheme.outline),
                     ],
                   ),
                 )

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_spacing.dart';
 import '../theme/app_text.dart';
+import '../theme/app_icon_size.dart';
 
 /// v1.13.12 第 9 项：统一兜底页。
 ///
@@ -46,7 +47,7 @@ class FallbackPage extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.link_off_rounded, size: 56, color: cs.onSurfaceVariant),
+              Icon(Icons.link_off_rounded, size: AppIconSize.placeholder, color: cs.onSurfaceVariant),
               const SizedBox(height: AppSpacing.lg),
               Text(
                 message,

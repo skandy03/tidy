@@ -259,12 +259,14 @@ class ApiClient {
         elapsedMs: sw.elapsedMilliseconds,
         message: '连接超时（${timeout.inSeconds} 秒无响应）',
       );
-    } on HandshakeException {
+    } on HandshakeException catch (e) {
       sw.stop();
+      debugPrint('健康检查握手失败: $e');
       return HealthCheckResult(
         ok: false,
         elapsedMs: sw.elapsedMilliseconds,
-        message: 'HTTPS 证书校验失败，请确认地址与证书是否匹配',
+        message: classifyHandshakeError(e.toString()) ??
+            'HTTPS 握手失败，请检查服务器 TLS 配置',
       );
     } on SocketException catch (e) {
       sw.stop();

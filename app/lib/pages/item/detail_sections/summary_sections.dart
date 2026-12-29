@@ -223,7 +223,7 @@ mixin DetailSummarySections on State<ItemDetailPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(Icons.note_outlined,
-                        size: 14,
+                        size: AppIconSize.badge,
                         color: Theme.of(context).colorScheme.onSurfaceVariant),
                     const SizedBox(width: AppSpacing.xs),
                     Expanded(
@@ -301,7 +301,7 @@ mixin DetailSummarySections on State<ItemDetailPage> {
         mainAxisSize: MainAxisSize.min,
         children: [
           // v1.7.24 G4：图标尺寸与摘要 chip 统一 14（原 12 显小且不齐）。
-          Icon(Icons.sell_outlined, size: 14, color: cs.onSurfaceVariant),
+          Icon(Icons.sell_outlined, size: AppIconSize.badge, color: cs.onSurfaceVariant),
           const SizedBox(width: AppSpacing.xs),
           Flexible(
             child: Text(
@@ -329,7 +329,7 @@ mixin DetailSummarySections on State<ItemDetailPage> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: cs.onSurfaceVariant),
+          Icon(icon, size: AppIconSize.badge, color: cs.onSurfaceVariant),
           const SizedBox(width: AppSpacing.xs),
           Flexible(
             child: Text(

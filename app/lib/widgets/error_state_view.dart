@@ -4,12 +4,20 @@ import '../theme/app_text.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_shape.dart';
 import '../theme/app_icon_size.dart';
+import '../utils/network_policy.dart';
 
 /// 公共归类逻辑：网络/超时→固定文案，含中文→原样，纯英文技术串→[fallback]。
 /// 原始串始终 debugPrint 留排查线索。
 String _friendlyClassify(String raw, {required String fallback}) {
   void log() {
     debugPrint('[ErrorStateView] 原始错误: $raw');
+  }
+
+  // v1.14.3 第 8 组：先识别具体握手子类型，避免端口无 TLS 被误报成网络抖动
+  final handshakeHint = classifyHandshakeError(raw);
+  if (handshakeHint != null) {
+    log();
+    return handshakeHint;
   }
 
   const networkMarkers = [

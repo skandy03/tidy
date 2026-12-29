@@ -665,7 +665,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
                 IconButton(
                   tooltip: '关闭',
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_outlined, color: Colors.white, size: 28),
+                  icon: const Icon(Icons.close_outlined, color: Colors.white, size: AppIconSize.action),
                 ),
                 Expanded(
                   child: Text(
@@ -830,7 +830,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
             Icon(
               isActive ? activeIcon : icon,
               color: Colors.white,
-              size: 28,
+              size: AppIconSize.action,
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(

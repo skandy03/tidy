@@ -142,8 +142,8 @@ Widget? loanStatusChip(BuildContext context, Item item) {
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(Icons.arrow_outward_outlined,
-            // v1.11.8 N-P3-3：size:11 off-grid → 12（4pt 栅格，与徽章内小图标档一致）。
-            size: 12, color: theme.colorScheme.onTertiaryContainer),
+            // v1.11.8 N-P3-3：11 off-grid → AppIconSize.micro(12)（4pt 栅格，与徽章内小图标档一致）。
+            size: AppIconSize.micro, color: theme.colorScheme.onTertiaryContainer),
         const SizedBox(width: AppSpacing.xs),
         Text(
           '借出中',
@@ -179,7 +179,7 @@ Widget searchLocationBadge(
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.folder_outlined, size: 12, color: cs.onSurfaceVariant),
+            Icon(Icons.folder_outlined, size: AppIconSize.micro, color: cs.onSurfaceVariant),
             const SizedBox(width: AppSpacing.xs),
             Flexible(
               child: Text(

@@ -128,7 +128,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
         margin: EdgeInsets.zero,
         child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
-        leading: _buildCategoryIcon(category.name, category.icon),
+        leading: _buildCategoryIcon(category.name),
         title: Text(
           category.name,
           style: AppText.titleMedium(context).copyWith(fontWeight: FontWeight.w500),
@@ -173,22 +173,9 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
     );
   }
 
-  Widget _buildCategoryIcon(String? categoryName, [String? categoryIcon]) {
-    final icons = {
-      '食品': Icons.local_dining_outlined,
-      '药品': Icons.medication_outlined,
-      '日用品': Icons.cleaning_services_outlined,
-      '数码': Icons.devices_outlined,
-      '美妆': Icons.spa_outlined,
-      '书籍': Icons.menu_book_outlined,
-      '衣物鞋包': Icons.checkroom_outlined,
-      '玩具文具': Icons.toys_outlined,
-      '家居工具': Icons.handyman_outlined,
-      '户外出行': Icons.hiking_outlined,
-      '证件票据': Icons.receipt_long_outlined,
-      '其他': Icons.inventory_2_outlined,
-    };
-    final iconData = icons[categoryName] ?? Icons.category_outlined;
+  Widget _buildCategoryIcon(String? categoryName) {
+    // v1.14.3 R23⑧：三份本地表合一，统一走 CategoryIcon 单一 11 项映射与 fallback
+    final iconData = categoryIconData(categoryName);
     final iconColor = AppDataPalette.category[categoryName] ??
         AppDataPalette.categoryFallback;
 

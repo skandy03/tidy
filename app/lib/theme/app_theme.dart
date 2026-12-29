@@ -133,16 +133,16 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: base.textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-        ),
+        // v1.14.3 R13 + 顶栏字阶：页面标题固定 §2.1 titleLarge 22sp w600，
+        // 禁回退 16sp titleMedium；与 Golden _previewTheme 口径逐位一致。
+        titleTextStyle: textTheme.titleLarge,
         iconTheme: IconThemeData(color: scheme.onSurface),
       ),
       // 全库 244 处 showSnackBar 未显式配色的调用统一命中此槽位；
       // 45 处自带 background/behavior 的自定义提示保持覆盖优先。
       snackBarTheme: SnackBarThemeData(
         backgroundColor: scheme.inverseSurface,
-        contentTextStyle: base.textTheme.bodyMedium?.copyWith(
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
           color: scheme.onInverseSurface,
         ),
         actionTextColor: scheme.inversePrimary,
@@ -161,8 +161,8 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: AppShape.card(BorderRadius.all(Radius.circular(AppRadius.lg))),
-        titleTextStyle: base.textTheme.titleLarge,
-        contentTextStyle: base.textTheme.bodyLarge,
+        titleTextStyle: textTheme.titleLarge,
+        contentTextStyle: textTheme.bodyLarge,
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: isLight ? scheme.surface : scheme.surfaceContainerLow,
@@ -181,8 +181,8 @@ class AppTheme {
         disabledColor: scheme.surfaceContainerLow,
         selectedColor: scheme.primaryContainer,
         secondarySelectedColor: scheme.tertiaryContainer,
-        labelStyle: base.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-        secondaryLabelStyle: base.textTheme.bodySmall?.copyWith(color: scheme.onPrimaryContainer),
+        labelStyle: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+        secondaryLabelStyle: textTheme.bodySmall?.copyWith(color: scheme.onPrimaryContainer),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
         side: BorderSide.none,
         shape: RoundedRectangleBorder(

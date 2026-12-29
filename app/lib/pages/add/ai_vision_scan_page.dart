@@ -152,7 +152,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
           children: [
             Row(
               children: [
-                Icon(Icons.auto_awesome, size: AppIconSize.sm, color: Theme.of(context).colorScheme.primary),
+                Icon(Icons.auto_awesome_outlined, size: AppIconSize.sm, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: AppSpacing.sm),
                 Text(
                   '默认识图模型',
@@ -270,7 +270,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           children: [
-            Icon(Icons.add_a_photo_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
+            Icon(Icons.add_a_photo_outlined, size: AppIconSize.display, color: Theme.of(context).colorScheme.outline),
             const SizedBox(height: AppSpacing.lg),
             Text(
               '拍照或从相册选择物品图片',
@@ -330,7 +330,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
         Expanded(
           child: FilledButton.icon(
             onPressed: _isProcessing ? null : _startRecognition,
-            icon: const Icon(Icons.auto_awesome),
+            icon: const Icon(Icons.auto_awesome_outlined),
             label: const Text('识别'),
           ),
         ),

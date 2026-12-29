@@ -13,6 +13,7 @@ import '../theme/app_text.dart';
 import 'error_state_view.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_icon_size.dart';
+import 'filter_chip.dart';
 
 /// G3 表单↔详情共享区块：标签/备注/价格/扩展属性（含字段编辑器级联）/
 /// 位置选择弹层——item_form_page 与 item_detail_page 的双份实现收口。
@@ -99,13 +100,12 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
               runSpacing: 8,
               children: tags.map((tag) {
                 final isSelected = selectedTags.contains(tag.name);
-                return FilterChip(
-                  label: Text(tag.name),
+                return AppFilterChip(
+                  label: tag.name,
                   selected: isSelected,
-                  showCheckmark: false,
-                  onSelected: (selected) {
+                  onTap: () {
                     setState(() {
-                      if (selected) {
+                      if (!isSelected) {
                         if (!selectedTags.contains(tag.name)) {
                           selectedTags.add(tag.name);
                         }
@@ -429,13 +429,12 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
               runSpacing: 8,
               children: options.map((opt) {
                 final isSelected = currentValue == opt;
-                return FilterChip(
-                  label: Text(opt),
+                return AppFilterChip(
+                  label: opt,
                   selected: isSelected,
-                  showCheckmark: false,
-                  onSelected: (selected) {
+                  onTap: () {
                     setState(() {
-                      if (selected) {
+                      if (!isSelected) {
                         customAttributes[attribute.id] = opt;
                       } else {
                         customAttributes.remove(attribute.id);
@@ -466,13 +465,12 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
               runSpacing: 8,
               children: options.map((opt) {
                 final isSelected = selectedValues.contains(opt);
-                return FilterChip(
-                  label: Text(opt),
+                return AppFilterChip(
+                  label: opt,
                   selected: isSelected,
-                  showCheckmark: false,
-                  onSelected: (selected) {
+                  onTap: () {
                     setState(() {
-                      if (selected) {
+                      if (!isSelected) {
                         selectedValues.add(opt);
                       } else {
                         selectedValues.remove(opt);
@@ -680,10 +678,10 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                           for (final h in allHouses)
                             Padding(
                               padding: const EdgeInsets.only(right: AppSpacing.sm),
-                              child: ChoiceChip(
-                                label: Text(h.name),
+                              child: AppFilterChip(
+                                label: h.name,
                                 selected: browseHouseId == h.id,
-                                onSelected: (_) => setSheetState(() {
+                                onTap: () => setSheetState(() {
                                   browseHouseId = h.id;
                                   crossPickSpace = null;
                                   crossPickHouse = null;

@@ -286,7 +286,7 @@ class _ImageGcPageState extends State<ImageGcPage> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(Icons.search_off_outlined,
-                                      size: 40, color: Theme.of(context).colorScheme.outline),
+                                      size: AppIconSize.notice, color: Theme.of(context).colorScheme.outline),
                                   const SizedBox(height: AppSpacing.sm),
                                   Text('没有匹配的图片，试试清空搜索或切换类型',
                                       style: AppText.bodyMedium(context)),

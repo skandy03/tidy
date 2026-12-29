@@ -298,7 +298,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
             if (aiProvider.hasBuiltInApiKey(provider))
               Row(
                 children: [
-                  Icon(Icons.verified, size: 14, color: Theme.of(context).colorScheme.primary),
+                  Icon(Icons.verified, size: AppIconSize.badge, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: AppSpacing.xs),
                   Text(
                     '已内置 API Key',
@@ -617,7 +617,7 @@ class _AiProviderDetailPageState extends State<AiProviderDetailPage> {
             ),
             Icon(
               Icons.arrow_forward_ios_outlined,
-              size: 14,
+              size: AppIconSize.badge,
               color: Theme.of(context).colorScheme.primary,
             ),
           ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../services/thermal_printer_service.dart';
+import '../theme/app_icon_size.dart';
 
 /// v1.12.2 热敏专用 58mm 紧凑标签（203dpi / 384 dots 行宽）。
 /// 独立版式，不缩放 QrLabelCard；白底黑字便于 1-bit 二值化与扫码。
@@ -56,7 +57,7 @@ class ThermalLabelCard extends StatelessWidget {
               errorStateBuilder: (_, _) => SizedBox(
                 width: qrSizeDots.toDouble(),
                 height: qrSizeDots.toDouble(),
-                child: const Center(child: Icon(Icons.qr_code, size: 80, color: Colors.black)),
+                child: const Center(child: Icon(Icons.qr_code_outlined, size: AppIconSize.qr, color: Colors.black)),
               ),
             ),
             Column(

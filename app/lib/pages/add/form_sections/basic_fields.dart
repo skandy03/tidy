@@ -220,13 +220,12 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
               runSpacing: 8,
               children: categoryProvider.categories.map((category) {
                 final isSelected = _selectedCategory == category.name;
-                return FilterChip(
-                  label: Text(category.name),
+                return AppFilterChip(
+                  label: category.name,
                   selected: isSelected,
-                  showCheckmark: false,
-                  onSelected: (selected) {
+                  onTap: () {
                     setState(() {
-                      if (selected) {
+                      if (!isSelected) {
                         if (category.name != _selectedCategory) {
                           _selectedSubcategoryId = null;
                         }
@@ -305,13 +304,12 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
                 runSpacing: 8,
                 children: subcategories.map((subcategory) {
                   final isSelected = _selectedSubcategoryId == subcategory.id;
-                  return FilterChip(
-                    label: Text(subcategory.name),
+                  return AppFilterChip(
+                    label: subcategory.name,
                     selected: isSelected,
-                    showCheckmark: false,
-                    onSelected: (selected) {
+                    onTap: () {
                       setState(() {
-                        _selectedSubcategoryId = selected ? subcategory.id : null;
+                        _selectedSubcategoryId = isSelected ? null : subcategory.id;
                       });
                     },
                   );

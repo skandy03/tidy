@@ -558,7 +558,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
                 shape: BoxShape.circle,
                 border: Border.all(color: scheme.surface, width: 1.5),
               ),
-              child: Icon(badgeIcon, size: 10, color: badgeColor),
+              child: Icon(badgeIcon, size: AppIconSize.micro, color: badgeColor),
             ),
           ),
         ],

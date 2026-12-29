@@ -14,6 +14,7 @@ import 'danger_confirm_dialog.dart';
 import 'empty_state_view.dart';
 import 'error_state_view.dart';
 import '../theme/app_icon_size.dart';
+import 'section_card_header.dart';
 
 /// v1.12.0 物品文档附件区（原样直存，不压缩、不重编码）。
 ///
@@ -250,20 +251,17 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(Icons.attach_file_outlined, size: AppIconSize.md, color: cs.primary),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text('附件（${_docs.length}/3）', style: AppText.titleMedium(context)),
-                ),
-                if (widget.canEdit && !_busy)
-                  TextButton.icon(
-                    onPressed: _pickAndUpload,
-                    icon: const Icon(Icons.add, size: AppIconSize.sm),
-                    label: const Text('添加'),
-                  ),
-              ],
+            SectionCardHeader(
+              icon: Icons.attach_file_outlined,
+              iconColor: cs.primary,
+              title: '附件（${_docs.length}/3）',
+              trailing: widget.canEdit && !_busy
+                  ? TextButton.icon(
+                      onPressed: _pickAndUpload,
+                      icon: const Icon(Icons.add, size: AppIconSize.sm),
+                      label: const Text('添加'),
+                    )
+                  : null,
             ),
             if (_loading)
               const Padding(

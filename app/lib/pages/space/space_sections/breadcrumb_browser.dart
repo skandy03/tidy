@@ -45,7 +45,7 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                 child: Row(
                   children: [
-                    Icon(Icons.home_outlined, size: 22, color: Theme.of(context).colorScheme.primary),
+                    Icon(Icons.home_outlined, size: AppIconSize.lg, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 6),
                     Text(
                       houseName,
@@ -141,8 +141,11 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
       // v1.13.14 第 6 项：列表模式长列表改懒加载（此前一次性构造全部物品卡）
       final rowCount =
           topItems.length + (hasItems ? 1 + currentSpaceItems.length : 0);
+      // v1.14.3 第 9 组：去顶部 16dp，四分支标题距前一块统一 8dp（有特殊卡 20dp）
       return ListView.builder(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.lg,
+        ),
         itemCount: rowCount,
         itemBuilder: (context, index) {
           if (index < topItems.length) return topItems[index];

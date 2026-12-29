@@ -127,7 +127,7 @@ class _OrderImportPageState extends State<OrderImportPage> {
                 color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 borderRadius: const BorderRadius.all(Radius.circular(16)),
               ),
-              child: Icon(icon, size: 28, color: accentColor),
+              child: Icon(icon, size: AppIconSize.action, color: accentColor),
             ),
             const SizedBox(width: AppSpacing.lg),
             Expanded(

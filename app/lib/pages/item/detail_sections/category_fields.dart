@@ -173,12 +173,11 @@ mixin DetailCategoryFields on State<ItemDetailPage> {
                                   runSpacing: 8,
                                   children: sheetCategoryProvider.categories.map((category) {
                                     final isSelected = _selectedCategory == category.name;
-                                    return FilterChip(
-                                      label: Text(category.name),
+                                    return AppFilterChip(
+                                      label: category.name,
                                       selected: isSelected,
-                                      showCheckmark: false,
-                                      onSelected: (selected) {
-                                        if (!selected) return;
+                                      onTap: () {
+                                        if (isSelected) return;
                                         setState(() {
                                           if (category.name != _selectedCategory) {
                                             _selectedSubcategoryId = null;
@@ -225,13 +224,12 @@ mixin DetailCategoryFields on State<ItemDetailPage> {
                                     runSpacing: 8,
                                     children: subs.map((subcategory) {
                                       final isSelected = _selectedSubcategoryId == subcategory.id;
-                                      return FilterChip(
-                                        label: Text(subcategory.name),
+                                      return AppFilterChip(
+                                        label: subcategory.name,
                                         selected: isSelected,
-                                        showCheckmark: false,
-                                        onSelected: (selected) {
+                                        onTap: () {
                                           setState(() {
-                                            _selectedSubcategoryId = selected ? subcategory.id : null;
+                                            _selectedSubcategoryId = isSelected ? null : subcategory.id;
                                           });
                                           sheetSetState(() {});
                                         },

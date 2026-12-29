@@ -18,6 +18,10 @@ import '../../theme/app_text.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../../theme/data_palette.dart';
+import '../../../theme/app_icon_size.dart';
+
+/// v1.14.3 R25③：录入五入口图标块形状底纹（不靠颜色单打独斗）。
+enum _EntryIconShape { circle, rounded, outlined }
 
 class AddTab extends StatefulWidget {
   const AddTab({super.key});
@@ -97,7 +101,7 @@ class _AddTabState extends State<AddTab> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.visibility_outlined, size: 56, color: cs.outline),
+              Icon(Icons.visibility_outlined, size: AppIconSize.placeholder, color: cs.outline),
               const SizedBox(height: AppSpacing.lg),
               Text('查看角色仅可浏览', style: AppText.titleLarge(context)),
               const SizedBox(height: AppSpacing.sm),
@@ -171,28 +175,33 @@ class _AddTabState extends State<AddTab> {
            Icons.camera_alt_outlined, 'AI识图录入',
            '拍照或从相册选图，AI自动识别物品信息', cs.tertiary,
            () => _navigateToAiVision(context),
-           isConfigured: visionConfigured, sourceLabel: visionSource)},
+           isConfigured: visionConfigured, sourceLabel: visionSource,
+           shapeKind: _EntryIconShape.circle)},
       {'id': 'chat',
        'widget': _buildAIInputCard(
            Icons.message_outlined, 'AI聊天录入',
            '用自然语言描述，AI帮你整理录入', cs.tertiary,
            () => _navigateToAiChat(context),
-           isConfigured: chatConfigured, sourceLabel: chatSource)},
+           isConfigured: chatConfigured, sourceLabel: chatSource,
+           shapeKind: _EntryIconShape.circle)},
       {'id': 'barcode',
        'widget': _buildInputCard(
            Icons.qr_code_scanner_outlined, '扫码录入',
            '扫商品条码自动填充，扫标签直达物品或空间', cs.primary,
-           () => _navigateToScanner(context))},
+           () => _navigateToScanner(context),
+           shapeKind: _EntryIconShape.rounded)},
       {'id': 'order',
        'widget': _buildInputCard(
            Icons.receipt_long_outlined, '订单导入',
            '订单截图或导出文件，批量提取物品草稿', cs.tertiary,
-           () => _navigateToOrderImport(context))},
+           () => _navigateToOrderImport(context),
+           shapeKind: _EntryIconShape.rounded)},
       {'id': 'manual',
        'widget': _buildInputCard(
            Icons.edit_note_outlined, '手动录入',
            '手动填写名称、分类、位置等信息', cs.onSurfaceVariant,
-           () => _navigateToItemForm(context))},
+           () => _navigateToItemForm(context),
+           shapeKind: _EntryIconShape.outlined)},
     ];
 
     // 未配置 AI 降级：vision/chat 未配置时排到已配置卡之后
@@ -241,6 +250,7 @@ class _AddTabState extends State<AddTab> {
     VoidCallback onTap, {
     required bool isConfigured,
     required String sourceLabel,
+    _EntryIconShape shapeKind = _EntryIconShape.circle,
   }) {
     return Semantics(
       button: true,
@@ -259,10 +269,17 @@ class _AddTabState extends State<AddTab> {
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: AppDataPalette.functionIconTint), // alpha: 分类动态色淡填充
-                borderRadius: const BorderRadius.all(Radius.circular(16)),
+                color: shapeKind == _EntryIconShape.outlined
+                    ? null
+                    : accentColor.withValues(alpha: AppDataPalette.functionIconTint), // alpha: 分类动态色淡填充
+                borderRadius: BorderRadius.all(Radius.circular(
+                  shapeKind == _EntryIconShape.circle ? AppRadius.pill : AppRadius.md,
+                )),
+                border: shapeKind == _EntryIconShape.outlined
+                    ? Border.all(color: accentColor, width: 1)
+                    : null,
               ),
-              child: Icon(icon, size: 28, color: accentColor),
+              child: Icon(icon, size: AppIconSize.action, color: accentColor),
             ),
             const SizedBox(width: AppSpacing.lg),
             Expanded(
@@ -364,8 +381,9 @@ class _AddTabState extends State<AddTab> {
     String title,
     String description,
     Color iconColor,
-    VoidCallback onTap,
-  ) {
+    VoidCallback onTap, {
+    _EntryIconShape shapeKind = _EntryIconShape.rounded,
+  }) {
     return Semantics(
       button: true,
       child: InkWell(
@@ -383,10 +401,17 @@ class _AddTabState extends State<AddTab> {
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: AppDataPalette.functionIconTint), // alpha: 动态色淡填充
-                borderRadius: const BorderRadius.all(Radius.circular(16)),
+                color: shapeKind == _EntryIconShape.outlined
+                    ? null
+                    : iconColor.withValues(alpha: AppDataPalette.functionIconTint), // alpha: 动态色淡填充
+                borderRadius: BorderRadius.all(Radius.circular(
+                  shapeKind == _EntryIconShape.circle ? AppRadius.pill : AppRadius.md,
+                )),
+                border: shapeKind == _EntryIconShape.outlined
+                    ? Border.all(color: iconColor, width: 1)
+                    : null,
               ),
-              child: Icon(icon, size: 28, color: iconColor),
+              child: Icon(icon, size: AppIconSize.action, color: iconColor),
             ),
             const SizedBox(width: AppSpacing.lg),
             Expanded(

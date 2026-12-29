@@ -12,6 +12,7 @@ import '../../widgets/family_barcode_card.dart';
 import '../../theme/app_spacing.dart';
 import '../../../theme/data_palette.dart';
 import '../../theme/app_icon_size.dart';
+import '../../widgets/filter_chip.dart';
 
 class BarcodeSettingsPage extends StatefulWidget {
   const BarcodeSettingsPage({super.key});
@@ -418,7 +419,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             ),
             Icon(
               Icons.arrow_forward_ios_outlined,
-              size: 14,
+              size: AppIconSize.badge,
               color: Theme.of(context).colorScheme.primary,
             ),
           ],
@@ -846,14 +847,11 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
 
   /// v1.11.4 G：示例条码快捷填充 chip（填充后用户仍可手改）。
   Widget _buildSampleChip(String label, String barcode) {
-    return ActionChip(
-      avatar: Icon(
-        Icons.qr_code_scanner,
-        size: AppIconSize.xs,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-      label: Text(label),
-      onPressed: () {
+    return AppFilterChip(
+      label: label,
+      selected: false,
+      prefixIcon: Icons.qr_code_scanner_outlined,
+      onTap: () {
         _testBarcodeController.text = barcode;
         setState(() {
           _testResult = null;

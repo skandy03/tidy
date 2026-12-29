@@ -72,7 +72,7 @@ class HouseManagerPage extends StatelessWidget {
                   child: Center(
                     child: Column(
                       children: [
-                        Icon(Icons.home_outlined, size: 48, color: Theme.of(context).colorScheme.outline),
+                        Icon(Icons.home_outlined, size: AppIconSize.empty, color: Theme.of(context).colorScheme.outline),
                         const SizedBox(height: AppSpacing.md),
                         Text(
                           '请选择或创建一个家庭',
@@ -98,7 +98,7 @@ class HouseManagerPage extends StatelessWidget {
                           ),
                           child: Icon(
                             Icons.home_outlined,
-                            size: 32,
+                            size: AppIconSize.section,
                             color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
@@ -244,7 +244,7 @@ class HouseManagerPage extends StatelessWidget {
                 ),
                 child: Icon(
                   Icons.home_outlined,
-                  size: 32,
+                  size: AppIconSize.section,
                   color: isCurrent
                       ? Theme.of(context).colorScheme.primary
                       : Theme.of(context).colorScheme.outline,

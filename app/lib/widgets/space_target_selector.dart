@@ -6,6 +6,7 @@ import '../theme/app_text.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_icon_size.dart';
 import '../utils/space_path.dart';
+import 'filter_chip.dart';
 
 /// 可复用的空间目标选择器。
 ///
@@ -478,7 +479,7 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
               onChanged: (v) => setState(() => _query = v),
               decoration: InputDecoration(
                 isDense: true,
-                prefixIcon: const Icon(Icons.search, size: AppIconSize.md),
+                prefixIcon: const Icon(Icons.search_outlined, size: AppIconSize.md),
                 hintText: '搜索空间名称或路径',
                 suffixIcon: _query.isEmpty
                     ? null
@@ -501,10 +502,10 @@ class _SpaceTargetSelectorSheetState extends State<_SpaceTargetSelectorSheet> {
                 runSpacing: 8,
                 children: [
                   for (final house in widget.houses!)
-                    ChoiceChip(
-                      label: Text(house.name),
+                    AppFilterChip(
+                      label: house.name,
                       selected: house.id == _currentHouseId,
-                      onSelected: (_) => _switchHouse(house.id),
+                      onTap: () => _switchHouse(house.id),
                     ),
                 ],
               ),

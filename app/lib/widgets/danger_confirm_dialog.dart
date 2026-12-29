@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_text.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_shape.dart';
+import '../theme/app_icon_size.dart';
 
 /// 破坏性 / 可逆操作的统一二次确认框（§2.3 / §4.8）。
 ///
@@ -28,7 +29,30 @@ Future<bool?> showActionConfirmDialog({
     builder: (ctx) => AlertDialog(
       // v1.14.2 R23①：与全局核心卡同族超椭圆形状
       shape: AppShape.card(const BorderRadius.all(Radius.circular(AppRadius.lg))),
-      title: Text(title, style: AppText.titleLarge(ctx)),
+      // v1.14.3 R23⑦（§4.8）：危险确认框补 40dp 圆底 + 24dp error 前置图标
+      title: danger
+          ? Row(
+              children: [
+                Container(
+                  width: AppIconSize.notice,
+                  height: AppIconSize.notice,
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerLow,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Icon(
+                      Icons.error_outlined,
+                      size: AppIconSize.lg,
+                      color: colorScheme.error,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: Text(title, style: AppText.titleLarge(ctx))),
+              ],
+            )
+          : Text(title, style: AppText.titleLarge(ctx)),
       content: ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 280),
         child: Text(

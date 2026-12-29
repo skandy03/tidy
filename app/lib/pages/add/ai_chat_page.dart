@@ -1245,7 +1245,7 @@ class _AiChatPageState extends State<AiChatPage> {
         actions: [
           TextButton.icon(
             onPressed: _showModelPicker,
-            icon: Icon(Icons.auto_awesome, size: AppIconSize.sm, color: Theme.of(context).colorScheme.primary),
+            icon: Icon(Icons.auto_awesome_outlined, size: AppIconSize.sm, color: Theme.of(context).colorScheme.primary),
             label: Text(
               modelLabel,
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.primary),
@@ -1513,7 +1513,7 @@ class _AiChatPageState extends State<AiChatPage> {
                                 color: Colors.black54,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(Icons.close_outlined, size: 14, color: Colors.white),
+                              child: const Icon(Icons.close_outlined, size: AppIconSize.badge, color: Colors.white),
                             ),
                           ),
                         ),
@@ -1539,7 +1539,7 @@ class _AiChatPageState extends State<AiChatPage> {
                     onPressed: _isProcessing ? null : _showImageSourcePicker,
                     icon: Icon(
                       hasImage ? Icons.image_outlined : Icons.image_outlined,
-                      size: 22,
+                      size: AppIconSize.lg,
                       color: hasImage
                           ? Theme.of(context).colorScheme.primary
                           : Theme.of(context).colorScheme.onSurfaceVariant,

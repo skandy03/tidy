@@ -688,7 +688,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.mark_email_unread_outlined, size: 48,
+            Icon(Icons.mark_email_unread_outlined, size: AppIconSize.empty,
                 color: Theme.of(context).colorScheme.outline),
             const SizedBox(height: AppSpacing.md),
             const Text('还没有邀请记录'),

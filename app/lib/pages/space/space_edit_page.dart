@@ -569,7 +569,7 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
                         ),
                         ...categories.map((category) => ListTile(
                           title: Text(category.name),
-                          leading: CategoryIcon(category: category.name, fallback: _getCategoryIcon(category.name)),
+                          leading: CategoryIcon(category: category.name),
                           selected: _selectedDefaultCategoryId == category.id,
                           onTap: () {
                             setState(() => _selectedDefaultCategoryId = category.id);
@@ -600,24 +600,6 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
       );
       },
     );
-  }
-
-  IconData _getCategoryIcon(String categoryName) {
-    const icons = {
-      '食品': Icons.local_dining_outlined,
-      '药品': Icons.medication_outlined,
-      '日用品': Icons.cleaning_services_outlined,
-      '数码': Icons.devices_outlined,
-      '美妆': Icons.spa_outlined,
-      '书籍': Icons.menu_book_outlined,
-      '衣物鞋包': Icons.checkroom_outlined,
-      '玩具文具': Icons.toys_outlined,
-      '家居工具': Icons.handyman_outlined,
-      '户外出行': Icons.hiking_outlined,
-      '证件票据': Icons.receipt_long_outlined,
-      '其他': Icons.inventory_2_outlined,
-    };
-    return icons[categoryName] ?? Icons.category_outlined;
   }
 
   Future<void> _save() async {

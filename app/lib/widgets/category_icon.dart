@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_icon_size.dart';
 import '../theme/data_palette.dart';
 
 /// 各列表页共用的分类图标/配色；fallback 默认 inventory_2，
@@ -67,7 +68,8 @@ class CategoryIcon extends StatelessWidget {
     }
     final main = composite.$1;
     final badge = composite.$2;
-    final badgeDiameter = size * 0.66;
+    // v1.14.3 R23⑧：角标圆底下限 20dp，保证内嵌图标不低于 AppIconSize.xs(16dp)
+    final badgeDiameter = size * 0.66 < 20 ? 20.0 : size * 0.66;
     // 未传色时用主题 outline（未选中/边界 role），角标底用 surface，
     // 深色主题下不再出现白块。
     final scheme = Theme.of(context).colorScheme;
@@ -92,7 +94,7 @@ class CategoryIcon extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: borderColor, width: size * 0.04),
               ),
-              child: Icon(badge, size: badgeDiameter * 0.76, color: color),
+              child: Icon(badge, size: AppIconSize.xs, color: color),
             ),
           ),
         ],

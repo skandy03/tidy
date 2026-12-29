@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text.dart';
+import '../theme/app_icon_size.dart';
 
 /// 全库统一的筛选 Chip（v1.7.18 P5：从首页 _buildCategoryChip 抽出共享）。
 ///
@@ -17,12 +18,15 @@ class AppFilterChip extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  /// v1.14.3 R23⑥：兼容原 ActionChip/FilterChip 的前置图标（仅在需要时传入）。
+  final IconData? prefixIcon;
 
   const AppFilterChip({
     super.key,
     required this.label,
     required this.selected,
     required this.onTap,
+    this.prefixIcon,
   });
 
   @override
@@ -56,6 +60,10 @@ class AppFilterChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (prefixIcon != null) ...[
+                  Icon(prefixIcon, size: AppIconSize.xs, color: colorScheme.onSurfaceVariant),
+                  const SizedBox(width: AppSpacing.xs),
+                ],
                 Text(
                   label,
                   style: AppText.bodySmall(context).copyWith(

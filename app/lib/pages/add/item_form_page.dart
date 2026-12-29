@@ -52,6 +52,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_shape.dart';
 import '../../../theme/data_palette.dart';
 import '../../theme/app_icon_size.dart';
+import '../../widgets/filter_chip.dart';
 part 'form_sections/cover_book.dart';
 part 'form_sections/ai_prefill.dart';
 part 'form_sections/vision_flow.dart';

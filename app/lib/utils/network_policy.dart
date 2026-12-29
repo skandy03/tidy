@@ -99,3 +99,23 @@ bool isRequestSchemeAllowed(Uri uri) {
   if (scheme == 'http') return isLocalOrPrivateHost(uri.host);
   return false;
 }
+
+/// v1.14.3 第 8 组：TLS 握手异常按具体子类型分流，避免把「端口未启用 HTTPS」
+/// 一律误报成「证书校验失败」。仅当确认为握手/证书异常时返回中文提示，
+/// 其余返回 null 交回调用方通用网络文案；不改任何公网明文白名单口径。
+String? classifyHandshakeError(String raw) {
+  if (!raw.contains('HandshakeException') &&
+      !raw.contains('CertificateException')) {
+    return null;
+  }
+  if (raw.contains('CERTIFICATE_VERIFY_FAILED') ||
+      raw.contains('CertificateException')) {
+    return 'HTTPS 证书校验失败，请确认地址与证书是否匹配';
+  }
+  if (raw.contains('WRONG_VERSION_NUMBER') ||
+      raw.contains('sslv3 alert') ||
+      raw.contains('tls_record')) {
+    return '该端口未启用 HTTPS 或对端协议不匹配，请检查反向代理与端口配置';
+  }
+  return null;
+}

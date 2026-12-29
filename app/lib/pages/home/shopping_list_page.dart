@@ -387,7 +387,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
             child: Row(
               children: [
                 Icon(Icons.phone_android_outlined,
-                    size: 14, color: Theme.of(context).colorScheme.outline),
+                    size: AppIconSize.badge, color: Theme.of(context).colorScheme.outline),
                 const SizedBox(width: 6),
                 Text(
                   '清单数据仅存本机，不与家庭成员共享',
