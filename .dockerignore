@@ -11,3 +11,13 @@ server/data/**
 **/__pycache__/
 **/*.pyc
 **/.secret_key
+# v1.14.0 S13-锚点：!server/** 会放行 server 下散落的 db/key，补后置显式排除
+server/**/*.db
+server/**/*.db-*
+server/**/*.sqlite
+server/**/*.sqlite3
+server/**/*.key
+server/**/*.p12
+server/**/*.pfx
+server/**/key.properties
+# E-3 非 root 容器留 v1.15.0 专项，本版仅补登记
