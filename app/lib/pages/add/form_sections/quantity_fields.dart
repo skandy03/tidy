@@ -3,6 +3,8 @@
 part of '../item_form_page.dart';
 
 mixin ItemFormQuantityFields on State<ItemFormPage> {
+  // v1.14.2 R24⑤：用户在数量区显式切过追踪模式后，模板不再覆盖
+  bool _trackingModeTouched = false;
   // ==== 宿主 State 私有字段（同库字段满足抽象声明）====
   Map<String, String> get _customAttributes;
   Map<String, String> get _fieldErrors;
@@ -103,7 +105,7 @@ mixin ItemFormQuantityFields on State<ItemFormPage> {
           selected: {_trackingMode},
           onSelectionChanged: (s) => setState(() {
             _trackingMode = s.first;
-          markTrackingModeTouched();
+            _trackingModeTouched = true;
             if (_trackingMode == 'serial') _quantityController.text = '1';
           }),
         ),

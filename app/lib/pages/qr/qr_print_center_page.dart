@@ -14,7 +14,7 @@ import '../../models/models.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/space_provider.dart';
-import '../../home/shopping_scope.dart';
+import '../home/shopping_scope.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/batch_progress.dart';
 import '../../widgets/filter_chip.dart';

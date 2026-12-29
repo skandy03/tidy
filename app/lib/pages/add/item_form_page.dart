@@ -119,11 +119,6 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
   // v1.11.0 C2：计数方式（'qty' 按数量 / 'serial' 逐件，§2.2 A6）。
   @override
   String _trackingMode = 'qty';
-  // v1.14.2 R24⑤：用户在数量区显式切过追踪模式后，模板不再覆盖
-  bool _trackingModeTouched = false;
-
-  /// v1.14.2 R24⑤：数量区显式切换追踪模式时调用，模板不再覆盖。
-  void markTrackingModeTouched() => _trackingModeTouched = true;
 
   // ==== G3 共享区块（widgets/item_edit_shared.dart）宿主实现 ====
   @override
