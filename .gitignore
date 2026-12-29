@@ -25,3 +25,14 @@ Thumbs.db
 id_rsa
 *.db
 *.apk
+# --- 密钥 / 凭据 / 备份防误提交（2026-12-29 补齐） ---
+*.jks
+*.keystore
+*.aab
+*.sqlite3
+*.sqlite
+*.p12
+*.pfx
+id_ed25519
+credentials.json
+backup.tar.gz
