@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../providers/item_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/attribute_provider.dart';
 import '../../models/models.dart';
@@ -568,11 +569,15 @@ class _AttributeManagerPageState extends State<AttributeManagerPage> {
   }
 
   void _confirmDeleteAttribute(BuildContext context, AttributeProvider provider, Attribute attribute) {
-    // v1.8.2 D：收敛共享危险确认
+    // v1.14.0 F5：补删除影响数字（当前物品中携带该属性的数量）
+    final affected = context.read<ItemProvider>().allItemsSnapshot
+        .where((i) => (i.customAttributes ?? '').contains(attribute.name)).length;
     showActionConfirmDialog(
       context: context,
       title: '删除属性',
-      message: '确定要删除"${attribute.name}"吗？',
+      message: '确定要删除"${attribute.name}"吗？\n\n'
+          '当前约 $affected 件物品带有此属性记录，删除后这些记录将一并移除；'
+          '属性定义删除不可撤销。',
       confirmLabel: '删除',
       danger: true,
     ).then((confirmed) {

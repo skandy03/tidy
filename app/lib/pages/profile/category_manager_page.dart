@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../providers/item_provider.dart';
 import '../../api/api_client.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/category_provider.dart';
@@ -295,11 +296,15 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
   }
 
   void _confirmDeleteCategory(BuildContext context, CategoryProvider provider, models.Category category) {
-    // v1.8.2 D：收敛共享危险确认
+    // v1.14.0 F5：与「已被物品使用，无法删除」拦截统一文案，并明示当前影响数
+    final affected = context.read<ItemProvider>().allItemsSnapshot
+        .where((i) => i.category == category.name).length;
     showActionConfirmDialog(
       context: context,
       title: '删除分类',
-      message: '确定要删除"${category.name}"吗？\n\n删除后该分类下的物品将归类为"其他"。',
+      message: '确定要删除"${category.name}"吗？\n\n'
+          '当前有 $affected 件物品使用该分类；含物品的分类不可删除，'
+          '仅当影响为 0 时可删除此分类定义。',
       confirmLabel: '删除',
       danger: true,
     ).then((confirmed) async {

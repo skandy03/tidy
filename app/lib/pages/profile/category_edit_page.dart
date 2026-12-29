@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../providers/item_provider.dart';
 import '../../api/api_client.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/category_provider.dart';
@@ -496,11 +497,14 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
   }
 
   void _showDeleteSubcategoryDialog(models.Subcategory subcategory) {
-    // v1.8.2 D：收敛共享危险确认
+    // v1.14.0 F5：补删除影响数字（使用该二级分类的物品数）
+    final affected = context.read<ItemProvider>().allItemsSnapshot
+        .where((i) => i.subcategoryId == subcategory.id).length;
     showActionConfirmDialog(
       context: context,
       title: '删除二级分类',
-      message: '确定要删除"${subcategory.name}"吗？',
+      message: '确定要删除"${subcategory.name}"吗？\n\n'
+          '当前有 $affected 件物品使用该二级分类，删除后其二级分类将清空。',
       confirmLabel: '删除',
       danger: true,
     ).then((confirmed) async {

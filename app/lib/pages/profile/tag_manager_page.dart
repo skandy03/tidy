@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../providers/item_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/tag_provider.dart';
 import '../../models/models.dart';
@@ -248,11 +249,15 @@ class _TagManagerPageState extends State<TagManagerPage> {
   }
 
   void _confirmDeleteTag(BuildContext context, TagProvider provider, Tag tag) {
-    // v1.8.2 D：收敛共享危险确认
+    // v1.14.0 F5：补删除影响数字（携带该标签的物品数）
+    final affected = context.read<ItemProvider>().allItemsSnapshot
+        .where((i) => (i.tags ?? '').contains(tag.name)).length;
     showActionConfirmDialog(
       context: context,
       title: '删除标签',
-      message: '确定要删除"${tag.name}"吗？\n\n删除后该标签将从所有物品上移除。',
+      message: '确定要删除"${tag.name}"吗？\n\n'
+          '当前有 $affected 件物品带有此标签，删除后将从这些物品上移除；'
+          '标签定义删除不可撤销。',
       confirmLabel: '删除',
       danger: true,
     ).then((confirmed) {
