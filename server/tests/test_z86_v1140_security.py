@@ -524,3 +524,46 @@ def test_s7_cross_house_inventory_stats_and_space_tree():
     r = client.get(f"/api/houses/{house_a}/inventory/sessions/{sess_id}/diff", headers=ha)
     assert r.status_code == 200, r.text
     assert all(x["name"] != "B家私密物品" for x in r.json().get("items", [])), r.text
+
+
+# ---------- S9 幂等 TTL / 请求体哈希 / 损坏快照兜底 ----------
+
+def test_s9_replay_ttl_bad_snapshot_and_body_hash():
+    from datetime import timedelta
+    from app import idempotency, models
+    from app.database import SessionLocal
+    from app.timeutil import utc_now_naive
+
+    uid, ep, key = _tag("s9u"), "items.quantity:s9", "s9-key"
+    with SessionLocal() as db:
+        # 过期快照 → 删除并返回 None
+        db.add(models.IdempotencyKey(
+            user_id=uid, endpoint=ep, key=key,
+            response_snapshot='{"status":200,"body":{"ok":true},"body_hash":null}',
+            created_at=utc_now_naive() - timedelta(days=idempotency.TTL_DAYS + 1),
+        ))
+        db.commit()
+        assert idempotency.replay(db, uid, ep, key, request_body={"delta": -1}) is None
+        db.commit()
+
+        # 损坏 JSON → 不 500，删除并返回 None
+        db.add(models.IdempotencyKey(
+            user_id=uid, endpoint=ep, key=key, response_snapshot="{broken",
+        ))
+        db.commit()
+        assert idempotency.replay(db, uid, ep, key, request_body={"delta": -1}) is None
+        db.commit()
+
+        # 正常快照 + 同/异请求体
+        idempotency.save(db, uid, ep, key, 200, {"ok": True}, request_body={"delta": -1})
+        db.commit()
+        r_ok = idempotency.replay(db, uid, ep, key, request_body={"delta": -1})
+        assert r_ok is not None and r_ok.status_code == 200
+        r_bad = idempotency.replay(db, uid, ep, key, request_body={"delta": -2})
+        assert r_bad is not None and r_bad.status_code == 409
+        db.query(models.IdempotencyKey).filter(
+            models.IdempotencyKey.user_id == uid,
+            models.IdempotencyKey.endpoint == ep,
+            models.IdempotencyKey.key == key,
+        ).delete(synchronize_session=False)
+        db.commit()

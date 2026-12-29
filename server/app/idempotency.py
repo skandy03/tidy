@@ -14,6 +14,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from datetime import timedelta
@@ -29,6 +30,12 @@ KEY_MAX_LEN = 64
 TTL_DAYS = 7
 # 可见 ASCII（0x21~0x7E）：去空白后 1~64 字符
 _KEY_RE = re.compile(r"^[\x21-\x7e]{1,64}$")
+
+
+def body_hash(body) -> str:
+    """请求体稳定哈希：同 key 复用不同请求体时不回放首次响应。"""
+    raw = json.dumps(body, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
 def normalize_key(raw: str | None) -> str | None:
@@ -50,8 +57,14 @@ def normalize_key(raw: str | None) -> str | None:
     return key
 
 
-def replay(db: Session, user_id: str, endpoint: str, key: str) -> JSONResponse | None:
-    """命中已存快照 → 回放首次响应（状态码 + 响应体）；未命中返回 None。"""
+def replay(
+    db: Session, user_id: str, endpoint: str, key: str, *, request_body=None
+) -> JSONResponse | None:
+    """命中已存快照 → 回放首次响应（状态码 + 响应体）；未命中/过期/体不符返回 None。
+
+    v1.14.0 S9：校 TTL_DAYS、请求体哈希，并兜住损坏快照的 JSON 解析异常。
+    过期或体不符的旧快照就地删除（由调用方随业务写同事务提交），避免唯一键冲突。
+    """
     row = (
         db.query(models.IdempotencyKey)
         .filter(
@@ -63,7 +76,26 @@ def replay(db: Session, user_id: str, endpoint: str, key: str) -> JSONResponse |
     )
     if row is None:
         return None
-    snap = json.loads(row.response_snapshot)
+    cutoff = utc_now_naive() - timedelta(days=TTL_DAYS)
+    if row.created_at is not None and row.created_at < cutoff:
+        db.delete(row)
+        return None
+    try:
+        snap = json.loads(row.response_snapshot)
+    except (TypeError, ValueError):
+        db.delete(row)
+        return None
+    if not isinstance(snap, dict) or "body" not in snap:
+        db.delete(row)
+        return None
+    expected_hash = snap.get("body_hash")
+    if expected_hash is not None and request_body is not None:
+        if expected_hash != body_hash(request_body):
+            # 同 key 不同请求体：不得回放也不得重复执行新请求，回 409 幂等键冲突
+            return JSONResponse(
+                content={"detail": "幂等键与首次请求内容不一致"},
+                status_code=status.HTTP_409_CONFLICT,
+            )
     return JSONResponse(content=snap["body"], status_code=int(snap.get("status", 200)))
 
 
@@ -74,16 +106,29 @@ def save(
     key: str,
     status_code: int,
     body: dict,
+    *,
+    request_body=None,
 ) -> None:
-    """登记首次响应快照（调用方随业务写一起 commit）；顺手清理过期行（TTL）。"""
+    """登记首次响应快照（并入业务主事务，由调用方一次 commit）；顺手清理过期行（TTL）。"""
     purge_expired(db)
+    # 防御残留同键行（如 replay 删除后未 flush），避免唯一约束冲突
+    db.query(models.IdempotencyKey).filter(
+        models.IdempotencyKey.user_id == user_id,
+        models.IdempotencyKey.endpoint == endpoint,
+        models.IdempotencyKey.key == key,
+    ).delete(synchronize_session=False)
     db.add(
         models.IdempotencyKey(
             user_id=user_id,
             endpoint=endpoint,
             key=key,
             response_snapshot=json.dumps(
-                {"status": int(status_code), "body": body}, ensure_ascii=False
+                {
+                    "status": int(status_code),
+                    "body": body,
+                    "body_hash": body_hash(request_body) if request_body is not None else None,
+                },
+                ensure_ascii=False,
             ),
         )
     )

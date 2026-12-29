@@ -25,13 +25,13 @@ def _future(days: int = 10) -> str:
     return (date.today() + timedelta(days=days)).isoformat()
 
 
-def _create(owner_h, house, item_id, qty=2, key=None):
+def _create(owner_h, house, item_id, qty=2, key=None, borrower_name=None):
     h = dict(owner_h)
     if key is not None:
         h["Idempotency-Key"] = key
     return client.post(
         f"/api/houses/{house}/loans",
-        json={"item_id": item_id, "borrower_name": _tag("b"), "quantity": qty},
+        json={"item_id": item_id, "borrower_name": borrower_name or _tag("b"), "quantity": qty},
         headers=h,
     )
 
@@ -46,15 +46,18 @@ def test_01_create_loan_replay_single_loan():
     owner_h, house, room = _setup("create")
     item = new_item(owner_h, house, room, _tag("i"), quantity=10)
     key = _tag("k")
+    borrower = _tag("b")
 
-    r1 = _create(owner_h, house, item, 2, key)
+    r1 = _create(owner_h, house, item, 2, key, borrower_name=borrower)
     assert r1.status_code == 201, r1.text
     loan_id = r1.json()["id"]
 
-    # 重放：同一借单、同一响应体，库里只有一条借单
-    r2 = _create(owner_h, house, item, 2, key)
+    # 重放：同 key + 同请求体 → 返回首次响应，库里只有一条借单
+    r2 = _create(owner_h, house, item, 2, key, borrower_name=borrower)
     assert r2.status_code == 201, r2.text
     assert r2.json()["id"] == loan_id
+    # v1.14.0 S9：同 key 不同请求体 → 409，不回放也不重复建单
+    assert _create(owner_h, house, item, 2, key, borrower_name=_tag("other")).status_code == 409
     assert len(_loans(owner_h, house)) == 1
     # 可用量只被扣一次（10 - 2 = 8）
     assert client.get(f"/api/items/{item}", headers=owner_h).json()["quantity"] == 10
@@ -118,14 +121,20 @@ def test_04_extend_replay_keeps_due_date_and_single_event():
     )
     assert r1.status_code == 200 and r1.json()["due_date"] == due, r1.text
 
-    # 重放（带另一个到期日也不改，仍回首次响应）
+    # 同 key 同 body → 回放首次响应
     r2 = client.post(
+        f"/api/houses/{house}/loans/{loan['id']}/extend",
+        json={"due_date": due},
+        headers=h,
+    )
+    assert r2.status_code == 200 and r2.json()["due_date"] == due, r2.text
+    # v1.14.0 S9：同 key 不同 body → 409，既不改到期日也不追加事件
+    r3 = client.post(
         f"/api/houses/{house}/loans/{loan['id']}/extend",
         json={"due_date": _future(30)},
         headers=h,
     )
-    assert r2.status_code == 200, r2.text
-    assert r2.json()["due_date"] == due, r2.json()
+    assert r3.status_code == 409, r3.text
 
     det = client.get(f"/api/houses/{house}/loans/{loan['id']}", headers=owner_h).json()
     assert det["loan"]["due_date"] == due

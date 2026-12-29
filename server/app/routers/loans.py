@@ -161,7 +161,7 @@ def create_loan(
     idem = idempotency.normalize_key(idempotency_key)
     idem_ep = f"loans.create:{house_id}"
     if idem is not None:
-        cached = idempotency.replay(db, m.user_id, idem_ep, idem)
+        cached = idempotency.replay(db, m.user_id, idem_ep, idem, request_body=body.model_dump(mode="json"))
         if cached is not None:
             return cached
     item = _get_item_or_404(db, body.item_id, house_id)
@@ -259,6 +259,13 @@ def create_loan(
             item_id=item.id,
             due_date=due_date,
         )
+    db.flush()
+    if idem is not None:
+        idempotency.save(
+            db, m.user_id, idem_ep, idem, 201,
+            schemas.LoanOut.model_validate(_loan_dict(db, loan)).model_dump(mode="json"),
+            request_body=body.model_dump(mode="json"),
+        )
     db.commit()
     db.refresh(loan)
     activity.log_activity(
@@ -270,12 +277,6 @@ def create_loan(
         activity.summary_loan_create(db, m.user_id, item.name, name, quantity, house_id),
         target_id=loan.id,
     )
-    if idem is not None:
-        idempotency.save(
-            db, m.user_id, idem_ep, idem, 201,
-            schemas.LoanOut.model_validate(_loan_dict(db, loan)).model_dump(mode="json"),
-        )
-        db.commit()
     return _loan_dict(db, loan)
 
 
@@ -370,7 +371,7 @@ def return_loan_line(
     idem = idempotency.normalize_key(idempotency_key)
     idem_ep = f"loans.return:{loan_id}"
     if idem is not None:
-        cached = idempotency.replay(db, m.user_id, idem_ep, idem)
+        cached = idempotency.replay(db, m.user_id, idem_ep, idem, request_body=body.model_dump(mode="json"))
         if cached is not None:
             return cached
     loan = _get_loan_or_404(db, loan_id, house_id)
@@ -470,6 +471,13 @@ def return_loan_line(
         loan.status = "returned"
         loan.returned_at = now
         _clear_loan_notifications(db, loan)
+    db.flush()
+    if idem is not None:
+        idempotency.save(
+            db, m.user_id, idem_ep, idem, 200,
+            schemas.LoanDetailOut.model_validate(_loan_detail(db, loan)).model_dump(mode="json"),
+            request_body=body.model_dump(mode="json"),
+        )
     db.commit()
     db.refresh(loan)
 
@@ -486,12 +494,6 @@ def return_loan_line(
         ),
         target_id=loan.id,
     )
-    if idem is not None:
-        idempotency.save(
-            db, m.user_id, idem_ep, idem, 200,
-            schemas.LoanDetailOut.model_validate(_loan_detail(db, loan)).model_dump(mode="json"),
-        )
-        db.commit()
     return _loan_detail(db, loan)
 
 
@@ -513,7 +515,7 @@ def extend_loan(
     idem = idempotency.normalize_key(idempotency_key)
     idem_ep = f"loans.extend:{loan_id}"
     if idem is not None:
-        cached = idempotency.replay(db, m.user_id, idem_ep, idem)
+        cached = idempotency.replay(db, m.user_id, idem_ep, idem, request_body=body.model_dump(mode="json"))
         if cached is not None:
             return cached
     loan = _get_loan_or_404(db, loan_id, house_id)
@@ -567,6 +569,13 @@ def extend_loan(
             due_date=due_date,
             today=today,
         )
+    db.flush()
+    if idem is not None:
+        idempotency.save(
+            db, m.user_id, idem_ep, idem, 200,
+            schemas.LoanOut.model_validate(_loan_dict(db, loan)).model_dump(mode="json"),
+            request_body=body.model_dump(mode="json"),
+        )
     db.commit()
     db.refresh(loan)
     activity.log_activity(
@@ -574,12 +583,6 @@ def extend_loan(
         f"{_borrower_display_name(db, m.user_id, house_id)} 把借用到期延到 {due_date}",
         target_id=loan.id,
     )
-    if idem is not None:
-        idempotency.save(
-            db, m.user_id, idem_ep, idem, 200,
-            schemas.LoanOut.model_validate(_loan_dict(db, loan)).model_dump(mode="json"),
-        )
-        db.commit()
     return _loan_dict(db, loan)
 
 

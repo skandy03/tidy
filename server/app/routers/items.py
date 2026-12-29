@@ -440,7 +440,7 @@ def change_quantity(
     idem = idempotency.normalize_key(idempotency_key)
     idem_ep = f"items.quantity:{item_id}"
     if idem is not None:
-        cached = idempotency.replay(db, user.id, idem_ep, idem)
+        cached = idempotency.replay(db, user.id, idem_ep, idem, request_body=body.model_dump(mode="json"))
         if cached is not None:
             return cached
     # v1.13.13 第 1 项：CAS——必须放在幂等重放之后，重试携带的旧基准不误报 409
@@ -518,6 +518,14 @@ def change_quantity(
             source=source,
         )
     )
+    # v1.14.0 S9：幂等快照与业务写同事务一次提交
+    db.flush()
+    if idem is not None:
+        idempotency.save(
+            db, user.id, idem_ep, idem, 200,
+            schemas.ItemOut.model_validate(item).model_dump(mode="json"),
+            request_body=body.model_dump(mode="json"),
+        )
     db.commit()
     db.refresh(item)
     activity.log_activity(
@@ -526,12 +534,6 @@ def change_quantity(
         target_id=item_id,
         meta={"before": before, "after": after, "actor_id": user.id},
     )
-    if idem is not None:
-        idempotency.save(
-            db, user.id, idem_ep, idem, 200,
-            schemas.ItemOut.model_validate(item).model_dump(mode="json"),
-        )
-        db.commit()
     return item
 
 
