@@ -407,7 +407,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                         icon: Icons.dns_outlined,
                         title: '服务器',
                         subtitle: '连接状态与账户',
-                        badge: _connectionBadge(server.isConfigured),
+                        badge: _connectionBadge(server),
                       ),
                       const Divider(height: AppSpacing.xl),
                       _infoRow(Icons.dns_outlined, '服务器地址', server.serverUrl,
@@ -706,15 +706,37 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
     );
   }
 
-  /// v1.11.2 改动五：连接状态徽章（替代旧绿点行）。
-  Widget _connectionBadge(bool connected) {
+  /// v1.11.2 改动五 + v1.14.0 F2-V1：连接状态三态（未验证 / 已验证 / 失败）+ 验证时间。
+  Widget _connectionBadge(ServerSettingsProvider server) {
     final cs = Theme.of(context).colorScheme;
-    final color = connected ? cs.primary : cs.outline;
-    final label = connected ? '已连接' : '未连接';
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: AppDataPalette.tintSubtle),
+    final verifiedAt = server.lastVerifiedAt;
+    final color = !server.isConfigured
+        ? cs.outline
+        : (server.lastVerifyFailed == true
+            ? cs.error
+            : (verifiedAt == null ? cs.outline : cs.primary));
+    final String label;
+    final String tooltip;
+    if (!server.isConfigured) {
+      label = '未连接';
+      tooltip = '尚未配置服务器地址';
+    } else if (server.lastVerifyFailed == true) {
+      label = '验证失败';
+      tooltip = '最近一次连接验证失败，请点击「测试连接」重试';
+    } else if (verifiedAt == null) {
+      label = '未验证';
+      tooltip = '已配置地址但尚未验证连通性，请点击「测试连接」';
+    } else {
+      final local = verifiedAt.toLocal().toString();
+      final t = local.length >= 16 ? local.substring(11, 16) : local;
+      label = '已验证 · $t';
+      tooltip = '最近一次验证成功：$local';
+    }    return Tooltip(
+      message: tooltip,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: AppDataPalette.tintSubtle),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
@@ -733,6 +755,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                 .copyWith(fontWeight: FontWeight.w600, color: color),
           ),
         ],
+      ),
       ),
     );
   }

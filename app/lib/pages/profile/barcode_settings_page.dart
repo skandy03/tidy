@@ -132,12 +132,22 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
       return;
     }
 
-    final currentProvider = settingsProvider.barcodeApiProvider;
+    // v1.14.0 F2-B1.1：诊断对准当前正在编辑的配置槽（主源 / 备用源），
+    // 避免编辑备用源时仍用主源 provider 配备用源 Key 造成误判
+    final currentProvider = _targetProvider(settingsProvider);
     final currentKey = currentProvider == 'rollapi'
         ? _getRollapiCombinedKey()
         : _apiKeyController.text.trim();
     final backupProvider = settingsProvider.barcodeBackupProvider;
     final backupKey = settingsProvider.getBarcodeApiKey(backupProvider);
+
+    if (currentProvider == 'none') {
+      setState(() {
+        _testResult = '未启用备用源，无需诊断';
+        _diagnostic = null;
+      });
+      return;
+    }
 
     if (currentProvider == 'apibyte' && currentKey.isEmpty) {
       setState(() {

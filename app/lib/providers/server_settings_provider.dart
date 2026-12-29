@@ -309,6 +309,11 @@ class ServerSettingsProvider extends ChangeNotifier {
     }
   }
 
+  /// v1.14.0 F2-V1：最近一次显式连接验证的时间与结果（未验证 / 已验证 / 失败）。
+  /// 仅内存态：重启后回到「未验证」，不把猜测的「已连接」当成已验证。
+  DateTime? lastVerifiedAt;
+  bool? lastVerifyFailed;
+
   /// 测试连接 + 校验 token：GET /api/auth/me。
   Future<bool> testConnection() async {
     try {
@@ -318,11 +323,19 @@ class ServerSettingsProvider extends ChangeNotifier {
         final n = data['nickname']?.toString() ?? '';
         _nickname = n;
         await _prefs.setUsername(_username);
+        lastVerifiedAt = DateTime.now();
+        lastVerifyFailed = false;
         notifyListeners();
         return true;
       }
+      lastVerifiedAt = null;
+      lastVerifyFailed = true;
+      notifyListeners();
       return false;
     } catch (_) {
+      lastVerifiedAt = null;
+      lastVerifyFailed = true;
+      notifyListeners();
       return false;
     }
   }

@@ -273,9 +273,18 @@ class _BookBarcodeSettingsPageState extends State<BookBarcodeSettingsPage> {
   Future<void> _testBookSvc(SettingsProvider settingsProvider) async {
     final config = _collectSourceConfig();
     await settingsProvider.setBookSourceConfig(config);
-    final isbn = _testIsbnController.text.trim();
-    final probeIsbn =
-        (isbn.length == 10 || isbn.length == 13) ? isbn : '9787536692930';
+    // v1.14.0 F2-B1.7：不合规 ISBN 直接报错，不再静默换成示例条码；
+    // normalizeIsbn 支持 ISBN-10 尾 X 转 ISBN-13 并校校验位
+    final isbn = normalizeIsbn(_testIsbnController.text.trim());
+    if (!isValidIsbn13(isbn)) {
+      setState(() {
+        _isTestingBookSvc = false;
+        _bookSvcTestResult =
+            'ISBN 不合规：请输入 10 或 13 位有效 ISBN（ISBN-10 末位可为 X）';
+      });
+      return;
+    }
+    final probeIsbn = isbn;
     setState(() {
       _isTestingBookSvc = true;
       _bookSvcTestResult = null;
@@ -313,12 +322,14 @@ class _BookBarcodeSettingsPageState extends State<BookBarcodeSettingsPage> {
       if (!mounted) return;
       setState(() {
         _isTestingBookSvc = false;
+        final src = (result?.sources ?? const <String>[]).join(' / ');
+        final srcTag = src.isEmpty ? '' : '（来源：$src${result?.cached == true ? ' · 缓存' : ''}）';
         if (result != null && result.found && result.title.isNotEmpty) {
-          _bookSvcTestResult = '已连接：${result.title}';
+          _bookSvcTestResult = '已连接：${result.title}$srcTag';
         } else if (result?.reason == 'offline') {
-          _bookSvcTestResult = '已连接（离线模式）';
+          _bookSvcTestResult = '已连接（离线模式）$srcTag';
         } else {
-          _bookSvcTestResult = '已连接，但查无此书';
+          _bookSvcTestResult = '已连接，但查无此书$srcTag';
         }
       });
     } on BookSvcUnavailable catch (_) {
