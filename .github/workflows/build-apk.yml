@@ -179,7 +179,17 @@ jobs:
       # 编译前先 analyze 快速失败（本机没有 Flutter，靠这步兜编译错误）
       - name: Analyze
         working-directory: app
-        run: flutter analyze --no-fatal-infos
+        # v1.14.2 卫生上限闸：锁住 243 条 info，防止改动把 lint 卫生悄悄搞坏
+        run: |
+          set -o pipefail
+          analyze_out=$(flutter analyze --no-fatal-infos 2>&1)
+          printf '%s\n' "$analyze_out"
+          info_count=$(printf '%s\n' "$analyze_out" | grep -cE '^[[:space:]]+info - ' || true)
+          echo "ANALYZE_INFO_COUNT=$info_count"
+          if [ "$info_count" -gt 243 ]; then
+            echo "CHECK_FAIL: flutter analyze info 超过 243（$info_count）" >&2
+            exit 1
+          fi
 
       # 单元测试（expiry_semantics 过期语义等）。失败即终止，不让坏契约进构建。
       - name: Test
