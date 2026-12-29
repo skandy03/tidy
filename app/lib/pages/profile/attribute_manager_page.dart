@@ -10,8 +10,46 @@ import '../../widgets/reorder_item_proxy.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../theme/app_spacing.dart';
 
-class AttributeManagerPage extends StatelessWidget {
+class AttributeManagerPage extends StatefulWidget {
   const AttributeManagerPage({super.key});
+
+  @override
+  State<AttributeManagerPage> createState() => _AttributeManagerPageState();
+}
+
+class _AttributeManagerPageState extends State<AttributeManagerPage> {
+  // v1.13.15 G14：属性加载从 build 里触发改为生命周期一次性触发 + _loading 防重入
+  // （此前空属性家庭每次重建都 addPostFrameCallback(loadAttributes)，形成请求风暴）。
+  bool _loading = false;
+  String? _requestedHouseId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final houseId = context.read<HouseProvider>().currentHouse?.id;
+      if (houseId != null) _ensureLoadedOnce(houseId);
+    });
+  }
+
+  void _ensureLoadedOnce(String houseId) {
+    if (_requestedHouseId == houseId || _loading) return;
+    _requestedHouseId = houseId;
+    _loadIfEmpty(houseId);
+  }
+
+  Future<void> _loadIfEmpty(String houseId) async {
+    if (!mounted) return;
+    final provider = context.read<AttributeProvider>();
+    if (provider.attributes.isNotEmpty) return;
+    _loading = true;
+    try {
+      await provider.loadAttributes();
+    } finally {
+      _loading = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,11 +62,8 @@ class AttributeManagerPage extends StatelessWidget {
           final currentHouse = houseProvider.currentHouse;
           if (currentHouse == null) return const SizedBox();
 
-          if (attributeProvider.attributes.isEmpty) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              attributeProvider.loadAttributes();
-            });
-          }
+          // 兜底：进入页面时家庭尚未加载完，家庭就绪后的首帧补一次（每个家庭仍只一次）
+          _ensureLoadedOnce(currentHouse.id);
 
           if (attributeProvider.attributes.isEmpty) {
             return EmptyStateView(

@@ -171,6 +171,18 @@ void main() {
     });
   });
 
+  group('G14 属性管理页不在 build 里触发加载（静态）', () {
+    final src = _read('lib/pages/profile/attribute_manager_page.dart');
+    test('改为 StatefulWidget 一次性触发 + _loading 防重入', () {
+      expect(src, contains('class AttributeManagerPage extends StatefulWidget'));
+      expect(src, contains('class _AttributeManagerPageState extends State<AttributeManagerPage>'));
+      expect(src, contains('bool _loading = false;'));
+      expect(src, contains('void initState()'));
+      expect(src, contains('if (_requestedHouseId == houseId || _loading) return;'));
+      expect(src, isNot(contains('attributeProvider.loadAttributes();')));
+    });
+  });
+
   group('G13 家庭管理页 await/失活 context（静态）', () {
     final src = _read('lib/pages/profile/house_manager_page.dart');
     test('更名 / 删除补 await + try/catch，失败不再谎报成功', () {
