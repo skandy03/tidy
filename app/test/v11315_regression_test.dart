@@ -170,4 +170,18 @@ void main() {
       expect(src, contains('仅隐藏本机入口，服务端不拦截'));
     });
   });
+
+  group('M14 统计页不显示假 0（静态）', () {
+    final src = _read('lib/pages/stats/stats_tab.dart');
+    test('去掉 initialData: 0，加载中显示占位', () {
+      expect(src, isNot(contains('initialData: 0')));
+      expect(
+          src,
+          contains(
+              r"lowStockItems == null ? '…' : '${lowStockItems}件'"));
+    });
+    test('低库存计数按统一 helper 排除特殊空间', () {
+      expect(src, contains('excludedSpaceIds: excludedSpaceIds'));
+    });
+  });
 }

@@ -109,7 +109,7 @@ class _StatsTabState extends State<StatsTab> {
 
         return FutureBuilder<int>(
           future: _lowStockCountFuture,
-          initialData: 0,
+          // v1.13.15 M14：去掉 initialData: 0 —— 加载中不再先闪一帧假「0件」
           builder: (context, snapshot) {
             if (snapshot.hasError) {
               return Scaffold(
@@ -123,7 +123,7 @@ class _StatsTabState extends State<StatsTab> {
                 ),
               );
             }
-            final lowStockItems = snapshot.data ?? 0;
+            final int? lowStockItems = snapshot.data;
 
             return Scaffold(
               appBar: AppBar(
@@ -483,7 +483,7 @@ class _StatsTabState extends State<StatsTab> {
   }
 
   Widget _buildSecondaryIndicators(
-      BuildContext context, int pendingValueItems, int lowStockItems) {
+      BuildContext context, int pendingValueItems, int? lowStockItems) {
     return Row(
       children: [
         Expanded(
@@ -550,11 +550,12 @@ class _StatsTabState extends State<StatsTab> {
                           ),
                     ),
                     const SizedBox(height: 2),
+                    // v1.13.15 M14：未取到前显示占位「…」，不再假装 0 件
                     Text(
-                      '${lowStockItems}件',
+                      lowStockItems == null ? '…' : '${lowStockItems}件',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.w600,
-                            color: lowStockItems > 0
+                            color: (lowStockItems ?? 0) > 0
                               ? AppColors.of(context).warning
                               : Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
