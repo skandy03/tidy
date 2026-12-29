@@ -88,47 +88,6 @@ def _load_image(data: bytes) -> tuple[Image.Image, dict]:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="无法识别的图片文件")
 
 
-def _load_image(data: bytes) -> tuple[Image.Image, dict]:
-    """v1.13.14 第 10 项：方向兜底 + 透明通道白底合成 + 转 RGB，并如实回报降级事实。
-
-    旧实现直接 convert('RGB')：带透明通道的 PNG/WebP 会丢掉 alpha，透明区域变成
-    底层像素的实心「幽灵色」。现在统一合成到白底并回报 alpha_flattened；动图只取
-    首帧，回报 animated_frames，供上传响应诚实告知客户端。
-    """
-    try:
-        # v1.13.7：显式像素上限防解压炸弹（Pillow 默认 ~89MP 警告阈值，这里收紧到可配上限）
-        max_pixels = int(os.environ.get("TIDY_MAX_IMAGE_PIXELS", "40000000") or 40000000)
-        Image.MAX_IMAGE_PIXELS = max_pixels
-        with Image.open(io.BytesIO(data)) as opened:
-            opened.load()
-            frames = (
-                int(getattr(opened, "n_frames", 1))
-                if getattr(opened, "is_animated", False)
-                else 1
-            )
-            has_alpha = (
-                opened.mode in ("RGBA", "LA", "PA")
-                or (opened.mode == "P" and "transparency" in opened.info)
-            )
-            img = ImageOps.exif_transpose(opened)
-            if has_alpha:
-                rgba = img.convert("RGBA")
-                bg = Image.new("RGB", rgba.size, (255, 255, 255))
-                bg.paste(rgba, mask=rgba.split()[3])
-                rgb = bg
-            else:
-                rgb = img.convert("RGB")
-            return rgb, {"alpha_flattened": has_alpha, "animated_frames": frames}
-    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="图片像素过高，请压缩后再上传"
-        )
-    except HTTPException:
-        raise
-    except Exception:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="无法识别的图片文件")
-
-
 def _load_rgb(data: bytes) -> Image.Image:
     return _load_image(data)[0]
 

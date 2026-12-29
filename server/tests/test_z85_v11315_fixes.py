@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """v1.13.15 批次 1：服务端防御与脚本守卫（G1 extend_loan 空值防御）。"""
+import os
+import re
 import uuid
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -59,3 +61,12 @@ def test_g1_extend_internal_none_due_date_400():
                 m=SimpleNamespace(user_id="U1"),
             )
     assert ei.value.status_code == 400
+
+
+def test_m6_images_load_image_single_definition():
+    path = os.path.normpath(
+        os.path.join(os.path.dirname(__file__), "..", "app", "routers", "images.py")
+    )
+    with open(path, encoding="utf-8") as f:
+        src = f.read()
+    assert len(re.findall(r"^def _load_image\s*\(", src, re.M)) == 1
