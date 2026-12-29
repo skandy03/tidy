@@ -44,6 +44,7 @@ on:
       - 'docs/**'
       - 'scripts/release.py'
       - '.github/workflows/build-apk.yml'
+      - '.github/scripts/**'
 
 permissions:
   contents: read
@@ -62,9 +63,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: server/requirements-dev.txt
       - name: Install deps
         working-directory: server
         run: pip install -r requirements-dev.txt
@@ -125,6 +130,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       # runner 默认 JDK 是 25.x，与项目 Gradle 8.14 不兼容（Java 25 需 Gradle 9.1+）；
       # 固定 temurin 17（AGP 8.x 官方支持区间），setup-java 会导出 JAVA_HOME
@@ -141,6 +148,16 @@ jobs:
           # 升级 Flutter 时同步改这里，并保持与 app/pubspec.yaml 的 SDK 约束匹配。
           flutter-version: 3.50.2
           cache: true
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/android/gradle/wrapper/gradle-wrapper.properties', 'app/pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
 
       # enforce-lockfile：依赖版本以入库的 pubspec.lock 为准，CI 不隐式升级。
       # lock 与 pubspec.yaml 不同步时会红灯退出，并自动把重新解析出的新 lock
@@ -225,26 +242,40 @@ jobs:
           shopt -s nullglob
           apks=(app/build/app/outputs/flutter-apk/*.apk app/build/app/outputs/apk/**/*.apk)
           [ ${#apks[@]} -gt 0 ] || { echo "CHECK_FAIL: 未找到任何 APK 产物" >&2; exit 1; }
+          declare -A seen=()
+          unique_apks=()
           for f in "${apks[@]}"; do
+            [ -n "${seen[$f]:-}" ] && continue
+            seen[$f]=1
+            unique_apks+=("$f")
+          done
+          for f in "${unique_apks[@]}"; do
             size=$(stat -c%s "$f")
             echo "$f: $((size / 1048576))MB"
             [ "$size" -ge 10485760 ] || { echo "CHECK_FAIL: $f 小于 10MB 下限（疑似截断产物）" >&2; exit 1; }
+            # C4：单 ABI 断言（仅 arm64-v8a，禁止 v7a/x86/x86_64 混入）
+            entries=$(unzip -Z1 "$f")
+            echo "$entries" | grep -q '^lib/arm64-v8a/' || { echo "CHECK_FAIL: $f 缺少 lib/arm64-v8a/" >&2; exit 1; }
+            for forbidden in 'lib/armeabi-v7a/' 'lib/x86/' 'lib/x86_64/'; do
+              if echo "$entries" | grep -q "^$forbidden"; then
+                echo "CHECK_FAIL: $f 含非预期 ABI $forbidden" >&2
+                exit 1
+              fi
+            done
           done
           if [ "$BUILD_MODE" = "release" ]; then
-            # 纯 Python 解析 APK Signing Block v2 证书指纹，不依赖 SDK build-tools / keytool
+            # C1：独立可读脚本解析 APK Signing Block v2 证书指纹（零外部工具依赖）
             EXPECTED='47:B8:0B:A2:AD:1C:8A:5D:4B:E3:4B:EB:43:85:84:2C:51:B9:47:B9:3E:E5:04:26:5F:D9:30:CF:05:91:E5:80'
-            ACTUAL=$(python3 -c "$(printf %s 'IyAtKi0gY29kaW5nOiB1dGYtOCAtKi0KIiIi6Kej5p6QIEFQSyBTaWduaW5nIEJsb2NrIHYyIOeahCBYLjUwOSBERVIg6K+B5Lmm5bm26L6T5Ye6IFNIQS0yNTYg5oyH57q577yI5LuF5qCH5YeG5bqT77yJ44CCIiIiCmltcG9ydCBoYXNobGliCmltcG9ydCBzdHJ1Y3QKaW1wb3J0IHN5cwoKCmRlZiB1MzIoYnVmLCBwb3MpOgogICAgcmV0dXJuIHN0cnVjdC51bnBhY2tfZnJvbSgnPEknLCBidWYsIHBvcylbMF0KCgpkZWYgdTY0KGJ1ZiwgcG9zKToKICAgIHJldHVybiBzdHJ1Y3QudW5wYWNrX2Zyb20oJzxRJywgYnVmLCBwb3MpWzBdCgoKZGVmIGxwX2ZpZWxkcyhidWYpOgogICAgIiIi6Kej5p6Q5LiA5Liy6L+e57ut55qE6ZW/5bqm5YmN57yA5a2X5q61IFt1MzIgbGVuXVtkYXRhXS4uLuOAgiIiIgogICAgcG9zLCBvdXQgPSAwLCBbXQogICAgd2hpbGUgcG9zIDwgbGVuKGJ1Zik6CiAgICAgICAgbiA9IHUzMihidWYsIHBvcykKICAgICAgICBwb3MgKz0gNAogICAgICAgIGlmIHBvcyArIG4gPiBsZW4oYnVmKToKICAgICAgICAgICAgcmFpc2UgVmFsdWVFcnJvcignbGVuZ3RoLXByZWZpeGVkIGZpZWxkIG91dCBvZiByYW5nZScpCiAgICAgICAgb3V0LmFwcGVuZChidWZbcG9zOnBvcyArIG5dKQogICAgICAgIHBvcyArPSBuCiAgICByZXR1cm4gb3V0CgoKZGVmIGxwX3NlcV9ieXRlcyhidWYpOgogICAgIiIi6K+75Y+W5LiA5LiqIFt1MzIg5oC76ZW/XVvplb/luqbliY3nvIDlrZfmrrUuLi5dIOW6j+WIl++8jOi/lOWbnuWtl+auteWGheWuueWIl+ihqOOAgiIiIgogICAgc2l6ZSA9IHUzMihidWYsIDApCiAgICBpZiBzaXplICsgNCA+IGxlbihidWYpOgogICAgICAgIHJhaXNlIFZhbHVlRXJyb3IoJ2xlbmd0aC1wcmVmaXhlZCBzZXF1ZW5jZSBvdXQgb2YgcmFuZ2UnKQogICAgcmV0dXJuIGxwX2ZpZWxkcyhidWZbNDo0ICsgc2l6ZV0pCgoKZGVmIGNlcnRfZmluZ2VycHJpbnRzKGRhdGEpOgogICAgbSA9IGRhdGEucmZpbmQoYidBUEsgU2lnIEJsb2NrIDQyJykKICAgIGlmIG0gPCA4OgogICAgICAgIHJhaXNlIFZhbHVlRXJyb3IoJ0FQSyBTaWduaW5nIEJsb2NrIG1hZ2ljIG5vdCBmb3VuZCcpCiAgICB0b3RhbCA9IHU2NChkYXRhLCBtIC0gOCkKICAgIHN0YXJ0ID0gbSArIDggLSB0b3RhbAogICAgaWYgc3RhcnQgPCAwIG9yIHU2NChkYXRhLCBzdGFydCkgIT0gdG90YWw6CiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcignQVBLIFNpZ25pbmcgQmxvY2sgc2l6ZSBtaXNtYXRjaCcpCiAgICBwb3MsIGVuZCA9IHN0YXJ0ICsgOCwgbSAtIDgKICAgIGZwID0gW10KICAgIHdoaWxlIHBvcyA8IGVuZDoKICAgICAgICBwbGVuID0gdTY0KGRhdGEsIHBvcykKICAgICAgICBwb3MgKz0gOAogICAgICAgIHNpZCA9IHUzMihkYXRhLCBwb3MpCiAgICAgICAgdmFsID0gZGF0YVtwb3MgKyA0OnBvcyArIHBsZW5dCiAgICAgICAgcG9zICs9IHBsZW4KICAgICAgICBpZiBzaWQgPT0gMHg3MTA5ODcxQTogICMgQVBLIFNpZ25hdHVyZSBTY2hlbWUgdjIKICAgICAgICAgICAgZm9yIHNpZ25lciBpbiBscF9zZXFfYnl0ZXModmFsKToKICAgICAgICAgICAgICAgIGZpZWxkcyA9IGxwX2ZpZWxkcyhzaWduZXIpCiAgICAgICAgICAgICAgICBpZiBsZW4oZmllbGRzKSA8IDM6CiAgICAgICAgICAgICAgICAgICAgcmFpc2UgVmFsdWVFcnJvcigndW5leHBlY3RlZCBzaWduZXIgbGF5b3V0JykKICAgICAgICAgICAgICAgIHNkYXRhID0gbHBfZmllbGRzKGZpZWxkc1swXSkgICMgc2lnbmVkIGRhdGEg55qEIDMg5Liq6ZW/5bqm5YmN57yA5a2X5q61CiAgICAgICAgICAgICAgICBpZiBsZW4oc2RhdGEpIDwgMjoKICAgICAgICAgICAgICAgICAgICByYWlzZSBWYWx1ZUVycm9yKCd1bmV4cGVjdGVkIHNpZ25lZCBkYXRhIGxheW91dCcpCiAgICAgICAgICAgICAgICBmb3IgZGVyIGluIGxwX2ZpZWxkcyhzZGF0YVsxXSk6CiAgICAgICAgICAgICAgICAgICAgaCA9IGhhc2hsaWIuc2hhMjU2KGRlcikuaGV4ZGlnZXN0KCkudXBwZXIoKQogICAgICAgICAgICAgICAgICAgIGZwLmFwcGVuZCgnOicuam9pbihoW2k6aSArIDJdIGZvciBpIGluIHJhbmdlKDAsIGxlbihoKSwgMikpKQogICAgaWYgcG9zICE9IGVuZDoKICAgICAgICByYWlzZSBWYWx1ZUVycm9yKCdJRC12YWx1ZSBwYWlyIHRyYXZlcnNhbCBtaXNtYXRjaCcpCiAgICBpZiBub3QgZnA6CiAgICAgICAgcmFpc2UgVmFsdWVFcnJvcignbm8gdjIgc2lnbmVyIGNlcnRpZmljYXRlIGZvdW5kJykKICAgIHJldHVybiBmcAoKCmlmIF9fbmFtZV9fID09ICdfX21haW5fXyc6CiAgICB3aXRoIG9wZW4oc3lzLmFyZ3ZbMV0sICdyYicpIGFzIGY6CiAgICAgICAgZGF0YSA9IGYucmVhZCgpCiAgICBmb3IgeCBpbiBjZXJ0X2ZpbmdlcnByaW50cyhkYXRhKToKICAgICAgICBwcmludCh4KQo=' | base64 -d)" "${apks[0]}")
-            echo "cert SHA-256: $ACTUAL"
-            [ "$ACTUAL" = "$EXPECTED" ] || { echo "CHECK_FAIL: 正式签名证书指纹不符（疑似回退 debug 签名）" >&2; exit 1; }
             VERSION=$(grep -E '^version:' app/pubspec.yaml | head -1 | awk '{print $2}' | cut -d '+' -f 1)
-            MANIFEST=$(find app/build/app/intermediates -type f -path '*release*' -name AndroidManifest.xml 2>/dev/null | head -1)
-            if [ -n "$MANIFEST" ]; then
+            for f in "${unique_apks[@]}"; do
+              python3 .github/scripts/verify_apk_signature.py "$f" "$EXPECTED"
+              # C2：找不到 merged manifest 即失败，不再 WARN 跳过
+              MANIFEST=$(find app/build/app/intermediates -type f -path '*release*' -name AndroidManifest.xml 2>/dev/null | head -1)
+              [ -n "$MANIFEST" ] || { echo "CHECK_FAIL: 未找到 merged AndroidManifest，无法校验包名/versionName" >&2; exit 1; }
               echo "manifest: $MANIFEST"
               grep -q 'package="com.tidy.app"' "$MANIFEST" || { echo "CHECK_FAIL: 包名不符" >&2; exit 1; }
               grep -q "android:versionName=\"$VERSION\"" "$MANIFEST" || { echo "CHECK_FAIL: versionName 与 pubspec.yaml 不一致" >&2; exit 1; }
-            else
-              echo "WARN: 未找到 merged AndroidManifest，跳过包名/versionName 校验"
-            fi
+            done
           fi
 
       - name: Publish APK to Release
