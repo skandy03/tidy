@@ -66,7 +66,7 @@ void main() {
     test('全库 IconButton 必带 tooltip（含本轮新补的 33 处）', () {
       final missing = <String>[];
       var count = 0;
-      final re = RegExp(r'IconButton\(');
+      final re = RegExp(r'IconButton(?:\.\w+)?\(');
       for (final f in lib.listSync(recursive: true).whereType<File>()) {
         if (!f.path.endsWith('.dart')) continue;
         final text = f.readAsStringSync();
@@ -104,7 +104,7 @@ void main() {
   group('2. 小尺寸可点元素触达面积 ≥48', () {
     test('IconButton 的最小尺寸约束要么 ≥48，要么外层已用 OverflowBox 扩到 48', () {
       final violations = <String>[];
-      final re = RegExp(r'IconButton\(');
+      final re = RegExp(r'IconButton(?:\.\w+)?\(');
       final numRe = RegExp(r'min(?:Width|Height):\s*([0-9]+(?:\.[0-9]+)?)');
       for (final f in lib.listSync(recursive: true).whereType<File>()) {
         if (!f.path.endsWith('.dart')) continue;

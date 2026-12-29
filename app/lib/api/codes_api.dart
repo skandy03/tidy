@@ -44,7 +44,7 @@ class ResolvedCode {
 
 /// P3-6：bind 短码归属兜底校验文案。
 ///
-/// 服务端 resolve 已按“我是成员的家庭”过滤（codes.py:181-216），跨家庭同码
+/// 服务端 resolve 已按“我是成员的家庭”过滤（`server/app/routers/codes.py` 的 `resolve_code`），跨家庭同码
 /// 不会再返回别家；客户端仍比对 resolved.houseId 与当前家庭作第二道兜底，
 /// 防止打开别家物品详情/空间或把别家物品移库。
 ///

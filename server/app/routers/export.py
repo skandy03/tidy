@@ -157,8 +157,6 @@ def export_data(
         "items": (models.Item, models.Item.house_id.in_(owned)),
         "item_documents": (models.ItemDocument, models.ItemDocument.house_id.in_(owned)),
         "quantity_logs": (models.QuantityLog, models.QuantityLog.house_id.in_(owned)),
-        "quantity_logs": (models.QuantityLog, models.QuantityLog.house_id.in_(owned)),
-        "quantity_logs": (models.QuantityLog, models.QuantityLog.house_id.in_(owned)),
         "inventory_sessions": (models.InventorySession, models.InventorySession.house_id.in_(owned)),
         "inventory_assignments": (
             models.InventoryAssignment, models.InventoryAssignment.house_id.in_(owned)

@@ -34,8 +34,17 @@ Future<void> _loadPreviewFonts() async {
 
 ThemeData _previewTheme(Brightness brightness) {
   final base = AppTheme.build(brightness);
+  final zh = base.textTheme.apply(fontFamily: 'Noto Sans SC');
+  // v1.14.2 R12②：AppBar/SnackBar/Dialog 另行取用主题字阶，
+  // 只 apply textTheme 会让标题栏中文渲染成 ▯▯ 方块。
   return base.copyWith(
-    textTheme: base.textTheme.apply(fontFamily: 'Noto Sans SC'),
+    textTheme: zh,
+    appBarTheme: base.appBarTheme.copyWith(titleTextStyle: zh.titleLarge),
+    snackBarTheme: base.snackBarTheme.copyWith(contentTextStyle: zh.bodyMedium),
+    dialogTheme: base.dialogTheme.copyWith(
+      titleTextStyle: zh.titleLarge,
+      contentTextStyle: zh.bodyMedium,
+    ),
   );
 }
 
