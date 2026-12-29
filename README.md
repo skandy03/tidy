@@ -212,6 +212,22 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 请根据我的 NAS 系统给出完整部署步骤，并帮我检查数据卷路径、端口占用和远程访问方案。
 ```
 
+### 客户端技术栈与本地构建
+
+| 模块 | 选型 |
+|:-----|:-----|
+| 框架 | Flutter 3.50.2（与 CI pin 版本一致） |
+| 状态管理 | Provider |
+| 网络层 | 自研 API 客户端（`http`）+ 统一错误处理 |
+| 图表 | FL Chart |
+| 手势交互 | flutter_slidable |
+| 扫码/二维码 | Mobile Scanner (ML Kit) / qr_flutter |
+| 本地通知 | flutter_local_notifications + timezone |
+| 图片 | image_picker / flutter_image_compress / cached_network_image |
+| 导入导出 | csv + archive |
+
+本地开发 `flutter run`；出自用 release 包 `flutter build apk --release --target-platform android-arm64`。依赖以 `app/pubspec.lock` 为准入库，构建用 `flutter pub get --enforce-lockfile`。
+
 ## 项目结构
 
 ```
