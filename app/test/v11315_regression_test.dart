@@ -159,4 +159,15 @@ void main() {
       expect(src, contains('_quickCreatingRooms = false;'));
     });
   });
+
+  group('M8 协作卡徽章口径（静态）', () {
+    final src = _read('lib/pages/profile/server_connection_page.dart');
+    test('协作卡不再是「家庭共用」徽章', () {
+      expect(src, isNot(contains("_scopeBadge('家庭共用')")));
+      expect('_scopeBadge(\'仅本设备\')'.allMatches(src).length, 2);
+    });
+    test('副标题仍写明仅隐藏本机入口', () {
+      expect(src, contains('仅隐藏本机入口，服务端不拦截'));
+    });
+  });
 }

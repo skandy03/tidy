@@ -618,7 +618,8 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                         icon: Icons.groups_outlined,
                         title: '协作模块',
                         subtitle: '借出归还与分工盘点入口（仅隐藏本机入口，服务端不拦截）',
-                        badge: _scopeBadge('家庭共用'),
+                        // v1.13.15 M8：实际是 device 键（本机生效），徽章不能标「家庭共用」
+                        badge: _scopeBadge('仅本设备'),
                       ),
                     ),
                     const Divider(height: 1),
