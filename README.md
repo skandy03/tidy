@@ -196,6 +196,12 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 | [docs/RELEASE_STATE.md](docs/RELEASE_STATE.md) | 发版台账（tag / commit / CI run / APK 资产 / 注意点，按版本倒序） |
 | [docs/TIMEZONE_ASSESSMENT.md](docs/TIMEZONE_ASSESSMENT.md) | 服务端时间字段治理评估（边界层治理已落地、内部改造评估存档） |
 | [docs/redesign-vision.md](docs/redesign-vision.md) | 视觉规范终稿（色板 / 排版 / 间距圆角 / 组件视觉规则 / 深色反白块清单 / 色板豁免），UI 改动以本文件为准 |
+| [docs/BARCODE_SOURCES.md](docs/BARCODE_SOURCES.md) | 商品条码查询数据源参考（apizero 等上游额度与参数） |
+| [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md) | 大模型 API 提供商与内置模型清单（9 家，不含任何厂商 Key） |
+
+### 🖼️ UI 预览（v1.14.0 Golden 出图）
+
+首页 / 空间 / 录入 / 统计 / 我的五个一级入口的浅色与深色预览见 [docs/images/](docs/images/)：[首页浅色](docs/images/home_light.png) · [空间浅色](docs/images/space_light.png) · [录入浅色](docs/images/entry_light.png) · [统计浅色](docs/images/stats_light.png) · [我的浅色](docs/images/profile_light.png)（同名 `_dark.png` 为深色版）。
 
 ### 🤖 AI 部署助手提示词
 

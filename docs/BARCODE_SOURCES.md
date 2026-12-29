@@ -1,4 +1,9 @@
-# apizero
+# 商品条码查询数据源参考（BARCODE_SOURCES）
+
+> 本文件由 `app/docs/API说明/商品条码查询API.md` 上迁而来（v1.14.0）。记录客户端商品扫码链路所用上游（apizero 等）的申请地址、额度与参数口径；服务端代理与接口契约见 [docs/API.md](API.md) 条码段，客户端实现见 `app/lib/services/barcode_service.dart`。
+> 仓库不内置任何厂商 Key；数据源开关与候选链以应用设置页及代码为准。
+
+## apizero
 申请地址：[https://apizero.cn/marketplace/barcode-lookup](https://apizero.cn/marketplace/barcode-lookup)
 
 ## 免费额度
