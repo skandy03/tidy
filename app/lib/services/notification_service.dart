@@ -873,6 +873,9 @@ class NotificationService {
   /// 每日汇总固定通知 id（唯一，重排前先取消旧调度）。
   static const int dailySummaryNotificationId = 860001;
   static const String _keyLastSummaryBody = 'daily_summary_last_body';
+  // v1.13.15 G17：每日汇总调度时刻指纹——只改 hour/minute、文案不变时也要重排。
+  static const String _keyLastSummaryHour = 'daily_summary_last_hour';
+  static const String _keyLastSummaryMinute = 'daily_summary_last_minute';
 
   /// v1.13.9 第 8 项：调度时区版本号。v1.13.8 把汇总时区从 UTC 改成 Asia/Shanghai 后，
   /// 存量用户的 body 与「已排程」标记都没变，unchanged 短路导致永远不重排、仍按旧时区响。
@@ -881,15 +884,22 @@ class NotificationService {
   static const String _summaryTzVersion = 'Asia/Shanghai';
 
   /// 纯函数：每日汇总是否需要（重新）调度。抽出以便单测覆盖版本号迁移与短路优化。
+  /// v1.13.15 G17：增加 hour/minute 指纹比较——改汇总时刻但文案不变时也要重排。
   static bool shouldRescheduleDailySummary({
     required String? storedBody,
     required String? storedTzVersion,
     required String body,
     required bool alreadyScheduled,
+    int? storedHour,
+    int? storedMinute,
+    int? hour,
+    int? minute,
   }) =>
       storedTzVersion != _summaryTzVersion ||
       storedBody != body ||
-      !alreadyScheduled;
+      !alreadyScheduled ||
+      (hour != null && storedHour != hour) ||
+      (minute != null && storedMinute != minute);
 
   /// 每日重复调度：每天 [hour]:[minute] 弹一条汇总。
   /// 用 matchDateTimeComponents.time 让插件每天重复；重排前取消旧 id。
@@ -919,6 +929,10 @@ class NotificationService {
         storedTzVersion: prefs.getString(_keySummaryTzVersion),
         body: body,
         alreadyScheduled: await _isDailySummaryScheduled(),
+        storedHour: prefs.getInt(_keyLastSummaryHour),
+        storedMinute: prefs.getInt(_keyLastSummaryMinute),
+        hour: hour,
+        minute: minute,
       );
       if (!needsSchedule) return; // 内容与调度都没变，不重排（减少无谓 alarm 重建）
 
@@ -960,6 +974,8 @@ class NotificationService {
 
       await prefs.setString(_keyLastSummaryBody, body);
       await prefs.setString(_keySummaryTzVersion, _summaryTzVersion);
+      await prefs.setInt(_keyLastSummaryHour, hour);
+      await prefs.setInt(_keyLastSummaryMinute, minute);
     } catch (_) {
       // 失败不阻塞主流程
     }
@@ -971,6 +987,8 @@ class NotificationService {
       final prefs = await NamespacedPrefs.getInstance();
       await prefs.remove(_keyLastSummaryBody);
       await prefs.remove(_keySummaryTzVersion);
+      await prefs.remove(_keyLastSummaryHour);
+      await prefs.remove(_keyLastSummaryMinute);
     } catch (_) {
       // 失败不阻塞主流程
     }

@@ -65,4 +65,46 @@ void main() {
       isTrue,
     );
   });
+
+  test('G17 改每日汇总时刻（hour/minute）也触发重排', () {
+    expect(
+      NotificationService.shouldRescheduleDailySummary(
+        storedBody: body,
+        storedTzVersion: 'Asia/Shanghai',
+        body: body,
+        alreadyScheduled: true,
+        storedHour: 9,
+        storedMinute: 0,
+        hour: 10,
+        minute: 0,
+      ),
+      isTrue,
+    );
+    expect(
+      NotificationService.shouldRescheduleDailySummary(
+        storedBody: body,
+        storedTzVersion: 'Asia/Shanghai',
+        body: body,
+        alreadyScheduled: true,
+        storedHour: 9,
+        storedMinute: 30,
+        hour: 9,
+        minute: 0,
+      ),
+      isTrue,
+    );
+    expect(
+      NotificationService.shouldRescheduleDailySummary(
+        storedBody: body,
+        storedTzVersion: 'Asia/Shanghai',
+        body: body,
+        alreadyScheduled: true,
+        storedHour: 9,
+        storedMinute: 0,
+        hour: 9,
+        minute: 0,
+      ),
+      isFalse,
+    );
+  });
 }

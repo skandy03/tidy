@@ -171,6 +171,18 @@ void main() {
     });
   });
 
+  group('G17 每日汇总重排含时刻指纹（静态）', () {
+    final src = _read('lib/services/notification_service.dart');
+    test('shouldRescheduleDailySummary 比较 hour/minute 并持久化', () {
+      expect(src, contains('static const String _keyLastSummaryHour'));
+      expect(src, contains('(hour != null && storedHour != hour)'));
+      expect(src, contains('(minute != null && storedMinute != minute)'));
+      expect(src, contains('storedHour: prefs.getInt(_keyLastSummaryHour),'));
+      expect(src, contains('await prefs.setInt(_keyLastSummaryHour, hour);'));
+      expect(src, contains('await prefs.remove(_keyLastSummaryMinute);'));
+    });
+  });
+
   group('G14 属性管理页不在 build 里触发加载（静态）', () {
     final src = _read('lib/pages/profile/attribute_manager_page.dart');
     test('改为 StatefulWidget 一次性触发 + _loading 防重入', () {
