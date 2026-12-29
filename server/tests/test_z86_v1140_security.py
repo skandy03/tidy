@@ -466,3 +466,61 @@ def test_s6_cancel_active_loans_covers_overdue_and_partial_conditionally():
             assert ev == 1
         # 其余状态（active 之外的 returned/lost 等）不被误取消
         assert db.get(models.ItemLoan, created[2][0]).status == "active"
+
+
+# ---------- S7 跨家庭归属闸（盘点 / 统计 / 空间子树） ----------
+
+def test_s7_cross_house_inventory_stats_and_space_tree():
+    import json
+    from tests.collab_helpers import new_item, new_space
+    from app import models
+    from app.database import SessionLocal
+    from app.services.space_tree import descendant_ids
+
+    ha, _ = make_user(_tag("s7a"))
+    hb, _ = make_user(_tag("s7b"))
+    house_a = new_house(ha, _tag("s7ha"))
+    house_b = new_house(hb, _tag("s7hb"))
+    sa = new_space(ha, house_a, "A间")
+    sb = new_space(hb, house_b, "B间")
+    item_a = new_item(ha, house_a, sa, "A家私密物品", quantity=5)
+    item_b = new_item(hb, house_b, sb, "B家私密物品", quantity=5)
+
+    # descendant_ids 验 root_id 归属
+    with SessionLocal() as db:
+        assert descendant_ids(db, sb, house_a) == set()
+        assert sa in descendant_ids(db, sa, house_a)
+        # 跨户脏数据：A 家统计里插一条挂在 B 家、却指向 A 家物品的负流水
+        db.add(models.QuantityLog(
+            item_id=item_a, house_id=house_b, delta=-3, before=5, after=2, source="manual"
+        ))
+        # A 家盘点快照混入 B 家物品
+        sess = models.InventorySession(
+            house_id=house_a, space_id=sa, title="S7测试", created_by="s7"
+        )
+        db.add(sess)
+        db.flush()
+        asg = models.InventoryAssignment(
+            session_id=sess.id, house_id=house_a, assignee_user_id="s7",
+            space_id=sa, expected_item_ids=json.dumps([item_a, item_b]),
+            total_count=2,
+        )
+        db.add(asg)
+        db.commit()
+        sess_id, asg_id = sess.id, asg.id
+
+    r = client.get(
+        "/api/stats/consumption", params={"house_id": house_a, "days": 1}, headers=ha
+    )
+    assert r.status_code == 200, r.text
+    assert sum(x["consumed"] for x in r.json()) == 0, "跨户流水不得串入 A 家消耗统计"
+
+    r = client.get(f"/api/houses/{house_a}/inventory/assignments/{asg_id}", headers=ha)
+    assert r.status_code == 200, r.text
+    rows = {x["item_id"]: x for x in r.json()["items"]}
+    assert rows[item_a]["name"] == "A家私密物品" and rows[item_a]["deleted"] is False
+    assert rows[item_b]["name"] == "原物品已删除" and rows[item_b]["deleted"] is True
+
+    r = client.get(f"/api/houses/{house_a}/inventory/sessions/{sess_id}/diff", headers=ha)
+    assert r.status_code == 200, r.text
+    assert all(x["name"] != "B家私密物品" for x in r.json().get("items", [])), r.text

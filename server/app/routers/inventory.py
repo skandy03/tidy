@@ -447,9 +447,12 @@ def session_diff(
                 all_ids.append(iid)
 
     # v1.13.7：批量取物品与活跃借单，替代逐件 db.get / _active_loan_borrower（I-03）
+    # v1.14.0 S7：盘点物品严格限定本家庭，历史跨户脏数据不得串入差异报告
     item_by_id = {
         it.id: it
-        for it in db.query(models.Item).filter(models.Item.id.in_(all_ids)).all()
+        for it in db.query(models.Item)
+        .filter(models.Item.id.in_(all_ids), models.Item.house_id == house_id)
+        .all()
     } if all_ids else {}
     borrowers = _active_borrower_by_item(db, set(all_ids))
     found = missing = skipped = 0
@@ -536,6 +539,9 @@ def assignment_detail(
     items = []
     for iid in _snapshot_ids(a):
         item = db.get(models.Item, iid)
+        # v1.14.0 S7：跨家庭物品视为不可见（与已删除同口径），不泄露别家名称/数量
+        if item is not None and item.house_id != house_id:
+            item = None
         on_loan, borrower = (False, None)
         if item is not None:
             on_loan, borrower = _active_loan_borrower(db, iid)

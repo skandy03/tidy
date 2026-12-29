@@ -17,6 +17,9 @@ def descendant_ids(db: Session, root_id: str, house_id: str) -> set[str]:
     all_spaces = (
         db.query(models.Space).filter(models.Space.house_id == house_id).all()
     )
+    # v1.14.0 S7：先校验 root_id 归属本家庭；外部 root 不得作为子树起点
+    if not any(s.id == root_id for s in all_spaces):
+        return set()
     children_map: dict[str | None, list[str]] = {}
     for s in all_spaces:
         children_map.setdefault(s.parent_id, []).append(s.id)

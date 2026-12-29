@@ -48,9 +48,9 @@ def consumption(
             func.sum(-models.QuantityLog.delta).label("consumed"),
             func.count(models.QuantityLog.id).label("changes"),
         )
-        .join(models.Item, models.Item.id == models.QuantityLog.item_id)
+        # v1.14.0 S7：直接按 QuantityLog.house_id 过滤，避免物品转户后历史流水串账
         .filter(
-            models.Item.house_id == house_id,
+            models.QuantityLog.house_id == house_id,
             models.QuantityLog.delta < 0,
             models.QuantityLog.created_at >= since - offset,
         )
