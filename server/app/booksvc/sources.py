@@ -471,6 +471,9 @@ async def lookup_openlibrary(
             headers=headers,
             timeout=timeout_for(seconds),
         )
+        if resp.status_code == 429 or resp.status_code >= 500:
+            # v1.14.0 S3：上游限流/故障不是「查无此书」，不得写进 24h 负缓存
+            return None, False
         if resp.status_code == 200:
             entry = (resp.json() or {}).get(f"ISBN:{isbn}") or {}
     except Exception:
@@ -483,12 +486,16 @@ async def lookup_openlibrary(
                 headers=headers,
                 timeout=timeout_for(seconds),
             )
+            if resp.status_code == 429 or resp.status_code >= 500:
+                # v1.14.0 S3：回退接口限流/故障时提前返回 definite=False
+                return None, False
             if resp.status_code == 200:
                 raw = resp.json() or {}
                 authors = []
                 for ref in (raw.get("authors") or [])[:2]:
                     key = ref.get("key") if isinstance(ref, dict) else ""
-                    if not key:
+                    # v1.14.0 S3：只允许 /authors/OL<数字+大写字母>，防路径穿越/任意主机拼接
+                    if not isinstance(key, str) or not re.fullmatch(r"/authors/OL[0-9A-Z]+", key):
                         continue
                     try:
                         author_resp = await client.get(

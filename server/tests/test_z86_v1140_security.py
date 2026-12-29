@@ -118,3 +118,63 @@ def test_s2_pinned_backend_uses_verified_ip(monkeypatch):
     assert isinstance(pinned._transport._pool._network_backend, net_guard._PinnedAsyncBackend)
     asyncio.run(pinned.aclose())
     asyncio.run(real_client.aclose())
+
+
+# ---------- S3：OpenLibrary 作者 key 正则 + 429/5xx 不进负缓存 ----------
+
+def test_s3_openlibrary_fallback_status_never_definite_miss():
+    import asyncio
+    import httpx
+    from app.booksvc import sources
+
+    for status in (429, 500, 503):
+        seen = []
+
+        def handler(request):
+            seen.append(str(request.url))
+            if "api/books" in str(request.url):
+                return httpx.Response(200, json={"ISBN:9780000000000": {}})
+            return httpx.Response(status, text="upstream busy")
+
+        async def go():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                return await sources.lookup_openlibrary(client, "9780000000000", 2.0)
+
+        record, definite = asyncio.run(go())
+        assert record is None and definite is False, (status, record, definite)
+        assert len(seen) == 2, seen
+
+
+def test_s3_openlibrary_author_key_regex():
+    import asyncio
+    import httpx
+    from app.booksvc import sources
+
+    seen = []
+
+    def handler(request):
+        url = str(request.url)
+        seen.append(url)
+        if "api/books" in url:
+            return httpx.Response(200, json={"ISBN:9780000000001": {}})
+        if url.endswith("/isbn/9780000000001.json"):
+            return httpx.Response(200, json={
+                "title": "T",
+                "authors": [
+                    {"key": "/authors/OL123A"},
+                    {"key": "/authors/../../evil.example/x"},
+                    {"key": "//evil.example/a"},
+                ],
+            })
+        if url == "https://openlibrary.org/authors/OL123A.json":
+            return httpx.Response(200, json={"name": "Alice"})
+        raise AssertionError("非法作者 key 不应发起请求: " + url)
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await sources.lookup_openlibrary(client, "9780000000001", 2.0)
+
+    record, definite = asyncio.run(go())
+    assert record is not None and definite is False
+    assert record["authors"] == ["Alice"], record
+    assert "https://openlibrary.org/authors/OL123A.json" in seen
