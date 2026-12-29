@@ -520,6 +520,10 @@ def extend_loan(
     if loan.status != "active":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="借单已结清或已取消")
     due_date = _validate_due_date(body.due_date)
+    # v1.13.15 G1：内部直调或未来 schema 放宽时 due_date 可能为 None，禁止直接比较抛 TypeError。
+    # HTTP 正常入口 LoanExtendIn.due_date: str 必填，null 在 schema 层已 422。
+    if due_date is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="延期日期不能为空")
     today = _local_today(body.tz_offset_minutes)  # v1.11.8 B1：按客户端本地时区算「今天」下限（旧客户端缺省 0 = UTC，行为不变）
     if due_date < today:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="延期日期不能早于今天")
