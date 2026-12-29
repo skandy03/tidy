@@ -61,7 +61,9 @@ class CategoryIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final composite = _composite[category];
     if (composite == null) {
-      return Icon(fallback ?? Icons.inventory_2_outlined, size: size, color: color);
+      // v1.14.0 F4：非组合分类一律收敛到同文件 11 项 categoryIconData 映射表，
+      // 修复 7/11 默认分类退化为 inventory_2 箱子的问题
+      return Icon(fallback ?? categoryIconData(category), size: size, color: color);
     }
     final main = composite.$1;
     final badge = composite.$2;
