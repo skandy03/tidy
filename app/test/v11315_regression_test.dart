@@ -7,6 +7,23 @@ import 'package:tidy/services/settings_backup_service.dart';
 String _read(String rel) => File(rel).readAsStringSync();
 
 void main() {
+  group('M12 未估价不显示 ¥0.00', () {
+    test('展示层 3 处不再拼 ?? "0.00"，改走 formatCurrency / 未估价', () {
+      for (final rel in const [
+        'lib/widgets/item_card.dart',
+        'lib/pages/stats/total_value_items_page.dart',
+      ]) {
+        final src = _read(rel);
+        expect(src, isNot(contains('?? "0.00"')), reason: rel);
+        expect(src, contains('未估价'), reason: rel);
+        expect(src, contains('formatCurrency('), reason: rel);
+      }
+      // item_card 列表 + 网格两处，total_value 一处
+      expect('未估价'.allMatches(_read('lib/widgets/item_card.dart')).length,
+          greaterThanOrEqualTo(2));
+    });
+  });
+
   group('M11 识图「识别」按钮可见性', () {
     test('按钮由显式状态驱动，不再依赖「识别失败」文案前缀', () {
       final src = _read('lib/pages/add/ai_vision_scan_page.dart');

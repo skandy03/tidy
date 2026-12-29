@@ -393,8 +393,10 @@ Widget _priceListCard({
       subtitleLines.add('¥${costPerUse.toStringAsFixed(2)} × $usageCount次');
     }
     if (subtitleLines.isEmpty) {
-      subtitleLines
-          .add('¥${item.price?.toStringAsFixed(2) ?? "0.00"} × ${item.quantity}件');
+      // v1.13.15 M12：未估价不显示 ¥0.00；已估价统一走 formatCurrency（千分位+两位小数）
+      final price = item.price;
+      subtitleLines.add(
+          '${price == null ? '未估价' : formatCurrency(price)} × ${item.quantity}件');
     }
 
     // v1.9.4 I6：同普通列表卡——12dp 间距外移到 Slidable 外层，按钮与卡片等高
@@ -527,7 +529,10 @@ Widget itemGridCard({
         // v1.8.1 F1：qty=1 时大号总价与"单价 × 1件"完全重复（截图反馈溢出项），
         // 只保留大号总价行；qty>1 时副标题提供单价信息，两行并存。
         if (item.quantity != 1) {
-          lines.add('¥${item.price?.toStringAsFixed(2) ?? "0.00"} × ${item.quantity}件');
+          // v1.13.15 M12：同列表卡口径，未估价写「未估价」，已估价走 formatCurrency
+          final price = item.price;
+          lines.add(
+              '${price == null ? '未估价' : formatCurrency(price)} × ${item.quantity}件');
         }
       }
       final priceText =

@@ -559,7 +559,8 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
         if (purchaseDate == null && usageCount == null) {
           children.add(
             Text(
-              '¥${item.price?.toStringAsFixed(2) ?? "0.00"} × ${item.quantity}件',
+              // v1.13.15 M12：未估价不显示 ¥0.00，统一 formatCurrency
+              '${item.price == null ? '未估价' : formatCurrency(item.price!)} × ${item.quantity}件',
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           );
