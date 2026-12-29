@@ -9,6 +9,7 @@ import io
 import json
 import logging
 import zipfile
+from pathlib import Path
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, status
@@ -510,35 +511,9 @@ def _apply_import(
         # inventory_sessions 被 flush，撞 FOREIGN KEY。逐表 flush 让顺序回到 TABLES 定义序。
         db.flush()
 
-    # 图片落盘（zip 导入时）；dry_run 只统计不写盘
-    written_images = 0
-    if image_files:
-        import re
-
-        safe_re = re.compile(r"^[\w.\-]+$")
-        for filename, content in image_files.items():
-            for label, folder in (
-                ("images/", IMAGES_DIR), ("medium/", MEDIUM_DIR),
-                ("thumbs/", THUMBS_DIR), ("documents/", DOCUMENTS_DIR),
-            ):
-                if not filename.startswith(label):
-                    continue
-                # 安全检查只针对去掉目录前缀后的文件名：
-                # 整名含 "images/" 中的 "/" 会让旧代码把每张图都跳过。
-                rel = filename[len(label):]
-                if not safe_re.match(rel) or ".." in rel or "/" in rel or "\\" in rel:
-                    break
-                # 9.1：仅写 manifest 实际引用的 stem，且绝不覆盖已有文件（防定点覆盖他家图片）
-                stem = rel.rsplit(".", 1)[0]
-                base = stem[:-2] if stem.endswith(("_m", "_t")) else stem
-                if stem not in allowed_stems and base not in allowed_stems:
-                    break
-                if (folder / rel).exists() and base not in owned_existing_stems:
-                    break
-                if not dry_run:
-                    (folder / rel).write_bytes(content)
-                written_images += 1
-                break
+    written_images, pending_writes = _plan_import_images(
+        manifest, image_files, allowed_stems, owned_existing_stems, dry_run
+    )
 
     totals = {name: len(manifest.get("tables", {}).get(name) or []) for name, _ in TABLES}
     return {
@@ -547,7 +522,68 @@ def _apply_import(
         "skipped": skipped,
         "totals": totals,
         "images_written": written_images,
+        "_pending_image_writes": pending_writes,
     }
+
+
+def _read_zip_entries(zf, infos) -> dict[str, bytes]:
+    """逐条流式读取 zip 条目，按实际解压字节复核预算（v1.14.0 S4）。"""
+    actual_total = 0
+    payload: dict[str, bytes] = {}
+    for info in infos:
+        with zf.open(info, "r") as src:
+            buf = bytearray()
+            while True:
+                part = src.read(64 * 1024)
+                if not part:
+                    break
+                buf.extend(part)
+                actual_total += len(part)
+                if (
+                    actual_total > MAX_UNCOMPRESSED_TOTAL
+                    or len(buf) > MAX_UNCOMPRESSED_PER_FILE
+                ):
+                    raise HTTPException(
+                        status_code=400,
+                        detail="zip 解压后总量超过 800MB，请拆分后再导入",
+                    )
+        payload[info.filename] = bytes(buf)
+    return payload
+
+
+def _plan_import_images(
+    manifest: dict, image_files: dict[str, bytes] | None,
+    allowed_stems: set[str], owned_existing_stems: set[str], dry_run: bool,
+) -> tuple[int, list[tuple[Path, bytes]]]:
+    """校验并规划 zip 图片落盘；v1.14.0 S4：真实 write_bytes 延后到 db.commit() 之后。"""
+    import re
+
+    written_images = 0
+    pending: list[tuple[Path, bytes]] = []
+    if image_files:
+        safe_re = re.compile(r"^[\w.\-]+$")
+        for filename, content in image_files.items():
+            for label, folder in (
+                ("images/", IMAGES_DIR), ("medium/", MEDIUM_DIR),
+                ("thumbs/", THUMBS_DIR), ("documents/", DOCUMENTS_DIR),
+            ):
+                if not filename.startswith(label):
+                    continue
+                rel = filename[len(label):]
+                if not safe_re.match(rel) or ".." in rel or "/" in rel or "\\" in rel:
+                    break
+                # 9.1：仅写 manifest 实际引用的 stem，且绝不覆盖已有文件
+                stem = rel.rsplit(".", 1)[0]
+                base = stem[:-2] if stem.endswith(("_m", "_t")) else stem
+                if stem not in allowed_stems and base not in allowed_stems:
+                    break
+                if (folder / rel).exists() and base not in owned_existing_stems:
+                    break
+                if not dry_run:
+                    pending.append((folder / rel, content))
+                written_images += 1
+                break
+    return written_images, pending
 
 
 def _safe_import_error_summary(exc: BaseException) -> str:
@@ -587,9 +623,16 @@ async def import_data(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以导入数据"
         )
-    raw = await file.read()
-    if len(raw) > MAX_IMPORT_BYTES:
-        raise HTTPException(status_code=413, detail="文件超过 200MB，请拆分后再导入")
+    # v1.14.0 S4：按流分块读并限长，不 await file.read() 全量入内存
+    raw = bytearray()
+    while True:
+        chunk = await file.read(1024 * 1024)
+        if not chunk:
+            break
+        raw.extend(chunk)
+        if len(raw) > MAX_IMPORT_BYTES:
+            raise HTTPException(status_code=413, detail="文件超过 200MB，请拆分后再导入")
+    raw = bytes(raw)
     if not raw.strip():
         raise HTTPException(status_code=400, detail="文件是空的")
 
@@ -619,11 +662,12 @@ async def import_data(
                             status_code=400,
                             detail="zip 解压后总量超过 800MB，请拆分后再导入",
                         )
-                manifest = json.loads(zf.read("manifest.json"))
+                # v1.14.0 S4：逐条流式读取，以实际解压字节复核预算（不信任 header 里的 file_size）
+                payload = _read_zip_entries(zf, infos)
+                manifest = json.loads(payload.pop("manifest.json"))
                 image_files = {
-                    info.filename: zf.read(info.filename)
-                    for info in infos
-                    if info.filename.startswith(("images/", "medium/", "thumbs/", "documents/"))
+                    name: data for name, data in payload.items()
+                    if name.startswith(("images/", "medium/", "thumbs/", "documents/"))
                 }
         except (zipfile.BadZipFile, KeyError, json.JSONDecodeError):
             raise HTTPException(status_code=400, detail="zip 里缺少有效的 manifest.json")
@@ -657,6 +701,9 @@ async def import_data(
             db.rollback()  # 预览：什么都没写进去
         else:
             db.commit()
+            # v1.14.0 S4：图片落盘必须在 DB 事务提交之后，避免导入回滚但文件已落盘
+            for path, content in report.pop("_pending_image_writes", []):
+                path.write_bytes(content)
             # 批量导入合并为 1 条动态（决策 7 噪音控制：一次导入 = 1 条，summary 含件数）
             items_count = report["created"].get("items", 0)
             if items_count:
@@ -681,6 +728,7 @@ async def import_data(
         log.error("import failed, rolled back: %s", _safe_import_error_summary(exc))
         raise HTTPException(status_code=400, detail="导入失败已回滚，详情见服务端日志")
 
+    report.pop("_pending_image_writes", None)
     fmt = "zip" if image_files is not None else "json"
     return {
         "ok": True,

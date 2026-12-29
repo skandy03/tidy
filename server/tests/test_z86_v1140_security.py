@@ -178,3 +178,68 @@ def test_s3_openlibrary_author_key_regex():
     assert record is not None and definite is False
     assert record["authors"] == ["Alice"], record
     assert "https://openlibrary.org/authors/OL123A.json" in seen
+
+
+# ---------- S4：导入流式限长 / 实际解压字节 / 图片落盘在 commit 之后 ----------
+
+def test_s4_stream_size_limit(monkeypatch):
+    from app.routers import export as export_router
+    monkeypatch.setattr(export_router, "MAX_IMPORT_BYTES", 1000)
+    owner_h, _ = make_user(_tag("u"))
+    r = client.post(
+        "/api/import?dry_run=true",
+        files={"file": ("backup.json", b"x" * 2000, "application/json")},
+        headers=owner_h,
+    )
+    assert r.status_code == 413 and "200MB" in r.json()["detail"], r.text
+
+
+def test_s4_actual_uncompressed_bytes_rechecked(monkeypatch):
+    """header 声明的 file_size 很小，但逐条读取的实际解压字节超限 → 必须拦截。"""
+    from fastapi import HTTPException
+    from app.routers import export as export_router
+
+    monkeypatch.setattr(export_router, "MAX_UNCOMPRESSED_TOTAL", 500)
+
+    class _Info:
+        def __init__(self, name, size):
+            self.filename = name
+            self.file_size = size
+
+    class _Stream:
+        def __init__(self):
+            self.closed = False
+
+        def read(self, n):
+            return b"X" * min(n, 200) if not self.closed else b""
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            self.closed = True
+
+    class _FakeZip:
+        def open(self, info, mode="r"):
+            return _Stream()
+
+    infos = [_Info("manifest.json", 10), _Info("images/a.jpg", 10)]  # header 合计 20 < 500
+    try:
+        export_router._read_zip_entries(_FakeZip(), infos)
+    except HTTPException as e:
+        assert e.status_code == 400 and "解压后总量超过" in e.detail, e.detail
+    else:
+        raise AssertionError("实际解压字节超过预算却未被拦下")
+
+
+def test_s4_plan_images_does_not_write(tmp_path, monkeypatch):
+    from app.routers import export as export_router
+    target = tmp_path / "img.jpg"
+    monkeypatch.setattr(export_router, "IMAGES_DIR", tmp_path)
+    count, pending = export_router._plan_import_images(
+        {"tables": {"items": [{"id": "i1", "image": "img"}]}},
+        {"images/img.jpg": b"PNG"},
+        {"img"}, set(), False,
+    )
+    assert count == 1 and len(pending) == 1
+    assert pending[0][0] == target and not target.exists()
