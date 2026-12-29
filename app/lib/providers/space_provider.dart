@@ -102,16 +102,23 @@ class SpaceProvider extends ChangeNotifier {
   void _updateBreadcrumb(String houseId) {
     _breadcrumb = [];
     Space? space = _currentSpace;
+    // v1.13.15 G5：父链成环或父级缺失时必须终止（旧实现 orElse 回退自身
+    // 会原地打转死循环/OOM）；环上节点不重复出现。
+    final visited = <String>{};
     while (space != null) {
+      if (!visited.add(space.id)) break;
       _breadcrumb.insert(0, space);
-      if (space.parentId != null) {
-        space = _spaces.firstWhere(
-          (s) => s.id == space!.parentId,
-          orElse: () => space!,
-        );
-      } else {
-        space = null;
+      final parentId = space.parentId;
+      if (parentId == null) break;
+      Space? parent;
+      for (final s in _spaces) {
+        if (s.id == parentId) {
+          parent = s;
+          break;
+        }
       }
+      if (parent == null) break;
+      space = parent;
     }
   }
 
