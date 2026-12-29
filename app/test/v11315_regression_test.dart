@@ -12,7 +12,9 @@ void main() {
       final src = _read('lib/widgets/duplicate_check.dart');
       expect(src, contains('cancel,'));
       expect(src, contains('return decision ?? DuplicateDecision.cancel;'));
-      expect(src, isNot(contains('return DuplicateDecision.proceed;')));
+      // 只允许「无命中直接放行」这一处 proceed；末尾不得再有 proceed 兜底
+      expect('return DuplicateDecision.proceed;'.allMatches(src).length, 1);
+      expect(src, contains('if (hits.isEmpty) return DuplicateDecision.proceed;'));
     });
     test('三处调用方只在明确 proceed 时放行保存', () {
       for (final rel in const [
