@@ -231,12 +231,18 @@ jobs:
             [ "$size" -ge 10485760 ] || { echo "CHECK_FAIL: $f 小于 10MB 下限（疑似截断产物）" >&2; exit 1; }
           done
           if [ "$BUILD_MODE" = "release" ]; then
+            # ubuntu-latest 的 build-tools 不默认进 PATH，按版本号升序取最新一份
+            SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+            APKSIGNER=$(find "$SDK_ROOT/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -1)
+            [ -n "$APKSIGNER" ] || { echo "CHECK_FAIL: 在 $SDK_ROOT/build-tools 下找不到 apksigner" >&2; exit 1; }
+            AAPT="$(dirname "$APKSIGNER")/aapt"
+            [ -x "$AAPT" ] || { echo "CHECK_FAIL: 找不到 aapt（$AAPT）" >&2; exit 1; }
             EXPECTED='47:B8:0B:A2:AD:1C:8A:5D:4B:E3:4B:EB:43:85:84:2C:51:B9:47:B9:3E:E5:04:26:5F:D9:30:CF:05:91:E5:80'
-            ACTUAL=$(apksigner verify --print-certs "${apks[0]}" \
+            ACTUAL=$("$APKSIGNER" verify --print-certs "${apks[0]}" \
               | grep -m1 'Certificate SHA-256 digest:' | awk '{print $NF}' | tr '[:lower:]' '[:upper:]')
             echo "cert SHA-256: $ACTUAL"
             [ "$ACTUAL" = "$EXPECTED" ] || { echo "CHECK_FAIL: 正式签名证书指纹不符（疑似回退 debug 签名）" >&2; exit 1; }
-            BADGING=$(aapt dump badging "${apks[0]}" | head -1)
+            BADGING=$("$AAPT" dump badging "${apks[0]}" | head -1)
             echo "$BADGING"
             echo "$BADGING" | grep -q "package: name='com.tidy.app'" || { echo "CHECK_FAIL: 包名不符" >&2; exit 1; }
             VERSION=$(grep -E '^version:' app/pubspec.yaml | head -1 | awk '{print $2}' | cut -d '+' -f 1)
