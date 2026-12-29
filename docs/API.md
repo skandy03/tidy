@@ -1,6 +1,6 @@
 # tidy REST API 参考
 
-适用版本：当前客户端 v1.14.0，服务端 schema **v11**（tag 与构建记录见 `docs/RELEASE_STATE.md`；v1.13.8 起 `/api/health` 返回 `version`/`schema_version`/`min_client_version`，`/docs` 与 `/openapi.json` 默认关闭，需 `TIDY_DOCS_ENABLED=1` 开启）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI，需显式开启）。
+适用版本：当前客户端 v1.14.1，服务端 schema **v11**（tag 与构建记录见 `docs/RELEASE_STATE.md`；v1.13.8 起 `/api/health` 返回 `version`/`schema_version`/`min_client_version`，`/docs` 与 `/openapi.json` 默认关闭，需 `TIDY_DOCS_ENABLED=1` 开启）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI，需显式开启）。
 
 > 镜像 tag 自 S0-B2 起不再固定为 `0.1.0`：正式发版由版本 tag 驱动，镜像 tag = 去掉 `v` 的发布版本号（如 `1.10.0`）；仅手动 dispatch 触发时回退到 `main.py` 的 `version` 字段。tag-first 流水线：版本 tag 经真容器冒烟通过后才提升为 `latest`。
 
@@ -422,6 +422,15 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 
 `type` 白名单 `expire`/`low_stock`/`update`/`loan_due`（默认 `expire`），非法 `422`；`title` 1~120 字符、`body` ≤500 字符（v1.13.12 第 4 项）。`item_id` 为纯字符串引用（无外键，对齐原设计）。`type` 除默认 `expire` 外，**v1.11.0 新增 `loan_due`（借出到期提醒）**——由借出创建时预写，归还 / 取消 / 延期后服务端把该借用人未读的 `loan_due` 标记已读，避免陈旧提醒。
 - **v1.13.7 清理守卫**：仅当该物品/借用人在当前家庭**没有其它 active 借单**时才清理旧 `loan_due` 通知（多笔 active 并存时保留）；延期成功后服务端按新到期日重写该借用人的未读 `loan_due`（先清旧再写新，`item_id` 关联）。
+
+## v1.14.0 变更摘要
+
+- **出站 HTTP 安全闸（S1~S4/S8/S10）**：`net_guard.py` 一次解析 DNS 并把已验 IP 绑定到同步/异步建连，防 SSRF / DNS Rebinding / TOCTOU；AI 代理 `api_path` 校验前导 `/`、禁 `@`/`\`/`..` 并复核最终 URL；XFF 可信代理规范化与非法段处理；`/api/health` 仍返回 `version` / `schema_version` / `min_client_version`，schema 仍 v11 零迁移。
+- **邀请码与防爆破（S5）**：`claim_invite` 原子占码补 `expires_at >= now()` 过期闸，成功加入不清零 IP 失败计数；锁定期命中正确码仍放行（防锁死合法加入）的有意裁决不变。
+- **回收站与活跃借单（S6，裁决 A）**：抽统一 `move_item_to_recycle()`；移入 `recycle`/`trash` 与删空间批量移**不自动取消借单**（避免静默销账），显式核销与物理删除的条件更新覆盖 `active`/`overdue`/`partial`；409 禁止特殊空间物品新建借出闸保持。
+- **跨家庭隔离与统计口径（S7）**：盘点明细、差异报告、消耗统计与空间子树按 `house_id` 严格过滤，物品跨家庭移动后历史消耗不再串户。
+- **幂等与屋主让位（S9/S11，裁决 B）**：`idempotency_keys` 增加 TTL 与请求体 `body_hash` 校验（同键异体 `409`），快照保存并入业务主事务；`delete_house_activity` 的保护逻辑保证 `owner_transfer`（含 `roles_before`）快照动态不被删除，屋主让位按快照还原原角色，零 schema 迁移。
+- **客户端与部署口径**：v1.14.0 起 APK 启用持久化正式 keystore 签名（与 v1.13.15 及更早版本证书不同，首次升级需卸载重装一次，此后同签名覆盖升级）；其余客户端假状态、主题层与 Golden 预览不涉及 API 契约变化。
 
 ## v1.13.15 变更摘要
 

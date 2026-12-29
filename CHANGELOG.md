@@ -1,4 +1,18 @@
 # 更新说明
+## v1.14.1
+
+发布收口补丁：补齐 v1.14.0 发版台账与文档口径、CI 假绿收敛与可维护性提升、测试卫生与服务端出站建连纵深防御加固：**服务端与 APK 需同步升级，无数据库迁移（schema 仍 v11），与 v1.14.0 使用同一正式 keystore 签名，可直接覆盖安装、无需卸载重装**。
+
+此版本更新内容包括：
+
+1. **发版台账与文档回填（D1~D6）**：`docs/RELEASE_STATE.md` 补 v1.14.0 行并同步当前版本口径；README 当前 APK / 配套镜像同步 v1.14.0；本文件 v1.14.0 第 5 项把过时 CI 描述更正为「纯 Python 解析 APK Signing Block v2 证书 SHA-256 指纹断言 + merged manifest 包名/versionName 校验」（`apksigner` 在 runner 上不可用）；`docs/API.md` 补 v1.14.0 变更摘要，`docs/DEPLOY.md`、`USER_GUIDE.md`、`ARCHITECTURE.md`、`FAMILY_SHARING.md` 现行版本口径统一到 v1.14.1。
+2. **CI 可维护性与假绿收敛（C1~C7）**：新增 `.github/scripts/verify_apk_signature.py` 替代 workflow 内联 base64 校验脚本；merged manifest 缺失由 `WARN` 改为 `CHECK_FAIL`；补单 arm64 ABI 断言；3 处 `actions/checkout` 补 `persist-credentials: false`；补 pip 与 Gradle 缓存提速；`verify-pullable` 增加 `promote` 依赖并限定 tag 触发，杜绝验到旧 `:latest`；发版默认走 `scripts/release.py` 自动回写台账。
+3. **测试与工程卫生（T1~T4）**：Golden 注释 `--tag`→`--tags` 并清零 1 条 `unnecessary_import`（`flutter analyze` 244 → 243 info）；`xlsx_reader_test.dart` 增 `tearDownAll` 清理每轮约 52MB 临时文件；清理 Gradle 模板 TODO 与本地空目录。
+4. **服务端纵深防御（S2）**：`server/app/net_guard.py` 两处 `connect_tcp` 在 host 不匹配或已验 IP 列表为空时改为 fail-closed（抛 `httpcore.ConnectError`），不再静默回退未绑定 DNS 解析；现网调用方 host 与请求 host 严格一致，预期零行为回归；补同步/异步 fail-closed 用例。
+
+真机复核（M3/M7/M13/D3）与离线双份备份等人工项见计划并行批，不阻断本版发版。
+
+
 ## v1.14.0
 
 > **⚠️ 换签升级提示（务必先读）**：v1.14.0 起 APK 启用持久化正式 keystore 签名（证书 SHA-256 `47:B8:0B:A2:AD:1C:8A:5D:4B:E3:4B:EB:43:85:84:2C:51:B9:47:B9:3E:E5:04:26:5F:D9:30:CF:05:91:E5:80`），与 v1.13.15 及更早版本（release 走 debug 签名）证书不同。**从旧版升级到首个正式签名版需卸载重装一次**，本机设置 / 模板 / 服务器地址会被清空，**升级前务必先在旧版「设置 → 备份与迁移」导出设置备份**，装好新包后再导入；此后同签名覆盖升级，不再需要卸载。
@@ -11,7 +25,7 @@
 2. **服务端语义与裁决落地（批次 2，S5/S6/S7/S9/S11/S13-锚点）**：S5 邀请码「占码」条件 `UPDATE` 补过期闸且成功加入不清零 IP 防爆破计数；S6 按裁决 A 收敛「移入回收站」位置逻辑 `move_item_to_recycle`，移入/删空间**不自动取消借单**，仅显式核销与物理删除条件更新覆盖 `active/overdue/partial`；S7 盘点明细、差异、消耗统计与空间子树按 `house_id` 严格隔离；S9 幂等快照并入业务主事务、日志后置，新增 TTL / 损坏快照兜底 / `body_hash` 同键异体 `409`；S11 按裁决 B 零迁移保护 `owner_transfer` 角色快照动态不被 `delete_house_activity` 删除（`all=true` 自动保留，命中指定行整批 `409`）；`.dockerignore` 补 `server/**` 下散落 db/key 后置排除。
 3. **客户端平台与假状态收口（批次 3，S12/S14/F1~F5）**：S12 精确闹钟权限改委托 `canScheduleExactAlarms()` 并保护设置跳转；S14 `rendered.dispose()` try/finally、透明底混白灰度、全角标点覆盖与全局 SnackBar/错误兜底；F1 AI/扫码预填覆盖前快照、来源提示与一键撤销；F2 条码诊断对准正在编辑的源、ISBN-10 尾 X 校验与数据源标注、服务器连接拆「未验证/验证失败/已验证 · HH:mm」三态；F3 备份危险区独立分区与 danger 确认、设置导出含明文 Key 警告前置到分享前、屋主转移后果清单与提交中锁取消、「留着」可撤销；F4 `CategoryIcon` 收敛到 11 项 `categoryIconData` 映射修复 7/11 默认分类变箱子；F5 四项管理页删除确认补影响物品数与统一分类文案、家庭动态普通列表显式显示操作者姓名。
 4. **主题层槽位收口（批次 4，D7）**：`app_theme.dart` 补齐 `appBarTheme`/`snackBarTheme`/`dialogTheme`/`bottomSheetTheme`/`chipTheme`、`CardThemeData.margin` 显式收口消除默认 `all(4.0)`、`inputDecorationTheme.disabledBorder`；全库未显式配色的 244 处 SnackBar 统一命中主题；`ColorScheme` 冻结数值与 `ThemeExtension` 唯一 `warning` 契约保持不变。
-5. **正式 APK 签名与 CI 固定 keystore（批次 5）**：生成持久化 JKS（alias `tidy`、RSA 2048、有效期至 2054-05-16）并完成本机与 D 盘备份、配置 4 项 GitHub Actions Secret（无一个月有效期）；根 `.gitignore` 补 `key.properties`；`build.gradle.kts` 读取 `key.properties` 建立 release `signingConfig`，缺 keystore 直接失败禁止静默回退 debug；`build-apk.yml` release 构建前由 Secret 还原 `.jks`（`chmod 600`）与 `key.properties`，Test 步加 `--exclude-tags ui_golden`，`Assert APK artifacts` 增 `apksigner verify --print-certs` 证书 SHA-256 指纹断言与包名/`versionName` 校验；README/CHANGELOG 醒目提示换签需卸载重装并先导出设置备份。
+5. **正式 APK 签名与 CI 固定 keystore（批次 5）**：生成持久化 JKS（alias `tidy`、RSA 2048、有效期至 2054-05-16）并完成本机与 D 盘备份、配置 4 项 GitHub Actions Secret（无一个月有效期）；根 `.gitignore` 补 `key.properties`；`build.gradle.kts` 读取 `key.properties` 建立 release `signingConfig`，缺 keystore 直接失败禁止静默回退 debug；`build-apk.yml` release 构建前由 Secret 还原 `.jks`（`chmod 600`）与 `key.properties`，Test 步加 `--exclude-tags ui_golden`，`Assert APK artifacts` 增纯 Python 解析 APK Signing Block v2 证书 SHA-256 指纹断言与 merged manifest 包名/`versionName` 校验（不依赖 `apksigner` / `keytool`）；README/CHANGELOG 醒目提示换签需卸载重装并先导出设置备份。
 6. **Golden UI 预览批、文档上迁与 lint 清零（批次 6）**：新增 `app/test/ui_golden_preview_test.dart` 出 10 张 780×1688 浅/深预览图到 `docs/images/`（`home`/`space`/`entry`/`stats`/`profile` × `light`/`dark`，`--tags ui_golden` 与常规门禁隔离）；`app/docs/API说明/` 两份上迁 `docs/BARCODE_SOURCES.md` 与 `docs/AI_PROVIDERS.md`（按代码同步 9 家提供商 / 47 个模型，注明仓库不内置任何厂商 Key），根 README 补文档表两行与 UI 预览入口；清零 129 条零风险 lint info，`flutter analyze` 371 → 242（0 error / 0 warning 不变）。
 
 
