@@ -243,3 +243,36 @@ def test_s4_plan_images_does_not_write(tmp_path, monkeypatch):
     )
     assert count == 1 and len(pending) == 1
     assert pending[0][0] == target and not target.exists()
+
+
+# ---------- S8：XFF 规范化与活跃锁保护 ----------
+
+def test_s8_xff_ipv4_mapped_normalization(monkeypatch):
+    from app.rate_limit import client_ip
+    from tests.test_z25_trusted_proxy_ip import _fake_request
+
+    monkeypatch.setenv("TIDY_TRUST_PROXY", "1")
+    monkeypatch.setenv("TIDY_TRUSTED_PROXIES", "127.0.0.1,::1")
+    # IPv4-mapped IPv6 形式的可信代理链段不应绕过判定
+    assert client_ip(_fake_request("127.0.0.1", "203.0.113.9, ::ffff:127.0.0.1")) == "203.0.113.9"
+    assert client_ip(_fake_request("127.0.0.1", "::ffff:203.0.113.5")) == "203.0.113.5"
+    assert client_ip(_fake_request("127.0.0.1", "garbage, ::ffff:203.0.113.5")) == "203.0.113.5"
+
+
+def test_s8_prune_never_evicts_active_lock(monkeypatch):
+    from app.rate_limit import FailureLimiter
+
+    old_cap = FailureLimiter.MAX_TRACKED_KEYS
+    try:
+        FailureLimiter.MAX_TRACKED_KEYS = 3
+        lim = FailureLimiter(max_failures=2, lock_seconds=300, clock=lambda: 1000.0)
+        lim.record_failure("active_lock")
+        lim.record_failure("active_lock")  # 第 2 次触发锁定
+        assert lim.remaining_lock("active_lock") > 0
+        for i in range(8):
+            lim.record_failure(f"noise_{i}")
+        lim.prune()
+        assert lim.remaining_lock("active_lock") > 0
+        assert "active_lock" in lim._locked_until
+    finally:
+        FailureLimiter.MAX_TRACKED_KEYS = old_cap

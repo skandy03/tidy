@@ -5,7 +5,7 @@
 1. 默认关闭 TIDY_TRUST_PROXY 时，客户端伪造 X-Forwarded-For 不影响限流（按真实连接 IP 计）；
 2. 开启且来源为可信代理时，按右起首个不可信 IP 隔离（防链中伪造段）；
 3. 非可信代理来源伪造 XFF 被忽略；
-4. XFF 含非法 IP 段回退真实连接 IP；
+4. XFF 非法段跳过、全非法才回退真实连接 IP；
 5. 账号维度 5 次失败后换 IP 仍 429，且文案与 IP 锁一致（不泄露账号存在性）；
 6. FailureLimiter.prune() 清理过期 key，容量上限生效（注入时钟，不 sleep）。
 """
@@ -131,12 +131,12 @@ def test_untrusted_peer_ignores_xff(monkeypatch):
     assert client_ip(req) == "198.51.100.7"
 
 
-# ---------- 4. 非法 XFF 段回退 ----------
+# ---------- 4. 非法 XFF 段跳过（v1.14.0 S8） ----------
 def test_invalid_xff_segment_falls_back(monkeypatch):
     monkeypatch.setenv("TIDY_TRUST_PROXY", "1")
     monkeypatch.setenv("TIDY_TRUSTED_PROXIES", "127.0.0.1")
     req = _fake_request("127.0.0.1", "not-an-ip, 1.2.3.4")
-    assert client_ip(req) == "127.0.0.1"
+    assert client_ip(req) == "1.2.3.4"
     req2 = _fake_request("127.0.0.1", "  ,  ")
     assert client_ip(req2) == "127.0.0.1"
 

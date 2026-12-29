@@ -44,14 +44,14 @@ class FailureLimiter:
                 self._failures[key] = fails
             else:
                 del self._failures[key]
+        # v1.14.0 S8：锁定后不再留空失败列表，避免驱逐时空列表触发 ValueError
+        for key in [k for k, v in self._failures.items() if not v]:
+            del self._failures[key]
         limit = self.MAX_TRACKED_KEYS
-        while len(self._failures) + len(self._locked_until) > limit:
-            if self._failures:
-                oldest = min(self._failures, key=lambda k: min(self._failures[k]))
-                del self._failures[oldest]
-            else:
-                oldest = min(self._locked_until, key=lambda k: self._locked_until[k])
-                del self._locked_until[oldest]
+        # v1.14.0 S8：容量超限只逐出失败记录，绝不驱逐活跃锁定（防噪声 key 挤掉封禁）
+        while len(self._failures) + len(self._locked_until) > limit and self._failures:
+            oldest = min(self._failures, key=lambda k: min(self._failures[k]))
+            del self._failures[oldest]
 
     def prune(self) -> None:
         """外部/测试可见的清理入口。"""
@@ -83,7 +83,7 @@ class FailureLimiter:
             self._failures[key] = fails
             if len(fails) >= self._max:
                 self._locked_until[key] = now + self._lock_secs
-                self._failures[key] = []
+                self._failures.pop(key, None)
                 return self._max
             return len(fails)
 
@@ -174,11 +174,22 @@ def _trusted_networks() -> list:
     return nets
 
 
-def _ip_in_networks(ip: str, nets: list) -> bool:
+def _normalize_ip(raw: str) -> str | None:
+    """v1.14.0 S8：规范化 IP，IPv4-mapped IPv6 折叠为 IPv4，防绕过可信网络判定。"""
     try:
-        addr = ipaddress.ip_address(ip)
+        addr = ipaddress.ip_address(raw.strip())
     except ValueError:
+        return None
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
+    return str(addr)
+
+
+def _ip_in_networks(ip: str, nets: list) -> bool:
+    normalized = _normalize_ip(ip)
+    if normalized is None:
         return False
+    addr = ipaddress.ip_address(normalized)
     for net in nets:
         if net.version == addr.version and addr in net:
             return True
@@ -208,11 +219,13 @@ def client_ip(request: Request) -> str:
         return peer
     valid: list[str] = []
     for p in parts:
-        try:
-            ipaddress.ip_address(p)
-            valid.append(p)
-        except ValueError:
-            return peer
+        normalized = _normalize_ip(p)
+        if normalized is None:
+            # v1.14.0 S8：跳过非法段，不再整条 return peer（防垃圾段破坏真实客户端识别）
+            continue
+        valid.append(normalized)
+    if not valid:
+        return peer
     for p in reversed(valid):
         if not _ip_in_networks(p, nets):
             return p
