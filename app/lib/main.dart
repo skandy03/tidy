@@ -39,12 +39,37 @@ import 'theme/app_spacing.dart';
 import 'theme/app_text.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+// v1.14.0 S14：主 MaterialApp 全局 SnackBar 通道，避免无 Scaffold 上下文时静默丢提示
+final GlobalKey<ScaffoldMessengerState> appMessengerKey =
+    GlobalKey<ScaffoldMessengerState>();
 
 void main() {
   // 临时启动诊断页已移除（问题修复后清理）；仅保留异步错误兜底日志，
   // 避免未捕获错误静默丢失。启动失败仍由 _failBoot → _ConnectionFailedPage 呈现。
   runZonedGuarded(() {
     WidgetsFlutterBinding.ensureInitialized();
+    // v1.14.0 S14：全局错误兜底，避免 build 异常只留灰屏
+    FlutterError.onError = (FlutterErrorDetails details) {
+      FlutterError.presentError(details);
+      debugPrint('FlutterError: ${details.exceptionAsString()}');
+    };
+    ErrorWidget.builder = (FlutterErrorDetails details) {
+      return Material(
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                '界面渲染异常：${details.exceptionAsString()}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.redAccent, fontSize: 14),
+              ),
+            ),
+          ),
+        ),
+      );
+    };
     runApp(const _BootstrapApp());
   }, (Object error, StackTrace stack) {
     debugPrint('未捕获的异步错误: $error\n$stack');
@@ -796,6 +821,7 @@ class NestBackApp extends StatelessWidget {
         serverProvider: serverProvider,
         child: MaterialApp(
           navigatorKey: navigatorKey,
+          scaffoldMessengerKey: appMessengerKey,
           title: '简物-收纳提醒',
           debugShowCheckedModeBanner: false,
           localizationsDelegates: const [

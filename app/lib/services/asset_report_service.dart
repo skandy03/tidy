@@ -200,7 +200,7 @@ class AssetReportService {
       (r >= 0x2000 && r <= 0x206F) || // 常用标点
       (r >= 0x3000 && r <= 0x303F) || // CJK 标点
       (r >= 0x4E00 && r <= 0x9FA5) || // CJK 基本区（GB2312 一级覆盖常用）
-      (r == 0xFFE5); // ￥
+      (r >= 0xFF00 && r <= 0xFFEF); // 全角标点（含 ￥、，、。、（、）等）
 
   String _warrantyText(Item it) {
     final parts = <String>[];

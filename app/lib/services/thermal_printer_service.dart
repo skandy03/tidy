@@ -277,24 +277,44 @@ class ThermalLabelRenderer {
     final boundary = ctx.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) throw StateError('热敏标签未挂到渲染树');
     final ui.Image rendered = await boundary.toImage(pixelRatio: 1.0);
-    final byteData = await rendered.toByteData(format: ui.ImageByteFormat.rawRgba);
-    if (byteData == null) throw StateError('热敏标签截图失败');
-    final w = rendered.width;
-    final h = rendered.height;
-    final rgba = img.Image.fromBytes(
-      width: w,
-      height: h,
-      bytes: byteData.buffer,
-      numChannels: 4,
-    );
-    final gray = img.grayscale(rgba);
-    final grayBytes = Uint8List(w * h);
-    for (var y = 0; y < h; y++) {
-      for (var x = 0; x < w; x++) {
-        grayBytes[y * w + x] = gray.getPixel(x, y).r.toInt().clamp(0, 255);
+    try {
+      final byteData = await rendered.toByteData(format: ui.ImageByteFormat.rawRgba);
+      if (byteData == null) throw StateError('热敏标签截图失败');
+      final w = rendered.width;
+      final h = rendered.height;
+      // image 4.13.1 的 fromBytes 接 ByteBuffer 且无 offsetInBytes：
+      // 当 ByteData 是更大 buffer 的视图时复制出 offset=0 的独立 buffer，避免读偏
+      final rawBuffer = byteData.offsetInBytes == 0 &&
+              byteData.lengthInBytes == byteData.buffer.lengthInBytes
+          ? byteData.buffer
+          : Uint8List.fromList(
+              byteData.buffer.asUint8List(byteData.offsetInBytes, byteData.lengthInBytes),
+            ).buffer;
+      final rgba = img.Image.fromBytes(
+        width: w,
+        height: h,
+        bytes: rawBuffer,
+        numChannels: 4,
+      );
+      // v1.14.0 S14：透明底先混白再灰度（img.grayscale 忽略 Alpha 会把透明底打成纯黑）
+      final grayBytes = Uint8List(w * h);
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          final p = rgba.getPixel(x, y);
+          final a = (p.a.toDouble() / 255.0).clamp(0.0, 1.0);
+          final r = p.r.toDouble() * a + 255.0 * (1.0 - a);
+          final g = p.g.toDouble() * a + 255.0 * (1.0 - a);
+          final b = p.b.toDouble() * a + 255.0 * (1.0 - a);
+          grayBytes[y * w + x] = (0.299 * r + 0.587 * g + 0.114 * b)
+              .round()
+              .clamp(0, 255);
+        }
       }
+      return thresholdToBitmap(grayBytes, w, h, threshold: threshold);
+    } finally {
+      // v1.14.0 S14：ui.Image 属原生内存，必须释放
+      rendered.dispose();
     }
-    return thresholdToBitmap(grayBytes, w, h, threshold: threshold);
   }
 }
 
