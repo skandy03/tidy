@@ -149,8 +149,8 @@ class XlsxReader {
   static XmlDocument _parse(ArchiveFile entry) {
     // v1.13.15 G6：超预算闸不能只信中央目录声明的 entry.size（可伪报绕过）；
     // 解压后的实际字节数同样受 200MB 总量预算约束。
-    final raw = entry.content;
-    final List<int> bytes = raw is List<int> ? raw : const <int>[];
+    // entry.content 在 archive 4 已是解压后的字节列表，直接取长度核算预算。
+    final List<int> bytes = entry.content;
     if (bytes.length > _maxUncompressedTotal) {
       throw FormatException('Excel 解压后内容过大，请拆分后再导入');
     }

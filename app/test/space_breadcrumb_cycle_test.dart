@@ -11,7 +11,7 @@ Map<String, dynamic> _space(String id, String name, {String? parent}) => {
       'id': id,
       'house_id': 'h1',
       'name': name,
-      if (parent != null) 'parent_id': parent,
+      'parent_id': ?parent,
       'type': 'room',
       'created_at': '2026-01-01T00:00:00Z',
       'updated_at': '2026-01-02T00:00:00Z',
