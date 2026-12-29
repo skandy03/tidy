@@ -358,15 +358,18 @@ def test_ai_config(
     if not key:
         return schemas.AiTestOut(ok=False, message="尚未配置 Key，请先填写并保存")
     base = (provider.get("api_base_url") or "").rstrip("/")
-    path = provider.get("api_path") or "/chat/completions"
     problem = _upstream_base_problem(base)  # v1.13.10 第 2 项：SSRF 闸
+    if problem:
+        return schemas.AiTestOut(ok=False, message=problem)
+    path = provider.get("api_path") or "/chat/completions"
+    problem = _upstream_path_problem(path, base)  # v1.14.0 S1：路径防主机改写
     if problem:
         return schemas.AiTestOut(ok=False, message=problem)
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     headers.update(_custom_headers(provider))
     payload = {"model": body.model_id, "messages": [{"role": "user", "content": "hi"}], "max_tokens": 5}
     try:
-        with httpx.Client(timeout=_TIMEOUT) as client:
+        with httpx.Client(timeout=_TIMEOUT, follow_redirects=False) as client:
             resp = client.post(base + path, headers=headers, json=payload)
         if resp.status_code < 400:
             return schemas.AiTestOut(ok=True, message="连接成功")
@@ -406,6 +409,8 @@ def _upstream_base_problem(base: str) -> str | None:
     parts = urlsplit(base or "")
     if parts.scheme not in ("http", "https") or not parts.hostname:
         return "接口地址无效，请检查 Base URL"
+    if parts.username or parts.password:
+        return "接口地址无效，请检查 Base URL"
     if _private_network_allowed():
         return None
     host = parts.hostname.strip().lower()
@@ -431,6 +436,28 @@ def _upstream_base_problem(base: str) -> str | None:
             continue
         if _ip_is_blocked(ip):
             return "接口地址不允许指向内网"
+    return None
+
+
+def _upstream_path_problem(path: str, base: str = "") -> str | None:
+    """v1.14.0 S1：api_path 不得改写上游主机或注入控制字符。
+
+    典型攻击：base=https://trusted.example/v1，api_path=@evil.example/chat
+    → 拼接为 https://trusted.example/v1@evil.example/chat，主机变成 evil.example，
+    Authorization: Bearer <家庭 AI Key> 随之外泄。
+    """
+    if not isinstance(path, str) or not path.startswith("/") or path.startswith("//"):
+        return "接口路径无效，请检查 API Path"
+    if (
+        "@" in path
+        or "\\" in path
+        or ".." in path
+        or any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch.isspace() for ch in path)
+    ):
+        return "接口路径无效，请检查 API Path"
+    if base:
+        # 拼接后复用 SSRF 闸复核最终 URL 的主机
+        return _upstream_base_problem(base.rstrip("/") + path)
     return None
 
 
@@ -519,6 +546,12 @@ def ai_proxy(
             status_code=status.HTTP_400_BAD_REQUEST, detail=f"家庭 AI {problem}"
         )
     path = provider.get("api_path") or "/chat/completions"
+    path_problem = _upstream_path_problem(path, base)  # v1.14.0 S1
+    if path_problem:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"家庭 AI {path_problem}",
+        )
 
     # v1.11.8 D2 家庭 AI 每日配额：转发上游前**原子预占**（P2-7，v1.13.0 B 批）。
     # 语义：0=不限；>0=条件 UPSERT（used < limit 才 +1）预占，rowcount=0 即已达上限 → 429。
@@ -552,7 +585,7 @@ def ai_proxy(
     headers.update(_custom_headers(provider))
 
     try:
-        with httpx.Client(timeout=_TIMEOUT) as client:
+        with httpx.Client(timeout=_TIMEOUT, follow_redirects=False) as client:
             resp = client.post(base + path, headers=headers, json=payload)
         resp.raise_for_status()
         result = resp.json()
