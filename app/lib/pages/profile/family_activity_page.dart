@@ -563,7 +563,22 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
           ),
         ],
       ),
-      title: _summaryView(activitySummaryText(log)),
+      // v1.14.0 F5：普通列表显式显示操作者姓名（此前仅选择模式可见）
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _summaryView(activitySummaryText(log)),
+          if (name.isNotEmpty && name != '?')
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                '操作者：$name',
+                style: AppText.bodySmall(context)
+                    .copyWith(color: scheme.outline),
+              ),
+            ),
+        ],
+      ),
       // F4：时刻从独占 subtitle 行移到行尾；F5：多条合并显示「共 N 次」徽标
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
