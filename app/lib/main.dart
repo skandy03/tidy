@@ -289,6 +289,7 @@ class _BootFlowState extends State<_BootFlow> {
     final messenger = _messengerKey.currentState;
     if (messenger == null) return;
     _pendingHint = null;
+    // v1.14.0 D7：全局提示统一命中 AppTheme.snackBarTheme，不在此处硬编码配色。
     messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 

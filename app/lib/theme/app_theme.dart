@@ -120,9 +120,75 @@ class AppTheme {
         color: isLight ? scheme.surface : scheme.surfaceContainerLow,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
+        // v1.14.0 D7：显式收口 margin，消除 Flutter 默认 all(4.0)；
+        // 卡片间节奏由页面级 AppSpacing 决定，主题不再偷偷垫 4px。
+        margin: EdgeInsets.zero,
         shape: AppShape.card(BorderRadius.all(Radius.circular(AppRadius.lg))),
       ),
       textTheme: base.textTheme.merge(textTheme),
+      // v1.14.0 D7 主题层槽位收口：只补 ComponentTheme，不动 ColorScheme 冻结数值。
+      appBarTheme: AppBarTheme(
+        backgroundColor: isLight ? scheme.surface : scheme.surface,
+        foregroundColor: scheme.onSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: false,
+        titleTextStyle: base.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+        iconTheme: IconThemeData(color: scheme.onSurface),
+      ),
+      // 全库 244 处 showSnackBar 未显式配色的调用统一命中此槽位；
+      // 45 处自带 background/behavior 的自定义提示保持覆盖优先。
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: scheme.inverseSurface,
+        contentTextStyle: base.textTheme.bodyMedium?.copyWith(
+          color: scheme.onInverseSurface,
+        ),
+        actionTextColor: scheme.inversePrimary,
+        behavior: SnackBarBehavior.floating,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.lg,
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: isLight ? scheme.surface : scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: AppShape.card(BorderRadius.all(Radius.circular(AppRadius.lg))),
+        titleTextStyle: base.textTheme.titleLarge,
+        contentTextStyle: base.textTheme.bodyLarge,
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: isLight ? scheme.surface : scheme.surfaceContainerLow,
+        modalBackgroundColor: isLight ? scheme.surface : scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        modalElevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.lg),
+          ),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: scheme.surfaceContainerHighest,
+        disabledColor: scheme.surfaceContainerLow,
+        selectedColor: scheme.primaryContainer,
+        secondarySelectedColor: scheme.tertiaryContainer,
+        labelStyle: base.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+        secondaryLabelStyle: base.textTheme.bodySmall?.copyWith(color: scheme.onPrimaryContainer),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        side: BorderSide.none,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
+      ),
       // #152-① 输入框降噪：全库统一「浅灰填色底 + 无描边」，聚焦/报错才出细边。
       // 字段手写的 border 优先于 theme.border，但 enabled/focused/error 边框只在
       // 主题层定义——字段未写的属性经 applyDefaults 命中主题，视觉由主题统一收口。
@@ -149,6 +215,11 @@ class AppTheme {
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
           borderSide: BorderSide(color: scheme.error, width: 1.2),
+        ),
+        // v1.14.0 D7：禁用态与 enabled 边框同口径（无描边）。
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: BorderSide.none,
         ),
       ),
       // extensions 是 Set 不是 List；三元表达式不能放进 const 字面量。
