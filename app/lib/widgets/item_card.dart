@@ -11,6 +11,7 @@ import '../providers/settings_provider.dart';
 import '../theme/app_text.dart';
 import '../theme/status_vocabulary.dart';
 import '../theme/app_spacing.dart';
+import '../theme/card_density.dart';
 import '../theme/app_shape.dart';
 import '../pages/item/item_detail_page.dart';
 import 'category_icon.dart';
@@ -220,11 +221,35 @@ Widget searchLocationBadge(
 /// 列表卡缩略图（原双份实现逐行一致）。
 Widget itemCardImage(BuildContext context, Item item) {
   final hasImage = item.imagePath != null && item.imagePath!.isNotEmpty;
-  return ItemThumbnail(
+  final spec = CardDensitySpec.of(context);
+  // v1.15.3 B4：紧凑档禁缩略图单独点击（整卡进详情）；舒适档命中扩 48dp
+  // 且视觉尺寸不变（透明覆盖层不改变 Stack 的 40x40 视觉布局）。
+  Widget thumb = ItemThumbnail(
     imagePath: item.imagePath,
     category: item.category,
-    onTap: hasImage ? () => showPhotoPreview(context, item.imagePath!) : null,
+    size: spec.thumbnailSize,
   );
+  if (spec == CardDensitySpec.comfortable && hasImage) {
+    thumb = Stack(
+      alignment: Alignment.center,
+      children: [
+        thumb,
+        Align(
+          widthFactor: 0,
+          heightFactor: 0,
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: () => showPhotoPreview(context, item.imagePath!),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+  return thumb;
 }
 
 /// 显示模式判定（原双份实现逐行一致；displayMode 为所在页的当前模式）。
@@ -325,8 +350,9 @@ Widget itemListCard({
 
   // v1.9.4 I6：卡片 12dp 间距移到 Slidable 外层——按钮区（SizedBox.expand）
   // 只撑满 Slidable 高度，卡片 margin 留在外层才与卡片本体等高。
+  final density = CardDensitySpec.of(context);
   return Padding(
-    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+    padding: EdgeInsets.only(bottom: density.cardSpacing),
     child: Slidable(
       groupTag: 'tidy_item_cards',
       startActionPane: startActionPane,
@@ -338,6 +364,9 @@ Widget itemListCard({
           margin: EdgeInsets.zero,
           shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
           child: ListTile(
+            minTileHeight: density == CardDensitySpec.comfortable
+                ? null
+                : density.listMinHeight,
             leading: itemCardImage(context, item),
           title: HighlightText(
             item.name,
@@ -425,8 +454,9 @@ Widget _priceListCard({
     }
 
     // v1.9.4 I6：同普通列表卡——12dp 间距外移到 Slidable 外层，按钮与卡片等高
+    final density = CardDensitySpec.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      padding: EdgeInsets.only(bottom: density.cardSpacing),
       child: Slidable(
         groupTag: 'tidy_item_cards',
         startActionPane: startActionPane,
@@ -449,7 +479,7 @@ Widget _priceListCard({
           onLongPress: onLongPress,
           customBorder: AppShape.card(BorderRadius.circular(AppRadius.lg)),
           child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: EdgeInsets.all(density.cardSpacing),
             child: Row(
               children: [
                 itemCardImage(context, item),
@@ -616,6 +646,7 @@ Widget _gridItemCardBody({
   Widget? locationBadge,
 }) {
   final hasImage = item.imagePath != null && item.imagePath!.isNotEmpty;
+  final density = CardDensitySpec.of(context);
   final theme = Theme.of(context);
   final expiryWidget = itemPropertyValue(context, item);
   final loanChip = loanStatusChip(context, item);
@@ -663,7 +694,7 @@ Widget _gridItemCardBody({
                       child: LayoutBuilder(
                         builder: (context, heroConstraints) {
                           if (!hasImage) {
-                            final iconColor = categoryColor(item.category);
+                            final iconColor = categoryColor(item.category, context: context);
                             return Container(
                               color: theme.colorScheme.surfaceContainerLow,
                               child: Center(
@@ -692,9 +723,9 @@ Widget _gridItemCardBody({
                     ),
                   ),
                 ),
-                // 文字区保留 12dp 内边距；头图贴卡片边缘（全宽）。
+                // v1.15.3 B4：文字区内边距随密度档 12→8；头图贴卡片边缘（全宽）。
                 Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
+                  padding: EdgeInsets.all(density.gridTextPadding),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

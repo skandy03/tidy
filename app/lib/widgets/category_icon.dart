@@ -23,8 +23,11 @@ IconData categoryIconData(String? category) {
 }
 
 /// 分类身份色（数据色板，非主题 role）。
-Color categoryColor(String? category) {
-  return AppDataPalette.category[category] ?? AppDataPalette.categoryFallback;
+Color categoryColor(String? category, {BuildContext? context}) {
+  if (context == null) {
+    return AppDataPalette.category[category] ?? AppDataPalette.categoryFallback;
+  }
+  return AppDataPalette.categoryFor(context, category);
 }
 
 /// 分类图标公共组件。

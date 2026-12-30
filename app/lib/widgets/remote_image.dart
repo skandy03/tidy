@@ -19,6 +19,10 @@ class RemoteImage extends StatelessWidget {
   final double? width;
   final double? height;
   final Widget? placeholder;
+
+  /// v1.15.3 C2：占位底入口；默认浅色 surfaceContainerLow、深色 surfaceContainerHighest，
+  /// 深色下与卡片底（surfaceContainerLow）拉开一档，消除「隐形破口」。
+  final Color? placeholderSurface;
   final BorderRadius? borderRadius;
 
   /// v1.13.12 第 10 项（M-18）：解码预算透传（按展示尺寸限制解码边长）。
@@ -44,6 +48,7 @@ class RemoteImage extends StatelessWidget {
     this.width,
     this.height,
     this.placeholder,
+    this.placeholderSurface,
     this.borderRadius,
     this.memCacheWidth,
     this.memCacheHeight,
@@ -68,6 +73,14 @@ class RemoteImage extends StatelessWidget {
     }
   }
 
+  Color _surface(BuildContext context) {
+    if (placeholderSurface != null) return placeholderSurface!;
+    final cs = Theme.of(context).colorScheme;
+    return Theme.of(context).brightness == Brightness.dark
+        ? cs.surfaceContainerHighest
+        : cs.surfaceContainerLow;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (imageFile == null || imageFile!.isEmpty) {
@@ -75,7 +88,7 @@ class RemoteImage extends StatelessWidget {
           Container(
             width: width,
             height: height,
-            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            color: _surface(context),
             child: Icon(Icons.inventory_2_outlined, color: Theme.of(context).colorScheme.outline),
           );
     }
@@ -99,7 +112,7 @@ class RemoteImage extends StatelessWidget {
           Container(
             width: width,
             height: height,
-            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            color: _surface(context),
             child: const Center(
               child: SizedBox(
                 width: AppSpacing.lg,
@@ -111,7 +124,7 @@ class RemoteImage extends StatelessWidget {
       errorWidget: (context, url, error) => Container(
         width: width,
         height: height,
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        color: _surface(context),
         child: Icon(Icons.image_not_supported_outlined, color: Theme.of(context).colorScheme.outline),
       ),
     );

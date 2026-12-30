@@ -572,6 +572,51 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                       },
                     ),
                     const Divider(height: 1),
+                    // v1.15.3 B4：卡片密度双档设置入口（默认舒适，与布局切换并列）
+                    Consumer<SettingsProvider>(
+                      builder: (context, settingsProvider, _) {
+                        final compact = settingsProvider.cardDensity == 'compact';
+                        return ListTile(
+                          leading: _tintedIcon(
+                              Icons.density_medium_outlined,
+                              Theme.of(context).colorScheme.primary),
+                          title: const Text('卡片密度'),
+                          subtitle: Text(compact ? '紧凑：一屏多看几件' : '舒适：默认大图与间距'),
+                          trailing: const Icon(Icons.chevron_right_outlined),
+                          onTap: () async {
+                            final picked = await showDialog<String>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('卡片密度'),
+                                content: RadioGroup<String>(
+                                  groupValue: settingsProvider.cardDensity,
+                                  onChanged: (v) => Navigator.pop(ctx, v),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      RadioListTile<String>(
+                                        title: const Text('舒适（默认）'),
+                                        subtitle: const Text('40dp 缩略图 · 2 列网格'),
+                                        value: 'comfortable',
+                                      ),
+                                      RadioListTile<String>(
+                                        title: const Text('紧凑'),
+                                        subtitle: const Text('32dp 缩略图 · 3 列网格'),
+                                        value: 'compact',
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                            if (picked != null) {
+                              await settingsProvider.setCardDensity(picked);
+                            }
+                          },
+                        );
+                      },
+                    ),
+                    const Divider(height: 1),
                     // v1.9.1 D：EXIF 保留开关（默认关闭，开启前隐私确认）
                     Consumer<SettingsProvider>(
                       builder: (context, settingsProvider, _) {

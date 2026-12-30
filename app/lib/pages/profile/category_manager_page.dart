@@ -176,8 +176,7 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
   Widget _buildCategoryIcon(String? categoryName) {
     // v1.14.3 R23⑧：三份本地表合一，统一走 CategoryIcon 单一 11 项映射与 fallback
     final iconData = categoryIconData(categoryName);
-    final iconColor = AppDataPalette.category[categoryName] ??
-        AppDataPalette.categoryFallback;
+    final iconColor = AppDataPalette.categoryFor(context, categoryName);
 
     return CircleAvatar(
       backgroundColor: iconColor.withValues(alpha: AppDataPalette.tintSoft), // alpha: 动态色淡填充

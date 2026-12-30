@@ -29,6 +29,7 @@ import '../../widgets/list_layout_toggle.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../widgets/brand_motif.dart';
+import '../../theme/card_density.dart';
 import '../../widgets/batch_progress.dart';
 import '../../theme/app_text.dart';
 import '../../utils/app_navigation.dart';
@@ -358,14 +359,15 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
   @override
   SliverPadding _buildItemGridSliver(
       BuildContext context, List<Item> items, String? spaceType) {
+    final density = CardDensitySpec.of(context);
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(
           AppSpacing.gutter, 0, AppSpacing.gutter, AppSpacing.lg),
       sliver: SliverGrid(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: density.gridColumns,
+          crossAxisSpacing: density.cardSpacing,
+          mainAxisSpacing: density.cardSpacing,
           // 与首页物品网格一致：0.78 消除价格下方空白
           childAspectRatio: 0.78,
         ),

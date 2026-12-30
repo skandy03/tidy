@@ -41,6 +41,32 @@ class AppDataPalette {
   /// 未分类物品的兜底身份色（原 Colors.grey 0xFF9E9E9E → 3.48:1）。
   static const Color categoryFallback = Color(0xFF828282);
 
+  /// v1.15.3 C2：分类身份色深色双档（浅色表明度 +10%，保持色相与饱和度）。
+  /// 对深色容器 #1E221E 实测对比度 4.12~7.70（全部 >=3:1），浅色继续用 [category]。
+  static const Map<String, Color> categoryDark = {
+    '食品': Color(0xFFDEA600),
+    '药品': Color(0xFF57B65B),
+    '日用品': Color(0xFF39A1F4),
+    '数码': Color(0xFFC34DD7),
+    '美妆': Color(0xFFEE4C83),
+    '书籍': Color(0xFF00C9B6),
+    '衣物鞋包': Color(0xFF7986D0),
+    '玩具文具': Color(0xFFF69200),
+    '家居工具': Color(0xFFA77B6B),
+    '户外出行': Color(0xFF00C1DA),
+    '证件票据': Color(0xFFFF5B27),
+  };
+
+  /// 深色兜底身份色（categoryFallback 明度 +10%）。
+  static const Color categoryFallbackDark = Color(0xFF9E9E9E);
+
+  /// 按当前主题亮度取分类身份色（深浅双档唯一入口）。
+  static Color categoryFor(BuildContext context, String? category) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final table = dark ? categoryDark : AppDataPalette.category;
+    final fallback = dark ? categoryFallbackDark : categoryFallback;
+    return table[category] ?? fallback;
+  }
   /// 属性 / 字段类型身份色（原 attribute_manager / category_edit 各自的表）。
   static const Map<String, Color> attributeType = {
     'text': Color(0xFF2196F3), // Colors.blue

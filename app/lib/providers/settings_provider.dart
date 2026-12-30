@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../config/book_config.dart';
 import '../utils/prefs_namespace.dart';
+import '../theme/card_density.dart';
 
 class SettingsProvider extends ChangeNotifier {
   static const String _keyExpiringThresholdDays = 'expiring_threshold_days';
@@ -43,6 +44,8 @@ class SettingsProvider extends ChangeNotifier {
   static const String _keyBookLocalFallback = 'book_local_fallback';
   static const String _keyDataSaverMode = 'data_saver_mode';
   static const String _keyListViewMode = 'list_view_mode';
+  // v1.15.3 B4：卡片密度双档（默认舒适，老用户首屏不变）
+  static const String _keyCardDensity = 'card_density';
   static const String _keyAvatarPath = 'avatar_path';
   // v1.9.1 C：头像一次性同步提示标志（升级后本地有头像但服务端为空时提示一次）
   static const String _keyAvatarSyncPrompted = 'avatar_sync_prompted';
@@ -82,6 +85,7 @@ class SettingsProvider extends ChangeNotifier {
   bool _bookLocalFallback = true;
   bool _dataSaverMode = false;
   String _listViewMode = 'list'; // 'list' | 'grid'
+  String _cardDensity = 'comfortable'; // 'comfortable' | 'compact'
   String? _avatarPath;
   bool _avatarSyncPrompted = false;
   bool _preserveExif = false;
@@ -121,6 +125,8 @@ class SettingsProvider extends ChangeNotifier {
   bool get dataSaverMode => _dataSaverMode;
   String get listViewMode => _listViewMode;
   bool get isGridView => _listViewMode == 'grid';
+  String get cardDensity => _cardDensity;
+  CardDensitySpec get cardDensitySpec => CardDensitySpec.fromName(_cardDensity);
 
   /// 本地头像文件路径；null = 未设置（显示默认人形图标）。
   String? get avatarPath => _avatarPath;
@@ -277,6 +283,9 @@ class SettingsProvider extends ChangeNotifier {
     _dataSaverMode = prefs.getBool(_keyDataSaverMode) ?? false;
     final savedViewMode = prefs.getString(_keyListViewMode);
     _listViewMode = savedViewMode == 'grid' ? 'grid' : 'list';
+    _cardDensity = prefs.getString(_keyCardDensity) == 'compact'
+        ? 'compact'
+        : 'comfortable';
     _avatarPath = prefs.getString(_keyAvatarPath);
     _avatarSyncPrompted = prefs.getBool(_keyAvatarSyncPrompted) ?? false;
     _preserveExif = prefs.getBool(_keyPreserveExif) ?? false;
@@ -388,6 +397,14 @@ class SettingsProvider extends ChangeNotifier {
     _listViewMode = mode == 'grid' ? 'grid' : 'list';
     final prefs = await NamespacedPrefs.getInstance();
     await prefs.setString(_keyListViewMode, _listViewMode);
+    notifyListeners();
+  }
+
+  /// v1.15.3 B4：切换卡片密度并持久化（默认舒适）。
+  Future<void> setCardDensity(String mode) async {
+    _cardDensity = mode == 'compact' ? 'compact' : 'comfortable';
+    final prefs = await NamespacedPrefs.getInstance();
+    await prefs.setString(_keyCardDensity, _cardDensity);
     notifyListeners();
   }
 

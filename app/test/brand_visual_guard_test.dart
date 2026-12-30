@@ -228,5 +228,37 @@ void main() {
       expect(plist.contains('<string>简物 Tidy</string>'), isTrue);
       expect(plist.contains('归巢'), isFalse);
     });
+
+    test('v1.15.3 B4/C2 密度双档与深色再校静态守卫', () {
+      final spec = File('lib/theme/card_density.dart').readAsStringSync();
+      expect(spec.contains('thumbnailSize: 40'), isTrue);
+      expect(spec.contains('thumbnailSize: 32'), isTrue);
+      expect(spec.contains('gridColumns: 2'), isTrue);
+      expect(spec.contains('gridColumns: 3'), isTrue);
+      expect(spec.contains('listMinHeight: 72'), isTrue);
+      expect(spec.contains('listMinHeight: 56'), isTrue);
+
+      final sp = File('lib/providers/settings_provider.dart').readAsStringSync();
+      expect(sp.contains("_keyCardDensity = 'card_density'"), isTrue);
+      expect(sp.contains("String _cardDensity = 'comfortable'"), isTrue);
+      expect(sp.contains('setCardDensity('), isTrue);
+
+      final img = File('lib/widgets/remote_image.dart').readAsStringSync();
+      expect(img.contains('placeholderSurface'), isTrue);
+      expect(img.contains('cs.surfaceContainerHighest'), isTrue);
+      expect(img.contains('color: _surface(context)'), isTrue);
+
+      final pal = File('lib/theme/data_palette.dart').readAsStringSync();
+      expect(pal.contains('categoryDark'), isTrue);
+      expect(pal.contains('categoryFallbackDark'), isTrue);
+      expect(pal.contains('static Color categoryFor('), isTrue);
+      final icon = File('lib/widgets/category_icon.dart').readAsStringSync();
+      expect(icon.contains('AppDataPalette.categoryFor(context, category)'), isTrue);
+
+      final doc = File('../docs/redesign-vision.md').readAsStringSync();
+      expect(doc.contains('v1.15.3 B4 双档表'), isTrue);
+      expect(doc.contains('surfaceContainerHighest'), isTrue);
+      expect(doc.contains('37 处派生值'), isTrue);
+    });
   });
 }

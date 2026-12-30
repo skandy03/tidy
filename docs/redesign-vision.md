@@ -204,7 +204,7 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 | 区域 | 规则 |
 |---|---|
 | 容器 | radius `lg16`；底 L1（`surface` / `surfaceContainerLow`）；内边距 `lg16`；卡片间距 `xl24`；gutter `gutter16` |
-| 缩略图 | 64×64dp，radius `sm8`；占位底 L2 + `onSurfaceVariant` 图标；无圆角溢色 |
+| 缩略图 | **实现现值 40×40dp**（§4.1 早期 64dp 为旧稿），radius `sm8`；占位底 `RemoteImage.placeholderSurface`（浅 `surfaceContainerLow` / 深 `surfaceContainerHighest`）+ `onSurfaceVariant` 图标；无圆角溢色 |
 | 物品名 | `titleMedium` 16/24 w500 `onSurface`，最多 2 行 |
 | 次要行 | `bodySmall` 12/18 `onSurfaceVariant`：「位置 · 数量」，与标题间距 `xs4` |
 | 过期文字 | `AppText.expiry` 14sp 右对齐或次行；颜色严格按 §6 过期语义色映射（5 级） |
@@ -213,6 +213,14 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 | 选中态 | 底 `primaryContainer` + 2dp `primary` 边框；文字切 `onPrimaryContainer`（light 7.90:1 / dark 6.52:1） |
 | 按压态 | 用 M3 InkWell 自带 state layer，不自定义颜色 |
 | 禁止 | 白底、灰底文字、渐变、彩色左边条、超过 3 种颜色 |
+
+> **v1.15.3 B4 双档表（默认舒适，设置 → 系统设置 → 通用可切紧凑）**：
+> | 档位 | 缩略图 | 卡片间距 | 列表最小行高 | 网格文字 padding | 网格列数 | 缩略图点击 |
+> |---|---|---|---|---|---|---|
+> | 舒适（默认） | 40dp | 12dp | 72dp | 12dp | 2 列 | 可单独点开大图（命中扩 48dp） |
+> | 紧凑 | 32dp | 8dp | 56dp | 8dp | 3 列 | 禁用，整卡进详情 |
+>
+> **v1.15.3 C2 派生色登记**：`surfaceContainerHighest` 全库实盘 37 处派生值（含 `chipTheme.backgroundColor` 与深色 `RemoteImage` 占位底）；身份色 `AppDataPalette.category` 深色双档见 `categoryDark`（明度 +10%，深底对比度 4.12~7.70）。
 
 ### 4.2 统计卡（原首页"已过期 / 即将过期"两张；v1.13.1 批次 2 已由 §4.10 四格「今日待办」摘要替代，价格模式统计卡仍沿用本节口径）
 

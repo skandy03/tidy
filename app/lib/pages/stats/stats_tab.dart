@@ -953,7 +953,10 @@ class _StatsTabState extends State<StatsTab> {
     const series = AppDataPalette.chartSeries;
     return List<Color>.generate(keys.length, (i) {
       if (useCategoryIdentity) {
-        final id = AppDataPalette.category[keys[i]];
+        final dark = Theme.of(context).brightness == Brightness.dark;
+        final id = dark
+            ? AppDataPalette.categoryDark[keys[i]]
+            : AppDataPalette.category[keys[i]];
         if (id != null) return id;
       }
       return series[i % series.length];
