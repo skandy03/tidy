@@ -233,6 +233,7 @@ class _OrderImportPageState extends State<OrderImportPage> {
     });
 
     final service = OrderExtractService();
+    final houseId = context.read<HouseProvider>().currentHouse?.id;
     final appDir = await getApplicationDocumentsDirectory();
     final drafts = <OrderDraftItem>[];
     var failed = 0;
@@ -256,7 +257,7 @@ class _OrderImportPageState extends State<OrderImportPage> {
             imageFile: File(compressed),
             aiProvider: aiProvider,
             family: familyAi,
-            houseId: context.read<HouseProvider>().currentHouse?.id,
+            houseId: houseId,
           );
           drafts.addAll(result.items);
           for (final row in result.droppedRows) {

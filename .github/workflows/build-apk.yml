@@ -179,7 +179,7 @@ jobs:
       # 编译前先 analyze 快速失败（本机没有 Flutter，靠这步兜编译错误）
       - name: Analyze
         working-directory: app
-        # v1.14.2 卫生上限闸：锁住 243 条 info，防止改动把 lint 卫生悄悄搞坏
+        # v1.15.0 批次9 卫生上限闸收紧：243 → 139（69 条 use_build_context_synchronously + 3 条 unnecessary_import + 1 条 annotate_overrides 已清零；余 139 条均为 deprecated_member_use，顺延 v1.16）
         run: |
           set -o pipefail
           analyze_out=$(flutter analyze --no-fatal-infos 2>&1)
@@ -197,8 +197,8 @@ jobs:
             echo "CHECK_FAIL: flutter analyze 计数无法核对（info 行=$info_count，汇总=$summary_count）" >&2
             exit 1
           fi
-          if [ "$info_count" -gt 243 ]; then
-            echo "CHECK_FAIL: flutter analyze info 超过 243（$info_count）" >&2
+          if [ "$info_count" -gt 139 ]; then
+            echo "CHECK_FAIL: flutter analyze info 超过 139（$info_count）" >&2
             exit 1
           fi
 

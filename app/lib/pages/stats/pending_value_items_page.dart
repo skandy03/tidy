@@ -17,7 +17,6 @@ import '../../widgets/slidable_action_button.dart';
 import '../../widgets/batch_feedback.dart';
 import '../../widgets/batch_progress.dart';
 import '../../providers/settings_provider.dart';
-import '../../domain/expiry_semantics.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../theme/app_spacing.dart';
@@ -84,7 +83,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
     );
 
     if (result != null) {
-      if (!mounted) return;
+      if (!mounted || !context.mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       final progress = showBatchProgress(context,
           label: '移动中', total: selectedItems.length);
@@ -141,7 +140,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
     );
 
     if (confirmed ?? false) {
-      if (!mounted) return;
+      if (!mounted || !context.mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       final progress = showBatchProgress(context, label: '处理中', total: selectedItems.length);
       final (ok, failed) = await itemProvider.deleteItems(
@@ -468,7 +467,7 @@ class _PendingValueItemsPageState extends State<PendingValueItemsPage> {
 
     await itemProvider.moveItem(item, trashSpace.id);
 
-    if (mounted) {
+    if (ctx.mounted) {
       ScaffoldMessenger.of(ctx).showSnackBar(
         const SnackBar(content: Text('物品已移至垃圾桶')),
       );

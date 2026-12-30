@@ -583,6 +583,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
     );
 
     if (result != null && result.isNotEmpty) {
+      if (!mounted) return;
       final attributeProvider = context.read<AttributeProvider>();
       final currentOptions = attribute.options ?? '';
       final newOptions = currentOptions.isEmpty ? result : '$currentOptions;$result';

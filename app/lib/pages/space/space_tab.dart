@@ -162,8 +162,9 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
     final houseProvider = context.read<HouseProvider>();
     final currentHouse = houseProvider.currentHouse;
     if (currentHouse != null) {
-      await context.read<SpaceProvider>().loadSpaces(currentHouse.id);
-      await context.read<SpaceProvider>().loadCurrentLevel(currentHouse.id);
+      final spaceProvider = context.read<SpaceProvider>();
+      await spaceProvider.loadSpaces(currentHouse.id);
+      await spaceProvider.loadCurrentLevel(currentHouse.id);
     }
   }
 

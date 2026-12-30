@@ -90,8 +90,8 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
     });
     try {
       // 我的 user_id：members 里按当前用户名匹配（撤销按钮权限判断需要）
-      final members = await _familyApi.members(widget.houseId);
       final username = context.read<ServerSettingsProvider>().username;
+      final members = await _familyApi.members(widget.houseId);
       final mine = members.where((m) => m['username'] == username).toList();
       _myUserId = mine.isNotEmpty ? (mine.first['user_id']?.toString() ?? '') : '';
       // v1.9.1：建 user_id -> avatar_file 索引；成员已退出时查不到 → tile 回退首字母
@@ -354,12 +354,13 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     try {
       Item item;
       try {
         item = await _itemsApi.get(targetId);
       } catch (_) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           const SnackBar(content: Text('该物品已被彻底删除或已清理，无法自动恢复')),
         );
         return;
@@ -372,7 +373,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
         case 'item_trash':
           final orig = meta['original_space_id']?.toString();
           if (orig == null || orig.isEmpty || orig == 'null') {
-            ScaffoldMessenger.of(context).showSnackBar(
+            messenger.showSnackBar(
               const SnackBar(content: Text('原位置记录已失效，请在详情页手动指定位置')),
             );
             return;
@@ -385,7 +386,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
         case 'item_move':
           final from = meta['from_space_id']?.toString();
           if (from == null || from.isEmpty || from == 'null') {
-            ScaffoldMessenger.of(context).showSnackBar(
+            messenger.showSnackBar(
               const SnackBar(content: Text('原位置记录已失效，请手动移回')),
             );
             return;

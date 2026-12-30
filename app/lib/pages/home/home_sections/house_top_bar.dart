@@ -140,7 +140,7 @@ mixin HomeHouseTopBar on State<HomeTab> {
             _setSpecialSpaceIds(spaceProvider, itemProvider, houseId);
           } catch (e) {
             // 弱网下切换家庭失败不能静默：提示并给重试
-            if (!mounted) return;
+            if (!context.mounted) return;
             RetrySnackBar.show(
               context,
               '切换家庭失败，请稍后重试',

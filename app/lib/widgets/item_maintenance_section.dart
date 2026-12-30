@@ -101,7 +101,8 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection>
     try {
       // v1.13.0 D：保存前重读全量属性（保全低库存等非维护键），
       // 避免基于陈旧/空 _attrs 覆盖并发变更或加载失败后的空数据。
-      final existing = await context.read<ItemProvider>().getItemAttributes(widget.item.id);
+      final itemProvider = context.read<ItemProvider>();
+      final existing = await itemProvider.getItemAttributes(widget.item.id);
       final full = Map<String, String>.from(existing);
       // v1.13.0 C 批 P1-1：服务端改 merge-upsert，「不发键=保留」，清空/关闭必须传空值才删除（§四.1）。
       if (_interval.isEmpty) {
@@ -122,7 +123,7 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection>
       if (_interval.isEmpty) {
         full[maintenanceLastDoneKey] = '';
       }
-      await context.read<ItemProvider>().replaceItemAttributes(widget.item.id, full);
+      await itemProvider.replaceItemAttributes(widget.item.id, full);
       if (!mounted) return;
       setState(() => _attrs = full);
       // v1.15.0 A2：保存成功即清脏

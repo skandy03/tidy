@@ -243,10 +243,10 @@ class _InventoryCreateSheetState extends State<_InventoryCreateSheet> {
 
   Future<void> _init() async {
     try {
-      final members = await FamilyApi(ApiClient.instance).members(widget.houseId);
       // "自领"：默认把自己选上（按 username 匹配成员列表）
       final username =
           context.read<ServerSettingsProvider>().username;
+      final members = await FamilyApi(ApiClient.instance).members(widget.houseId);
       for (final m in members) {
         if (m['username']?.toString() == username) {
           _assigneeIds.add(m['user_id'] as String);

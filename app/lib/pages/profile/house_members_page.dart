@@ -129,12 +129,13 @@ class _HouseMembersPageState extends State<HouseMembersPage>
       _error = null;
     });
     try {
+      final username = context.read<ServerSettingsProvider>().username;
+      final isOwner = context.read<HouseProvider>().isOwner;
       _members = await _familyApi.members(widget.houseId);
       // 我的 user_id：members 里按当前用户名匹配（/api/auth/me 也有，免多发一请求）
-      final username = context.read<ServerSettingsProvider>().username;
       final mine = _members.where((m) => m['username'] == username).toList();
       _myUserId = mine.isNotEmpty ? (mine.first['user_id']?.toString() ?? '') : '';
-      if (context.read<HouseProvider>().isOwner) {
+      if (isOwner) {
         _invites = await _familyApi.invites(widget.houseId);
       }
     } catch (e) {
@@ -583,11 +584,11 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                 onPressed: () async {
                   if (!_inviteThrottle.allow()) return;
                   await _familyApi.revokeInvite(widget.houseId, code);
-                  if (ctx.mounted) {
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('邀请码已撤销')));
-                  }
+                  if (!mounted) return;
+                  final messenger = ScaffoldMessenger.of(context);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  messenger.showSnackBar(
+                      const SnackBar(content: Text('邀请码已撤销')));
                   await _loadAll();
                 },
               ),
@@ -759,7 +760,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                           await _familyApi.revokeInvite(widget.houseId, code);
                           await _loadAll();
                         } catch (e) {
-                          if (mounted) {
+                          if (context.mounted) {
                             ScaffoldMessenger.of(context)
                                 .showSnackBar(SnackBar(content: Text(friendlyErrorDetail(e.toString()))));
                           }

@@ -147,6 +147,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage>
         ),
       );
       
+      if (!mounted) return;
       if (confirmed == null) {
         final userConfirmed = await showDialog<bool>(
           context: context,

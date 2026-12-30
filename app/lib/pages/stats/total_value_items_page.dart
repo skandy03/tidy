@@ -90,7 +90,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
     );
 
     if (result != null) {
-      if (!mounted) return;
+      if (!mounted || !context.mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       final progress = showBatchProgress(context,
           label: '移动中', total: selectedItems.length);
@@ -147,7 +147,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
     );
 
     if (confirmed ?? false) {
-      if (!mounted) return;
+      if (!mounted || !context.mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       final progress = showBatchProgress(context, label: '处理中', total: selectedItems.length);
       final (ok, failed) = await itemProvider.deleteItems(
@@ -324,7 +324,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
         ),
       );
     } catch (e) {
-      if (mounted) {
+      if (context.mounted) {
         showFriendlyError(context, e.toString(), prefix: '导出失败：');
       }
     } finally {
@@ -462,7 +462,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                   danger: true,
                   dangerNote: '可在回收站找回',
                 );
-                if (confirmed != true) return;
+                if (confirmed != true || !ctx.mounted) return;
               }
               await quickAdjustQuantity(ctx, item, itemProvider, delta: -1);
             },

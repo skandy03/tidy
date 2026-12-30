@@ -396,7 +396,7 @@ class _ProfileTabState extends State<ProfileTab> {
           // v1.9.2 D 组：移除成功即清服务端头像缓存，用户卡即时回退本地/人形
           if (mounted) setState(() => _serverAvatarFile = null);
           // v1.9.3 H2：家庭管理页成员堆叠同步回退首字母
-          if (mounted) await context.read<HouseProvider>().refresh();
+          if (context.mounted) await context.read<HouseProvider>().refresh();
         } catch (_) {}
       }
       return;
@@ -411,6 +411,7 @@ class _ProfileTabState extends State<ProfileTab> {
       imageQuality: 85,
     );
     if (picked == null) return;
+    if (!context.mounted) return;
     // v1.9.2 E1：微信式裁剪——1:1 方框 + 圆形遮罩预览，可拖动缩放选区；
     // 取消裁剪则不落盘（与微信一致，头像必为方形）。仅头像走裁剪，
     // 封面 / AI 识图等其他上传点不受影响。
@@ -449,7 +450,7 @@ class _ProfileTabState extends State<ProfileTab> {
         await _loadServerAvatar();
         // v1.9.3 H2：重新拉取家庭列表——家庭管理页成员堆叠头像即时更新
         // （/api/houses 的 member_avatar_files 随 user.avatar_file 带回）
-        if (mounted) await context.read<HouseProvider>().refresh();
+        if (context.mounted) await context.read<HouseProvider>().refresh();
       } catch (_) {}
     }
   }

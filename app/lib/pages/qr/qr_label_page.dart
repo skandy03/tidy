@@ -251,6 +251,7 @@ class _QrLabelPageState extends State<QrLabelPage> {
     await service.init();
     if (!mounted) return;
     if (!await service.ensureConnected()) {
+      if (!mounted) return;
       await showThermalPairingSheet(context);
       if (!mounted) return;
       if (!await service.ensureConnected()) return;

@@ -304,6 +304,7 @@ mixin ItemAiPrefill on ItemFormCoverBook {
         });
       } else {
         // 自动创建新的二级分类
+        if (!mounted) return;
         final currentHouse = context.read<HouseProvider>().currentHouse;
         if (currentHouse != null) {
           await categoryProvider.addSubcategory(

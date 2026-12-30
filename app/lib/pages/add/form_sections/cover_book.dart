@@ -613,6 +613,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
       ),
     );
     if (title == null || title.isEmpty) return;
+    if (!mounted) return;
 
     setState(() => _isRetryingBook = true);
     try {

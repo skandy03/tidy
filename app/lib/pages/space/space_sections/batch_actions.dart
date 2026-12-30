@@ -88,7 +88,7 @@ mixin SpaceBatchActions on State<SpaceTab> {
         _toggleSelectionMode();
         // 物品已刷新，这里只刷空间层级
         await _refreshData(reloadItems: false);
-        if (mounted) {
+        if (context.mounted) {
           final message = ok == 0
               ? '恢复失败（$failed 件），请检查网络后重试'
               : failed > 0
@@ -101,6 +101,7 @@ mixin SpaceBatchActions on State<SpaceTab> {
         return;
       }
       if (choice == 'cancel' || choice == null) return;
+      if (!context.mounted) return;
       // choice == 'pick' → 继续走原选择器
     }
 
@@ -120,7 +121,7 @@ mixin SpaceBatchActions on State<SpaceTab> {
       _toggleSelectionMode();
       // 物品已刷新，这里只刷空间层级
       await _refreshData(reloadItems: false);
-      if (mounted) {
+      if (context.mounted) {
         final message = ok == 0
             ? '移动失败（$failed 件），请检查网络后重试'
             : failed > 0
@@ -171,7 +172,7 @@ mixin SpaceBatchActions on State<SpaceTab> {
         confirmLabel: '彻底删除',
         danger: true,
       );
-      if (!mounted) return;
+      if (!mounted || !pageContext.mounted) return;
 
       final normalOk = await showActionConfirmDialog(
         context: pageContext,

@@ -66,7 +66,7 @@ mixin SpaceDialogs on State<SpaceTab> {
       confirmLabel: '删除',
       danger: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || !context.mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
     await spaceProvider.deleteSpace(space);

@@ -1070,6 +1070,7 @@ class _AiChatPageState extends State<AiChatPage> {
       expireDateSource = 'expire';
     }
 
+    if (!mounted) return;
     // v1.7.7 同空间同名/同条码查重：命中弹非阻断确认框
     final dupDecision = await guardDuplicateAdd(
       context,

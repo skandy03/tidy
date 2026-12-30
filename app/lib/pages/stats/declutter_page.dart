@@ -275,7 +275,7 @@ class _DeclutterPageState extends State<DeclutterPage> {
                   onPressed: () async {
                     _dismissed.add(item.id);
                     await _persistIds(_keyDismissed, _dismissed);
-                    if (!mounted) return;
+                    if (!mounted || !context.mounted) return;
                     setState(() {});
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(

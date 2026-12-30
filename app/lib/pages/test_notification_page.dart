@@ -23,6 +23,7 @@ class TestNotificationPage extends StatelessWidget {
           FilledButton(
             onPressed: () async {
               await NotificationService().testNotification();
+              if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('已发送测试通知')),
               );
@@ -33,6 +34,7 @@ class TestNotificationPage extends StatelessWidget {
           FilledButton(
             onPressed: () async {
               await NotificationService().testScheduledNotification();
+              if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('已安排5秒后的定时通知')),
               );
@@ -43,6 +45,7 @@ class TestNotificationPage extends StatelessWidget {
           OutlinedButton(
             onPressed: () async {
               await NotificationService().cancelAllNotifications();
+              if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('已取消所有通知')),
               );

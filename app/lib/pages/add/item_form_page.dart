@@ -188,6 +188,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
   @override
   bool _isRetryingBook = false;
   // v1.15.0 V5：封面上传状态机（null=空闲 / processing / uploading / failed）
+  @override
   String? _coverUploadState;
 
   // 防重复提交：保存按钮在 await addItem 期间仍可点击，连点会写出两条记录。
@@ -392,7 +393,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
   Future<void> _applyTemplate(BuildContext context) async {
     final store = ItemTemplateStore();
     final templates = await store.listTemplates();
-    if (!mounted) return;
+    if (!mounted || !context.mounted) return;
     if (templates.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('暂无模板，可先在物品详情页「另存为模板」')),
@@ -477,7 +478,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
         ),
       ),
     );
-    if (picked == null || !mounted) return;
+    if (picked == null || !mounted || !context.mounted) return;
 
     // ---- 备注补充行：模板里无独立控件的字段（品牌/储藏/保质期/保修）----
     final extraNote = <String>[];
@@ -546,6 +547,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
       if (shouldApplyTemplateTrackingMode(_trackingModeTouched, tm)) _trackingMode = tm!;
     });
     if (_filledOptionalCount() > optionalBefore) _expandMoreDetails();
+    if (!context.mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('已套用模板「${picked['name'] ?? ''}」，只填空字段')),
@@ -746,7 +748,7 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
             return;
           }
           final discard = await _confirmDiscardChanges();
-          if (discard && mounted) {
+          if (discard && mounted && context.mounted) {
             Navigator.of(context).pop();
           }
         },

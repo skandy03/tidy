@@ -788,6 +788,7 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
       ),
     );
     if (picked == null) return; // 用户取消
+    if (!context.mounted) return;
     await _performMove(context, draggedSpace, picked.targetId, picked.targetName);
   }
 

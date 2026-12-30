@@ -84,7 +84,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
           '业务数据仍保留在服务器上。确定退出？',
       confirmLabel: '退出',
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     final server = context.read<ServerSettingsProvider>();
     await server.logout();
     if (!mounted) return;
@@ -170,11 +170,11 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                             return;
                           }
                           await server.switchTo(p);
-                          if (mounted) {
-                            Navigator.pop(sheetContext);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('已切换到「${p.label}」')));
-                          }
+                          if (!mounted) return;
+                          final messenger = ScaffoldMessenger.of(context);
+                          if (sheetContext.mounted) Navigator.pop(sheetContext);
+                          messenger.showSnackBar(
+                              SnackBar(content: Text('已切换到「${p.label}」')));
                         },
                         trailing: PopupMenuButton<String>(
                           onSelected: (action) async {

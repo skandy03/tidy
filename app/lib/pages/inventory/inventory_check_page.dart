@@ -109,7 +109,8 @@ class _InventoryCheckPageState extends State<InventoryCheckPage> {
       message: '将 ${pending.length} 件未确认物品标为「在位」，借出中/已删除的不动。',
       confirmLabel: '全部标在位',
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
+    final inventoryProvider = context.read<InventoryProvider>();
 
     setState(() {
       _batchRunning = true;
@@ -123,7 +124,7 @@ class _InventoryCheckPageState extends State<InventoryCheckPage> {
     for (final item in pending) {
       if (_batchCancelRequested) break; // 取消在项间生效（单项网络请求不受扰）
       try {
-        await context.read<InventoryProvider>().check(
+        await inventoryProvider.check(
               _houseId,
               widget.assignmentId,
               itemId: item.itemId,

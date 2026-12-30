@@ -624,6 +624,7 @@ class _AiVisionScanPageState extends State<AiVisionScanPage> {
     try {
       // 读取图片并转为 base64
       final imageBytes = await File(_compressedImagePath!).readAsBytes();
+      if (!mounted) return;
       final base64Image = base64Encode(imageBytes);
 
       // 获取用户分类列表及二级分类

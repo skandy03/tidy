@@ -433,6 +433,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
               }
               final provider = context.read<CategoryProvider>();
               final messenger = ScaffoldMessenger.of(context);
+              final errorColor = Theme.of(context).colorScheme.error;
               Navigator.pop(context);
               try {
                 await provider.addSubcategory(
@@ -443,7 +444,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                 messenger.showSnackBar(
                   SnackBar(
                     content: const Text('添加失败，请稍后重试'),
-                    backgroundColor: Theme.of(context).colorScheme.error,
+                    backgroundColor: errorColor,
                   ),
                 );
               }
@@ -508,7 +509,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
       confirmLabel: '删除',
       danger: true,
     ).then((confirmed) async {
-      if (confirmed != true) return;
+      if (confirmed != true || !mounted) return;
       final categoryProvider = context.read<CategoryProvider>();
       await categoryProvider.deleteSubcategory(subcategory);
     });

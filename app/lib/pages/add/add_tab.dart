@@ -480,6 +480,7 @@ class _AddTabState extends State<AddTab> {
     // 改为在下一轮相机页顶部展示页内提示条（2.5s 自动消失）。
     String? savedHint;
     while (true) {
+      if (!context.mounted) break;
       final result = await Navigator.push<BarcodeScanResult>(
         context,
         MaterialPageRoute(
@@ -487,7 +488,7 @@ class _AddTabState extends State<AddTab> {
         ),
       );
       savedHint = null;
-      if (!mounted) break;
+      if (!context.mounted) break;
       if (result == null) break;
 
       final signal = await Navigator.push<ContinueSignal>(
@@ -499,7 +500,7 @@ class _AddTabState extends State<AddTab> {
           ),
         ),
       );
-      if (!mounted) break;
+      if (!context.mounted) break;
       if (signal != ContinueSignal.next) break;
       savedHint = EntryDefaultsStore.instance.lastSavedHint;
       EntryDefaultsStore.instance.lastSavedHint = null;

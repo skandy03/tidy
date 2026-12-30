@@ -13,7 +13,6 @@ import '../../providers/notification_provider.dart';
 import '../../providers/attribute_provider.dart';
 import '../../providers/loan_provider.dart';
 import '../../models/models.dart';
-import '../../domain/expiry_semantics.dart';
 import '../../theme/status_vocabulary.dart';
 import '../../utils/quantity_actions.dart';
 import '../../utils/money_format.dart';

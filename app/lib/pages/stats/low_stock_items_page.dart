@@ -24,7 +24,6 @@ import '../../providers/settings_provider.dart';
 import '../home/shopping_list_page.dart';
 import '../home/shopping_scope.dart';
 import '../../domain/expiry_filter.dart';
-import '../../domain/expiry_semantics.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../theme/app_spacing.dart';
@@ -101,7 +100,7 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
     );
 
     if (result != null) {
-      if (!mounted) return;
+      if (!mounted || !context.mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       final progress = showBatchProgress(context,
           label: '移动中', total: selectedItems.length);
@@ -163,7 +162,7 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
     );
 
     if (confirmed ?? false) {
-      if (!mounted) return;
+      if (!mounted || !context.mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       final progress = showBatchProgress(context, label: '处理中', total: selectedItems.length);
       final (ok, failed) = await itemProvider.deleteItems(
@@ -383,6 +382,7 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
       final lowStockItems =
           await _getLowStockItems(itemProvider, currentHouse.id);
       if (lowStockItems.isEmpty) {
+        if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('暂无库存不足的物品')),
         );
@@ -419,7 +419,7 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
         text: '补货建议已生成，共 ${lowStockItems.length} 件库存不足',
       );
     } catch (e) {
-      if (mounted) {
+      if (context.mounted) {
         showFriendlyError(context, e.toString(), prefix: '导出失败：');
       }
     } finally {

@@ -206,6 +206,7 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
     setState(() => _submitting = true);
     try {
       final provider = context.read<LoanProvider>();
+      final settings = context.read<SettingsProvider>();
       final loan = await provider.create(
         widget.houseId,
         itemId: _selectedItem!.id,
@@ -216,7 +217,6 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
         note: _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
       );
       // 借出成功后 best-effort 排到期提醒（复用现有提醒能力，不新增通道）
-      final settings = context.read<SettingsProvider>();
       await NotificationService().rescheduleLoanReminder(loan, settings);
       if (mounted) Navigator.pop(context, loan);
     } catch (e) {

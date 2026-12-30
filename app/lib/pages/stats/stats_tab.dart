@@ -254,11 +254,11 @@ class _StatsTabState extends State<StatsTab> {
           final house = houseProvider.houses.firstWhere((h) => h.id == houseId);
           houseProvider.switchHouse(house);
           await itemProvider.loadItems(houseId);
-          if (!mounted) return;
+          if (!mounted || !context.mounted) return;
           await context.read<CategoryProvider>().loadCategories();
-          if (!mounted) return;
+          if (!mounted || !context.mounted) return;
           await spaceProvider.loadSpaces(houseId);
-          if (!mounted) return;
+          if (!mounted || !context.mounted) return;
           await context.read<TagProvider>().loadTags();
         },
       ),

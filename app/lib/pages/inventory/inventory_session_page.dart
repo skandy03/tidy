@@ -67,7 +67,7 @@ class _InventorySessionPageState extends State<InventorySessionPage> {
       confirmLabel: '关闭任务',
       danger: true,
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     setState(() => _loading = true);
     try {
       await context.read<InventoryProvider>().closeSession(_houseId, widget.sessionId);
