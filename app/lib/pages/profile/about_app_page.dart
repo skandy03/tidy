@@ -7,6 +7,7 @@ import '../../utils/app_info.dart';
 import '../../utils/external_link.dart';
 import '../../services/update_service.dart';
 import '../../theme/app_icon_size.dart';
+import '../../widgets/brand_motif.dart';
 
 class AboutAppPage extends StatefulWidget {
   const AboutAppPage({super.key});
@@ -53,7 +54,10 @@ class _AboutAppPageState extends State<AboutAppPage> {
 
   Widget _buildAppInfo(BuildContext context) {
     // P1-a 后卡片层级由全局 cardTheme 统一表达，本卡不再自带 shape/elevation。
-    return Card(
+    // v1.15.3 B2：关于页品牌母题淡水印（单色 primary、6% 不透明度，不压文字对比度）。
+    return Stack(
+      children: [
+        Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
@@ -109,7 +113,24 @@ class _AboutAppPageState extends State<AboutAppPage> {
             ),
           ],
         ),
-      ),
+        ),
+        ),
+        Positioned(
+          right: AppSpacing.lg,
+          bottom: AppSpacing.lg,
+          child: IgnorePointer(
+            child: Opacity(
+              opacity: 0.06,
+              child: BrandMotif(
+                variant: BrandMotifVariant.jar,
+                size: 96,
+                color: Theme.of(context).colorScheme.primary,
+                strokeWidth: 4.0,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

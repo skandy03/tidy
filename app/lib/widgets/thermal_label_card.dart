@@ -93,7 +93,9 @@ class ThermalLabelCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.black, fontSize: 10, height: 1.2),
+                      // v1.15.3 C3：热敏不增高、不加母题角标、不侵入 QR 静区；
+                      // footer 字号 10→11 并配合更短文案，QR 模块线宽 >=2 dots。
+                      style: const TextStyle(color: Colors.black, fontSize: 11, height: 1.2),
                     ),
                   ),
               ],

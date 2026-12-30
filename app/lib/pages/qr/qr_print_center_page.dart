@@ -16,6 +16,7 @@ import '../../providers/item_provider.dart';
 import '../../providers/space_provider.dart';
 import '../home/shopping_scope.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/calibration_scale.dart';
 import '../../widgets/batch_progress.dart';
 import '../../widgets/filter_chip.dart';
 import '../../widgets/qr_label_card.dart';
@@ -366,7 +367,8 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
         name: s.name,
         payload: s.payload,
         subtitle: s.subtitle ?? '',
-        footer: s.footer,
+        // v1.15.3 C3：热敏 footer 缩文案，字号 11 不溢出 344 dots
+        footer: shortThermalFooter(s.footer),
         shortCode: s.shortCode ?? '',
       );
 
@@ -414,13 +416,27 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
         doc.addPage(pw.Page(
           pageFormat: PdfPageFormat(paperW * PdfPageFormat.mm, paperH * PdfPageFormat.mm),
           margin: pw.EdgeInsets.all(margin * PdfPageFormat.mm),
-          build: (ctx) => pw.Wrap(
-            spacing: 0,
-            runSpacing: 0,
+          build: (ctx) => pw.Stack(
             children: [
-              for (final bytes in chunk)
-                pw.Image(pw.MemoryImage(bytes),
-                    width: labelW * PdfPageFormat.mm, height: labelH * PdfPageFormat.mm),
+              pw.Wrap(
+                spacing: 0,
+                runSpacing: 0,
+                children: [
+                  for (final bytes in chunk)
+                    pw.Image(pw.MemoryImage(bytes),
+                        width: labelW * PdfPageFormat.mm, height: labelH * PdfPageFormat.mm),
+                ],
+              ),
+              // v1.15.3 C3：A4 拼版右下空白列 20mm 实心校准方块（打印后用尺量 20±1mm）。
+              pw.Positioned(
+                right: 0,
+                bottom: 0,
+                child: pw.Container(
+                  width: 20 * PdfPageFormat.mm,
+                  height: 20 * PdfPageFormat.mm,
+                  color: PdfColors.black,
+                ),
+              ),
             ],
           ),
         ));
@@ -532,6 +548,13 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
                             : _buildInitialPreview(),
                       ),
               ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            CalibrationScale(
+              label: _paper == '58mm'
+                  ? '58mm 热敏实物尺寸'
+                  : '标签实物尺寸 $_paper',
+              showCutGuides: true,
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(

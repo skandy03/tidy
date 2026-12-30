@@ -11,6 +11,7 @@ import '../item/item_detail_page.dart';
 import '../loan/loan_detail_page.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/empty_state_view.dart';
+import '../../widgets/brand_motif.dart';
 import '../../widgets/slidable_action_button.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
@@ -48,6 +49,7 @@ class NotificationPage extends StatelessWidget {
             // P2-9：空态收口 EmptyStateView。
             return EmptyStateView(
               icon: Icons.notifications_none_outlined,
+              motif: BrandMotifVariant.jarCheck,
               title: '暂无消息通知',
               message: '过期提醒与库存预警会出现在这里',
             );

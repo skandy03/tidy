@@ -7,7 +7,7 @@
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
 		<key>CFBundleDisplayName</key>
-		<string>归巢</string>
+		<string>简物 Tidy</string>
 		<key>CFBundleExecutable</key>
 		<string>$(EXECUTABLE_NAME)</string>
 		<key>CFBundleIdentifier</key>
@@ -69,6 +69,6 @@
 		<key>UIStatusBarHidden</key>
 		<false/>
 		<key>NSCameraUsageDescription</key>
-		<string>归巢需要使用相机扫描商品条码以快速录入物品信息</string>
+		<string>简物 Tidy 需要使用相机扫描商品条码以快速录入物品信息</string>
 	</dict>
 </plist>

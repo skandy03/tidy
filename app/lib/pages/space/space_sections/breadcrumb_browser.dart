@@ -267,6 +267,7 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
     // v1.13.14 第 2 项：新家庭一键建「客厅 / 厨房」，建完家庭不必逐个添加空间
     return EmptyStateView(
       icon: Icons.folder_open_outlined,
+      motif: BrandMotifVariant.jarCheck,
       title: '暂无空间',
       message: '点击右下角"+"添加空间，或一键建好「客厅 / 厨房」',
       actionLabel: '一键建客厅和厨房',

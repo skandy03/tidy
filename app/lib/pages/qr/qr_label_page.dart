@@ -23,6 +23,7 @@ import '../../widgets/thermal_pairing_sheet.dart';
 import '../../services/thermal_printer_service.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/calibration_scale.dart';
 
 /// 二维码标签页：物品码 / 空间码共用（v1.7.22 D-7 Y 重构）。
 ///
@@ -334,6 +335,9 @@ class _QrLabelPageState extends State<QrLabelPage> {
                 ),
               ),
             ),
+            const SizedBox(height: AppSpacing.sm),
+            // v1.15.3 C3：实物尺寸标注 + 20mm 校准方块（屏显专用，不进打印像素）
+            const CalibrationScale(label: '系统打印实物 60×50mm'),
             const SizedBox(height: AppSpacing.xl),
             // v1.12.2：58mm 热敏紧凑版式预览（Transform 在 RepaintBoundary 外层，不影响 1-bit 截图）
             Text('58mm 热敏直印预览', style: AppText.bodySmall(context)),
@@ -351,7 +355,7 @@ class _QrLabelPageState extends State<QrLabelPage> {
                         name: widget.name,
                         payload: _payload,
                         subtitle: widget.subtitle ?? '',
-                        footer: widget.footer,
+                        footer: shortThermalFooter(widget.footer),
                         shortCode: _shortCode ?? '',
                       ),
                       boundaryKey: _thermalKey,

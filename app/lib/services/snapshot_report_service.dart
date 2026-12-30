@@ -17,6 +17,17 @@ import '../utils/money_format.dart';
 class SnapshotReportService {
   static const String snapshotHint = '只读快照 · 非实时数据';
   static const String _fontAsset = 'assets/fonts/NotoSansSC-Regular.ttf';
+  static const String _logoAsset = 'assets/logo_brand.png';
+
+  /// v1.15.3 B2：PDF 页眉 24pt logo（资源缺失时降级不画，不影响导出）。
+  static Future<pw.ImageProvider?> _loadHeaderLogo() async {
+    try {
+      final bytes = (await rootBundle.load(_logoAsset)).buffer.asUint8List();
+      return pw.MemoryImage(bytes);
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// 收集子树空间 id（含根）。spaces 为当前家庭的完整空间列表。
   static Set<String> subtreeSpaceIds(List<Space> spaces, String rootId) {
@@ -102,6 +113,7 @@ class SnapshotReportService {
     final scoped = _sorted(items, spaces);
     final spaceNames = {for (final s in spaces) s.id: s.name};
     final doc = pw.Document();
+    final headerLogo = await _loadHeaderLogo();
 
     const rowsPerPage = 18;
     if (scoped.isEmpty) {
@@ -111,6 +123,16 @@ class SnapshotReportService {
         build: (ctx) => pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
+            if (headerLogo != null) ...[
+              pw.Row(
+                children: [
+                  pw.Image(headerLogo, width: 24, height: 24),
+                  pw.SizedBox(width: 8),
+                  pw.Text('简物 Tidy', style: pw.TextStyle(fontSize: 12, font: baseFont)),
+                ],
+              ),
+              pw.SizedBox(height: 8),
+            ],
             pw.Text('只读快照', style: pw.TextStyle(fontSize: 22, font: baseFont)),
             pw.SizedBox(height: 8),
             pw.Text('导出于 ${_fmtDate(dt)} · 非实时数据', style: pw.TextStyle(fontSize: 11, font: baseFont)),
@@ -136,6 +158,16 @@ class SnapshotReportService {
           crossAxisAlignment: pw.CrossAxisAlignment.stretch,
           children: [
             if (isFirst) ...[
+              if (headerLogo != null) ...[
+                pw.Row(
+                  children: [
+                    pw.Image(headerLogo, width: 24, height: 24),
+                    pw.SizedBox(width: 8),
+                    pw.Text('简物 Tidy', style: pw.TextStyle(fontSize: 12, font: baseFont)),
+                  ],
+                ),
+                pw.SizedBox(height: 6),
+              ],
               pw.Text('只读快照', style: pw.TextStyle(fontSize: 20, font: baseFont)),
               pw.SizedBox(height: 4),
               pw.Text('导出于 ${_fmtDate(dt)} · 非实时数据', style: pw.TextStyle(fontSize: 10, font: baseFont)),

@@ -15,6 +15,17 @@ import '../utils/money_format.dart';
 /// 子集字节；字体缺失时降级到 pdf 内置 Helvetica（保证不崩，中文可能缺字）。
 class AssetReportService {
   static const String _fontAsset = 'assets/fonts/NotoSansSC-Regular.ttf';
+  static const String _logoAsset = 'assets/logo_brand.png';
+
+  /// v1.15.3 B2：PDF 封面页眉 24pt logo（资源缺失时降级不画）。
+  static Future<pw.ImageProvider?> _loadHeaderLogo() async {
+    try {
+      final bytes = (await rootBundle.load(_logoAsset)).buffer.asUint8List();
+      return pw.MemoryImage(bytes);
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// 生成 PDF 字节。
   ///
@@ -27,6 +38,7 @@ class AssetReportService {
     required double totalValue,
   }) async {
     final font = await _loadFont();
+    final headerLogo = await _loadHeaderLogo();
     final baseFont = font ?? pw.Font.helvetica();
     final theme = pw.ThemeData.withFont(base: baseFont, bold: baseFont);
 
@@ -42,7 +54,11 @@ class AssetReportService {
       build: (ctx) => pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
-          pw.SizedBox(height: 80),
+          if (headerLogo != null) ...[
+            pw.Image(headerLogo, width: 24, height: 24),
+            pw.SizedBox(height: 12),
+          ],
+          pw.SizedBox(height: 68),
           pw.Text('资产清单', style: pw.TextStyle(fontSize: 30, font: baseFont)),
           pw.SizedBox(height: 16),
           pw.Text(_safeText(houseName), style: pw.TextStyle(fontSize: 18, font: baseFont)),

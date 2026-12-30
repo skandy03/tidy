@@ -8,6 +8,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/empty_state_view.dart';
+import '../../widgets/brand_motif.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/filter_chip.dart';
 import 'loan_create_sheet.dart';
@@ -94,6 +95,7 @@ class _LoanListPageState extends State<LoanListPage> {
     if (loans.isEmpty) {
       return EmptyStateView(
         icon: Icons.swap_horiz_outlined,
+        motif: BrandMotifVariant.jarCheck,
         title: _showAll ? '暂无借出记录' : '当前没有进行中的借出',
         message: '点右下角「借出」把物品借给家人或外部人员',
       );

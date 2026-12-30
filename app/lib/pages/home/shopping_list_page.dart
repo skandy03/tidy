@@ -10,6 +10,7 @@ import '../../providers/house_provider.dart';
 import '../../providers/space_provider.dart';
 import 'shopping_scope.dart';
 import '../../widgets/empty_state_view.dart';
+import '../../widgets/brand_motif.dart';
 import '../../widgets/error_state_view.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/app_section_title.dart';
@@ -470,6 +471,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
         if (items.isEmpty && _manualItems.isEmpty) {
           return const EmptyStateView(
             icon: Icons.shopping_cart_outlined,
+            motif: BrandMotifVariant.jarCheck,
             title: '清单是空的',
             message: '没有低库存物品待购；点右上角 + 可手动添加',
           );

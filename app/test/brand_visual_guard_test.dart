@@ -185,5 +185,48 @@ void main() {
       expect(shopping.contains("label: Text(_restockMode ? '勾选入库' : '仅标记'),"), isTrue);
       expect(shopping.contains('点击切换为'), isTrue);
     });
+
+    test('v1.15.3 A5/B2/C3/F1 静态落点守卫', () {
+      final motif = File('lib/widgets/brand_motif.dart').readAsStringSync();
+      expect(motif.contains('enum BrandMotifVariant { none, jar, jarCheck }'), isTrue);
+      expect(motif.contains('Rect.fromLTWH(29 * s, 17 * s, 42 * s, 18 * s)'), isTrue);
+      expect(motif.contains('Rect.fromLTWH(21 * s, 37 * s, 57 * s, 47 * s)'), isTrue);
+      expect(motif.contains('Semantics('), isTrue);
+
+      final empty = File('lib/widgets/empty_state_view.dart').readAsStringSync();
+      expect(empty.contains('this.motif = BrandMotifVariant.none,'), isTrue);
+      for (final f in [
+        'lib/pages/home/home_sections/empty_states.dart',
+        'lib/pages/space/space_sections/breadcrumb_browser.dart',
+        'lib/pages/home/shopping_list_page.dart',
+        'lib/pages/loan/loan_list_page.dart',
+        'lib/pages/notification/notification_page.dart',
+      ]) {
+        expect(File(f).readAsStringSync().contains('BrandMotifVariant.jarCheck'), isTrue,
+            reason: '$f 缺少品牌母题空态');
+      }
+
+      final qrCard = File('lib/widgets/qr_label_card.dart').readAsStringSync();
+      expect(qrCard.contains('size: 20,'), isTrue);
+      expect(qrCard.contains('BrandMotifVariant.jarCheck'), isTrue);
+      final thermal = File('lib/widgets/thermal_label_card.dart').readAsStringSync();
+      expect(thermal.contains('static const int heightDots = 340;'), isTrue);
+      expect(thermal.contains('fontSize: 11'), isTrue);
+      expect(thermal.contains('BrandMotif'), isFalse);
+      final scale = File('lib/widgets/calibration_scale.dart').readAsStringSync();
+      expect(scale.contains('20mm'), isTrue);
+      expect(File('lib/pages/qr/qr_print_center_page.dart').readAsStringSync()
+          .contains('20 * PdfPageFormat.mm'), isTrue);
+
+      final login = File('lib/pages/profile/server_settings_page.dart').readAsStringSync();
+      expect(login.contains('assets/splash_welcome_dark.png'), isTrue);
+      expect(login.contains("Text('简物 Tidy'"), isTrue);
+      expect(login.contains('helperText:'), isTrue);
+      expect(File('lib/main.dart').readAsStringSync().contains("Text('简物 Tidy'"), isTrue);
+      expect(File('lib/main.dart').readAsStringSync().contains("Text('简物 tidy'"), isFalse);
+      final plist = File('ios/Runner/Info.plist').readAsStringSync();
+      expect(plist.contains('<string>简物 Tidy</string>'), isTrue);
+      expect(plist.contains('归巢'), isFalse);
+    });
   });
 }

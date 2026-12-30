@@ -36,8 +36,11 @@ mixin HomeEmptyStates on State<HomeTab> {
                   color: colorScheme.primaryContainer,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.inventory_2_outlined,
-                    size: AppIconSize.display, color: colorScheme.onPrimaryContainer),
+                child: BrandMotif(
+                  variant: BrandMotifVariant.jarCheck,
+                  size: AppIconSize.display,
+                  color: colorScheme.onPrimaryContainer,
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.xl),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_text.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_icon_size.dart';
+import 'brand_motif.dart';
 
 /// 统一的空态展示：居中的中性卡片 + 说明 + 可选动作。
 ///
@@ -20,6 +21,9 @@ class EmptyStateView extends StatelessWidget {
   final String? message;
   final IconData icon;
 
+  /// v1.15.3 A5/B2：品牌单色线稿变体；默认 none 保持管理类空态功能图标。
+  final BrandMotifVariant motif;
+
   /// 可选动作（如「去录入」「刷新」）。
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -33,6 +37,7 @@ class EmptyStateView extends StatelessWidget {
     required this.title,
     this.message,
     this.icon = Icons.inventory_2_outlined,
+    this.motif = BrandMotifVariant.none,
     this.actionLabel,
     this.onAction,
     this.compact = false,
@@ -69,7 +74,14 @@ class EmptyStateView extends StatelessWidget {
                 color: circleColor,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: iconSize, color: iconColor),
+              child: motif == BrandMotifVariant.none
+                  ? Icon(icon, size: iconSize, color: iconColor)
+                  : BrandMotif(
+                      variant: motif,
+                      size: iconSize,
+                      color: iconColor,
+                      strokeWidth: compact ? 5.0 : 4.0,
+                    ),
             ),
             SizedBox(height: compact ? AppSpacing.sm : AppSpacing.xl),
             Text(

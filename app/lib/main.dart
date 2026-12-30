@@ -845,7 +845,7 @@ class _LoadingPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
-            Text('简物 tidy', style: AppText.titleLarge(context)),
+            Text('简物 Tidy', style: AppText.titleLarge(context)),
             const SizedBox(height: AppSpacing.sm),
             Text(
               '万物至简，生活 Tidy',

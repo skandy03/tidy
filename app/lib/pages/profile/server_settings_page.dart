@@ -378,23 +378,24 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                     UpgradeGuideCard(onDismiss: _dismissUpgradeGuide),
                     const SizedBox(height: AppSpacing.lg),
                   ],
-                  Icon(
-                    isJoin ? Icons.family_restroom_outlined : Icons.dns_outlined,
-                    size: AppIconSize.display,
-                    color: Theme.of(context).colorScheme.primary,
+                  // v1.15.3 F1：登录页品牌回位（罐体图 108dp 深浅双版 + 简物 Tidy）
+                  Image.asset(
+                    Theme.of(context).brightness == Brightness.dark
+                        ? 'assets/splash_welcome_dark.png'
+                        : 'assets/splash_welcome.png',
+                    width: 108,
+                    height: 108,
+                    fit: BoxFit.contain,
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    isJoin ? '用屋主的邀请码加入家庭' : '自托管服务器',
-                    textAlign: TextAlign.center,
-                    style: AppText.titleLarge(context),
-                  ),
+                  Text('简物 Tidy',
+                      textAlign: TextAlign.center,
+                      style: AppText.titleLarge(context)),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     isJoin
-                        ? '扫屋主分享的二维码，或手输邀请码（6 位，旧码 4 位）；填好账号密码即完成注册并登录'
-                        : '输入你的简物服务器地址：IPv4 例如 http://192.168.1.10:8630；'
-                            'IPv6 需用方括号包裹，例如 http://[fd00::1]:8630',
+                        ? '用屋主的邀请码加入家庭'
+                        : (isRegister ? '初始化你的简物服务器' : '登录到自托管服务器'),
                     textAlign: TextAlign.center,
                     style: AppText.bodySmall(context),
                   ),
@@ -404,6 +405,8 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                     decoration: InputDecoration(
                       labelText: '服务器地址',
                       hintText: 'http://192.168.1.10:8630',
+                      helperText: 'IPv4 例如 http://192.168.1.10:8630；'
+                          'IPv6 需用方括号包裹，例如 http://[fd00::1]:8630',
                       border: const OutlineInputBorder(),
                       prefixIcon: const Icon(Icons.link_outlined),
                       // v1.9.4 I10：已保存地址下拉（内网/公网快速切换）

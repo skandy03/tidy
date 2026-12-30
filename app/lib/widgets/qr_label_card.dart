@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../theme/app_spacing.dart';
+import 'brand_motif.dart';
 
 /// 标签卡公共组件（v1.7.22 U3③ 版式重排）：单张标签页与打印中心共用，
 /// 禁止任何一处复制本布局。
@@ -34,7 +35,9 @@ class QrLabelCard extends StatelessWidget {
     // 让读屏读出「标签摘要」而非逐段无名字号文本；固定白底印刷特例不动。
     return Semantics(
       label: '标签：$name${hasShortCode ? '，短码 $shortCode' : ''}',
-      child: Container(
+      child: Stack(
+        children: [
+          Container(
       // 固定白底：二维码需要高对比度，深色模式下也不能反色
       color: Colors.white,
       padding: const EdgeInsets.all(AppSpacing.xl),
@@ -114,6 +117,20 @@ class QrLabelCard extends StatelessWidget {
             ),
         ],
       ),
+          ),
+          // v1.15.3 C3：20dp 母题角标进 RepaintBoundary，位于左上空白处，
+          // 不占名称行、不侵入下方二维码静区；固定印刷墨绿，与打印色板同源。
+          const Positioned(
+            left: 8,
+            top: 8,
+            child: BrandMotif(
+              variant: BrandMotifVariant.jarCheck,
+              size: 20,
+              color: Color(0xFF3B6E5A),
+              strokeWidth: 6.0,
+            ),
+          ),
+        ],
       ),
     );
   }
