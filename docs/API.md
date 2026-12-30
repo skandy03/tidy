@@ -1,6 +1,6 @@
 # tidy REST API 参考
 
-适用版本：当前客户端 v1.14.3，服务端 schema **v11**（tag 与构建记录见 `docs/RELEASE_STATE.md`；v1.13.8 起 `/api/health` 返回 `version`/`schema_version`/`min_client_version`，`/docs` 与 `/openapi.json` 默认关闭，需 `TIDY_DOCS_ENABLED=1` 开启）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI，需显式开启）。
+适用版本：当前客户端 v1.15.0，服务端 schema **v12**（tag 与构建记录见 `docs/RELEASE_STATE.md`；v1.13.8 起 `/api/health` 返回 `version`/`schema_version`/`min_client_version`，`/docs` 与 `/openapi.json` 默认关闭，需 `TIDY_DOCS_ENABLED=1` 开启）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI，需显式开启）。
 
 > 镜像 tag 自 S0-B2 起不再固定为 `0.1.0`：正式发版由版本 tag 驱动，镜像 tag = 去掉 `v` 的发布版本号（如 `1.10.0`）；仅手动 dispatch 触发时回退到 `main.py` 的 `version` 字段。tag-first 流水线：版本 tag 经真容器冒烟通过后才提升为 `latest`。
 
@@ -38,7 +38,7 @@ Authorization: Bearer <access_token>
 
 | 方法 | 路径 | 认证 | 说明 |
 | --- | --- | --- | --- |
-| GET / HEAD | `/api/health` | 否 | 健康检查，返回 `{"status": "ok", "version": "1.14.3", "schema_version": 11, "min_client_version": "1.13.6"}`。容器 HEALTHCHECK 与 HEAD 型监控均可打此端点。 |
+| GET / HEAD | `/api/health` | 否 | 健康检查，返回 `{"status": "ok", "version": "1.15.0", "schema_version": 12, "min_client_version": "1.15.0"}`。容器 HEALTHCHECK 与 HEAD 型监控均可打此端点。 |
 
 ## auth（认证）
 
@@ -129,7 +129,7 @@ username=admin&password=secret123
 
 **v9 新增：家庭 AI 日配额**（schema v8→v9，`ai_daily_usage` 表 + `house_ai_config.ai_daily_quota` 列）：
 
-- `GET /api/houses/{id}/ai-config` 响应新增 `ai_daily_quota`（`int | null`：家庭上限）与 `ai_daily_used`（当日已用次数）。**v1.13.0 起**日界优先取家庭可信时区 `house_ai_config.tz_offset_minutes`（`family_tz_offset_minutes`），家庭未配置时回落客户端请求 `tz_offset_minutes`（`-840..840`，缺省 0 = UTC 自然日；东八区传 480）。
+- `GET /api/houses/{id}/ai-config` 响应新增 `ai_daily_quota`（`int | null`：家庭上限）与 `ai_daily_used`（当日已用次数）。**v1.15.0 起**响应另含 `ai_daily_effective_quota`（生效上限：`ai_daily_quota` 为空时按服务端默认解析，`0` = 不限），仅数字，供客户端展示「今日已用 / 上限」与软提醒。**v1.13.0 起**日界优先取家庭可信时区 `house_ai_config.tz_offset_minutes`（`family_tz_offset_minutes`），家庭未配置时回落客户端请求 `tz_offset_minutes`（`-840..840`，缺省 0 = UTC 自然日；东八区传 480）。
 - `PUT /api/houses/{id}/ai-config` 请求新增可选 `ai_daily_quota`（`0..100000`；`null` = 不改、沿用服务端默认；`0` = 不限；`>0` = 上限）与 `family_tz_offset_minutes`（`-840..840` 或 `null` = 不改；屋主可写、成员只读）；另支持 `reset_family_tz_offset: bool`（`true` 把家庭时区清回 NULL，跟随客户端请求偏移；旧客户端不传等价 `false`）。仅屋主可写。
 - `POST /api/ai/proxy` **v1.13.0 起转发前 `_reserve_quota` 条件 UPSERT 原子预占**（`used < limit` 才 +1），上游失败或解析失败 `_release_quota` 扣回；429 由预占 rowcount=0 触发（不再按上游 HTTP 200 事后计数）。请求体支持可选 `tz_offset_minutes`（`-840..840`，缺省 0 = UTC 自然日，东八区=480；家庭可信时区优先），且该字段与 `house_id` 在转发上游前显式剔除，不进 OpenAI 请求体。配额 429 的 `detail` 形如「今日家庭 AI 用量已达上限（N/M），请明日 0 点后重试」，并带 **`X-Tidy-Rate-Reason: quota`** 头（v1.13.6）；失败熔断 `proxy_limiter` 的 429 不带头、文案为「请求过于频繁，请稍后再试」。客户端优先认头、旧服务端无头时用文案兜底，配额 429 **立即停止、不再换源**。
 - 服务端默认上限由环境变量 `AI_DAILY_QUOTA` 配置（默认 100）；配额记录按 `(house_id, day)` 唯一索引，随家庭级联删除。
@@ -422,6 +422,15 @@ v1.12.0 起 `is_box`（bool，默认 false）与 `box_no`（`BX-` + 4 位 Crockf
 
 `type` 白名单 `expire`/`low_stock`/`update`/`loan_due`（默认 `expire`），非法 `422`；`title` 1~120 字符、`body` ≤500 字符（v1.13.12 第 4 项）。`item_id` 为纯字符串引用（无外键，对齐原设计）。`type` 除默认 `expire` 外，**v1.11.0 新增 `loan_due`（借出到期提醒）**——由借出创建时预写，归还 / 取消 / 延期后服务端把该借用人未读的 `loan_due` 标记已读，避免陈旧提醒。
 - **v1.13.7 清理守卫**：仅当该物品/借用人在当前家庭**没有其它 active 借单**时才清理旧 `loan_due` 通知（多笔 active 并存时保留）；延期成功后服务端按新到期日重写该借用人的未读 `loan_due`（先清旧再写新，`item_id` 关联）。
+
+## v1.15.0 变更摘要
+
+- **schema v12（M1~M4）**：`items.deleted_at` 软删时间（与 `updated_at` 解耦，回收站保留期 `TIDY_RECYCLE_RETENTION_DAYS` 默认 30 天）、`quantity_logs.actor_id`、`house_memberships.is_default`（双读兼容：membership 优先、回退 `houses.is_default`）、`items.price` 整数分 + `currency`。**对外 API 与导出仍以「元」浮点表示 `price`**（边界显式换算），导出格式保持 v5；`/api/health` 的 `schema_version` 变为 `12`，`min_client_version` 升 `"1.15.0"`（旧 APK 被引导升级，不返回 426）。
+- **XLSX 与 AI 配额**：服务端读取 XLSX 前先按中央目录校验条目数 / 解压总量 / 文件长度；AI 配额预占遇锁忙改 fail-closed，扣回按预占日（跨 0 点不泄漏计数）。
+- **标签与属性**：`DELETE /api/tags/{id}` 同事务清洗 `items.tags`（精确匹配，不误伤子串）；属性 `used_count` 由服务端权威 `count`。
+- **成员写锁**：成员移除 / 借出创建 / 屋主转移在读-判-写段加写锁串行化，语义不变。
+- **AI 配置响应新增 `ai_daily_effective_quota`**：生效上限（`ai_daily_quota` 为空时按服务端默认解析，`0` = 不限），仅数字，供客户端展示与软提醒。
+- **邀请码**：`POST /api/houses/{house_id}/invites` 不传 `expires_hours` 时取 `TIDY_INVITE_DEFAULT_HOURS`（默认 72h，夹 1..168）。
 
 ## v1.14.0 变更摘要
 

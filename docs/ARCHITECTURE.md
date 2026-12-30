@@ -1,6 +1,6 @@
 # tidy 架构总览
 
-tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 + 图片三档目录 + 图书缓存）全部存在用户自己的服务器上，手机只保留可控上限的缓存。客户端改造自开源项目 NestBack（数据从本地 Drift/SQLite 改为 REST API 访问远端）。当前客户端版本 v1.14.3；服务端 schema v11（v1.13.0 含 schema v10→v11 迁移，新增 `house_ai_config.tz_offset_minutes` 家庭可信配额日界；v1.12.0 含 schema v9→v10 迁移，新增 `item_documents` / `house_barcode_config` 两表与 `spaces.is_box/box_no` 两列，旧库自动备份 `tidy.db.pre-v10-*.bak` 后迁移；v1.11.8 曾做 v8→v9 迁移，v1.11.0 曾做 v7→v8 迁移）。客户端 / 服务端版本与 schema 对应见 `docs/RELEASE_STATE.md`。
+tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 + 图片三档目录 + 图书缓存）全部存在用户自己的服务器上，手机只保留可控上限的缓存。客户端改造自开源项目 NestBack（数据从本地 Drift/SQLite 改为 REST API 访问远端）。当前客户端版本 v1.15.0；服务端 schema v12（v1.15.0 含 schema v11→v12 迁移，新增 `items.deleted_at` / `quantity_logs.actor_id` / `house_memberships.is_default` / `items.price` 整数分 + `currency`；v1.13.0 含 schema v10→v11 迁移，新增 `house_ai_config.tz_offset_minutes` 家庭可信配额日界；v1.12.0 含 schema v9→v10 迁移，新增 `item_documents` / `house_barcode_config` 两表与 `spaces.is_box/box_no` 两列，旧库自动备份 `tidy.db.pre-v10-*.bak` 后迁移；v1.11.8 曾做 v8→v9 迁移，v1.11.0 曾做 v7→v8 迁移）。客户端 / 服务端版本与 schema 对应见 `docs/RELEASE_STATE.md`。
 
 ## 分层架构
 
@@ -28,7 +28,7 @@ tidy = **Flutter 手机客户端 + 自托管 NAS 后端**。数据（SQLite 库 
 │     │                                            │
 │  deps.py（get_db 会话 / get_current_user JWT）   │
 │     │                                            │
-│  models.py（SQLAlchemy 2.0 ORM，26 张表/schema v11）│
+│  models.py（SQLAlchemy 2.0 ORM，26 张表/schema v12）│
 │  migrations.py（create_all + user_version 迁移） │
 │  auth.py（bcrypt + PyJWT HS256）                 │
 │  images_utils.py（文件名安全 / 三档清理）         │

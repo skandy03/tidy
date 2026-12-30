@@ -10,8 +10,9 @@
 
 家庭收纳管理应用：Flutter 客户端（简物）+ 自托管 NAS 后端。数据（数据库 + 图片 + 物品文档附件）全部存在你自己的 NAS/Docker 服务器上，手机端只保留可控上限的缩略图缓存，换机、卸载、多设备都不丢数据。
 
-> **当前版本**：客户端 **v1.14.3**（`1.14.3+122`）· 服务端 **v1.14.3** / schema **v11**（26 张表）
+> **当前版本**：客户端 **v1.15.0**（`1.15.0+123`）· 服务端 **v1.15.0** / schema **v12**（26 张表）
 > v1.13.6 起服务端与 APK 需同步升级（v1.13.1~v1.13.5 为纯客户端升级）；发版台账见 [docs/RELEASE_STATE.md](docs/RELEASE_STATE.md)。
+> **v1.15.0 双端同步升级提示**：本版有数据库迁移（schema v11→v12），NAS 先 `sh deploy.sh upgrade` 自动迁移并备份 `tidy.db.pre-v12-*.bak`，再装新 APK；`min_client_version` 已升 `1.15.0`，旧 APK 连 v12 服务端会被引导升级（不硬拒）。
 >
 > **⚠️ v1.14.0 换签重要提示**：v1.14.0 起 APK 启用持久化正式 keystore 签名，与 v1.13.15 及更早版本的签名证书不同。**从 v1.13.15 或更早版本升级到首个正式签名版，必须卸载重装一次**（本机设置 / 模板 / 服务器地址会被清空），**升级前请务必在旧版「设置 → 备份与迁移」导出设置备份**，装好新包后再导入。此后同签名覆盖升级即可，无需再卸载。
 
@@ -181,7 +182,7 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 
 版本变更见根目录 [`CHANGELOG.md`](CHANGELOG.md) 及 GitHub Releases。发版时须显式 dispatch `build-apk`（`build_mode=release` + `release_tag`），才会从 `CHANGELOG.md` 提取该版本段落、上传 `tidy-vX.Y.Z-arm64.apk` 并刷新 Release 说明；tag push 只触发 `build-image` 更新 GHCR 镜像，不产出 APK。
 
-> **当前 APK**：`tidy-v1.14.3-arm64.apk`；配套镜像 `ghcr.io/skandy03/tidy:1.14.3` 与 `:latest`（v1.14.3 无数据库迁移、服务端零业务改动，NAS 无需升级；v1.14.0 → v1.14.3 同正式签名可直接覆盖升级；从 v1.13.15 及更早版本升级请先导出设置备份再卸载重装一次）。
+> **当前 APK**：`tidy-v1.15.0-arm64.apk`；配套镜像 `ghcr.io/skandy03/tidy:1.15.0` 与 `:latest`（v1.15.0 有数据库迁移 schema v11→v12，**NAS 与 APK 必须同步升级**：先 `sh deploy.sh upgrade` 自动迁移并备份 `tidy.db.pre-v12-*.bak`，再装新 APK；v1.14.0 → v1.15.0 同正式签名可直接覆盖升级；从 v1.13.15 及更早版本升级请先导出设置备份再卸载重装一次）。
 
 ## 文档
 
@@ -245,7 +246,7 @@ tidy/
 ├── app/                     # Flutter 客户端（基于 NestBack 改造，REST API 数据源）
 │   └── lib/pages/           # 页面按职责分节：item/detail_sections(8) / add/form_sections(6) /
 │                            #   space/space_sections(5) / home/home_sections(7)，同库 part + mixin on State
-├── server/                  # FastAPI + SQLAlchemy + SQLite 后端（schema v11，26 张表）
+├── server/                  # FastAPI + SQLAlchemy + SQLite 后端（schema v12，26 张表）
 │   ├── app/
 │   │   ├── main.py          #   应用入口（CORS / lifespan 迁移 / 路由注册）
 │   │   ├── models / schemas / auth / deps / migrations / image_gc

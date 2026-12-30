@@ -1,4 +1,21 @@
 # 更新说明
+## v1.15.0
+
+大版本「服务端安全可靠性收尾 + schema v12 迁移四项 + 客户端状态与视觉体验专项 + 品牌视觉 + 工程债转正」。**本版有数据库迁移（schema v11→v12），服务端与 APK 必须同步升级**：NAS 先 `sh deploy.sh upgrade`（旧库自动跑 v11→v12 迁移、迁移前自动备份 `tidy.db.pre-v12-*.bak`）再装新 APK；`min_client_version` 已升 `1.15.0`，旧 APK 连 v12 服务端会被引导升级（不返回 426 硬拒）。签名身份不变（`47:B8:0B:A2:…:91:E5:80` 同正式 keystore，v1.14.3 → v1.15.0 可直接覆盖安装）；导出格式仍为 v5，旧备份可无损恢复到 v12 库；不新增 pub/pip 依赖。
+
+此版本更新内容包括：
+
+1. **服务端安全可靠性（S1~S4）**：XLSX 读取把「归档条目数 / 解压总量 / 文件长度」三项预算前移到 decode 之前（防解压炸弹，同时更正 v1.13.0 段的失实说明）；成员移除、借出创建、屋主转移三条读-判-写补 `get_db_write` 写锁串行化；AI 配额预占遇锁忙改 fail-closed 不再放行不计数，扣回按**预占日**（跨 0 点不泄漏计数）；删标签在同事务按逗号拆分精确清洗 `items.tags`（「菜」不再误伤「菜单」），属性影响数改服务端权威 `count`。
+2. **schema v12 迁移四项（M1~M4）**：`items.deleted_at` 软删时间（与 `updated_at` 解耦，不触发 CAS 409）+ 回收站保留期默认 30 天（`TIDY_RECYCLE_RETENTION_DAYS`，0=关闭）；`quantity_logs.actor_id` 记实际操作者（历史行 NULL 兼容）；`house_memberships.is_default` 用户-家庭级默认标记（双读兼容一版：membership 优先、回退 `houses` 列；写路径双写）；`items.price` 改整数**分** + `currency`（API / 导出仍以「元」浮点表示，边界显式 ×100 / ÷100，导出格式保持 v5）。四个独立幂等迁移函数，迁移前自动备份 `tidy.db.pre-v12-*.bak`。
+3. **客户端状态与数据（A1~A6）**：统一过期过滤 helper（首页今日待办 / 统计页 / 过期子页同一口径，锁定同 fixture 单测）；共享 `UnsavedGuard`（离开保护复用到详情页 / 周期维护 / 扫码源卡 / 空间编辑）；切换服务器档案末尾显式 `await` 整组重载（五个 provider `resetForServerSwitch()`，两服务器数据不串）；失效通知 SnackBar 带「删除该通知」动作，家庭动态改为滚到底 / 显式「标已读」再写已读（不再进页即灭红点）；`min_client_version` 升级引导（语义版本比对、可跳过、每次启动提示、不硬拒）；搜索历史只在提交 / 点历史项 / 失焦三态写，键按家庭落 `house:` 作用域。
+4. **视觉体验八项（V1~V8 + R25②）**：详情页数量卡补「总计 N · 可用 M · 借出 K 件」三元行（借出 > 0 可点直达）；借出提交前摘要行 + 输入阶段拦截超可用量，归还弹窗三元摘要；网格/列表切换保留搜索词 / 筛选 / 排序 / 滚动锚点 / 多选且不重复加载；搜索结果关键词高亮（含空间路径 badge）+ 已选条件单个移除 + 筛选区折叠收纳 + 排序改用户词汇；附件上传五态状态机（处理中 / 上传中 / 失败重试 / 移除 + 替换文件二次确认），封面分态文案；设置页搜索（标题 / 解释 / 关键词任一命中）+ 空结果提示；`StatusVocabulary` 五态（已过期 / 临期 / 借出 / 待购 / 盘点）颜色 / 文案 / 图标三要素固化；组件边界清单与 token 准入写进 `docs/redesign-vision.md` §11。
+5. **交互与功能（R17 / R18 / R19 / R24 十项 / P1-3 / CARD-EN2 / G17）**：AI 预填字段级撤销（快照扩至 13 字段，含二级分类 / 标签 / 动态属性 / 封面引用，来源区分 扫码 / AI 视觉 / AI 聊天）；热敏配对权限分流改结构化异常 `ThermalPermissionDenied`（不再靠中文 `contains('权限')` 判定）、重试按钮 48dp、Android 定位服务引导；58mm 打印逐张进度回调「正在打印 i/N」；R24 十项（附件加载失败改错误态与重试、维护区独立重试入口、Key 默认遮蔽可切明文、快照导出防抖与进度、统计导出防抖与临时文件回收、AI 配额字段级校验、搬家箱两步写失败汇总、订单批量预览三态胶囊、CSV 错误清单确认前可见）；邀请二维码 payload 补 `&server=`（向后兼容旧码，扫码端跨服务器确认），服务端 `TIDY_INVITE_DEFAULT_HOURS` 可配（默认 72h，夹 1..168），已加入态可撤销剩余次数；物品卡默认模式不再自动进价格卡（仅显式 `displayMode='price'` 才渲染，有过期日期仍走 expire）；换签升级引导卡（四步迁移清单，首启显示、可不再提示）。
+6. **视觉治理（R23③ + R12①/G19）**：`Theme.of(context).textTheme` 门面全库收口到 `AppText.*`（82 处 / 24 文件）并加静态守卫（除 `app_text.dart` 自身外命中数必须为 0）；Golden 弃手写合成 mock 改为真实页面渲染（本地假后端 + 14 个真实 Provider 装配），五个一级入口 × 浅/深 = 10 张 + 场景矩阵 8 张（全 0 折叠 / 无借出三格 / 价格模式 / 空态）共 **18 张 390×844**，PIL 复核中文无 ▯▯。
+7. **品牌视觉（A1~A4）**：图表系列色 `chartSeries` 换新板（7 色换值、3 色不动，浅页底 #FAFAF7 / 深底 #1E221E 双底均 ≥3:1），统计饼图分类维度优先取分类身份色；分类身份色 5 色与 `chartSeries` 同源对齐；新增自适应图标（`mipmap-anydpi-v26/launcher_icon.xml` + 五密度前景层 + `values/colors.xml`）与通知小图标 `ic_stat_tidy`（五密度白色剪影，初始化与 4 处小图标接入）；启动屏深色态实盘核对已闭环（`values-night` + `drawable-night`，不白闪），不改代码、守卫测试锁定。
+8. **工程债转正（E-10 / E-12 / 69 条 lint）**：新增 OpenAPI 契约测试 `test_z90_openapi_contract.py`（7 条：端点存在 / 响应形状 / 请求必填 / AI 配置只含 usage 数字不得出现 prompt·messages·content / 线上 health 与 ai-config 形状）；`AiConfigOut` 增 `ai_daily_effective_quota`（生效上限，含服务端默认回退），`FamilyAiCard` 展示「今日已用 / 上限」并在 ≥80% 与用完时给软提醒（不阻断，超限仍由服务端 429 拦截）；69 条 `use_build_context_synchronously` 逐条审并修（跨 await 的 Provider / 标量 / `ScaffoldMessenger` 提前缓存，不做行为相邻重构），顺手清 3 条 `unnecessary_import` + 1 条 `annotate_overrides`，`flutter analyze` info 212 → **139**，CI Analyze 上限闸同步收紧 243 → 139。
+
+门禁：pytest 481 passed / 4 skipped、`flutter test --exclude-tags ui_golden` 610 passed、Golden 18 passed、`flutter analyze` 139 info / 0 error / 0 warning、`flutter pub get --enforce-lockfile` 通过；CI push / image / release 三绿。
+
 ## v1.14.3
 
 D7 视觉二次收敛与连接页提示纠偏补丁：把总台账中仍存在的字阶、图标尺寸、筛选标签与分类表口径集中收口，并修正实机连接排查暴露的两处提示误导与空间页标题垂直跳动。共 9 组，**纯客户端迭代：服务端零业务改动、无数据库迁移（schema 仍 v11）、依赖不动、冻结 ColorScheme 数值不动、公网明文白名单不动、与 v1.14.2 使用同一正式 keystore 签名，可直接覆盖安装，NAS 无需升级镜像**。
