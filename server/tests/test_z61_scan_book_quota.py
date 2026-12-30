@@ -16,7 +16,7 @@ from app.booksvc import isbn as isbn_mod
 from app.booksvc import runtime
 from app.rate_limit import DailyCounter
 from app.routers import barcode as bc
-from collab_helpers import client, make_user, new_house
+from tests.collab_helpers import client, make_user, new_house
 
 ISBN13 = "9780132350884"  # Clean Code，合法 ISBN-13
 ISBN10_OK = "0-306-40615-2"  # 合法 ISBN-10 → 9780306406157

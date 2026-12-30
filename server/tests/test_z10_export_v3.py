@@ -17,7 +17,7 @@ loan_events 与 loan 汇总，不碰 quantity_logs。
 import json
 import uuid
 
-from collab_helpers import client, make_user, new_house, new_item, new_space
+from tests.collab_helpers import client, make_user, new_house, new_item, new_space
 
 NEW_TABLES = (
     "inventory_sessions",

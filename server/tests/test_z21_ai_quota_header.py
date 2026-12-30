@@ -4,8 +4,8 @@ import uuid
 
 from app import auth
 from app.routers import ai as ai_router
-from test_z17_v1121_ai_quota_day import _call_proxy, _setup
-from test_v190_ai import _FakeClient
+from tests.test_z17_v1121_ai_quota_day import _call_proxy, _setup
+from tests.test_v190_ai import _FakeClient
 
 
 def test_quota_429_carries_reason_header(monkeypatch):
@@ -23,7 +23,7 @@ def test_proxy_limiter_429_has_no_reason_header():
     """proxy_limiter 429 保持「请求过于频繁」语义，不带头。"""
     ai_router.proxy_limiter.reset()
     name = "limit_" + uuid.uuid4().hex[:8]
-    from test_v190_ai import _register
+    from tests.test_v190_ai import _register
     owner_h, token = _register(name)
     uid = auth.decode_token(token)["sub"]
     for _ in range(5):

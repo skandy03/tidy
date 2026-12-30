@@ -20,7 +20,7 @@ from PIL import Image
 from app import images_utils, models
 from app.database import DOCUMENTS_DIR, IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR, SessionLocal
 from app.routers import images as images_router
-from collab_helpers import client, make_user, new_house, new_item, new_space
+from tests.collab_helpers import client, make_user, new_house, new_item, new_space
 
 PDF = b"%PDF-1.4\n" + b"PDF-BODY" * 3
 JPEG = b"\xff\xd8\xff\xe1\x00\x10Exif\x00\x00" + b"PAYLOAD-EXIF-UNTOUCHED" * 4

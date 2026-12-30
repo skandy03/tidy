@@ -22,8 +22,8 @@ from app.routers import ai as ai_router
 from app.routers.loans import _local_today
 from app.services.loan_lifecycle import cancel_active_loans_for_item
 from app.timeutil import utc_now_naive
-from collab_helpers import add_member, client as c_client, make_user, new_house, new_item, new_space
-from test_v190_ai import _FakeClient, _add_member, _config_payload, _house, _put_config, _register, _uid, client
+from tests.collab_helpers import add_member, client as c_client, make_user, new_house, new_item, new_space
+from tests.test_v190_ai import _FakeClient, _add_member, _config_payload, _house, _put_config, _register, _uid, client
 
 # --------------------------------------------------------------------------- #
 # 通用小工具

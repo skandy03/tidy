@@ -14,7 +14,7 @@ from sqlalchemy import event
 
 from app.database import engine
 from app.timeutil import utc_now_naive
-from collab_helpers import add_member, client, make_user, new_house, new_item, new_space
+from tests.collab_helpers import add_member, client, make_user, new_house, new_item, new_space
 
 
 def _day(n: int) -> str:

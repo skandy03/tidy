@@ -15,7 +15,7 @@ from app import models
 from app.database import SessionLocal
 from app.routers import ai as ai_router
 from app.timeutil import utc_now_naive
-from test_v190_ai import _FakeClient, _config_payload, _house, _put_config, _register, client
+from tests.test_v190_ai import _FakeClient, _config_payload, _house, _put_config, _register, client
 
 
 def _setup(quota=1):

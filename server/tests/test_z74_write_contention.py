@@ -25,7 +25,7 @@ from sqlalchemy.exc import OperationalError
 from app import deps
 from app.database import DB_PATH
 from app.main import app
-from collab_helpers import add_member, make_user, new_house, new_item, new_space
+from tests.collab_helpers import add_member, make_user, new_house, new_item, new_space
 
 ALLOWED = (200, 201, 409, 503)
 

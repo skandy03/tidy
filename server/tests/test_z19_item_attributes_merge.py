@@ -10,7 +10,7 @@
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
-from collab_helpers import client, make_user, new_house, new_item, new_space
+from tests.collab_helpers import client, make_user, new_house, new_item, new_space
 
 
 def _setup(tag):

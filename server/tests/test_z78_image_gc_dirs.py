@@ -19,7 +19,7 @@ from app import models
 from app.database import DOCUMENTS_DIR, IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR, SessionLocal
 from app.image_gc import scan_orphans
 from app.routers import maintenance
-from collab_helpers import client, make_user, new_house
+from tests.collab_helpers import client, make_user, new_house
 
 JPEG = b"\xff\xd8\xff\xe1\x00\x10Exif\x00\x00" + b"PAYLOAD" * 4
 

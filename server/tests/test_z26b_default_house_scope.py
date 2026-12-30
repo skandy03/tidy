@@ -6,7 +6,7 @@
 2. A 在本人多家庭间切换默认只影响 A 的家庭；
 3. 非成员 / 非 owner 设置默认仍 403 或 404。
 """
-from collab_helpers import add_member, client, make_user, new_house
+from tests.collab_helpers import add_member, client, make_user, new_house
 
 
 def _houses_of(h) -> dict[str, bool]:

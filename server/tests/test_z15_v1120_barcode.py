@@ -8,7 +8,7 @@ from app import models
 from app.database import SessionLocal
 from app.routers import barcode as bc
 from app.routers import export as export_router
-from collab_helpers import add_member, client, make_user, new_house
+from tests.collab_helpers import add_member, client, make_user, new_house
 
 
 class _Resp:

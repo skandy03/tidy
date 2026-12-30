@@ -6,7 +6,7 @@
 - replace_attributes 成功会 bump 父物品 updated_at / modifier_id（否则 CAS 感知不到属性变更）；
 - change_quantity 的 CAS 在幂等重放之后校验（同 key 重试带旧基准不误报 409）。
 """
-from collab_helpers import client, make_user, new_house, new_item, new_space
+from tests.collab_helpers import client, make_user, new_house, new_item, new_space
 
 STALE = "2000-01-01T00:00:00"
 

@@ -16,7 +16,7 @@ from app.booksvc import runtime
 from app.booksvc.schemas import BookCandidate, BookRecord
 from app.routers import barcode as bc
 from app.routers import books as books_router
-from collab_helpers import client, make_user, new_house
+from tests.collab_helpers import client, make_user, new_house
 
 GOOD_EAN13 = "6901234567892"  # 校验位 2，合法
 BAD_EAN13 = "6901234567890"  # 校验位应为 2

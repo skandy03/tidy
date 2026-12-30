@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.booksvc import store as book_store
 from app.booksvc.store import BookStore
-from collab_helpers import client, make_user, new_house, new_space
+from tests.collab_helpers import client, make_user, new_house, new_space
 
 
 def _base(tag):

@@ -15,7 +15,7 @@ from app import models
 from app.database import SessionLocal
 from app.main import app
 from app.timeutil import utc_now_naive
-from collab_helpers import add_member, make_user, new_house, new_item, new_space
+from tests.collab_helpers import add_member, make_user, new_house, new_item, new_space
 
 client = TestClient(app)
 client.__enter__()

@@ -13,7 +13,7 @@ from datetime import datetime
 from app import models
 from app.auth import create_access_token
 from app.database import SessionLocal
-from collab_helpers import PWD, add_member, client, make_user, new_house
+from tests.collab_helpers import PWD, add_member, client, make_user, new_house
 
 
 def _hdr(uid: str) -> dict:

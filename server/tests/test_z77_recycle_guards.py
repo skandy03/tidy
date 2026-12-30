@@ -8,7 +8,7 @@
 - 删空间把物品移入回收站时，原位置若落在待删子树则置 NULL（不再悬空），恢复改为手动选位置。
 - trash / recycle 的进入语义不变。
 """
-from collab_helpers import client, make_user, new_house, new_item, new_space
+from tests.collab_helpers import client, make_user, new_house, new_item, new_space
 
 PDF = b"%PDF-1.4\n" + b"PDF-BODY" * 3
 

@@ -11,7 +11,7 @@
 """
 from app import models
 from app.database import DOCUMENTS_DIR, SessionLocal
-from collab_helpers import add_member, client, make_user, new_house, new_item, new_space
+from tests.collab_helpers import add_member, client, make_user, new_house, new_item, new_space
 
 PDF = b"%PDF-1.4\n" + b"PDF-BODY" * 3
 

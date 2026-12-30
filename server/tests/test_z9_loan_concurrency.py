@@ -17,7 +17,7 @@ from sqlalchemy import text
 from app import models
 from app.database import WriteSessionLocal
 from app.timeutil import utc_now_naive
-from collab_helpers import add_member, client, make_user, new_house, new_item, new_space
+from tests.collab_helpers import add_member, client, make_user, new_house, new_item, new_space
 
 
 def _setup(quantity=5):

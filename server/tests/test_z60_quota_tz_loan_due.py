@@ -13,7 +13,7 @@
 import uuid
 from datetime import timedelta
 
-from collab_helpers import add_member, client, make_user, new_house, new_item, new_space
+from tests.collab_helpers import add_member, client, make_user, new_house, new_item, new_space
 
 from app import models
 from app.database import SessionLocal

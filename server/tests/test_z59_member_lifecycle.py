@@ -10,7 +10,7 @@
 import json
 import uuid
 
-from collab_helpers import add_member, client, make_user, new_house, new_item, new_space
+from tests.collab_helpers import add_member, client, make_user, new_house, new_item, new_space
 
 def _setup():
     """owner 家庭 + editor 成员 + 一个物品。

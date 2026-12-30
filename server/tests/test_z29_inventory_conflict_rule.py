@@ -16,7 +16,7 @@ from sqlalchemy import event
 
 from app import models
 from app.database import SessionLocal, engine
-from collab_helpers import add_member, client, make_user, new_house, new_item, new_space
+from tests.collab_helpers import add_member, client, make_user, new_house, new_item, new_space
 
 
 def _setup(tag="a"):

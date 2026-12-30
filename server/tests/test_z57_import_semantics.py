@@ -13,7 +13,7 @@
 import json
 import uuid
 
-from collab_helpers import client, make_user, new_house, new_space
+from tests.collab_helpers import client, make_user, new_house, new_space
 
 UNIQ = uuid.uuid4().hex[:8]
 
