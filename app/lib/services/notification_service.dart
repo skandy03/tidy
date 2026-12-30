@@ -82,7 +82,7 @@ class NotificationService {
       }
 
       const AndroidInitializationSettings initializationSettingsAndroid =
-          AndroidInitializationSettings('@mipmap/launcher_icon');
+          AndroidInitializationSettings('ic_stat_tidy');
 
       const InitializationSettings initializationSettings =
           InitializationSettings(
@@ -139,7 +139,7 @@ class NotificationService {
         priority: Priority.high,
         enableVibration: true,
         visibility: NotificationVisibility.private,
-        icon: '@mipmap/launcher_icon',
+        icon: 'ic_stat_tidy',
         largeIcon: DrawableResourceAndroidBitmap('@mipmap/launcher_icon'),
         ongoing: false,
         autoCancel: true,
@@ -193,7 +193,7 @@ class NotificationService {
         priority: Priority.high,
         enableVibration: true,
         visibility: NotificationVisibility.private,
-        icon: '@mipmap/launcher_icon',
+        icon: 'ic_stat_tidy',
         largeIcon: DrawableResourceAndroidBitmap('@mipmap/launcher_icon'),
         ongoing: false,
         autoCancel: true,
@@ -322,7 +322,7 @@ class NotificationService {
         priority: Priority.high,
         enableVibration: true,
         visibility: NotificationVisibility.private,
-        icon: '@mipmap/launcher_icon',
+        icon: 'ic_stat_tidy',
         largeIcon: DrawableResourceAndroidBitmap('@mipmap/launcher_icon'),
         ongoing: false,
         autoCancel: true,
@@ -950,7 +950,7 @@ class NotificationService {
         priority: Priority.defaultPriority,
         enableVibration: true,
         visibility: NotificationVisibility.private,
-        icon: '@mipmap/launcher_icon',
+        icon: 'ic_stat_tidy',
         largeIcon: DrawableResourceAndroidBitmap('@mipmap/launcher_icon'),
         autoCancel: true,
         category: AndroidNotificationCategory.reminder,

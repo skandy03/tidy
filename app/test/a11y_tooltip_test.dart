@@ -177,6 +177,30 @@ void main() {
     });
   });
 
+  group('3b. 图表系列色 chartSeries 双底 ≥3:1（v1.15.0 A1）', () {
+    test('10 色：浅页底 #FAFAF7 与深底 #1E221E 都 ≥3:1', () {
+      const bg = AppTheme.lightPageBackground;
+      const darkBg = Color(0xFF1E221E);
+      final bad = <String>[];
+      for (final c in AppDataPalette.chartSeries) {
+        final onPage = _contrast(c, bg);
+        final onDark = _contrast(c, darkBg);
+        if (onPage < 3.0 || onDark < 3.0) {
+          bad.add('$c 浅 ${onPage.toStringAsFixed(2)} 深 ${onDark.toStringAsFixed(2)}');
+        }
+      }
+      expect(bad, isEmpty, reason: 'chartSeries 对比度不足：\n${bad.join('\n')}');
+    });
+
+    test('分类维度取身份色：与 AppDataPalette.category 逐位同色，未分类回退序列色', () {
+      final src = File('lib/pages/stats/stats_tab.dart').readAsStringSync();
+      expect(src.contains('useCategoryIdentity'), isTrue);
+      expect(src.contains('AppDataPalette.category[keys[i]]'), isTrue);
+      // 回退走 chartSeries 循环，不得用灰色兜底
+      expect(src.contains('series[i % series.length]'), isTrue);
+    });
+  });
+
   group('4. MediaQuery 透传 boldText / highContrast', () {
     test('钳到 1.3 倍，且 boldText / highContrast 原样透传', () {
       const data = MediaQueryData(

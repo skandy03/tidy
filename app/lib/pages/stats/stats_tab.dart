@@ -657,7 +657,8 @@ class _StatsTabState extends State<StatsTab> {
       );
     }
 
-    final colors = _getColors(categoryData.length);
+    final colors = _getColors(categoryData.keys.toList(),
+        useCategoryIdentity: _selectedDimension == 'category');
     final total = categoryData.values.fold<int>(0, (sum, count) => sum + count);
 
     return Card(
@@ -820,7 +821,7 @@ class _StatsTabState extends State<StatsTab> {
       );
     }
 
-    final colors = _getColors(secondaryData.length);
+    final colors = _getColors(secondaryData.keys.toList());
     final total = secondaryData.values.fold<int>(0, (sum, count) => sum + count);
 
     return Card(
@@ -944,9 +945,19 @@ class _StatsTabState extends State<StatsTab> {
     return aggregateRelatedTags(items, tagName);
   }
 
-  List<Color> _getColors(int count) {
-    const colors = AppDataPalette.chartSeries;
-    return List.generate(count, (index) => colors[index % colors.length]);
+  /// v1.15.0 A1（muse §A1）：按维度取色。
+  /// - 分类维度：优先取 [AppDataPalette.category] 身份色（饼图与分类图标逐位同色）；
+  ///   自定义分类 / 「未分类」不在表内 → 回退 chartSeries 循环（不用灰兜底，防撞色）。
+  /// - 空间 / 标签 / 二级饼图：保持 chartSeries 序列色。
+  List<Color> _getColors(List<String> keys, {bool useCategoryIdentity = false}) {
+    const series = AppDataPalette.chartSeries;
+    return List<Color>.generate(keys.length, (i) {
+      if (useCategoryIdentity) {
+        final id = AppDataPalette.category[keys[i]];
+        if (id != null) return id;
+      }
+      return series[i % series.length];
+    });
   }
 
 }

@@ -23,17 +23,19 @@ class AppDataPalette {
   /// 前景，故按 HSL 只提明度调到深底 ≥3:1（浅底仍 ≥4.7:1）。
   /// 现全部 11 色 + 兜底色：浅页底 ≥3.4:1、纯白 ≥3.8:1、深底 ≥3.0:1。
   static const Map<String, Color> category = {
-    '食品': Color(0xFFA57C00), // 原 amber 0xFFFFC107 → 3.46:1
-    '药品': Color(0xFF409343), // 原 green 0xFF4CAF50 → 3.47:1
-    '日用品': Color(0xFF0C84E4), // 原 blue 0xFF2196F3 → 3.49:1
-    '数码': Color(0xFFAF2CC5), // 原 purple 0xFF9C27B0（深底仅 2.56）→ 3.06:1
-    '美妆': Color(0xFFE91E63), // pink（3.93:1 原样）
-    '书籍': Color(0xFF009688), // teal（3.32:1 原样）
-    '衣物鞋包': Color(0xFF5364C3), // 原 indigo 0xFF3F51B5（深底仅 2.35）→ 3.05:1
-    '玩具文具': Color(0xFFBD7000), // 原 orange 0xFFFF9800 → 3.47:1
-    '家居工具': Color(0xFF8C6253), // 原 brown 0xFF795548（深底仅 2.46）→ 3.06:1
-    '户外出行': Color(0xFF008FA1), // 原 cyan 0xFF00BCD4 → 3.49:1
-    '证件票据': Color(0xFFF33A00), // 原 deepOrange 0xFFFF5722 → 3.51:1
+    // v1.15.0 A2：与 chartSeries 同源换值（食品/药品/日用品/玩具文具/户外出行
+    // 五色微调），注释统一为「浅页底 #FAFAF7 / 深底 #1E221E」双底实测。
+    '食品': Color(0xFFAB8000), // amber  → 3.45 / 4.47
+    '药品': Color(0xFF429846), // green  → 3.46 / 4.46
+    '日用品': Color(0xFF0D89ED), // blue   → 3.45 / 4.47
+    '数码': Color(0xFFAF2CC5), // purple → 5.03 / 3.06
+    '美妆': Color(0xFFE91E63), // pink   → 4.16 / 3.71
+    '书籍': Color(0xFF009688), // teal   → 3.51 / 4.39
+    '衣物鞋包': Color(0xFF5364C3), // indigo → 5.05 / 3.05
+    '玩具文具': Color(0xFFC37400), // orange → 3.45 / 4.47
+    '家居工具': Color(0xFF8C6253), // brown  → 5.04 / 3.06
+    '户外出行': Color(0xFF0094A7), // cyan   → 3.47 / 4.45
+    '证件票据': Color(0xFFF33A00), // deepOrange → 3.71 / 4.16
   };
 
   /// 未分类物品的兜底身份色（原 Colors.grey 0xFF9E9E9E → 3.48:1）。
@@ -129,16 +131,21 @@ class AppDataPalette {
   };
 
   /// 图表系列循环色（统计页饼图/趋势图按序取用，身份色非语义色）。
+  ///
+  /// v1.15.0 A1：按 muse §A1 新板换值（原 Material 10 色中 7 色双底不达标），
+  /// 括号内为「浅页底 #FAFAF7 / 深底 #1E221E」实测对比度，全部 ≥3.0:1。
+  /// 分类维度优先取 [category] 身份色（见 stats_tab._getColors），此处只服务
+  /// 空间 / 标签 / 二级饼图与自定义分类回退。
   static const List<Color> chartSeries = [
-    Color(0xFF2196F3), // blue
-    Color(0xFF4CAF50), // green
-    Color(0xFFFF9800), // orange
-    Color(0xFF9C27B0), // purple
-    Color(0xFFF44336), // red
-    Color(0xFF009688), // teal
-    Color(0xFFE91E63), // pink
-    Color(0xFF3F51B5), // indigo
-    Color(0xFFFFC107), // amber
-    Color(0xFF00BCD4), // cyan
+    Color(0xFF0D89ED), // blue   3.45 / 4.47（原 0xFF2196F3 浅底 2.99）
+    Color(0xFF429846), // green  3.46 / 4.46（原 0xFF4CAF50 浅底 2.66）
+    Color(0xFFC37400), // orange 3.45 / 4.47（原 0xFFFF9800 浅底 2.06）
+    Color(0xFFAF2CC5), // purple 5.03 / 3.06（原 0xFF9C27B0 深底 2.56）
+    Color(0xFFF44336), // red    3.52 / 4.38（不动）
+    Color(0xFF009688), // teal   3.51 / 4.39（不动）
+    Color(0xFFE91E63), // pink   4.16 / 3.71（不动）
+    Color(0xFF5364C3), // indigo 5.05 / 3.05（原 0xFF3F51B5 深底 2.35）
+    Color(0xFFAB8000), // amber  3.45 / 4.47（原 0xFFFFC107 浅底 1.56）
+    Color(0xFF0094A7), // cyan   3.47 / 4.45（原 0xFF00BCD4 浅底 2.20）
   ];
 }

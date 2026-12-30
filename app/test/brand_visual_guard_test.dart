@@ -1,0 +1,141 @@
+// v1.15.0 批次 8 · U-E 品牌视觉守卫（A1/A2 色板 + A3 图标资源 + A4 深色启动屏）。
+// ignore_for_file: deprecated_member_use
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tidy/theme/app_theme.dart';
+import 'package:tidy/theme/data_palette.dart';
+
+const String _res = 'android/app/src/main/res';
+
+double _luminance(Color c) {
+  double lin(double v) =>
+      v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+  return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+}
+
+double _contrast(Color a, Color b) {
+  final la = _luminance(a);
+  final lb = _luminance(b);
+  final hi = math.max(la, lb);
+  final lo = math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+void main() {
+  group('A1/A2 色板（v1.15.0）', () {
+    test('chartSeries 10 色：浅页底 / 深底均 ≥3:1', () {
+      const light = Color(0xFFFAFAF7);
+      const dark = Color(0xFF1E221E);
+      expect(AppDataPalette.chartSeries.length, 10);
+      final bad = <String>[];
+      for (final c in AppDataPalette.chartSeries) {
+        final onLight = _contrast(c, light);
+        final onDark = _contrast(c, dark);
+        if (onLight < 3.0 || onDark < 3.0) {
+          bad.add('${c.value.toRadixString(16)} 浅 ${onLight.toStringAsFixed(2)} '
+              '深 ${onDark.toStringAsFixed(2)}');
+        }
+      }
+      expect(bad, isEmpty, reason: 'chartSeries 对比度不足：\n${bad.join('\n')}');
+    });
+
+    test('category 11 色 + 兜底：浅页底 / 深底均 ≥3:1', () {
+      const light = Color(0xFFFAFAF7);
+      const dark = Color(0xFF1E221E);
+      expect(AppDataPalette.category.length, 11);
+      final bad = <String>[];
+      AppDataPalette.category.forEach((name, c) {
+        if (_contrast(c, light) < 3.0 || _contrast(c, dark) < 3.0) bad.add(name);
+      });
+      if (_contrast(AppDataPalette.categoryFallback, light) < 3.0) bad.add('兜底');
+      expect(bad, isEmpty, reason: 'category 对比度不足：$bad');
+    });
+
+    test('A1 新板 7 色已换值（不残留原 Material 旧值）', () {
+      const old = <int>[
+        0xFF2196F3, // blue
+        0xFF4CAF50, // green
+        0xFFFF9800, // orange
+        0xFF9C27B0, // purple
+        0xFF3F51B5, // indigo
+        0xFFFFC107, // amber
+        0xFF00BCD4, // cyan
+      ];
+      final cur = AppDataPalette.chartSeries.map((c) => c.value).toSet();
+      for (final o in old) {
+        expect(cur.contains(o), isFalse, reason: 'chartSeries 仍残留旧值 ${o.toRadixString(16)}');
+      }
+      // 不动的 3 色保留
+      expect(cur.contains(0xFFF44336), isTrue);
+      expect(cur.contains(0xFF009688), isTrue);
+      expect(cur.contains(0xFFE91E63), isTrue);
+    });
+
+    test('A2 分类身份色与 chartSeries 同源（5 色已对齐）', () {
+      const expectPairs = <String, int>{
+        '食品': 0xFFAB8000,
+        '药品': 0xFF429846,
+        '日用品': 0xFF0D89ED,
+        '玩具文具': 0xFFC37400,
+        '户外出行': 0xFF0094A7,
+      };
+      expectPairs.forEach((name, hex) {
+        expect(AppDataPalette.category[name]!.value, hex, reason: name);
+      });
+    });
+  });
+
+  group('A3 自适应图标与通知小图标（v1.15.0）', () {
+    final adaptive = File('$_res/mipmap-anydpi-v26/launcher_icon.xml');
+    final colors = File('$_res/values/colors.xml');
+    final manifest = File('android/app/src/main/AndroidManifest.xml');
+
+    test('adaptive-icon XML + 底色 + 前景层齐全，manifest 指向 @mipmap/launcher_icon', () {
+      expect(adaptive.existsSync(), isTrue);
+      final xml = adaptive.readAsStringSync();
+      expect(xml.contains('<adaptive-icon'), isTrue);
+      expect(xml.contains('@color/ic_launcher_background'), isTrue);
+      expect(xml.contains('@mipmap/launcher_icon_foreground'), isTrue);
+      expect(colors.existsSync(), isTrue);
+      expect(colors.readAsStringSync().contains('name="ic_launcher_background"'), isTrue);
+      expect(manifest.readAsStringSync().contains('android:icon="@mipmap/launcher_icon"'),
+          isTrue);
+    });
+
+    test('前景层 PNG 五密度齐全，通知小图标 ic_stat_tidy 五密度齐全', () {
+      for (final d in ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
+        expect(File('$_res/mipmap-$d/launcher_icon_foreground.png').existsSync(), isTrue,
+            reason: '缺 launcher_icon_foreground.png @ $d');
+        expect(File('$_res/drawable-$d/ic_stat_tidy.png').existsSync(), isTrue,
+            reason: '缺 ic_stat_tidy.png @ $d');
+      }
+    });
+
+    test('通知服务接入 ic_stat_tidy，不再拿 launcher_icon 当小图标', () {
+      final src = File('lib/services/notification_service.dart').readAsStringSync();
+      expect("AndroidInitializationSettings('ic_stat_tidy')".allMatches(src).length, 1);
+      expect("icon: 'ic_stat_tidy',".allMatches(src).length, 4);
+      expect(src.contains("icon: '@mipmap/launcher_icon'"), isFalse);
+      // 大图标仍用品牌 logo（彩色）
+      expect(src.contains("largeIcon: DrawableResourceAndroidBitmap('@mipmap/launcher_icon')"),
+          isTrue);
+    });
+  });
+
+  group('A4 启动屏深色态（实盘已闭环，仅核对）', () {
+    test('values-night 用 Theme.Black，drawable-night 底色为深色，不白闪', () {
+      final nightStyles = File('$_res/values-night/styles.xml').readAsStringSync();
+      expect(nightStyles.contains('Theme.Black.NoTitleBar'), isTrue);
+      final launchBg = File('$_res/drawable/launch_background.xml').readAsStringSync();
+      expect(launchBg.contains('@drawable/background'), isTrue);
+      expect(launchBg.contains('@drawable/splash'), isTrue);
+      // drawable-night 覆盖同名资源 → 深色态不读浅色 background
+      expect(File('$_res/drawable-night/background.png').existsSync(), isTrue);
+      expect(File('$_res/drawable-night/splash.png').existsSync(), isTrue);
+      expect(AppTheme.lightPageBackground, isNotNull);
+    });
+  });
+}

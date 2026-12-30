@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v1.15.0 A3：自适应图标底色 = 品牌页底 #F3F4EF（与 assets/logo_brand.png 同值） -->
+    <color name="ic_launcher_background">#F3F4EF</color>
+</resources>
