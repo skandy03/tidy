@@ -1,6 +1,6 @@
 # tidy REST API 参考
 
-适用版本：当前客户端 v1.15.2，服务端 schema **v12**（tag 与构建记录见 `docs/RELEASE_STATE.md`；v1.13.8 起 `/api/health` 返回 `version`/`schema_version`/`min_client_version`，`/docs` 与 `/openapi.json` 默认关闭，需 `TIDY_DOCS_ENABLED=1` 开启）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI，需显式开启）。
+适用版本：当前客户端 v1.15.3，服务端 schema **v12**（tag 与构建记录见 `docs/RELEASE_STATE.md`；v1.13.8 起 `/api/health` 返回 `version`/`schema_version`/`min_client_version`，`/docs` 与 `/openapi.json` 默认关闭，需 `TIDY_DOCS_ENABLED=1` 开启）。所有路径均以 `/api` 为前缀；除登录（OAuth2 form）、图片/导入上传（multipart）与文件下载（二进制）外为 JSON。完整可交互文档由服务端自动生成：`http://<NAS_IP>:8630/docs`（Swagger UI，需显式开启）。
 
 > 镜像 tag 自 S0-B2 起不再固定为 `0.1.0`：正式发版由版本 tag 驱动，镜像 tag = 去掉 `v` 的发布版本号（如 `1.10.0`）；仅手动 dispatch 触发时回退到 `main.py` 的 `version` 字段。tag-first 流水线：版本 tag 经真容器冒烟通过后才提升为 `latest`。
 
@@ -38,7 +38,7 @@ Authorization: Bearer <access_token>
 
 | 方法 | 路径 | 认证 | 说明 |
 | --- | --- | --- | --- |
-| GET / HEAD | `/api/health` | 否 | 健康检查，返回 `{"status": "ok", "version": "1.15.2", "schema_version": 12, "min_client_version": "1.15.0"}`。容器 HEALTHCHECK 与 HEAD 型监控均可打此端点。 |
+| GET / HEAD | `/api/health` | 否 | 健康检查，返回 `{"status": "ok", "version": "1.15.3", "schema_version": 12, "min_client_version": "1.15.0"}`。容器 HEALTHCHECK 与 HEAD 型监控均可打此端点。 |
 
 ## auth（认证）
 

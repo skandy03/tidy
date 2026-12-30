@@ -1,4 +1,22 @@
 # 更新说明
+## v1.15.3
+
+纯客户端视觉体验专项「品牌母题与空态 + 密度与深色再校 + 转场与无障碍 + 空间层级弱化」。**schema 仍 v12、`min_client_version` 仍 `1.15.0`、无数据库迁移、服务端零业务改动**；服务端与 APK 不必强绑，NAS 按常规拉新镜像即可，与 v1.14.0~v1.15.2 同正式 keystore 签名，可直接覆盖安装。
+
+此版本更新内容包括：
+
+1. **A5 品牌母题 + B2 空态与品牌落点**：新增 `BrandMotif` 单色线稿组件（`none/jar/jarCheck`，与 `logo_brand.png` / `logo_dark.png` 同源），`EmptyStateView` 加 `motif` 参数且默认 none 保持管理类空态图标；首页数据空、暂无空间、清单空、借出空、通知空五处改为品牌化空态；关于页右下 6% 不透明度母题淡水印；PDF 快照封面与页眉加 24pt 品牌 logo（缺失降级不画）。
+2. **C3 打印标签尺寸与校准**：系统打印 `QrLabelCard` 左上 20dp 母题角标进 `RepaintBoundary`（不侵入二维码静区）；热敏 `ThermalLabelCard` 高度 340dots 不变、不加角标、footer 10→11 并缩文案；新增屏显 20mm 校准方块 `CalibrationScale`，A4 拼版右下角加 20mm 实心校准方块。
+3. **F1 登录页品牌回位 + iOS 显示名统一**：登录页 108dp 深浅双版 `splash_welcome*.png` +「简物 Tidy」品牌回位，模式标题降为副标题、IP 示例移入 `helperText`；加载页「简物 tidy」与 iOS `CFBundleDisplayName` / 相机用途文案统一为「简物 Tidy」，不夹带 F2/F3。
+4. **B4 卡片密度双档**：新增 `CardDensitySpec` 舒适/紧凑双档（舒适 40/12/72/8/2 列，紧凑 32/8/56/4/3 列），`SettingsProvider.card_density` 默认舒适，入口在系统设置→通用（RadioGroup）；舒适档缩略图命中扩 48dp 但视觉布局不变，紧凑档禁缩略图单独点击；Golden 逐像素保持。
+5. **C2 深色再校**：`RemoteImage.placeholderSurface` 深色占位底切 `surfaceContainerHighest` 消除占位块与卡片同色；`AppDataPalette.categoryDark` 深色身份色双档（明度 +10%，对深底 `#1E221E` 4.12~7.70），`categoryFor` 按亮度取色；5 张深色 Golden 有意更新。
+6. **B5 转场层级**：新增 `formSharedAxisRoute` 自写 Route 工厂（fade + 0.06 横移，进 300/退 250ms，减弱动效直达终态），录入四类表单目的地接入、扫码相机保持默认、不引 `animations` 包；有图网格卡→详情封面 Hero 飞行（tag 带来源前缀防双 Tab 冲突，`flightShuttleBuilder` 固定超椭圆+cover，选择模式/无图不飞）。
+7. **C4 无障碍视觉收尾**：`a11yMediaQueryBuilder` 在 `highContrast` 时一处把 `outlineVariant` 提升为 `outline`；位置选择器 / 错误态 / 分类风险项描边单独改 `outline`；新增 1.3× 无障碍 Golden 14 张（`docs/images/a11y/scale13_*.png`，7 场景 × 深浅），并修复统计页「近30天消耗」摘要行 1.3× 右溢出 13px；全局 `maxTextScaleFactor` 维持 1.3，1.6× 三页试点与 48dp 容器 `minHeight` 留待真机走查后再放宽，不追 2.0×。
+8. **D3 空间层级深度弱化**：空间页顶部新增容器 chip 切换条（全部 / 一级容器 / 浏览全部层级，复用 `AppFilterChip` 与既有 token），物品仍在一级、容器在切换层；原层级页入口双保留（顶部 chip + AppBar 树图标），不重构空间数据模型与拖拽；详情页完整位置路径常显（位置 chip `maxLines: 2` + Tooltip），空间页 4 张 Golden 有意更新。
+9. **守卫与门禁**：`brand_visual_guard_test.dart` 追加 A5/B2/C3/F1、B4/C2、B5/C4、D3 四组静态落点守卫；`docs/redesign-vision.md` 同步 C4 1.6× 门槛与 D3 决策记录。
+
+门禁：pytest 485 passed / 4 skipped、`flutter test` 648 passed（含 Golden 18 + 1.3× Golden 14）、`flutter analyze` 139 info / 0 error / 0 warning、`flutter pub get --enforce-lockfile` 通过；CI push / image / release 三绿，GHCR `:1.15.3` + `:latest`。
+
 ## v1.15.2
 
 零迁移小修版「回滚 E-2 依赖 hash 锁，回到 v1.15.0 浮动依赖模式」。**schema 仍 v12、`min_client_version` 仍 `1.15.0`、无数据库迁移**；服务端与 APK 不必强绑，NAS 按常规拉新镜像即可，与 v1.14.0~v1.15.1 同正式 keystore 签名，可直接覆盖安装。
