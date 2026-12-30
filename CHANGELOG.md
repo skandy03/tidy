@@ -1,4 +1,15 @@
 # 更新说明
+## v1.15.2
+
+零迁移小修版「回滚 E-2 依赖 hash 锁，回到 v1.15.0 浮动依赖模式」。**schema 仍 v12、`min_client_version` 仍 `1.15.0`、无数据库迁移**；服务端与 APK 不必强绑，NAS 按常规拉新镜像即可，与 v1.14.0~v1.15.1 同正式 keystore 签名，可直接覆盖安装。
+
+此版本更新内容包括：
+
+1. **回滚 E-2 依赖 hash 锁**：`Dockerfile` 回退为 `FROM python:3.12-slim` + `COPY server/requirements.txt .` + `pip install --no-cache-dir -r requirements.txt`；删除 `server/requirements.lock.txt`（28 包 49 sha256）与 `server/tests/test_z_e2_lock_contract.py`。此后每次镜像重建均取满足 `>=` 约束的最新兼容依赖，不再手工维护 amd64 + arm64 双架构哈希；已部署 NAS 不会自动变更，仍须 `sh deploy.sh upgrade` 拉新镜像。
+2. **完整保留 v1.15.1 其余成果**：E-8 结构化 JSON 日志、`X-Request-ID` 与 `tidy.audit` 安全事件留痕；真机 UI-1~8 主题层钉色与版式修复、Golden 基准与守卫测试全部保留。v1.15.1 历史发版记录不改写。
+
+门禁：pytest 485 passed / 4 skipped、`flutter test` 630 passed（含 Golden 18 张）、`flutter analyze` 139 info / 0 error / 0 warning、`flutter pub get --enforce-lockfile` 通过；CI push / image / release 三绿。
+
 ## v1.15.1
 
 零迁移小修版「服务端可复现与可追查 + 真机 UI 八项可读性/版式修复」。**schema 仍 v12、`min_client_version` 仍 `1.15.0`、无数据库迁移**；服务端与 APK 不必强绑，NAS 按常规拉新镜像即可，与 v1.14.0~v1.15.0 同正式 keystore 签名，可直接覆盖安装。
