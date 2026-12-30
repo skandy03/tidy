@@ -430,51 +430,69 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                       _infoRow(Icons.person_outline, '当前用户',
                           server.username.isEmpty ? '' : server.username),
                       const SizedBox(height: AppSpacing.lg),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
+                      // v1.15.1 UI-6：三按钮一行三等宽，避免 Wrap 折成 2+1 留白
+                      Row(
                         children: [
-                          OutlinedButton.icon(
-                            onPressed: _isTesting ? null : _testConnection,
-                            icon: _isTesting
-                                ? const SizedBox(
-                                    width: AppSpacing.lg,
-                                    height: 16,
-                                    child: CircularProgressIndicator(strokeWidth: 2),
-                                  )
-                                : const Icon(Icons.wifi_tethering, size: AppIconSize.sm),
-                            label: const Text('测试连接'),
-                          ),
-                          // v1.7.18 P7：退出登录后（未配置态）出现「重新登录」明路，
-                          // 隐藏「退出登录」；已登录态维持原状。
-                          if (server.isConfigured)
-                            // v1.9.2 F7：退出登录改 error 色描边，与「测试连接」视觉区分示警危险
-                            OutlinedButton.icon(
+                          Expanded(
+                            child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
-                                foregroundColor:
-                                    Theme.of(context).colorScheme.error,
-                                side: BorderSide(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .error
-                                      .withValues(alpha: 0.5),
-                                ),
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
                               ),
-                              onPressed: _logout,
-                              icon: const Icon(Icons.logout_outlined, size: AppIconSize.sm),
-                              label: const Text('退出登录'),
-                            )
-                          else
-                            FilledButton.icon(
-                              onPressed: _relogin,
-                              icon: const Icon(Icons.login_outlined, size: AppIconSize.sm),
-                              label: const Text('重新登录'),
+                              onPressed: _isTesting ? null : _testConnection,
+                              icon: _isTesting
+                                  ? const SizedBox(
+                                      width: AppSpacing.lg,
+                                      height: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : const Icon(Icons.wifi_tethering, size: AppIconSize.sm),
+                              label: const Text('测试连接'),
                             ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: server.isConfigured
+                                // v1.9.2 F7：退出登录 error 色描边，与「测试连接」视觉区分
+                                ? OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                                      foregroundColor:
+                                          Theme.of(context).colorScheme.error,
+                                      side: BorderSide(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .error
+                                            .withValues(alpha: 0.5),
+                                      ),
+                                    ),
+                                    onPressed: _logout,
+                                    icon: const Icon(Icons.logout_outlined, size: AppIconSize.sm),
+                                    label: const Text('退出登录'),
+                                  )
+                                : FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    ),
+                                    onPressed: _relogin,
+                                    icon: const Icon(Icons.login_outlined, size: AppIconSize.sm),
+                                    label: const Text('重新登录'),
+                                  ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
                           // v1.9.4 I10：多服务器地址管理入口
-                          OutlinedButton.icon(
-                            onPressed: () => _manageServerProfiles(server),
-                            icon: const Icon(Icons.bookmarks_outlined, size: AppIconSize.sm),
-                            label: const Text('管理地址'),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                              ),
+                              onPressed: () => _manageServerProfiles(server),
+                              icon: const Icon(Icons.bookmarks_outlined, size: AppIconSize.sm),
+                              label: const Text('管理地址'),
+                            ),
                           ),
                         ],
                       ),

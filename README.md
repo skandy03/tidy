@@ -10,7 +10,7 @@
 
 家庭收纳管理应用：Flutter 客户端（简物）+ 自托管 NAS 后端。数据（数据库 + 图片 + 物品文档附件）全部存在你自己的 NAS/Docker 服务器上，手机端只保留可控上限的缩略图缓存，换机、卸载、多设备都不丢数据。
 
-> **当前版本**：客户端 **v1.15.0**（`1.15.0+123`）· 服务端 **v1.15.0** / schema **v12**（26 张表）
+> **当前版本**：客户端 **v1.15.1**（`1.15.1+124`）· 服务端 **v1.15.1** / schema **v12**（26 张表）
 > v1.13.6 起服务端与 APK 需同步升级（v1.13.1~v1.13.5 为纯客户端升级）；发版台账见 [docs/RELEASE_STATE.md](docs/RELEASE_STATE.md)。
 > **v1.15.0 双端同步升级提示**：本版有数据库迁移（schema v11→v12），NAS 先 `sh deploy.sh upgrade` 自动迁移并备份 `tidy.db.pre-v12-*.bak`，再装新 APK；`min_client_version` 已升 `1.15.0`，旧 APK 连 v12 服务端会被引导升级（不硬拒）。
 >
@@ -182,7 +182,7 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 
 版本变更见根目录 [`CHANGELOG.md`](CHANGELOG.md) 及 GitHub Releases。发版时须显式 dispatch `build-apk`（`build_mode=release` + `release_tag`），才会从 `CHANGELOG.md` 提取该版本段落、上传 `tidy-vX.Y.Z-arm64.apk` 并刷新 Release 说明；tag push 只触发 `build-image` 更新 GHCR 镜像，不产出 APK。
 
-> **当前 APK**：`tidy-v1.15.0-arm64.apk`；配套镜像 `ghcr.io/skandy03/tidy:1.15.0` 与 `:latest`（v1.15.0 有数据库迁移 schema v11→v12，**NAS 与 APK 必须同步升级**：先 `sh deploy.sh upgrade` 自动迁移并备份 `tidy.db.pre-v12-*.bak`，再装新 APK；v1.14.0 → v1.15.0 同正式签名可直接覆盖升级；从 v1.13.15 及更早版本升级请先导出设置备份再卸载重装一次）。
+> **当前 APK**：`tidy-v1.15.1-arm64.apk`；配套镜像 `ghcr.io/skandy03/tidy:1.15.1` 与 `:latest`（v1.15.0 有数据库迁移 schema v11→v12，**NAS 与 APK 必须同步升级**：先 `sh deploy.sh upgrade` 自动迁移并备份 `tidy.db.pre-v12-*.bak`，再装新 APK；v1.14.0 → v1.15.0 同正式签名可直接覆盖升级；从 v1.13.15 及更早版本升级请先导出设置备份再卸载重装一次）。
 
 ## 文档
 
@@ -281,6 +281,8 @@ tidy/
 - [x] 图书本机免 Key 兜底 + 58mm 热敏标签机直印（v1.12.2）：纯客户端，服务端零改动、schema 当时仍 v10，NAS 无需升级（58mm 热敏入口已于 v1.13.5 收起并标注未真机验证）
 - [x] 服务端 AI 配额可信日界与写锁加固（v1.13.0）：配额按家庭可信时区归零、转发前原子预占与失败扣回、写事务串行化，schema v10→v11 自动迁移，服务端与 APK 需同步升级
 - [x] 首个正式签名版 + 服务端 P0 安全闸（v1.14.0）：持久化正式 keystore 与 CI 固定签名、出站 HTTP 已验 IP 绑定防 SSRF/DNS Rebinding、邀请码原子占码与幂等请求体哈希、回收站不自动销账、主题层九类槽位收口与 Golden UI 预览批，schema 仍 v11
+- [x] 零迁移小修版：依赖 hash lock + 基础镜像 pin digest、结构化日志与请求 ID/安全事件留痕、真机 UI 八项（顶栏与全库 Dialog 主题钉色、设置搜索栏独立、录入图标统一、提醒标签收敛、服务器按钮一行、家庭动态概览置顶、待购清单模式语义显式）（v1.15.1）：schema 仍 v12、`min_client_version` 仍 `1.15.0`，NAS 无需迁移
+
 - [x] 服务端可靠性收尾 + schema v12 迁移与体验专项（v1.15.0）：XLSX 预算前置 / 成员写锁 / AI 配额 fail-closed + 预占日扣回 / 标签同事务清洗；`deleted_at` / `quantity_logs.actor_id` / `house_memberships.is_default` / `items.price` 整数分 + `currency`（schema v11→v12 自动迁移并备份，服务端与 APK 必须同步升级）；客户端过期口径统一、离开保护、切档重载、升级引导、V1~V8 体验、真实页 Golden 18 张与品牌视觉专项
 
 ### 后续评估

@@ -27,6 +27,7 @@ from .. import models, schemas
 from ..database import WriteSessionLocal
 from ..deps import ROLE_ORDER, get_current_user, get_db, get_membership
 from ..net_guard import pinned_sync_transport
+from ..observability import audit_event
 from ..rate_limit import FailureLimiter
 from ..timeutil import utc_now_naive
 
@@ -347,6 +348,7 @@ def put_ai_config(
         cfg.tz_offset_minutes = body.family_tz_offset_minutes
     db.commit()
     db.refresh(cfg)
+    audit_event("house.ai_config_updated", house_id=house_id, actor_id=user.id, providers=len(new_providers))
 
     # 回读脱敏版（复用 GET 的脱敏逻辑）
     return get_ai_config(house_id, tz_offset_minutes, user, db)

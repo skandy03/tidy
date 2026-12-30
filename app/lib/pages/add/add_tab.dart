@@ -201,7 +201,7 @@ class _AddTabState extends State<AddTab> {
            Icons.edit_note_outlined, '手动录入',
            '手动填写名称、分类、位置等信息', cs.onSurfaceVariant,
            () => _navigateToItemForm(context),
-           shapeKind: _EntryIconShape.outlined)},
+           shapeKind: _EntryIconShape.rounded)},
     ];
 
     // 未配置 AI 降级：vision/chat 未配置时排到已配置卡之后

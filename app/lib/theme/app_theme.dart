@@ -135,7 +135,7 @@ class AppTheme {
         centerTitle: false,
         // v1.14.3 R13 + 顶栏字阶：页面标题固定 §2.1 titleLarge 22sp w600，
         // 禁回退 16sp titleMedium；与 Golden _previewTheme 口径逐位一致。
-        titleTextStyle: textTheme.titleLarge,
+        titleTextStyle: textTheme.titleLarge?.copyWith(color: scheme.onSurface),
         iconTheme: IconThemeData(color: scheme.onSurface),
       ),
       // 全库 244 处 showSnackBar 未显式配色的调用统一命中此槽位；
@@ -161,8 +161,8 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: AppShape.card(BorderRadius.all(Radius.circular(AppRadius.lg))),
-        titleTextStyle: textTheme.titleLarge,
-        contentTextStyle: textTheme.bodyLarge,
+        titleTextStyle: textTheme.titleLarge?.copyWith(color: scheme.onSurface),
+        contentTextStyle: textTheme.bodyLarge?.copyWith(color: scheme.onSurface),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: isLight ? scheme.surface : scheme.surfaceContainerLow,

@@ -241,7 +241,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
         );
     return Padding(
       // v1.13.4：左右 16dp 与页面基准同轴；底部去 4dp，首卡顶距 chip 视觉 8+8=16dp
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -261,6 +261,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
                       setState(() => _memberFilterUserId = entry.key),
                 ),
             ]),
+          const SizedBox(height: AppSpacing.sm),
           scrollRow([
             for (final f in _actionFilters)
               AppFilterChip(
@@ -269,6 +270,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
                 onTap: () => setState(() => _actionFilter = f),
               ),
           ]),
+          const SizedBox(height: AppSpacing.sm),
           scrollRow([
             for (final f in _dateFilters)
               AppFilterChip(
@@ -1037,8 +1039,8 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _filterBar(),
         _overviewCard(filtered, scheme),
+        _filterBar(),
         Expanded(
           child: NotificationListener<ScrollNotification>(
             onNotification: (n) {

@@ -25,6 +25,7 @@ from ..deps import (
     require_house_role,
     user_house_ids,
 )
+from ..observability import audit_event
 from ..services import activity as activity_svc
 from ..services.activity import log_activity, summary_undo
 from ..services.invites import (
@@ -491,6 +492,14 @@ def patch_member(
     u = db.get(models.User, target.user_id)
     new_role = target.role
     if new_role != old_role:
+        audit_event(
+            "house.member_role_changed",
+            house_id=house_id,
+            actor_id=user.id,
+            target_id=user_id,
+            before_role=old_role,
+            after_role=new_role,
+        )
         log_activity(
             house_id, user.id, "member_role_change", "member", target_name,
             activity_svc.summary_member_role_change(

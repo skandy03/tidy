@@ -195,6 +195,13 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       _restockMode = value;
       _lowStockFuture = null; // 重新按当前模式过滤加载
     });
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(value
+            ? '已切换为「勾选入库」：勾选后按待购数增加库存'
+            : '已切换为「仅标记」：勾选只做标记，不改库存'),
+      ),
+    );
   }
 
   int _defaultBuyCount(Item item, int threshold) {
@@ -362,14 +369,27 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       appBar: AppBar(
         title: const Text('购物清单'),
         actions: [
-          IconButton(
-            icon: Icon(
-              _restockMode
-                  ? Icons.checklist_outlined
-                  : Icons.inventory_2_outlined,
+          // v1.15.1 UI-8：带文字的模式切换 + 说明点击后去向，消除纯图标语义不明
+          Tooltip(
+            message: _restockMode
+                ? '当前：勾买即入库；点击切换为「只记不入库」'
+                : '当前：只记不入库；点击切换为「勾买即入库」',
+            child: TextButton.icon(
+              icon: Icon(
+                _restockMode
+                    ? Icons.checklist_outlined
+                    : Icons.inventory_2_outlined,
+                size: AppIconSize.sm,
+              ),
+              label: Text(_restockMode ? '勾选入库' : '仅标记'),
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.onSurface,
+                visualDensity: VisualDensity.compact,
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              ),
+              onPressed: () => _toggleRestockMode(!_restockMode),
             ),
-            tooltip: _restockMode ? '当前：勾买即入库' : '当前：只记不入库',
-            onPressed: () => _toggleRestockMode(!_restockMode),
           ),
           IconButton(
             icon: const Icon(Icons.add_outlined),

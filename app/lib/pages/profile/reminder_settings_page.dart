@@ -76,7 +76,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage>
   }
 
   String _getOffsetLabel(int offset) {
-    return '提前$offset天';
+    return '提前 $offset 天';
   }
 
   /// v1.9.3 G5：淡色圆底图标（F7/F8 `_tintedIcon` 同款规格）。
@@ -229,19 +229,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage>
                         '仅影响列表档位与文案，不改变提醒时间。',
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                      child: _buildChoiceChipsGrid([
-                        for (final preset in const [7, 14, 30])
-                          AppFilterChip(
-                            label: '$preset 天',
-                            selected:
-                                settingsProvider.expiringThresholdDays == preset,
-                            onTap: () => settingsProvider
-                                .setExpiringThresholdDays(preset),
-                          ),
-                      ]),
-                    ),
+                    const SizedBox(height: 4),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                       child: Row(

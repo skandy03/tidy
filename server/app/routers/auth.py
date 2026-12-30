@@ -19,6 +19,7 @@ from .. import auth, models, schemas
 from ..database import IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR
 from ..deps import bump_token_version, get_current_user, get_db
 from ..images_utils import is_safe_filename
+from ..observability import audit_event
 from ..rate_limit import (
     client_ip,
     login_account_limiter,
@@ -144,6 +145,7 @@ def login(
     uname = _norm_username(form.username)
     account_key = "acct:" + uname.casefold()
     if login_limiter.remaining_lock(ip) > 0 or login_account_limiter.remaining_lock(account_key) > 0:
+        audit_event("auth.login_blocked", username=uname, reason="rate_limited", ip=ip)
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="尝试次数过多，请 5 分钟后再试",
@@ -156,13 +158,16 @@ def login(
         auth.verify_password(form.password, _dummy_password_hash())
         login_limiter.record_failure(ip)
         login_account_limiter.record_failure(account_key)
+        audit_event("auth.login_failed", username=uname, reason="unknown_user", ip=ip)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误")
     if not auth.verify_password(form.password, user.hashed_password):
         login_limiter.record_failure(ip)
         login_account_limiter.record_failure(account_key)
+        audit_event("auth.login_failed", username=uname, user_id=user.id, reason="bad_password", ip=ip)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误")
     login_limiter.clear(ip)
     login_account_limiter.clear(account_key)
+    audit_event("auth.login_success", username=uname, user_id=user.id, ip=ip)
     return schemas.TokenOut(access_token=auth.create_access_token(user.id, user.token_version))
 
 
@@ -186,6 +191,7 @@ def change_password(
         )
     if not auth.verify_password(body.old_password, user.hashed_password):
         password_limiter.record_failure(pwd_key)
+        audit_event("auth.password_change_failed", user_id=user.id, reason="bad_old_password")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="原密码错误")
     password_limiter.clear(pwd_key)
     _validate_password(body.new_password)
@@ -194,6 +200,7 @@ def change_password(
     user.hashed_password = auth.hash_password(body.new_password)
     bump_token_version(db, user.id)
     db.commit()
+    audit_event("auth.password_changed", user_id=user.id)
     return {"changed": True}
 
 
@@ -205,6 +212,7 @@ def revoke_all_sessions(
     """v1.13.6：撤销当前用户全部会话（bump token_version，旧 token 全端点 401）。"""
     bump_token_version(db, user.id)
     db.commit()
+    audit_event("auth.sessions_revoked", user_id=user.id)
     return {"revoked": True}
 
 

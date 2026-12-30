@@ -1,4 +1,18 @@
 # 更新说明
+## v1.15.1
+
+零迁移小修版「服务端可复现与可追查 + 真机 UI 八项可读性/版式修复」。**schema 仍 v12、`min_client_version` 仍 `1.15.0`、无数据库迁移**；服务端与 APK 不必强绑，NAS 按常规拉新镜像即可，与 v1.14.0~v1.15.0 同正式 keystore 签名，可直接覆盖安装。
+
+此版本更新内容包括：
+
+1. **E-2 依赖可复现**：新增 `server/requirements.lock.txt`（28 个生产包逐一精确到版本与 sha256，含 Linux 下 `uvloop`），`Dockerfile` 基础镜像 pin 到 `python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76` 并启用 `pip install --require-hashes`，构建期依赖漂移即失败；用户部署的 `docker-compose.yml` / `deploy.sh` 仍用 `:latest`，无需每次改版本号。
+2. **E-8 结构化日志与请求 ID**：新增 `server/app/observability.py`，全请求输出单行 JSON 日志（ts / level / logger / request_id / user_id / method / path / status / duration_ms），响应头回显 `X-Request-ID`；登录失败/成功、改密、撤销全部会话、成员角色变更、家庭 AI 配置留痕为 `tidy.audit` 安全事件，敏感字段（密码 / token / api_key 等）递归脱敏为 `***`。
+3. **真机 UI-1~3 主题层钉色**：`appBarTheme.titleTextStyle` 与 `dialogTheme.titleTextStyle` / `contentTextStyle` 显式钉 `scheme.onSurface`，一次覆盖顶栏与全库 68 处 `AlertDialog`（含导出只读快照、CSV 选择导出家庭、修改密码、家庭动态撤销确认框），深浅双态对比度 ≥7:1 守卫；不逐页打补丁。
+4. **真机 UI-4~8 版式与可发现性**：录入五入口「手动录入」图标容器与其他四卡统一为 56×56 淡填充圆角块；设置搜索栏从「通用设置」卡内抽出为卡外上方独立页级搜索栏；提醒设置去重复的 7/14/30 天 preset、保留步进器并统一「提前 N 天」文案；服务器三按钮改一行三等宽；家庭动态「近期动态概览」置顶、三行筛选统一行距；待购清单右上角改「勾选入库 / 仅标记」带文字切换 + 完整 tooltip + SnackBar 提示。
+5. **守卫与门禁**：`brand_visual_guard_test` 新增主题钉色与八项静态落点守卫；Golden 基准 `entry_light.png` / `entry_dark.png` 随 UI-4 更新；新增 `test_z_e2_lock_contract.py` / `test_z_e8_observability.py`。
+
+门禁：pytest 487 passed / 4 skipped、`flutter test` 630 passed（含 Golden 18 张）、`flutter analyze` 139 info / 0 error / 0 warning、`flutter pub get --enforce-lockfile` 通过；CI push / image / release 三绿。
+
 ## v1.15.0
 
 大版本「服务端安全可靠性收尾 + schema v12 迁移四项 + 客户端状态与视觉体验专项 + 品牌视觉 + 工程债转正」。**本版有数据库迁移（schema v11→v12），服务端与 APK 必须同步升级**：NAS 先 `sh deploy.sh upgrade`（旧库自动跑 v11→v12 迁移、迁移前自动备份 `tidy.db.pre-v12-*.bak`）再装新 APK；`min_client_version` 已升 `1.15.0`，旧 APK 连 v12 服务端会被引导升级（不返回 426 硬拒）。签名身份不变（`47:B8:0B:A2:…:91:E5:80` 同正式 keystore，v1.14.3 → v1.15.0 可直接覆盖安装）；导出格式仍为 v5，旧备份可无损恢复到 v12 库；不新增 pub/pip 依赖。

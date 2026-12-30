@@ -1,6 +1,6 @@
 # tidy server 容器镜像
 # 构建：docker build -t tidy .（NAS 上推荐直接拉 GHCR 镜像，见 docs/DEPLOY.md）
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
 ENV PYTHONUNBUFFERED=1 \
     TZ=Asia/Shanghai \
@@ -8,8 +8,8 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app/server
 
-COPY server/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY server/requirements.lock.txt .
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock.txt
 
 COPY server/ .
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh

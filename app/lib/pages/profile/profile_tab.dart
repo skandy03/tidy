@@ -203,6 +203,8 @@ class _ProfileTabState extends State<ProfileTab> {
           const SizedBox(height: AppSpacing.lg),
           _buildItemManagement(context),
           const SizedBox(height: AppSpacing.lg),
+          _buildSettingsSearchBar(context),
+          const SizedBox(height: AppSpacing.sm),
           _buildDataManagementSection(context),
           const SizedBox(height: AppSpacing.lg),
           _buildAboutSection(context),
@@ -772,6 +774,48 @@ class _ProfileTabState extends State<ProfileTab> {
     ];
   }
 
+  // v1.15.1 UI-2：独立页级搜索栏（卡外上方，显式钉文字色，避免与卡头贴连）
+  Widget _buildSettingsSearchBar(BuildContext context) {
+    final q = _settingsQuery.trim();
+    final cs = Theme.of(context).colorScheme;
+    return TextField(
+      controller: _settingsSearchController,
+      onChanged: (v) => setState(() => _settingsQuery = v),
+      textInputAction: TextInputAction.search,
+      style: AppText.bodyMedium(context).copyWith(color: cs.onSurface),
+      decoration: InputDecoration(
+        isDense: true,
+        filled: true,
+        fillColor: cs.surface,
+        prefixIcon: Icon(Icons.search_outlined,
+            size: AppIconSize.md, color: cs.onSurfaceVariant),
+        hintText: '搜索设置项（如：备份、扫码、提醒）',
+        hintStyle:
+            AppText.bodyMedium(context).copyWith(color: cs.onSurfaceVariant),
+        suffixIcon: q.isEmpty
+            ? null
+            : IconButton(
+                tooltip: '清除搜索',
+                icon: Icon(Icons.close_outlined,
+                    size: AppIconSize.md, color: cs.onSurfaceVariant),
+                onPressed: _clearSettingsSearch,
+              ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(AppRadius.md)),
+          borderSide: BorderSide(color: cs.outlineVariant),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(AppRadius.md)),
+          borderSide: BorderSide(color: cs.outlineVariant),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(AppRadius.md)),
+          borderSide: BorderSide(color: cs.primary),
+        ),
+      ),
+    );
+  }
+
   Widget _buildDataManagementSection(BuildContext context) {
     final q = _settingsQuery.trim();
     final entries = _settingsEntries(context);
@@ -786,30 +830,6 @@ class _ProfileTabState extends State<ProfileTab> {
           // v1.11.4 I：卡头统一（同卡图标同色——设置灰）
           _buildSectionHeader(Icons.settings_outlined, '通用设置',
               '系统 · AI · 扫码 · 提醒 · 备份'),
-          // v1.15.0 V6：设置搜索（标题 / 解释 / 关键词任一命中）
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.sm),
-            child: TextField(
-              controller: _settingsSearchController,
-              onChanged: (v) => setState(() => _settingsQuery = v),
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                isDense: true,
-                prefixIcon: const Icon(Icons.search_outlined,
-                    size: AppIconSize.md),
-                hintText: '搜索设置项（如：备份、扫码、提醒）',
-                suffixIcon: q.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: '清除搜索',
-                        icon: const Icon(Icons.close_outlined,
-                            size: AppIconSize.md),
-                        onPressed: _clearSettingsSearch,
-                      ),
-              ),
-            ),
-          ),
           if (q.isNotEmpty && filtered.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(

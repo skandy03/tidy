@@ -3,6 +3,8 @@ import asyncio
 import logging
 import os
 import sqlite3
+import time
+import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -18,6 +20,12 @@ from .database import SessionLocal
 from .deps import BUSY_DETAIL, BUSY_RETRY_AFTER
 from .image_gc import scan_orphans
 from .migrations import SCHEMA_VERSION, run_migrations
+from .observability import (
+    REQUEST_ID_HEADER,
+    configure_logging,
+    reset_context,
+    set_context,
+)
 from .routers import (
     ai,
     attributes,
@@ -65,6 +73,7 @@ async def _periodic_image_gc() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    configure_logging()
     run_migrations()
     # v12 M1：回收站保留期到期物品的启动惰性清理（默认 30 天，TIDY_RECYCLE_RETENTION_DAYS 可调）
     try:
@@ -125,7 +134,7 @@ _docs_enabled = os.environ.get("TIDY_DOCS_ENABLED", "false").strip().lower() in 
 app = FastAPI(
     title="tidy server",
     description="tidy — 基于 NestBack 的家庭收纳管理，数据全在 NAS。",
-    version="1.15.0",
+    version="1.15.1",
     lifespan=lifespan,
     docs_url="/docs" if _docs_enabled else None,
     redoc_url="/redoc" if _docs_enabled else None,
@@ -165,6 +174,47 @@ async def _security_headers(request, call_next):
     else:
         response.headers.setdefault("Cache-Control", "no-store")
     return response
+
+
+@app.middleware("http")
+async def _request_logging(request, call_next):
+    # v1.15.1 E-8：请求 ID 贯穿响应头与全部 JSON 日志行，user_id 仅从已验签 token 关联
+    from . import auth as _auth
+
+    rid = request.headers.get(REQUEST_ID_HEADER, "")
+    if not (rid and len(rid) <= 64 and all(c.isalnum() or c in "-_" for c in rid)):
+        rid = uuid.uuid4().hex[:16]
+    uid = "-"
+    bearer = request.headers.get("authorization", "")
+    if bearer.lower().startswith("bearer "):
+        payload = _auth.decode_token(bearer[7:].strip())
+        if payload and payload.get("sub"):
+            uid = str(payload["sub"])
+    tokens = set_context(rid, uid)
+    start = time.perf_counter()
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        response.headers.setdefault(REQUEST_ID_HEADER, rid)
+        return response
+    except Exception:
+        status_code = 500
+        raise
+    finally:
+        logging.getLogger("tidy.request").info(
+            "request completed",
+            extra={
+                "event": "request",
+                "method": request.method,
+                "path": request.url.path,
+                "status": status_code,
+                "duration_ms": round((time.perf_counter() - start) * 1000, 2),
+                "request_id": rid,
+                "user_id": uid,
+            },
+        )
+        reset_context(tokens)
 
 @app.exception_handler(RequestValidationError)
 async def _validation_exception_handler(request, exc: RequestValidationError):

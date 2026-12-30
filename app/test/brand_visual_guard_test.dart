@@ -138,4 +138,52 @@ void main() {
       expect(AppTheme.lightPageBackground, isNotNull);
     });
   });
+  group('v1.15.1 真机 UI 修复守卫（UI-1~8）', () {
+    test('AppBar/Dialog 标题与正文显式钉 onSurface，深浅双态对比度 ≥7:1', () {
+      for (final b in Brightness.values) {
+        final theme = AppTheme.build(b);
+        final cs = theme.colorScheme;
+        expect(theme.appBarTheme.titleTextStyle?.color, cs.onSurface,
+            reason: 'AppBar title @ $b');
+        expect(theme.dialogTheme.titleTextStyle?.color, cs.onSurface,
+            reason: 'Dialog title @ $b');
+        expect(theme.dialogTheme.contentTextStyle?.color, cs.onSurface,
+            reason: 'Dialog content @ $b');
+        final bg = b == Brightness.light ? cs.surface : cs.surfaceContainerLow;
+        expect(_contrast(cs.onSurface, bg), greaterThanOrEqualTo(7.0),
+            reason: '对比度不足 @ $b');
+      }
+    });
+
+    test('UI-2/UI-4/UI-5/UI-6/UI-7/UI-8 静态落点守卫', () {
+      final profile = File('lib/pages/profile/profile_tab.dart').readAsStringSync();
+      expect(profile.indexOf('_buildSettingsSearchBar(context)'), greaterThan(0));
+      expect(profile.indexOf('_buildDataManagementSection(context)'),
+          greaterThan(profile.indexOf('_buildSettingsSearchBar(context)')));
+      expect(profile.substring(profile.indexOf('Widget _buildDataManagementSection'))
+          .contains('TextField('), isFalse);
+
+      final add = File('lib/pages/add/add_tab.dart').readAsStringSync();
+      expect(add.contains("shapeKind: _EntryIconShape.outlined"), isFalse);
+
+      final reminder =
+          File('lib/pages/profile/reminder_settings_page.dart').readAsStringSync();
+      expect(reminder.contains('for (final preset in const [7, 14, 30])'), isFalse);
+      expect(reminder.contains(r"return '提前 $offset 天';"), isTrue);
+
+      final server =
+          File('lib/pages/profile/server_connection_page.dart').readAsStringSync();
+      expect(server.contains('// v1.15.1 UI-6：三按钮一行三等宽'), isTrue);
+
+      final activity =
+          File('lib/pages/profile/family_activity_page.dart').readAsStringSync();
+      expect(activity.indexOf('_overviewCard(filtered, scheme),'),
+          lessThan(activity.indexOf('        _filterBar(),')));
+
+      final shopping =
+          File('lib/pages/home/shopping_list_page.dart').readAsStringSync();
+      expect(shopping.contains("label: Text(_restockMode ? '勾选入库' : '仅标记'),"), isTrue);
+      expect(shopping.contains('点击切换为'), isTrue);
+    });
+  });
 }
