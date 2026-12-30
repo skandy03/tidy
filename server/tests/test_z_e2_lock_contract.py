@@ -26,6 +26,9 @@ def test_01_lock_every_package_has_sha256():
         pkgs[cur].append(m2.group(1))
     assert len(pkgs) >= 25
     assert all(hashes for hashes in pkgs.values())
+    # 多架构（linux/amd64 + linux/arm64）回归守卫：仅 amd64 时总哈希为 35
+    assert sum(len(v) for v in pkgs.values()) >= 45
+    assert len(pkgs["uvloop"]) >= 2
     for must in ("fastapi", "uvicorn", "sqlalchemy", "bcrypt", "pillow", "httpx", "pyjwt", "uvloop"):
         assert must in pkgs, must
     assert ">=" not in "\n".join(lines)
