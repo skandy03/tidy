@@ -12,6 +12,7 @@ from datetime import timedelta
 
 from ..database import SessionLocal
 from .. import models
+from ..money import to_cents, to_yuan
 from ..timeutil import utc_now_naive
 
 logger = logging.getLogger("tidy.activity")
@@ -341,6 +342,18 @@ def key_changes(item, body, fields=_KEY_FIELDS) -> dict:
     for f in fields:
         old = getattr(item, f, None)
         new = getattr(body, f, None)
+        if f == "price":
+            # v12 M4：库内 price 是整数「分」，请求体仍是「元」浮点——
+            # 比较前先换到同一口径（分），展示再还原为「元」，
+            # 摘要「价格 10.0 → 20.0」与 viewer 脱敏替换口径保持不变
+            old_c = old
+            new_c = to_cents(new)
+            if old_c != new_c:
+                changes[f] = [
+                    str(to_yuan(old_c)) if old_c is not None else "无",
+                    str(to_yuan(new_c)) if new_c is not None else "无",
+                ]
+            continue
         if old != new:
             changes[f] = [str(old) if old is not None else "无", str(new) if new is not None else "无"]
     return changes

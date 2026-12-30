@@ -11,6 +11,7 @@ from typing import Annotated, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator
 
+from .money import to_yuan
 from .timeutil import to_iso_z
 
 # 时间点：写入阶段不做任何转换，只在 JSON 序列化阶段补 Z（naive UTC 按 UTC 解释）
@@ -227,6 +228,8 @@ class ItemIn(BaseModel):
     quantity: int = Field(default=1, ge=0, le=1_000_000)
     unit: str = Field(default="个", max_length=20)
     price: Optional[float] = Field(default=None, ge=0, le=1_000_000_000)
+    # v12 M4：币种代码（ISO 4217），未传时创建落 CNY、编辑保持原值
+    currency: Optional[str] = Field(default=None, max_length=8)
     production_date: Optional[datetime] = None
     shelf_life: Optional[int] = None
     expire_date: Optional[datetime] = None
@@ -276,6 +279,7 @@ class ItemOut(ORMModel):
     quantity: int
     unit: str
     price: Optional[float] = None
+    currency: Optional[str] = None
     production_date: Optional[datetime] = None
     shelf_life: Optional[int] = None
     expire_date: Optional[datetime] = None
@@ -300,6 +304,12 @@ class ItemOut(ORMModel):
     modifier_id: Optional[str] = None
     created_at: InstantDT
     updated_at: InstantDT
+
+    @field_validator("price", mode="before")
+    @classmethod
+    def _cents_to_yuan(cls, v):
+        """v12 M4：ORM 存整数分，API 对外仍以元浮点表示（/100 往返保真，§10.1-3）。"""
+        return to_yuan(v)
 
 
 class QuantityIn(BaseModel):

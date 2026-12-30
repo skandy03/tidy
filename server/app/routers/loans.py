@@ -458,6 +458,8 @@ def return_loan_line(
                         before=before,
                         after=after,
                         source="lost_writeoff" if body.result == "lost" else "damaged_writeoff",
+                        # v12 M2：流水归属实际操作者（历史行为 NULL 兼容）
+                        actor_id=m.user_id,
                     )
                 )
 

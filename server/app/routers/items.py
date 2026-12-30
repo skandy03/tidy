@@ -27,6 +27,7 @@ from ..deps import (
 )
 from ..database import DOCUMENTS_DIR
 from ..images_utils import delete_image_files, is_safe_filename
+from ..money import to_cents
 from ..timeutil import utc_now_naive
 from ..services import activity
 from ..services.loan_lifecycle import cancel_active_loans_for_item
@@ -275,7 +276,8 @@ def create_item(
         name=body.name.strip(),
         quantity=body.quantity,
         unit=body.unit,
-        price=body.price,
+        price=to_cents(body.price),  # v12 M4：元 → 分
+        currency=body.currency or "CNY",
         production_date=body.production_date,
         shelf_life=body.shelf_life,
         expire_date=body.expire_date,
@@ -351,13 +353,17 @@ def update_item(
             )
     # last-write-wins：以 updatedAt 判新（V1 约定，家庭场景冲突概率低）
     for field in (
-        "name", "quantity", "unit", "price", "production_date", "shelf_life",
+        "name", "quantity", "unit", "production_date", "shelf_life",
         "expire_date", "category", "category_id", "subcategory_id", "tags",
         "image_file", "note", "custom_attributes", "barcode", "brand", "color",
         "min_stock", "storage_method", "opened_date", "purchase_date",
         "warranty_months",
     ):
         setattr(item, field, getattr(body, field))
+    # v12 M4：price 库内整数分（元 → 分）；币种未传保持原值
+    item.price = to_cents(body.price)
+    if body.currency:
+        item.currency = body.currency
     if body.space_id and body.space_id != item.space_id:
         # H0 堵洞：PUT 全量编辑不允许把物品挪到别家庭的空间（跨家庭只走 /move 端点）
         target_space = db.get(models.Space, body.space_id)
@@ -500,6 +506,8 @@ def change_quantity(
                 quantity=1,
                 space_id=trash.id if trash else models.Item.space_id,
                 modifier_id=user.id,
+                # v12 M1：移入垃圾桶记录软删时间（updated_at 随本端点常规刷新，与软删路径不同）
+                deleted_at=utc_now_naive() if trash else models.Item.deleted_at,
             )
         )
         after = 1
@@ -516,6 +524,8 @@ def change_quantity(
             before=before,
             after=after,
             source=source,
+            # v12 M2：流水归属实际操作者（历史行为 NULL 兼容）
+            actor_id=user.id,
         )
     )
     # v1.14.0 S9：幂等快照与业务写同事务一次提交
@@ -669,9 +679,10 @@ def move_item(
         move_item_to_recycle(db, item, user_id=user.id)
     else:
         if current_is_recycle and not target_is_recycle:
-            # 移出回收站：清空记忆，避免陈旧数据
+            # 移出回收站：清空记忆与软删时间，避免陈旧数据
             item.original_space_id = None
             item.original_house_id = None
+            item.deleted_at = None
         item.space_id = target.id
         item.house_id = target.house_id
     if old_house_id != target.house_id:

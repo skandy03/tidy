@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from .. import models
 from ..database import DOCUMENTS_DIR, IMAGES_DIR, MEDIUM_DIR, THUMBS_DIR
 from ..deps import get_current_user, get_db, user_house_ids, user_owned_house_ids
+from ..money import to_cents, to_yuan
 from ..timeutil import parse_legacy_or_z, to_date_string, to_iso_z, utc_now_z
 
 router = APIRouter(prefix="/api", tags=["export"])
@@ -190,6 +191,11 @@ def export_data(
         if name in house_scoped:
             model, flt = house_scoped[name]
             rows = [_row_dict(o) for o in db.query(model).filter(flt).all()]
+            if name == "items":
+                # v12 M4：库内整数分 → 导出仍为「元」浮点（导出格式 SCHEMA_VERSION=5 不变，
+                # 旧备份可无损恢复到 v12 库，§10.1-3）
+                for r in rows:
+                    r["price"] = to_yuan(r.get("price"))
             if name in ("spaces", "items"):
                 for r in rows:
                     if r.get("image_file"):
@@ -428,6 +434,9 @@ def _apply_import(
             # 由服务端统一覆写为当前操作用户——防止导入文件伪造身份
             cols = {c.name for c in model.__table__.columns}
             row = _remap_dict_refs(row, DICT_REF_COLUMNS, dict_remap)
+            if name == "items" and "price" in cols:
+                # v12 M4：导出/旧 v5 备份里的 price 都是「元」浮点，入库转整数分
+                row = dict(row, price=to_cents(row.get("price")))
             hid = row.get("house_id")
             if user is not None:
                 # v1.13.8 第 9 项 9.1 / 第 5 项：归属闸必须在 reuse 短路之前，

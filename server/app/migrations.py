@@ -12,7 +12,7 @@ from uuid import uuid4
 from .database import DB_PATH, Base, engine
 from . import models  # noqa: F401  确保模型已注册到 Base.metadata
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 _BACKUP_KEEP = 3
 
 
@@ -60,6 +60,7 @@ def _migrations():
         9: [_v9_ai_daily_quota],
         10: [_v10_item_documents, _v10_spaces_box, _v10_house_barcode_config],
         11: [_v11_ai_family_tz],
+        12: [_m12_deleted_at, _m12_actor_id, _m12_is_default, _m12_price_cents],
     }
 
 
@@ -508,6 +509,67 @@ def _v11_ai_family_tz(conn) -> None:
     cols = {row[1] for row in conn.execute("PRAGMA table_info(house_ai_config)").fetchall()}
     if "tz_offset_minutes" not in cols:
         conn.execute("ALTER TABLE house_ai_config ADD COLUMN tz_offset_minutes INTEGER")
+
+
+def _m12_deleted_at(conn) -> None:
+    """v12 M1: items.deleted_at 列（软删时间，NULL=未删）。
+
+    与 updated_at 解耦：软删/恢复仅写 deleted_at、不动 updated_at（§10.1-4 CAS 安全）。
+    幂等：新装库 create_all 已建（模型注册），此处兜底旧库升级。
+    """
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(items)").fetchall()}
+    if "deleted_at" not in cols:
+        conn.execute("ALTER TABLE items ADD COLUMN deleted_at DATETIME")
+
+
+def _m12_actor_id(conn) -> None:
+    """v12 M2: quantity_logs.actor_id 列（流水实际操作者，历史行为 NULL 兼容）。
+
+    幂等：新装库 create_all 已建（模型注册），此处兜底旧库升级。
+    """
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(quantity_logs)").fetchall()}
+    if "actor_id" not in cols:
+        conn.execute("ALTER TABLE quantity_logs ADD COLUMN actor_id VARCHAR(36)")
+
+
+def _m12_is_default(conn) -> None:
+    """v12 M3: house_memberships.is_default 列 + 从 houses.is_default 回填。
+
+    原 houses.is_default 是家庭级标记，多账号共属一家庭时共享歧义；迁到 membership
+    成用户-家庭级。双读兼容一版：读 membership.is_default 优先、回退 houses.is_default。
+    回填（幂等）：houses.is_default=1 的 house 的 owner membership 置 is_default=1。
+    """
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(house_memberships)").fetchall()}
+    if "is_default" not in cols:
+        conn.execute(
+            "ALTER TABLE house_memberships ADD COLUMN is_default INTEGER NOT NULL DEFAULT 0"
+        )
+    conn.execute(
+        """
+        UPDATE house_memberships
+        SET is_default = 1
+        WHERE role = 'owner'
+          AND house_id IN (SELECT id FROM houses WHERE is_default = 1)
+          AND is_default = 0
+        """
+    )
+
+
+def _m12_price_cents(conn) -> None:
+    """v12 M4: items.price 浮点(元) → 整数(分) 回填 + currency 列。
+
+    SQLite 无法 ALTER 列类型，故不重建表——保留列值、把旧浮点「元」值 ×100
+    四舍五入转整数「分」（SQLite 动态类型，SQLAlchemy Integer 读值时 int 转换）。
+    新装库 create_all 已按新模型建 Integer 列（无数据，回填零行）。
+    幂等：typeof(price) 仅匹配 real/text（旧元浮点）；已转整数的行（integer）不再乘。
+    """
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(items)").fetchall()}
+    if "currency" not in cols:
+        conn.execute("ALTER TABLE items ADD COLUMN currency VARCHAR(8)")
+    conn.execute(
+        "UPDATE items SET price = CAST(ROUND(price * 100) AS INTEGER) "
+        "WHERE price IS NOT NULL AND typeof(price) IN ('real', 'text')"
+    )
 
 
 def run_migrations() -> list[str]:

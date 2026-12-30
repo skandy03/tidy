@@ -1,6 +1,6 @@
 # tidy 数据库说明
 
-后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，当前 **schema v11，共 26 张表**：`users` + 10 张 NestBack Drift schema v17 业务表（houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications；AiProviders / AiModels 留在客户端不上服务端）+ 服务端陆续新增的 `quantity_logs`（v4 流水）、`house_memberships` / `house_invites` / `house_activity_logs`（v6 家庭协作）、`house_ai_config`（v7 家庭 AI 配置）、`inventory_sessions` / `inventory_assignments` / `inventory_checks`（v8 分工盘点）、`item_loans` / `loan_lines` / `loan_events`（v8 借出归还）、`ai_daily_usage`（v9 家庭 AI 日用量）、`item_documents`（v10 物品文档附件）、`house_barcode_config`（v10 家庭公用扫码源配置）、`idempotency_keys`（v1.13.11 幂等键）。
+后端使用 **SQLite（WAL 模式）+ SQLAlchemy 2.0**，当前 **schema v12，共 26 张表**：`users` + 10 张 NestBack Drift schema v17 业务表（houses / spaces / items / categories / subcategories / tags / attributes / category_attributes / item_attributes / app_notifications；AiProviders / AiModels 留在客户端不上服务端）+ 服务端陆续新增的 `quantity_logs`（v4 流水）、`house_memberships` / `house_invites` / `house_activity_logs`（v6 家庭协作）、`house_ai_config`（v7 家庭 AI 配置）、`inventory_sessions` / `inventory_assignments` / `inventory_checks`（v8 分工盘点）、`item_loans` / `loan_lines` / `loan_events`（v8 借出归还）、`ai_daily_usage`（v9 家庭 AI 日用量）、`item_documents`（v10 物品文档附件）、`house_barcode_config`（v10 家庭公用扫码源配置）、`idempotency_keys`（v1.13.11 幂等键）。
 
 ## 连接与 PRAGMA 配置
 
@@ -92,7 +92,8 @@
 | quantity | Integer, 默认 1 | 原子增减由服务端事务保证 |
 | unit | String(20), 默认 "个" | |
 | tracking_mode | String(20), 默认 "qty" | **v8 新增**：`qty` 按数量 / `serial` 逐件；serial 强制 `quantity=1`，借出与盘点按件跟踪 |
-| price | Float nullable | |
+| price | Integer nullable | **v12 M4**：整数最小货币单位（**分**），防浮点误差；对外 API / 导出仍以「元」浮点表示（边界显式 ×100 / ÷100）。SQLite 不能改列类型，旧库浮点元值由迁移 ×100 四舍五入回填 |
+| currency | String(8) nullable | **v12 M4**：ISO 4217 币种代码，NULL 视为 CNY |
 | production_date / expire_date / opened_date / purchase_date | datetime nullable | |
 | shelf_life | Integer nullable | 天 |
 | category | String(100) nullable | 冗余名称字符串（删分类时保留） |
@@ -108,6 +109,7 @@
 | creator_id | String(36) | 非空，缺省取当前用户 |
 | modifier_id | String(36) nullable | 每次更新自动记 |
 | owner_id / created_at / updated_at | | |
+| deleted_at | datetime nullable | **v12 M1**：软删时间（进回收站/垃圾桶写入、恢复/移出清空），NULL=未删；**与 updated_at 解耦**——软删/恢复只写本列、不动 updated_at（CAS 乐观锁基准）。回收站保留期默认 30 天（`TIDY_RECYCLE_RETENTION_DAYS`，0=关闭），启动时惰性清理 |
 
 索引：`idx_items_house(house_id)`、`idx_items_space(space_id)`。
 关系：`attributes`（ItemAttribute）一对多，`cascade="all, delete-orphan"`。
@@ -183,6 +185,7 @@
 | delta Integer | 本次变更量 |
 | "before" / "after" Integer | 变更前后数量 |
 | source String(20) 默认 "manual" | manual / barcode / ai / import |
+| actor_id String(36) nullable | **v12 M2**：实际操作者 user_id（改量端点写当前用户）；历史行为 NULL 兼容 |
 | created_at datetime | |
 
 **只追加不修改**（流水语义）；索引 `idx_qty_logs_item(item_id)`、`idx_qty_logs_created(created_at)`，支撑消耗统计 `/api/stats/consumption`。
@@ -193,6 +196,7 @@
 | --- | --- |
 | house_id / user_id String(36) | 复合主键 |
 | role String(20) | `owner` / `editor` / `viewer`（屋主 / 成员 / 查看）；邀请码只能发 editor 或 viewer |
+| is_default Boolean 默认 false | **v12 M3**：用户-家庭级默认标记（原 `houses.is_default` 是家庭级，多账号共属一家庭时共享歧义）；双读兼容一版：读 membership 优先、回退 `houses.is_default`，写路径双写 |
 | joined_at datetime | 加入时间 |
 
 屋主转移、自助退出、移除成员均改此表；权限撤销同时递增 `users.token_version` 让旧 JWT 失效。
@@ -423,6 +427,7 @@
      - v9：兜底建 `ai_daily_usage` 表（`(house_id, day)` 唯一索引）与 `house_ai_config` 加 `ai_daily_quota` 列（`INTEGER NULL`：`NULL` = 用环境变量 `AI_DAILY_QUOTA` 默认 100、`0` = 不限、`>0` = 上限）。备份文件名 `tidy.db.pre-v9-<时间戳>.bak`。
      - v10：兜底建 `item_documents` 表、`house_barcode_config` 表，给 `spaces` 加 `is_box`（布尔默认 0，存量行回填 0）与 `box_no`（nullable）两列。备份文件名 `tidy.db.pre-v10-<时间戳>.bak`；导出格式同步升 **v4**（`TABLES` 17 张，含 `item_documents`，不含两张含 Key 表；zip 打包 `documents/`，解压预算 800MB / 4000 条）。
      - v11：`house_ai_config` 加 `tz_offset_minutes` 列（`INTEGER NULL`：NULL=跟随客户端请求偏移，正值=UTC+，范围 -840..840）。备份文件名 `tidy.db.pre-v11-<时间戳>.bak`。
+     - v12：四项**各独立幂等迁移函数**——`items.deleted_at`（软删时间，与 updated_at 解耦）、`quantity_logs.actor_id`（流水操作者，历史行 NULL 兼容）、`house_memberships.is_default`（+ 从 `houses.is_default=1` 回填 owner membership）、`items.price` 浮点元 → 整数分（`typeof(price) IN ('real','text')` 的行 `CAST(ROUND(price*100) AS INTEGER)` 回填，已转整数的行不再乘）+ `items.currency` 列。备份文件名 `tidy.db.pre-v12-<时间戳>.bak`。
 3. 迁移日志以 `[migrate]` 前缀打印到 stdout，`docker logs tidy | grep migrate` 可查。
 
 ## 与 NestBack 客户端 schema 的差异

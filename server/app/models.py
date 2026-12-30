@@ -20,6 +20,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -121,7 +122,10 @@ class Item(Base):
     name: Mapped[str] = mapped_column(String(200))
     quantity: Mapped[int] = mapped_column(Integer, default=1)
     unit: Mapped[str] = mapped_column(String(20), default="个")
-    price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # v12 M4：price 整数化——整数最小货币单位（分）+ 币种代码（默认 CNY）。
+    # 对外 API/导出仍以「元」浮点表示（显式 /100），内部一律整数分防浮点误差（§10.1-1）。
+    price: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    currency: Mapped[str | None] = mapped_column(String(8), nullable=True)  # ISO 4217，NULL 视为 CNY
     production_date: Mapped[datetime | None] = mapped_column(nullable=True)
     shelf_life: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 天
     expire_date: Mapped[datetime | None] = mapped_column(nullable=True)
@@ -149,6 +153,9 @@ class Item(Base):
     owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(default=_now)
     updated_at: Mapped[datetime] = mapped_column(default=_now, onupdate=_now)
+    # v12 M1：软删时间（进回收站/垃圾桶写、恢复/移出清空），NULL=未删；
+    # 与 updated_at 解耦——软删/恢复仅写 deleted_at、不动 updated_at，防 CAS 409（§10.1-4）。
+    deleted_at: Mapped[datetime | None] = mapped_column(nullable=True)
 
     attributes: Mapped[list["ItemAttribute"]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True
@@ -259,6 +266,8 @@ class QuantityLog(Base):
     after: Mapped[int] = mapped_column(Integer)
     source: Mapped[str] = mapped_column(String(20), default="manual")  # manual/barcode/ai/import
     created_at: Mapped[datetime] = mapped_column(default=_now)
+    # v12 M2：流水归属实际操作者（写流水端点补 actor_id=current_user.id；历史行为 NULL 兼容）
+    actor_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
 
 # ---------- v6 家庭共享协作：成员 / 邀请 / 动态留痕 ----------
@@ -275,6 +284,9 @@ class HouseMembership(Base):
     role: Mapped[str] = mapped_column(String(20))  # owner / editor / viewer
     display_name: Mapped[str | None] = mapped_column(String(50), nullable=True)  # 家庭内显示名（如"妈妈"）
     joined_at: Mapped[datetime] = mapped_column(default=_now)
+    # v12 M3：用户-家庭级默认标记（原 houses.is_default 是家庭级、多账号共属一家庭时共享歧义）；
+    # 双读兼容一版：读 membership.is_default 优先、回退 houses.is_default（§10.1-3）
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
 
 
 class HouseInvite(Base):

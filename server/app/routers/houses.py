@@ -45,6 +45,14 @@ def _now() -> datetime:
     return utc_now_naive()
 
 
+def _clear_user_default_membership(db: Session, user_id: str) -> None:
+    """v12 M3：清掉该用户在所有家庭上的 membership 默认标记（只影响本人，不动他人）。"""
+    db.query(models.HouseMembership).filter(
+        models.HouseMembership.user_id == user_id,
+        models.HouseMembership.is_default == True,  # noqa: E712
+    ).update({models.HouseMembership.is_default: False}, synchronize_session=False)
+
+
 def _house_out(db: Session, house: models.House, user: models.User) -> schemas.HouseOut:
     """HouseOut 组装：my_role + member_count + member_avatars（首字符，最多 3 个）。"""
     memberships = (
@@ -53,11 +61,13 @@ def _house_out(db: Session, house: models.House, user: models.User) -> schemas.H
         .all()
     )
     my_role = None
+    my_default = False
     avatars: list[str] = []
     avatar_files: list[str] = []
     for m in memberships:
         if m.user_id == user.id:
             my_role = m.role
+            my_default = bool(m.is_default)
         if len(avatars) < 3:
             u = db.get(models.User, m.user_id)
             name = m.display_name or (u.nickname if u else None) or (u.username if u else "") or "?"
@@ -67,7 +77,8 @@ def _house_out(db: Session, house: models.House, user: models.User) -> schemas.H
     return schemas.HouseOut(
         id=house.id,
         name=house.name,
-        is_default=house.is_default,
+        # v12 M3 双读兼容：membership.is_default 优先、回退 houses.is_default（迁移期一版）
+        is_default=my_default or bool(house.is_default),
         created_at=house.created_at,
         updated_at=house.updated_at,
         my_role=my_role,
@@ -182,6 +193,9 @@ def create_house(
     db.add(house)
     db.flush()
     create_special_spaces(db, house.id)
+    if body.is_default:
+        # v12 M3：默认标记同时落到本人 membership（双写一版，读侧 membership 优先）
+        _clear_user_default_membership(db, user.id)
     # ★ 建家即插 owner membership：list_houses 按 membership 过滤后，
     # 不写归属 = 创建者自己都看不到新家（隐形家庭 bug）。同一事务。
     db.add(
@@ -190,6 +204,7 @@ def create_house(
             user_id=user.id,
             role="owner",
             display_name=user.nickname or user.username,
+            is_default=body.is_default,
         )
     )
     db.commit()
@@ -230,6 +245,9 @@ def update_house(
             models.House.id.in_(user_house_ids(db, user.id))
         ).update({models.House.is_default: False}, synchronize_session=False)
         house.is_default = True
+        # v12 M3：默认标记同时写本人 membership（双写一版；houses 列保留兼容旧客户端）
+        _clear_user_default_membership(db, user.id)
+        m.is_default = True
     db.commit()
     db.refresh(house)
     return _house_out(db, house, user)

@@ -66,6 +66,18 @@ async def _periodic_image_gc() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     run_migrations()
+    # v12 M1：回收站保留期到期物品的启动惰性清理（默认 30 天，TIDY_RECYCLE_RETENTION_DAYS 可调）
+    try:
+        from .services.recycle import purge_expired_recycle, recycle_retention_days
+
+        days = recycle_retention_days()
+        if days > 0:
+            with SessionLocal() as db:
+                purged = purge_expired_recycle(db, days)
+            if purged:
+                log.info("recycle retention purge: %d expired item(s) removed (%d days)", purged, days)
+    except Exception:  # 清理失败不得阻断启动
+        log.exception("recycle retention purge failed")
     # v1.13.9 第 2 项：启动时打一条实例管理员认定日志（隐式权力可观察）
     try:
         from . import models as _models
@@ -250,5 +262,5 @@ def health():
         "status": "ok",
         "version": app.version,
         "schema_version": SCHEMA_VERSION,
-        "min_client_version": "1.13.6",
+        "min_client_version": "1.15.0",  # v1.15.0：M4 price 整数化，旧 APK 显示错 100 倍（不加 426 硬拒，裁决 A）
     }
