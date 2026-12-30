@@ -29,6 +29,7 @@ import '../../widgets/list_layout_toggle.dart';
 import '../../widgets/error_state_view.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../widgets/brand_motif.dart';
+import '../../widgets/filter_chip.dart';
 import '../../theme/card_density.dart';
 import '../../widgets/batch_progress.dart';
 import '../../theme/app_text.dart';
@@ -195,6 +196,63 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
     }
   }
 
+  /// v1.15.3 D3：顶部容器 chip 切换层——物品仍在一级，容器在切换层；
+  /// 复用 AppFilterChip 与既有 token，不改主色、不重构层级数据模型。
+  /// 保留「浏览全部层级」原层级页入口（AppBar 树图标亦保留）。
+  Widget _buildContainerChipBar(
+    BuildContext context,
+    SpaceProvider spaceProvider,
+    String houseId,
+  ) {
+    final rootContainers = spaceProvider.spaces
+        .where((s) =>
+            s.houseId == houseId &&
+            s.parentId == null &&
+            s.type != 'pending' &&
+            s.type != 'trash' &&
+            s.type != 'recycle')
+        .toList();
+    final breadcrumb = spaceProvider.breadcrumb;
+    final activeRootId = breadcrumb.isNotEmpty ? breadcrumb.first.id : null;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg, AppSpacing.xs, AppSpacing.lg, AppSpacing.xs),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppFilterChip(
+              label: '全部',
+              selected: activeRootId == null,
+              onTap: () => spaceProvider.loadCurrentLevel(houseId),
+            ),
+            ...rootContainers.map((space) => Padding(
+                  padding: const EdgeInsets.only(left: AppSpacing.sm),
+                  child: AppFilterChip(
+                    label: space.name,
+                    selected: activeRootId == space.id,
+                    onTap: () => spaceProvider.loadCurrentLevel(
+                      houseId,
+                      parentId: space.id,
+                    ),
+                  ),
+                )),
+            Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.sm),
+              child: AppFilterChip(
+                label: '浏览全部层级',
+                selected: false,
+                prefixIcon: Icons.account_tree_outlined,
+                onTap: () => _showSpaceHierarchy(context, spaceProvider, houseId),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildModeButton(BuildContext context) {
     final modeOptions = {
       'default': '默认模式',
@@ -330,6 +388,7 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
             body: Column(
               children: [
                 _buildBreadcrumb(context, breadcrumb, currentHouse.name),
+                _buildContainerChipBar(context, spaceProvider, currentHouse.id),
                 Expanded(
                   // 左滑互斥：所有空间/物品分支的 Slidable 都在此子树内，
                   // 统一由 SlidableAutoCloseBehavior 调度，划开一条自动关闭其他

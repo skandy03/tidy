@@ -201,6 +201,8 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 
 
 > **v1.15.3 C4 无障碍决策记录（1.6× 门槛）**：全局 `maxTextScaleFactor` 维持 1.3（见 `utils/a11y.dart`），1.3× golden 14 张（`docs/images/a11y/scale13_*.png`，7 场景 × 深浅）先行无截断；首页 / 详情 / 录入三页 1.6× 试点与 48dp 容器改 `minHeight` 留待真机走查通过后再放宽全局上限，本版不追 1.6× 全局与 2.0×；`highContrast` 由 `a11yMediaQueryBuilder` 一处提升 outlineVariant→outline，位置选择器 / 错误态 / 分类风险项单独改 outline；`boldText` 真机确认不糊。
+> **v1.15.3 D3 空间层级深度弱化决策记录**：顶部容器 chip 切换层复用 `AppFilterChip`（全部 / 一级容器 / 浏览全部层级），物品仍在一级；原层级页入口保留（顶部 chip + AppBar 树图标双入口），不改空间数据模型与拖拽；详情页完整位置路径常显（`summary_sections.dart` 位置 chip `maxLines: 2` + Tooltip），长路径在 1.3×/1.6× 不溢出。
+
 
 ### 4.1 首页物品卡（共享 ItemCard，home/space 复用）
 

@@ -288,5 +288,19 @@ void main() {
       final err = File('lib/widgets/error_state_view.dart').readAsStringSync();
       expect(err, contains('BorderSide(color: colorScheme.outline)'));
     });
+
+    test('v1.15.3 D3 空间层级弱化落点守卫', () {
+      final sp = File('lib/pages/space/space_tab.dart').readAsStringSync();
+      expect(sp, contains('_buildContainerChipBar(context, spaceProvider, currentHouse.id)'));
+      expect(sp, contains('AppFilterChip('));
+      expect(sp, contains("label: '浏览全部层级'"));
+      expect(sp, contains('_showSpaceHierarchy(context, spaceProvider, houseId)'));
+      final sum = File('lib/pages/item/detail_sections/summary_sections.dart').readAsStringSync();
+      expect(sum, contains('maxLines: maxLines'));
+      expect(sum, contains('maxLines: 2,'));
+      expect(sum, contains('Tooltip('));
+      final doc = File('../docs/redesign-vision.md').readAsStringSync();
+      expect(doc, contains('v1.15.3 D3 空间层级深度弱化决策记录'));
+    });
   });
 }

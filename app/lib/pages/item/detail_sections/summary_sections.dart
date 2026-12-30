@@ -193,7 +193,16 @@ mixin DetailSummarySections on State<ItemDetailPage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _summaryChip(Icons.place_outlined, spacePath),
+            // v1.15.3 D3：完整位置路径常显——长路径最多两行折行，
+            // 超出两行再省略，Tooltip 兜底全文；1.3×/1.6× 不溢出。
+            Tooltip(
+              message: spacePath,
+              child: _summaryChip(
+                Icons.place_outlined,
+                spacePath,
+                maxLines: 2,
+              ),
+            ),
             const SizedBox(height: 6),
             _summaryChip(Icons.label_outline, chipCategoryText ?? '未选分类'),
             // v1.13.2 批次 2：有附件才显示，复用附件区加载回调，零额外请求
@@ -317,10 +326,12 @@ mixin DetailSummarySections on State<ItemDetailPage> {
     );
   }
 
-  Widget _summaryChip(IconData icon, String label) {
+  Widget _summaryChip(IconData icon, String label, {int maxLines = 1}) {
     final cs = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xs),
+      // v1.15.3 D3：长路径折行时胶囊随内容增高，避免右缘溢出
+      constraints: const BoxConstraints(maxWidth: double.infinity),
       decoration: BoxDecoration(
         // v1.7.24 G3（D-2 A）：胶囊调轻——surfaceContainerHighest 显重，
         // 与首页筛选 chip 口径统一为 surfaceContainerLow。
@@ -335,7 +346,7 @@ mixin DetailSummarySections on State<ItemDetailPage> {
           Flexible(
             child: Text(
               label,
-              maxLines: 1,
+              maxLines: maxLines,
               overflow: TextOverflow.ellipsis,
               style: AppText.bodySmall(context).copyWith(color: cs.onSurfaceVariant),
             ),
