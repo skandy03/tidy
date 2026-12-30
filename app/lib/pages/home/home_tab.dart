@@ -299,7 +299,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
                               children: <Widget>[
                                 Text(
                                   '我的收纳',
-                                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                  style: AppText.headlineMedium(context).copyWith(
                                         fontWeight: FontWeight.w600,
                                       ),
                                 ),
@@ -343,7 +343,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
         children: [
           Text(
             '物品列表',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            style: AppText.titleMedium(context).copyWith(
                   fontWeight: FontWeight.w600,
                 ),
           ),

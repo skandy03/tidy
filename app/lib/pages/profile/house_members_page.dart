@@ -450,7 +450,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text('邀请成员加入「${widget.houseName}」',
-                  style: Theme.of(ctx).textTheme.titleMedium),
+                  style: AppText.titleMedium(ctx)),
               const SizedBox(height: AppSpacing.xs),
               // v1.15.0 P1-3：有效期由服务端默认决定，生成后按实际 expires_at 显示
               Text('扫码或把 6 位口令发给家人，生成后显示实际有效期',
@@ -517,7 +517,7 @@ class _HouseMembersPageState extends State<HouseMembersPage>
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('邀请码已生成', textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.titleMedium),
+        Text('邀请码已生成', textAlign: TextAlign.center, style: AppText.titleMedium(ctx)),
         const SizedBox(height: AppSpacing.sm),
         Container(
           padding: const EdgeInsets.all(AppSpacing.lg),

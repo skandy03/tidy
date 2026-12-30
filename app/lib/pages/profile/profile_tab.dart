@@ -246,7 +246,7 @@ class _ProfileTabState extends State<ProfileTab> {
                       final nickname = serverProvider.nickname;
                       return Text(
                         nickname.isNotEmpty ? nickname : '简物用户',
-                        style: Theme.of(context).textTheme.titleLarge,
+                        style: AppText.titleLarge(context),
                       );
                     },
                   ),
@@ -261,7 +261,7 @@ class _ProfileTabState extends State<ProfileTab> {
                             ? '${house.name} · ${house.roleLabel}'
                             : house.name;
                       }
-                      return Text(sub, style: Theme.of(context).textTheme.bodySmall);
+                      return Text(sub, style: AppText.bodySmall(context));
                     },
                   ),
                 ],
@@ -934,7 +934,7 @@ class _ProfileTabState extends State<ProfileTab> {
                 ],
                 Text(
                   statusText ?? (configured ? '已配置' : '未配置'),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  style: AppText.bodySmall(context).copyWith(
                         color: configured
                             ? Theme.of(context).colorScheme.onPrimaryContainer
                             : Theme.of(context).colorScheme.onSurfaceVariant,

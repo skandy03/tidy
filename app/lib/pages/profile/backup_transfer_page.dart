@@ -166,7 +166,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         title: const Text('大量图片怎么备份？'),
         subtitle: Text(
           '照片存放在服务器，较多时推荐直接备份服务器数据目录（一次打包数据库 + 图片）。',
-          style: Theme.of(context).textTheme.bodySmall,
+          style: AppText.bodySmall(context),
         ),
         trailing: Icon(Icons.chevron_right_outlined, color: scheme.onPrimaryContainer),
         onTap: () => Navigator.push(
@@ -188,10 +188,10 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
           ListTile(
             leading: _tintedIcon(Icons.upload_file_outlined, AppDataPalette.functionIcon['share']!),
             title: Text('导出物品数据',
-                style: Theme.of(context).textTheme.titleMedium),
+                style: AppText.titleMedium(context)),
             subtitle: Text(
               '推荐用 JSON 做日常备份；图片由服务器自身负责',
-              style: Theme.of(context).textTheme.bodySmall,
+              style: AppText.bodySmall(context),
             ),
           ),
           const Divider(height: 1),
@@ -224,10 +224,10 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
           ListTile(
             leading: _tintedIcon(Icons.download_outlined, AppDataPalette.functionIcon['import']!),
             title: Text('导入物品数据',
-                style: Theme.of(context).textTheme.titleMedium),
+                style: AppText.titleMedium(context)),
             subtitle: Text(
               'JSON 为全量恢复（含所有家庭）；CSV 在当前家庭下新增物品',
-              style: Theme.of(context).textTheme.bodySmall,
+              style: AppText.bodySmall(context),
             ),
           ),
           const Divider(height: 1),
@@ -251,10 +251,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
       child: ListTile(
         leading: _tintedIcon(Icons.warning_amber_outlined, scheme.error),
         title: Text('全量恢复（JSON）',
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
-                ?.copyWith(color: scheme.error)),
+            style: AppText.titleMedium(context).copyWith(color: scheme.error)),
         subtitle: const Text(
             '危险操作：按文件内容重建所有家庭/空间/物品，与当前所选家庭无关；'
             '已存在记录按 id 复用，执行前请务必先导出当前备份'),
@@ -283,11 +280,11 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('本机设置 · 备份与恢复',
-                          style: Theme.of(context).textTheme.titleMedium),
+                          style: AppText.titleMedium(context)),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
                         '仅扫码 API（商品/图书）与 AI 提供商/模型配置，不含物品数据',
-                        style: Theme.of(context).textTheme.bodySmall,
+                        style: AppText.bodySmall(context),
                       ),
                     ],
                   ),
@@ -450,7 +447,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
             const SizedBox(height: AppSpacing.md),
             Text(
               _isProcessing ? '正在处理...' : '处理完成',
-              style: Theme.of(context).textTheme.bodyMedium,
+              style: AppText.bodyMedium(context),
             ),
           ],
         ),
@@ -476,7 +473,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
                 children: [
                   Text(
                     _statusMessage,
-                    style: Theme.of(context).textTheme.bodyMedium,
+                    style: AppText.bodyMedium(context),
                   ),
                   // v1.15.0 R24⑪：导入后不再只看前 5 条——给完整清单入口
                   if (_importErrors.length > 5) ...[

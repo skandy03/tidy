@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_text.dart';
 
 /// 批量操作进度句柄。
 ///
@@ -206,10 +207,7 @@ class _BatchTopProgress extends StatelessWidget {
                               cancelled
                                   ? '$label 已取消（${d.clamp(0, total)}/$total 件已完成）'
                                   : '$label ${d.clamp(0, total)}/$total 件',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(color: scheme.onSurfaceVariant),
+                              style: AppText.bodySmall(context).copyWith(color: scheme.onSurfaceVariant),
                             ),
                           ),
                         ),

@@ -155,7 +155,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
       ),
       child: Text(
         '仅本机',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        style: AppText.labelSmall(context).copyWith(
               color: scheme.onSurfaceVariant,
             ),
       ),

@@ -276,7 +276,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                 ),
                 Text(
                   p.url.replaceFirst(RegExp(r'^https?://'), ''),
-                  style: Theme.of(context).textTheme.bodySmall,
+                  style: AppText.bodySmall(context),
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
@@ -387,7 +387,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                   Text(
                     isJoin ? '用屋主的邀请码加入家庭' : '自托管服务器',
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: AppText.titleLarge(context),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
@@ -396,7 +396,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                         : '输入你的简物服务器地址：IPv4 例如 http://192.168.1.10:8630；'
                             'IPv6 需用方括号包裹，例如 http://[fd00::1]:8630',
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: AppText.bodySmall(context),
                   ),
                   const SizedBox(height: AppSpacing.xl),
                   TextFormField(
@@ -628,7 +628,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
               '「初始化」只用于全新服务器：创建第一个账号并自动成为屋主，'
               '不会改动或删除服务器上的任何数据。'
               '已能登录的服务器请用「登录」，家人请用「邀请加入」。',
-              style: Theme.of(context).textTheme.bodySmall,
+              style: AppText.bodySmall(context),
             ),
           ),
         ],
@@ -684,7 +684,7 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
         Text(
           _modeHint,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall,
+          style: AppText.bodySmall(context),
         ),
       ],
     );

@@ -138,7 +138,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                         children: [
                           Text(
                             '基本信息',
-                            style: Theme.of(context).textTheme.titleMedium,
+                            style: AppText.titleMedium(context),
                           ),
                           const SizedBox(height: AppSpacing.lg),
                           TextField(
@@ -165,7 +165,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                         children: [
                           Text(
                             '涵盖内容',
-                            style: Theme.of(context).textTheme.titleMedium,
+                            style: AppText.titleMedium(context),
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           Text(
@@ -201,7 +201,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                             children: [
                               Text(
                                 '二级分类',
-                                style: Theme.of(context).textTheme.titleMedium,
+                                style: AppText.titleMedium(context),
                               ),
                               TextButton.icon(
                                 onPressed: () => _showAddSubcategoryDialog(),
@@ -278,7 +278,7 @@ class _CategoryEditPageState extends State<CategoryEditPage> {
                         children: [
                           Text(
                             '扩展属性',
-                            style: Theme.of(context).textTheme.titleMedium,
+                            style: AppText.titleMedium(context),
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           Text(

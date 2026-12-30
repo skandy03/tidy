@@ -89,7 +89,7 @@ mixin SpaceCards on State<SpaceTab> {
                       space.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium,
+                      style: AppText.titleMedium(context),
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
@@ -97,7 +97,7 @@ mixin SpaceCards on State<SpaceTab> {
                           ? '$childCount 个子空间 · $itemCountText'
                           : itemCountText,
                       maxLines: 2,
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: AppText.bodySmall(context),
                     ),
                   ],
                 ),
@@ -175,7 +175,7 @@ mixin SpaceCards on State<SpaceTab> {
                       space.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium,
+                      style: AppText.titleMedium(context),
                     ),
                   ),
                 ],
@@ -289,13 +289,13 @@ mixin SpaceCards on State<SpaceTab> {
                     children: [
                       Text(
                         space.name,
-                        style: Theme.of(context).textTheme.titleMedium,
+                        style: AppText.titleMedium(context),
                       ),
                       Text(
                         childCount > 0
                             ? '$childCount 个子空间 · $itemCountText'
                             : itemCountText,
-                        style: Theme.of(context).textTheme.bodySmall,
+                        style: AppText.bodySmall(context),
                       ),
                     ],
                   ),
@@ -348,13 +348,13 @@ mixin SpaceCards on State<SpaceTab> {
                   children: [
                     Text(
                       title,
-                      style: Theme.of(context).textTheme.titleMedium,
+                      style: AppText.titleMedium(context),
                     ),
                     Text(
                       childCount > 0
                           ? '$childCount 个子空间 · $itemCountText'
                           : itemCountText,
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: AppText.bodySmall(context),
                     ),
                   ],
                 ),

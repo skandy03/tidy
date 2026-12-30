@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_icon_size.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_text.dart';
 
 /// v1.15.0 G17：换签升级引导卡。
 ///
@@ -25,7 +26,6 @@ class UpgradeGuideCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
     return Container(
       key: const ValueKey<String>('upgrade-guide-card'),
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -45,7 +45,7 @@ class UpgradeGuideCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   '从旧版本升级过来？',
-                  style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                  style: AppText.titleSmall(context).copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
               IconButton(
@@ -61,7 +61,7 @@ class UpgradeGuideCard extends StatelessWidget {
           Text(
             'v1.14.0 起安装包更换了签名，旧版（v1.13.15 及更早）无法覆盖安装，'
             '需要先导出备份再卸载重装：',
-            style: tt.bodySmall,
+            style: AppText.bodySmall(context),
           ),
           const SizedBox(height: AppSpacing.md),
           for (var i = 0; i < steps.length; i++) ...<Widget>[
@@ -78,14 +78,14 @@ class UpgradeGuideCard extends StatelessWidget {
                   ),
                   child: Text(
                     '${i + 1}',
-                    style: tt.labelSmall?.copyWith(
+                    style: AppText.labelSmall(context).copyWith(
                       color: cs.onPrimaryContainer,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                Expanded(child: Text(steps[i], style: tt.bodySmall)),
+                Expanded(child: Text(steps[i], style: AppText.bodySmall(context))),
               ],
             ),
             if (i != steps.length - 1) const SizedBox(height: AppSpacing.sm),

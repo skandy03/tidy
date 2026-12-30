@@ -306,7 +306,7 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
     // v1.13.4：去水平 16dp（由调用方统一提供），列表/网格两视图与卡片 16dp 同轴
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: Text('物品 ($count)', style: Theme.of(context).textTheme.titleMedium),
+      child: Text('物品 ($count)', style: AppText.titleMedium(context)),
     );
   }
 

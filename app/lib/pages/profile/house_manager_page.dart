@@ -59,7 +59,7 @@ class HouseManagerPage extends StatelessWidget {
           padding: const EdgeInsets.only(left: AppSpacing.xs, bottom: AppSpacing.md),
           child: Text(
             '当前家庭',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            style: AppText.titleMedium(context).copyWith(
                   fontWeight: FontWeight.w600,
                 ),
           ),
@@ -109,14 +109,14 @@ class HouseManagerPage extends StatelessWidget {
                             children: [
                               Text(
                                 currentHouse.name,
-                                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                style: AppText.titleLarge(context).copyWith(
                                       fontWeight: FontWeight.w600,
                                     ),
                               ),
                               const SizedBox(height: AppSpacing.xs),
                               Text(
                                 _memberSubtitle(currentHouse, fallback: '点击切换家庭'),
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                style: AppText.bodySmall(context).copyWith(
                                       color: Theme.of(context).colorScheme.outline,
                                     ),
                               ),
@@ -170,7 +170,7 @@ class HouseManagerPage extends StatelessWidget {
           padding: const EdgeInsets.only(left: AppSpacing.xs, bottom: AppSpacing.xs),
           child: Text(
             '家庭列表',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            style: AppText.titleMedium(context).copyWith(
                   fontWeight: FontWeight.w600,
                 ),
           ),
@@ -180,7 +180,7 @@ class HouseManagerPage extends StatelessWidget {
           padding: const EdgeInsets.only(left: AppSpacing.xs, bottom: AppSpacing.md),
           child: Text(
             '长按家庭卡片可拖动调整顺序（仅本设备生效）',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            style: AppText.bodySmall(context).copyWith(
                   color: Theme.of(context).colorScheme.outline,
                 ),
           ),

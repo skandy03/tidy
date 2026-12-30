@@ -421,7 +421,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                           padding: const EdgeInsets.only(left: 28, top: AppSpacing.xs),
                           child: Text(
                             '当前：${server.currentProfile!.label}',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            style: AppText.bodySmall(context).copyWith(
                                   color: Theme.of(context).colorScheme.primary,
                                 ),
                           ),
@@ -815,10 +815,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
             children: [
               Text(
                 label,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(color: Theme.of(context).colorScheme.outline),
+                style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.outline),
               ),
               const SizedBox(height: 2),
               if (copyable && value.isNotEmpty)
@@ -835,7 +832,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                       Flexible(
                         child: Text(
                           shown,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          style: AppText.bodySmall(context).copyWith(
                                 fontFamily: 'monospace',
                               ),
                           maxLines: 1,
@@ -851,7 +848,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
               else
                 Text(
                   shown,
-                  style: Theme.of(context).textTheme.bodyMedium,
+                  style: AppText.bodyMedium(context),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

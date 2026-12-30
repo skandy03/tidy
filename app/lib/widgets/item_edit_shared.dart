@@ -301,7 +301,7 @@ mixin ItemEditShared<T extends StatefulWidget> on State<T> {
                       children: [
                         Text(
                           '扩展信息',
-                          style: Theme.of(context).textTheme.titleMedium,
+                          style: AppText.titleMedium(context),
                         ),
                         IconButton(
                           icon: const Icon(Icons.edit_outlined, size: AppIconSize.sm),

@@ -19,7 +19,7 @@ mixin ItemDetailQuantityLog on State<ItemDetailPage> {
             const SizedBox(height: AppSpacing.xs),
             Text(
               '记录每次数量增减，便于回顾消耗速度',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              style: AppText.bodySmall(context).copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
             ),
@@ -39,7 +39,7 @@ mixin ItemDetailQuantityLog on State<ItemDetailPage> {
                     padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                     child: Text(
                       '暂无数量变动记录，在列表或详情里加减数量后会出现在这里',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      style: AppText.bodySmall(context).copyWith(
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                     ),
@@ -63,7 +63,7 @@ mixin ItemDetailQuantityLog on State<ItemDetailPage> {
                               child: Text(
                                 '${_formatLogTime(log.createdAt)} · 余 ${log.after} · '
                                 '${_quantitySourceLabels[log.source] ?? log.source}',
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                style: AppText.bodySmall(context).copyWith(
                                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                                     ),
                                 maxLines: 1,

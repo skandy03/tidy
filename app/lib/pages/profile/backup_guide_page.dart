@@ -174,7 +174,7 @@ class BackupGuidePage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('需要备份什么', style: Theme.of(context).textTheme.titleMedium),
+            Text('需要备份什么', style: AppText.titleMedium(context)),
             const SizedBox(height: AppSpacing.md),
             _row(context, 'tidy.db', 'SQLite 主库：家庭、物品、分类、用户、通知等全部数据', required: true),
             _row(context, '.secret_key', 'JWT 签名密钥：丢失后所有人需重新登录', required: true),
@@ -185,7 +185,7 @@ class BackupGuidePage extends StatelessWidget {
             Text(
               '容器内路径是 /app/data，对应 NAS 上的挂载目录：群晖常见 /volume1/docker/tidy，'
               '飞牛常见 /vol1/1000/docker/tidy。请在 Docker 容器详情里核对实际路径，按自己的替换。',
-              style: Theme.of(context).textTheme.bodySmall!,
+              style: AppText.bodySmall(context),
             ),
           ],
         ),
@@ -248,14 +248,14 @@ class BackupGuidePage extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Text(
                   '图形界面备份：$brand',
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: AppText.titleMedium(context),
                 ),
               ],
             ),
             const SizedBox(height: 10),
             Text(
               precheck,
-              style: Theme.of(context).textTheme.bodySmall!,
+              style: AppText.bodySmall(context),
             ),
             const SizedBox(height: 10),
             for (var i = 0; i < steps.length; i++) ...[
@@ -270,7 +270,7 @@ class BackupGuidePage extends StatelessWidget {
               ),
               child: Text(
                 tip,
-                style: Theme.of(context).textTheme.bodySmall!,
+                style: AppText.bodySmall(context),
               ),
             ),
           ],
@@ -297,7 +297,7 @@ class BackupGuidePage extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: Theme.of(context).textTheme.bodyMedium!,
+              style: AppText.bodyMedium(context),
             ),
           ),
         ],
@@ -312,14 +312,14 @@ class BackupGuidePage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('恢复 / 迁移到新 NAS', style: Theme.of(context).textTheme.titleMedium),
+            Text('恢复 / 迁移到新 NAS', style: AppText.titleMedium(context)),
             const SizedBox(height: AppSpacing.md),
             Text(
               '1. 在 Docker 界面停掉 tidy 容器。\n'
               '2. 把备份包解压回原来的数据目录，覆盖同名文件。\n'
               '3. 在 Docker 界面点「启动」（或按原来的 compose 配置重建容器）。\n\n'
               '数据在卷里，删掉容器本身不会丢数据；迁移到新机器只需拷贝整个目录。',
-              style: Theme.of(context).textTheme.bodyMedium!,
+              style: AppText.bodyMedium(context),
             ),
           ],
         ),
@@ -342,7 +342,7 @@ class BackupGuidePage extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Text(
                   '注意事项',
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: AppText.titleMedium(context),
                 ),
               ],
             ),
@@ -351,7 +351,7 @@ class BackupGuidePage extends StatelessWidget {
               '• 不要在容器运行时直接复制 tidy.db：数据库是 WAL 模式，运行中拷贝可能丢数据或损坏。\n'
               '• -v 挂载必须用绝对路径，且挂载到容器内 /app/data。挂错路径会导致数据写在容器里，重启即丢。\n'
               '• 迁移后若全员被踢下线，检查 .secret_key 是否一起恢复。',
-              style: Theme.of(context).textTheme.bodyMedium!,
+              style: AppText.bodyMedium(context),
             ),
           ],
         ),
@@ -376,7 +376,7 @@ class BackupGuidePage extends StatelessWidget {
         children: [
           Text(
             '先停容器再打包，避免 SQLite 处于写入状态。按你的 NAS 品牌执行对应三条命令：',
-            style: Theme.of(context).textTheme.bodyMedium!,
+            style: AppText.bodyMedium(context),
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
@@ -399,7 +399,7 @@ class BackupGuidePage extends StatelessWidget {
             '定时任务建议每周执行一次，并保留最近 14 份轮转。\n\n'
             '项目已自带 scripts/backup.sh（停止 → 打包 → 启动 → 14 份轮转），'
             'SSH 用户一条脚本即可替代上面的三条命令。',
-            style: Theme.of(context).textTheme.bodyMedium!,
+            style: AppText.bodyMedium(context),
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
@@ -423,14 +423,14 @@ class BackupGuidePage extends StatelessWidget {
             '定时执行：群晖在「控制面板 → 任务计划 → 新增 → 计划的任务 → '
             '用户定义的脚本」填命令并设每周一次；飞牛 OS 用 SSH 执行 '
             'crontab -e 添加一行：',
-            style: Theme.of(context).textTheme.bodyMedium!,
+            style: AppText.bodyMedium(context),
           ),
           const SizedBox(height: AppSpacing.sm),
           _CodeBlock(command: '0 3 * * 1 /volume1/docker/tidy/backup.sh'),
           const SizedBox(height: AppSpacing.md),
           Text(
             '脚本自动保留最近 14 份 tar.gz 轮转；异地备份仍需自行复制。',
-            style: Theme.of(context).textTheme.bodyMedium!,
+            style: AppText.bodyMedium(context),
           ),
         ],
       ),

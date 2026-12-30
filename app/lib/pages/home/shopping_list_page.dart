@@ -274,7 +274,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text('已勾选（${_checkedOnly.length}）',
-                      style: Theme.of(sheetContext).textTheme.titleMedium),
+                      style: AppText.titleMedium(sheetContext)),
                   TextButton(
                     onPressed: () {
                       _checkedOnly.clear();
@@ -391,7 +391,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
                 const SizedBox(width: 6),
                 Text(
                   '清单数据仅存本机，不与家庭成员共享',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  style: AppText.bodySmall(context).copyWith(
                         color: Theme.of(context).colorScheme.outline,
                       ),
                 ),

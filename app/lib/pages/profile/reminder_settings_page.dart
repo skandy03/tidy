@@ -572,7 +572,7 @@ class _ReminderSettingsPageState extends State<ReminderSettingsPage>
           ListTile(
             titleAlignment: ListTileTitleAlignment.top,
             leading: _tintedIcon(Icons.backup_outlined, AppDataPalette.functionIcon['share']!),
-            title: Text('备份提醒', style: Theme.of(context).textTheme.titleMedium),
+            title: Text('备份提醒', style: AppText.titleMedium(context)),
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

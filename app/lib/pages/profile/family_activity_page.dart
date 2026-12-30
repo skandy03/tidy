@@ -886,7 +886,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
                   '$value',
                   style: AppText.statNumber(
                     context,
-                    base: Theme.of(context).textTheme.titleLarge,
+                    base: AppText.titleLarge(context),
                   ).copyWith(
                     fontWeight: FontWeight.w600,
                     color: scheme.primary,

@@ -160,4 +160,20 @@ void main() {
     }
     expect(hits, isEmpty, reason: '仍有裸 Chip 或裸 Icon(size:): $hits');
   });
+
+  test('⑨ R23③：除 AppText 自身外，全库无 Theme.of(...).textTheme 门面绕过', () {
+    final bypass = RegExp(r'Theme\.of\([^)]*\)\s*\.textTheme');
+    final hits = <String>[];
+    for (final f in _appRoot().listSync(recursive: true).whereType<File>()) {
+      if (!f.path.endsWith('.dart')) continue;
+      if (f.path.replaceAll('\\', '/').endsWith('theme/app_text.dart')) continue;
+      final code = f.readAsStringSync();
+      final stripped = code
+          .split('\n')
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      if (bypass.hasMatch(stripped)) hits.add(f.path);
+    }
+    expect(hits, isEmpty, reason: '仍有 textTheme 门面绕过（统一走 AppText.*）: $hits');
+  });
 }

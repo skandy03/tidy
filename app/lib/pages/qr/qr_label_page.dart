@@ -22,6 +22,7 @@ import '../../widgets/thermal_label_card.dart';
 import '../../widgets/thermal_pairing_sheet.dart';
 import '../../services/thermal_printer_service.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_text.dart';
 
 /// 二维码标签页：物品码 / 空间码共用（v1.7.22 D-7 Y 重构）。
 ///
@@ -334,7 +335,7 @@ class _QrLabelPageState extends State<QrLabelPage> {
             ),
             const SizedBox(height: AppSpacing.xl),
             // v1.12.2：58mm 热敏紧凑版式预览（Transform 在 RepaintBoundary 外层，不影响 1-bit 截图）
-            Text('58mm 热敏直印预览', style: Theme.of(context).textTheme.bodySmall),
+            Text('58mm 热敏直印预览', style: AppText.bodySmall(context)),
             const SizedBox(height: AppSpacing.sm),
             Center(
               child: ClipRect(
@@ -398,7 +399,7 @@ class _QrLabelPageState extends State<QrLabelPage> {
               _shortCode == null
                   ? '打印后贴在实物或收纳箱外侧，App 内扫码即可直达'
                   : '短码 $_shortCode 可手动输入查找；重打标签会沿用同一短码',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              style: AppText.bodySmall(context).copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
               textAlign: TextAlign.center,
@@ -422,7 +423,7 @@ class _QrLabelPageState extends State<QrLabelPage> {
             contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             leading: const Icon(Icons.chevron_right_outlined),
             title: Text('标签机直印（尚未真机验证）',
-                style: Theme.of(context).textTheme.bodySmall),
+                style: AppText.bodySmall(context)),
             trailing: Icon(_thermalExpanded
                 ? Icons.expand_more_outlined
                 : Icons.chevron_right_outlined),
@@ -434,7 +435,7 @@ class _QrLabelPageState extends State<QrLabelPage> {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
               child: Text(
                 '尚未完成真机联调，失败请改用系统打印',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                style: AppText.bodySmall(context).copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),

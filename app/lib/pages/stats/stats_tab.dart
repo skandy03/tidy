@@ -149,7 +149,7 @@ class _StatsTabState extends State<StatsTab> {
                     Text(
                       '统计按全量物品计算（当前家庭），不受首页搜索/筛选影响；'
                       '不含回收站/垃圾桶，待整理计入；饼图按数量合计',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      style: AppText.bodySmall(context).copyWith(
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                     ),
@@ -391,7 +391,7 @@ class _StatsTabState extends State<StatsTab> {
               children: [
                 Text(
                   '近30天消耗',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  style: AppText.bodySmall(context).copyWith(
                         color: onSurfaceVariant,
                       ),
                 ),
@@ -414,7 +414,7 @@ class _StatsTabState extends State<StatsTab> {
                         activeDays > 0
                             ? '有消耗的 $activeDays 天，日均 ${avg.toStringAsFixed(1)} 件'
                             : '暂无消耗记录，加减数量后这里会生成趋势',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        style: AppText.bodySmall(context).copyWith(
                               color: onSurfaceVariant,
                             ),
                       ),
@@ -473,7 +473,7 @@ class _StatsTabState extends State<StatsTab> {
           children: [
             Text(
               title,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              style: AppText.bodySmall(context).copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
             ),
@@ -516,7 +516,7 @@ class _StatsTabState extends State<StatsTab> {
                   children: [
                     Text(
                       '等待估值',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      style: AppText.bodySmall(context).copyWith(
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                     ),
@@ -556,7 +556,7 @@ class _StatsTabState extends State<StatsTab> {
                   children: [
                     Text(
                       '库存不足',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      style: AppText.bodySmall(context).copyWith(
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                     ),
@@ -834,7 +834,7 @@ class _StatsTabState extends State<StatsTab> {
               children: [
                 Text(
                   title,
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: AppText.titleMedium(context),
                 ),
                 const Spacer(),
                 IconButton(

@@ -165,7 +165,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
                 children: [
                   Icon(Icons.edit_outlined, size: AppIconSize.md, color: scheme.primary),
                   const SizedBox(width: 10),
-                  Text('编辑封面', style: Theme.of(context).textTheme.titleMedium),
+                  Text('编辑封面', style: AppText.titleMedium(context)),
                 ],
               ),
             ),
