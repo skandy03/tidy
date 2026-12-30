@@ -375,6 +375,11 @@ class ThermalPrinterService {
     return true;
   }
 
+  /// v1.15.0 R18：权限未就绪的结构化异常（替代面板里对中文 `contains('权限')` 的猜测）。
+  static const ThermalPermissionDenied permissionDenied = ThermalPermissionDenied(
+    '需要蓝牙权限（Android 11 及以下还需定位权限）；若曾拒绝，请到系统设置中开启',
+  );
+
   /// 权限未就绪提示：含「权限」关键词，配对面板据此显示「前往系统设置」入口。
   /// （permanentlyDenied 时 request() 不再弹框，只能引导去设置页手动开。）
   static String permissionHint() =>
@@ -404,7 +409,7 @@ class ThermalPrinterService {
 
   Future<List<ThermalDevice>> scanDevices() async {
     if (!await _permissions()) {
-      throw StateError(permissionHint());
+      throw permissionDenied;
     }
     return transport.scan();
   }
@@ -422,7 +427,7 @@ class ThermalPrinterService {
   /// 自检失败时断开并清空记忆，不留「已配对却连不上」的假象。
   Future<void> pair(ThermalDevice device) async {
     if (!await _permissions()) {
-      throw StateError(permissionHint());
+      throw permissionDenied;
     }
     await _connectWithMemory(device.mac);
     try {
@@ -475,10 +480,12 @@ class ThermalPrinterService {
   ///
   /// 返回 `(printed, failed, cancelled)`：成功张数 / 失败张数 / 是否中途取消。
   /// 取消后不再发送后续标签（v1.7.25 D-4 A 取消即停口径）。
+  /// v1.15.0 R19：`onProgress` 逐张回调「已处理张数（1 基）」，供 UI 显示「正在打印 i/N」。
   Future<(int, int, bool)> printBitmaps(
     List<Uint8List> bitmaps, {
     int widthDots = 384,
     bool Function()? isCancelled,
+    void Function(int processed)? onProgress,
   }) async {
     var printed = 0;
     var failed = 0;
@@ -495,7 +502,18 @@ class ThermalPrinterService {
       } catch (_) {
         failed++;
       }
+      // v1.15.0 R19：逐张进度（成功与失败都算「已处理」）
+      onProgress?.call(printed + failed);
     }
     return (printed, failed, cancelled);
   }
+}
+
+/// v1.15.0 R18：权限未就绪（结构化原因，配对面板据此给「前往系统设置」入口）。
+class ThermalPermissionDenied implements Exception {
+  const ThermalPermissionDenied(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
 }

@@ -22,6 +22,7 @@ import '../../widgets/danger_confirm_dialog.dart';
 import 'package:http/http.dart' as http;
 import '../../services/ai_gateway.dart';
 import '../../services/ai_candidate_chain.dart';
+import '../../domain/ai_prefill_snapshot.dart';
 import '../../services/barcode_service.dart';
 import '../../services/book_local_fallback.dart';
 import 'dart:convert';

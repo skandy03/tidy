@@ -452,7 +452,9 @@ class _HouseMembersPageState extends State<HouseMembersPage>
               Text('邀请成员加入「${widget.houseName}」',
                   style: Theme.of(ctx).textTheme.titleMedium),
               const SizedBox(height: AppSpacing.xs),
-              Text('扫码或把 6 位口令发给家人，72 小时内有效', style: AppText.bodySmall(ctx)),
+              // v1.15.0 P1-3：有效期由服务端默认决定，生成后按实际 expires_at 显示
+              Text('扫码或把 6 位口令发给家人，生成后显示实际有效期',
+                  style: AppText.bodySmall(ctx)),
               const SizedBox(height: AppSpacing.lg),
               SegmentedButton<String>(
                 segments: const [
@@ -541,7 +543,8 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                 width: 180,
                 height: 180,
                 child: QrImageView(
-                  data: 'tidy://join?c=$code',
+                  // v1.15.0 P1-3（裁决 F）：payload 带目标服务器（向后兼容，旧客户端忽略该参数）
+                  data: 'tidy://join?c=$code&server=${Uri.encodeComponent(ApiClient.instance.baseUrl)}',
                   size: 180,
                   backgroundColor: Colors.white,
                 ),
@@ -764,17 +767,56 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                       },
                       child: const Text('撤销'),
                     )
-                  // v1.8.1 F3：已撤销/已加入/已过期的记录支持删除（清理列表），
-                  // 物理删除不可恢复，二次确认。
-                  : TextButton(
-                      onPressed: () => _confirmDeleteInvite(context, code),
-                      child: const Text('删除'),
-                    ),
+                  // v1.15.0 P1-3：已加入且还有剩余次数的多用人邀请，补「撤销剩余次数」入口
+                  : (usedAt != null && !revoked && inviteHasRemainingUses(inv)
+                      ? PopupMenuButton<String>(
+                          tooltip: '更多操作',
+                          onSelected: (action) async {
+                            if (action == 'revoke_remaining') {
+                              await _confirmRevokeRemaining(context, code);
+                            } else if (action == 'delete') {
+                              await _confirmDeleteInvite(context, code);
+                            }
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                                value: 'revoke_remaining',
+                                child: Text('撤销剩余次数')),
+                            PopupMenuItem(value: 'delete', child: Text('删除记录')),
+                          ],
+                        )
+                      // v1.8.1 F3：已撤销/已加入/已过期的记录支持删除（清理列表），
+                      // 物理删除不可恢复，二次确认。
+                      : TextButton(
+                          onPressed: () => _confirmDeleteInvite(context, code),
+                          child: const Text('删除'),
+                        )),
             ),
           );
         },
       ),
     );
+  }
+
+  /// v1.15.0 P1-3：「已加入」的多用人邀请——撤销剩余可用次数
+  /// （已加入的成员不受影响，剩余次数立即失效）。
+  Future<void> _confirmRevokeRemaining(BuildContext context, String code) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showActionConfirmDialog(
+      context: context,
+      title: '撤销剩余次数',
+      message: '邀请码 $code 的剩余可用次数将立即失效；已加入的家庭成员不受影响。',
+      confirmLabel: '撤销剩余次数',
+      danger: true,
+    );
+    if (confirmed != true) return;
+    try {
+      await _familyApi.revokeInvite(widget.houseId, code);
+      await _loadAll();
+    } catch (e) {
+      messenger.showSnackBar(
+          SnackBar(content: Text(friendlyErrorDetail(e.toString()))));
+    }
   }
 
   Future<void> _confirmDeleteInvite(BuildContext context, String code) async {

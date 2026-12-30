@@ -10,6 +10,12 @@ mixin ItemAiPrefill on ItemFormCoverBook {
   String? get selectedCategory;
   String? get selectedCategoryId;
   String? get selectedSpaceId;
+  // v1.15.0 R17：其余字段（_imagePath / _localPickedFile / _customAttributes 读）
+  // 已由 on 约束的 ItemFormCoverBook 声明，这里只补缺的 getter / setter。
+  String? get _selectedSubcategoryId;
+  List<String> get _selectedTags;
+  set _selectedTags(List<String> v);
+  set _customAttributes(Map<String, String> v);
   set _selectedCategory(String? v);
   set _selectedSpaceId(String? v);
   TextEditingController get _priceController;
@@ -23,6 +29,8 @@ mixin ItemAiPrefill on ItemFormCoverBook {
   // v1.14.0 F1：AI/扫码预填覆盖前快照 + 来源提示 + 一键撤销
   Map<String, String>? _aiPrefillBefore;
 
+  /// v1.15.0 R17：快照扩为全字段（含二级分类 / 标签 / 动态属性 / 封面引用），
+  /// 撤销按字段级还原；旧快照缺键时宽容回落空值。
   Map<String, String> _aiPrefillSnapshot() => {
         'name': _nameController.text,
         'quantity': _quantityController.text,
@@ -33,7 +41,43 @@ mixin ItemAiPrefill on ItemFormCoverBook {
         'category': selectedCategory ?? '',
         'categoryId': selectedCategoryId ?? '',
         'space': selectedSpaceId ?? '',
+        'subcategoryId': _selectedSubcategoryId ?? '',
+        'tags': encodeAiPrefillTags(_selectedTags),
+        'customAttributes': encodeAiPrefillAttrs(_customAttributes),
+        'image': _imagePath ?? '',
       };
+
+  /// v1.15.0 R17：按字段级还原到快照（撤销动作与「二次预填前先撤销」共用）。
+  void _restoreAiPrefill(Map<String, String> before) {
+    _nameController.text = before['name'] ?? '';
+    _quantityController.text = before['quantity'] ?? '';
+    _unitController.text = before['unit'] ?? '';
+    _priceController.text = before['price'] ?? '';
+    _totalPriceController.text = before['totalPrice'] ?? '';
+    _noteController.text = before['note'] ?? '';
+    final subId = before['subcategoryId'] ?? '';
+    final image = before['image'] ?? '';
+    setState(() {
+      _selectedCategory = before['category'];
+      _selectedCategoryId = before['categoryId'];
+      _selectedSpaceId = before['space'];
+      _selectedSubcategoryId = subId.isEmpty ? null : subId;
+      _selectedTags = decodeAiPrefillTags(before['tags'] ?? '');
+      _customAttributes = decodeAiPrefillAttrs(before['customAttributes'] ?? '');
+      _imagePath = image.isEmpty ? null : image;
+      // 封面引用按字段级还原：本地待上传文件一并清掉，避免与还原后的引用不一致
+      _localPickedFile = null;
+    });
+  }
+
+  /// v1.15.0 R17：开始一次新的预填——若上一次预填尚未撤销，先字段级还原，
+  /// 再取快照，避免快照链丢失用户原始值。
+  void _beginAiPrefill() {
+    if (_aiPrefillBefore != null) {
+      _restoreAiPrefill(_aiPrefillBefore!);
+    }
+    _aiPrefillBefore = _aiPrefillSnapshot();
+  }
 
   void _showAiPrefillUndo(Map<String, String>? before, String source) {
     if (before == null || !mounted) return;
@@ -46,19 +90,7 @@ mixin ItemAiPrefill on ItemFormCoverBook {
         content: Text('已按$source填入 $changed 个字段（来源：$source，请核对）'),
         action: SnackBarAction(
           label: '撤销',
-          onPressed: () {
-            _nameController.text = before['name'] ?? '';
-            _quantityController.text = before['quantity'] ?? '';
-            _unitController.text = before['unit'] ?? '';
-            _priceController.text = before['price'] ?? '';
-            _totalPriceController.text = before['totalPrice'] ?? '';
-            _noteController.text = before['note'] ?? '';
-            setState(() {
-              _selectedCategory = before['category'];
-              _selectedCategoryId = before['categoryId'];
-              _selectedSpaceId = before['space'];
-            });
-          },
+          onPressed: () => _restoreAiPrefill(before),
         ),
       ),
     );
@@ -71,7 +103,7 @@ mixin ItemAiPrefill on ItemFormCoverBook {
 
   // ignore: unused_element — 被其它分节 mixin 调用
   Future<void> _applyBarcodeResult(BarcodeScanResult result) async {
-    _aiPrefillBefore = _aiPrefillSnapshot();
+    _beginAiPrefill();
     final categoryProvider = context.read<CategoryProvider>();
     final attributeProvider = context.read<AttributeProvider>();
 
@@ -193,13 +225,13 @@ mixin ItemAiPrefill on ItemFormCoverBook {
     _sanitizeSubcategory();
     setState(() {});
     if (_filledOptionalCount() > 0) _expandMoreDetails();
-    _showAiPrefillUndo(_aiPrefillBefore, '识别');
+    _showAiPrefillUndo(_aiPrefillBefore, '扫码');
     _aiPrefillBefore = null;
   }
 
   // ignore: unused_element — 被其它分节 mixin 调用
   Future<void> _applyVisionResult(VisionScanResult result) async {
-    _aiPrefillBefore = _aiPrefillSnapshot();
+    _beginAiPrefill();
     final categoryProvider = context.read<CategoryProvider>();
     final attributeProvider = context.read<AttributeProvider>();
 
@@ -345,12 +377,12 @@ mixin ItemAiPrefill on ItemFormCoverBook {
     _sanitizeSubcategory();
     setState(() {});
     if (_filledOptionalCount() > 0) _expandMoreDetails();
-    _showAiPrefillUndo(_aiPrefillBefore, '识别');
+    _showAiPrefillUndo(_aiPrefillBefore, 'AI 视觉');
     _aiPrefillBefore = null;
   }
 
   Future<void> _applyChatResult(VisionScanResult result) async {
-    _aiPrefillBefore = _aiPrefillSnapshot();
+    _beginAiPrefill();
     final categoryProvider = context.read<CategoryProvider>();
     final attributeProvider = context.read<AttributeProvider>();
     final spaceProvider = context.read<SpaceProvider>();
@@ -556,7 +588,7 @@ mixin ItemAiPrefill on ItemFormCoverBook {
     _sanitizeSubcategory();
     setState(() {});
     if (_filledOptionalCount() > 0) _expandMoreDetails();
-    _showAiPrefillUndo(_aiPrefillBefore, '识别');
+    _showAiPrefillUndo(_aiPrefillBefore, 'AI 聊天');
     _aiPrefillBefore = null;
   }
 }

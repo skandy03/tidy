@@ -300,9 +300,19 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
       // 绑码/取消/降级/汇总口径完全复用，仅输出通道替换。
       // v1.13.0 F：打印阶段保留进度句柄以支持中途取消，并汇总 failed/cancelled。
       if (_paper == '58mm') {
-        final (printed, failed, printCancelled) = await ThermalPrinterService.instance
-            .printBitmaps(rendered, isCancelled: () => progress.isCancelled);
+        // v1.15.0 R19：打印阶段独立进度（「正在打印 i/N」），逐张回调推进
+        if (!mounted) return;
         progress.dismiss();
+        final printProgress = showBatchProgress(
+            context, label: '正在打印', total: rendered.length);
+        final (printed, failed, printCancelled) = await ThermalPrinterService
+            .instance
+            .printBitmaps(
+              rendered,
+              isCancelled: () => printProgress.isCancelled,
+              onProgress: printProgress.update,
+            );
+        printProgress.dismiss();
         final parts = <String>['热敏直印完成：$printed 张'];
         if (printCancelled) parts.add('已取消，剩余标签未打印');
         if (failed > 0) parts.add('$failed 张打印失败，请检查打印机连接');

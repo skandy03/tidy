@@ -136,7 +136,8 @@ class TransferOwnerIn(BaseModel):
 
 class InviteIn(BaseModel):
     role: str = "editor"  # editor / viewer
-    expires_hours: int = 72
+    # v1.15.0 P1-3：留空取服务端默认（TIDY_INVITE_DEFAULT_HOURS，默认 72h）
+    expires_hours: Optional[int] = None
     max_uses: int = 1
 
 

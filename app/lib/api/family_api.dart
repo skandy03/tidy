@@ -57,15 +57,17 @@ class FamilyApi {
     });
   }
 
+  /// v1.15.0 P1-3：`expiresHours` 留空 = 用服务端默认有效期（可配，默认 72h），
+  /// 客户端不再写死小时数；显式传入时照传。
   Future<Map<String, dynamic>> createInvite(
     String houseId, {
     required String role,
-    int expiresHours = 72,
+    int? expiresHours,
     int maxUses = 1,
   }) async {
     final data = await client.post('/api/houses/$houseId/invites', {
       'role': role,
-      'expires_hours': expiresHours,
+      'expires_hours': ?expiresHours,
       'max_uses': maxUses,
     });
     return Map<String, dynamic>.from(data);

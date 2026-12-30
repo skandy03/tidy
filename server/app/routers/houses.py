@@ -32,6 +32,7 @@ from ..services.invites import (
     INVITE_LOCK_DETAIL,
     claim_invite,
     generate_code,
+    invite_default_hours,
     invite_locked,
     record_invite_failure,
     validate_invite,
@@ -672,7 +673,9 @@ def create_invite(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="只有屋主可以生成邀请码")
     if body.role not in ("editor", "viewer"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="邀请角色只能是 editor 或 viewer")
-    if not 1 <= body.expires_hours <= 24 * 7:
+    # v1.15.0 P1-3：未显式传 expires_hours 时取服务端默认（TIDY_INVITE_DEFAULT_HOURS，默认 72h）
+    hours = body.expires_hours if body.expires_hours is not None else invite_default_hours()
+    if not 1 <= hours <= 24 * 7:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="有效期需在 1~168 小时之间")
     if not 1 <= body.max_uses <= 50:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="使用次数需在 1~50 之间")
@@ -681,7 +684,7 @@ def create_invite(
         code=code,
         house_id=house_id,
         role=body.role,
-        expires_at=_now() + timedelta(hours=body.expires_hours),
+        expires_at=_now() + timedelta(hours=hours),
         max_uses=body.max_uses,
         created_by=user.id,
     )

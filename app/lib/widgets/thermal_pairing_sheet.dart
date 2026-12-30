@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -35,12 +37,19 @@ class _ThermalPairingSheetState extends State<_ThermalPairingSheet> {
   bool _scanning = false;
   bool _busy = false;
   String? _message;
+  // v1.15.0 R18：独立错误态（结构化权限原因 + 重试动作），不再靠中文 contains('权限')
+  String? _error;
+  bool _errorNeedsPermission = false;
+  void Function()? _retry;
 
   Future<void> _scan() async {
     if (_scanning) return;
     setState(() {
       _scanning = true;
       _message = null;
+      _error = null;
+      _errorNeedsPermission = false;
+      _retry = _scan;
       _devices = [];
     });
     try {
@@ -48,11 +57,18 @@ class _ThermalPairingSheetState extends State<_ThermalPairingSheet> {
       if (!mounted) return;
       setState(() {
         _devices = found;
-        _message = found.isEmpty ? '没有搜到设备，请确认打印机已开机并处于配对模式' : null;
+        // v1.15.0 R18：Android 11 及以下蓝牙扫描依赖系统定位服务——空结果给中文引导
+        _message = found.isEmpty
+            ? '没有搜到设备，请确认打印机已开机并处于配对模式'
+                '${Platform.isAndroid ? '；若系统定位服务未开启，请先开启（Android 11 及以下蓝牙扫描需要）' : ''}'
+            : null;
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _message = friendlyActionDetail(e.toString().replaceFirst('Bad state: ', '')));
+      setState(() {
+        _error = friendlyActionDetail(e.toString().replaceFirst('Bad state: ', ''));
+        _errorNeedsPermission = e is ThermalPermissionDenied;
+      });
     } finally {
       if (mounted) setState(() => _scanning = false);
     }
@@ -63,6 +79,9 @@ class _ThermalPairingSheetState extends State<_ThermalPairingSheet> {
     setState(() {
       _busy = true;
       _message = null;
+      _error = null;
+      _errorNeedsPermission = false;
+      _retry = () => _pair(device);
     });
     try {
       // v1.13.0 F：pair() 内部先自检、成功才写记忆；失败已回滚，此处只收尾提示。
@@ -75,7 +94,10 @@ class _ThermalPairingSheetState extends State<_ThermalPairingSheet> {
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _message = '配对失败：${friendlyActionDetail(e.toString().replaceFirst('Bad state: ', ''))}');
+      setState(() {
+        _error = '配对失败：${friendlyActionDetail(e.toString().replaceFirst('Bad state: ', ''))}';
+        _errorNeedsPermission = e is ThermalPermissionDenied;
+      });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -84,7 +106,11 @@ class _ThermalPairingSheetState extends State<_ThermalPairingSheet> {
   Future<void> _clear() async {
     await widget.service.clearPairing();
     if (!mounted) return;
-    setState(() => _message = '已清除本机打印机配对');
+    setState(() {
+      _message = '已清除本机打印机配对';
+      _error = null;
+      _errorNeedsPermission = false;
+    });
   }
 
   @override
@@ -122,6 +148,8 @@ class _ThermalPairingSheetState extends State<_ThermalPairingSheet> {
           ),
           const SizedBox(height: AppSpacing.md),
           FilledButton.icon(
+            // v1.15.0 R18：主按钮补 48dp 命中档
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             onPressed: _scanning || _busy ? null : _scan,
             icon: _scanning
                 ? const SizedBox(
@@ -135,10 +163,35 @@ class _ThermalPairingSheetState extends State<_ThermalPairingSheet> {
           if (_message != null) ...[
             const SizedBox(height: AppSpacing.sm),
             Text(_message!, style: AppText.bodySmall(context)),
-            if (_message!.contains('权限')) ...[
-              const SizedBox(height: AppSpacing.xs),
+          ],
+          // v1.15.0 R18：独立错误态——24dp error 图标 + 文案 + 重试 Action
+          if (_error != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.error_outline,
+                    size: AppIconSize.lg,
+                    color: Theme.of(context).colorScheme.error),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(_error!,
+                      style: AppText.bodySmall(context).copyWith(
+                          color: Theme.of(context).colorScheme.error)),
+                ),
+                if (_retry != null)
+                  TextButton(
+                    onPressed: _busy || _scanning ? null : _retry,
+                    style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48)),
+                    child: const Text('重试'),
+                  ),
+              ],
+            ),
+            if (_errorNeedsPermission) ...[
               TextButton(
                 onPressed: () => openAppSettings(),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 child: const Text('前往系统设置开启蓝牙权限'),
               ),
             ],

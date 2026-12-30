@@ -206,7 +206,9 @@ void main() {
         permissions: () async => false,
         prefs: PrefsStore(),
       );
-      await expectLater(svc.pair(device), throwsA(isA<StateError>()));
+      // v1.15.0 R18：权限未授改抛结构化 ThermalPermissionDenied
+      await expectLater(
+          svc.pair(device), throwsA(isA<ThermalPermissionDenied>()));
       expect(transport.connectCalls, 0);
       expect(await PrefsStore().getThermalPrinterMac(), '');
     });

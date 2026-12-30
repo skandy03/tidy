@@ -230,9 +230,10 @@ Widget itemCardImage(BuildContext context, Item item) {
 /// 显示模式判定（原双份实现逐行一致；displayMode 为所在页的当前模式）。
 String itemCardDisplayMode(Item item, String displayMode) {
   if (displayMode != 'default') return displayMode;
+  // v1.15.0 CARD-EN2（裁决 H①）：默认模式不再自动进价格分支——
+  // 只有显式 displayMode='price' 才渲染价格卡；有过期日期仍走过期文案，否则默认卡。
   if (item.expireDate != null) return 'expire';
-  if (item.price != null && item.price! > 0) return 'price';
-  return 'expire';
+  return 'default';
 }
 
 /// 列表物品卡：选择模式 ListTile / 常规 ListTile / 价格模式三态。

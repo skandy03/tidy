@@ -6,6 +6,7 @@
   IP + 账号双维限速，锁定期命中正确码放行（防 DoS 合法加入）；撤销/过期码冷却防复用
 - code 全局 unique 索引兜底；查重范围 = 未撤销且未过期的存量码 + 冷却期内的码
 """
+import os
 import secrets
 from datetime import datetime, timedelta
 
@@ -24,6 +25,24 @@ _GEN_RETRIES = 10
 INVITE_CODE_LEN = 6
 # 撤销/过期后同码冷却期（按 expires_at 判断，零 schema 变更）
 INVITE_REUSE_COOLDOWN_HOURS = 24
+# v1.15.0 P1-3：邀请码默认有效期（小时）可配——环境变量 TIDY_INVITE_DEFAULT_HOURS，
+# 未设/非法一律回落 72h，并夹在 1..168（7 天）内与创建校验口径一致。
+INVITE_DEFAULT_HOURS_ENV = "TIDY_INVITE_DEFAULT_HOURS"
+INVITE_DEFAULT_HOURS = 72
+INVITE_MAX_HOURS = 24 * 7
+
+
+def invite_default_hours() -> int:
+    raw = os.getenv(INVITE_DEFAULT_HOURS_ENV, "").strip()
+    if not raw:
+        return INVITE_DEFAULT_HOURS
+    try:
+        hours = int(raw)
+    except ValueError:
+        return INVITE_DEFAULT_HOURS
+    return max(1, min(INVITE_MAX_HOURS, hours))
+
+
 # 统一失败文案：不区分「不存在 / 已撤销 / 已过期 / 次数用完」，消除存在性预言机
 INVITE_FAIL_DETAIL = "邀请码无效或已失效，请核对后重试"
 INVITE_LOCK_DETAIL = "尝试次数过多，请 5 分钟后再试"

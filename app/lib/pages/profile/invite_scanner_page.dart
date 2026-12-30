@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import '../../api/api_client.dart';
 import '../../theme/app_spacing.dart';
 
 /// v6：邀请码专用扫码页——只认 `tidy://join?c=XXXX` 二维码，
@@ -26,7 +27,7 @@ class _InviteScannerPageState extends State<InviteScannerPage> {
     super.dispose();
   }
 
-  void _onDetect(BarcodeCapture capture) {
+  Future<void> _onDetect(BarcodeCapture capture) async {
     if (_hasScanned) return;
     final barcode = capture.barcodes.firstOrNull;
     final raw = barcode?.rawValue;
@@ -43,6 +44,38 @@ class _InviteScannerPageState extends State<InviteScannerPage> {
         const SnackBar(content: Text('这不是简物邀请码，请扫屋主分享的加入二维码')),
       );
       return;
+    }
+    // v1.15.0 P1-3：跨服务器邀请——先提示目标服务器，确认后再加入
+    final target = parseInviteServer(raw);
+    final current = ApiClient.instance.baseUrl;
+    if (target != null && !sameInviteServer(target, current)) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('来自其他服务器的邀请'),
+          content: Text(
+            '该邀请属于服务器 $target，你当前连接的是'
+            '${current.isEmpty ? '（未设置）' : current}。\n\n'
+            '加入后你会进入该服务器上的家庭；请确认是同一台服务器，否则会连不上。',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('继续加入'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (go != true) {
+        _hasScanned = false;
+        _controller.start();
+        return;
+      }
     }
     Navigator.pop(context, code);
   }
@@ -82,7 +115,8 @@ class _InviteScannerPageState extends State<InviteScannerPage> {
 /// 返回 null 表示不是邀请码内容。
 String? parseInviteCode(String raw) {
   final t = raw.trim();
-  final m = RegExp(r'^tidy://join\?c=([2-9A-HJKM-NP-TV-Za-hjkm-np-tv-z]{4,8})$')
+  // v1.15.0 P1-3：容忍 payload 追加的 `&server=...`（向后兼容，旧码不带该参数）
+  final m = RegExp(r'^tidy://join\?c=([2-9A-HJKM-NP-TV-Za-hjkm-np-tv-z]{4,8})(?:&.*)?$')
       .firstMatch(t);
   if (m != null) return m.group(1)!.toUpperCase();
   // 纯码文本（屋主直接把码截图/发文字的场景）
@@ -90,4 +124,19 @@ String? parseInviteCode(String raw) {
     return t.toUpperCase();
   }
   return null;
+}
+
+/// v1.15.0 P1-3：解析 `tidy://join?c=XXXX&server=<encoded>` 的目标服务器；
+/// 缺省/空串/非邀请链接一律 null（旧码无该参数）。
+String? parseInviteServer(String raw) {
+  final uri = Uri.tryParse(raw.trim());
+  if (uri == null || uri.scheme != 'tidy' || uri.host != 'join') return null;
+  final server = uri.queryParameters['server']?.trim() ?? '';
+  return server.isEmpty ? null : server;
+}
+
+/// v1.15.0 P1-3：目标服务器与当前连接是否同一台（忽略大小写与末尾斜杠）。
+bool sameInviteServer(String a, String b) {
+  String norm(String s) => s.trim().replaceAll(RegExp(r'/+$'), '').toLowerCase();
+  return norm(a) == norm(b);
 }

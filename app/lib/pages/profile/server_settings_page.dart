@@ -672,7 +672,8 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
       case _EntryMode.login:
         return '屋主和成员都从这里登录（同一个账号体系）';
       case _EntryMode.join:
-        return '邀请码由屋主在「家庭管理 → 成员」里生成，72 小时内有效';
+        // v1.15.0 P1-3：有效期由服务端默认决定，生成后显示实际到期时间
+        return '邀请码由屋主在「家庭管理 → 成员」里生成，生成后显示实际有效期';
       case _EntryMode.register:
         // v1.13.14 第 2 项：探测失败给出准确原因，而不是笼统的「已初始化」
         if (_probeError != null) return _probeError!;
