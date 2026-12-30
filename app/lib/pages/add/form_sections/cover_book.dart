@@ -12,6 +12,8 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
   set _localPickedFile(File? v);
   bool get _isRetryingBook;
   set _isRetryingBook(bool v);
+  String? get _coverUploadState;
+  set _coverUploadState(String? v);
   bool get _isRotatingCover;
   set _isRotatingCover(bool v);
   bool get _isCroppingCover;
@@ -37,6 +39,22 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
             Text('封面', style: AppText.titleMedium(context)),
             const SizedBox(height: AppSpacing.sm),
             _buildCoverSection(),
+            // v1.15.0 V5：封面上传分态文案（处理中 / 上传中 / 失败可保存时重试）
+            if (_coverUploadState != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                _coverUploadState == 'processing'
+                    ? '处理中…'
+                    : _coverUploadState == 'uploading'
+                        ? '上传中…'
+                        : '上传失败，保存时将自动重试',
+                style: AppText.bodySmall(context).copyWith(
+                  color: _coverUploadState == 'failed'
+                      ? Theme.of(context).colorScheme.error
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -206,12 +224,18 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
   Future<void> _adoptLocalImage(String path, {bool deleteAfterUpload = false}) async {
     final file = File(path);
     if (!await file.exists()) return;
-    setState(() => _localPickedFile = file);
+    setState(() {
+      _localPickedFile = file;
+      _coverUploadState = 'uploading';
+    });
     try {
       final imagesApi = ImagesApi(ApiClient.instance);
       final serverFile = await imagesApi.uploadImage(file);
       if (mounted) {
-        setState(() => _imagePath = serverFile);
+        setState(() {
+          _imagePath = serverFile;
+          _coverUploadState = null;
+        });
       }
       // 拍照来源（AI识图/扫码拍照）：上传成功后删除本地副本，预览回退服务器图
       if (deleteAfterUpload) {
@@ -223,7 +247,10 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
     } catch (e) {
       debugPrint('图片上传失败: $e');
       if (mounted) {
-        setState(() => _imagePath = path);
+        setState(() {
+          _imagePath = path;
+          _coverUploadState = 'failed';
+        });
       }
     }
   }
@@ -267,6 +294,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
         // 先用本地文件预览，再上传服务器
         setState(() {
           _localPickedFile = File(targetPath);
+          _coverUploadState = 'uploading';
         });
         try {
           final imagesApi = ImagesApi(ApiClient.instance);
@@ -274,6 +302,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
           if (mounted) {
             setState(() {
               _imagePath = serverFile;
+              _coverUploadState = null;
             });
           }
           // 拍照来源：上传成功后删除本地压缩副本，预览回退服务器图
@@ -287,6 +316,7 @@ mixin ItemFormCoverBook on State<ItemFormPage> {
         } catch (e) {
           debugPrint('图片上传失败: $e');
           if (mounted) {
+            setState(() => _coverUploadState = 'failed');
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('图片上传失败，请检查服务器连接')),
             );

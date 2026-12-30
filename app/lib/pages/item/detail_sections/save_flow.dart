@@ -259,8 +259,14 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
     }
 
     if (mounted) {
+      // v1.15.0 V1：数量有变更时 SnackBar 带「前 → 后」，避免「改没改成」无感知
+      final qtyChanged = newQuantity != widget.item.quantity;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('修改已保存')),
+        SnackBar(
+          content: Text(qtyChanged
+              ? '修改已保存 · 数量 ${widget.item.quantity} → $newQuantity'
+              : '修改已保存'),
+        ),
       );
       leavePage();
     }

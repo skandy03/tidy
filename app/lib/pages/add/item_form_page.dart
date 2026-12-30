@@ -186,6 +186,8 @@ class _ItemFormPageState extends State<ItemFormPage> with ItemEditShared, ItemFo
   bool _showBookNotFoundHint = false;
   @override
   bool _isRetryingBook = false;
+  // v1.15.0 V5：封面上传状态机（null=空闲 / processing / uploading / failed）
+  String? _coverUploadState;
 
   // 防重复提交：保存按钮在 await addItem 期间仍可点击，连点会写出两条记录。
   @override

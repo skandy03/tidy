@@ -16,6 +16,28 @@ import 'error_state_view.dart';
 import '../theme/app_icon_size.dart';
 import 'section_card_header.dart';
 
+/// v1.15.0 V5：附件上传状态机阶段（处理中 → 上传中 → 成功 / 失败可重试）。
+enum DocUploadPhase { processing, uploading, failed }
+
+/// v1.15.0 V5：一次待上传（失败可重试，不阻断物品其他字段保存）。
+class _PendingDocUpload {
+  final List<int> bytes;
+  final String originalName;
+  final String displayName;
+  final String? replaceDocId;
+  final String? replaceName;
+  DocUploadPhase phase;
+  String? error;
+
+  _PendingDocUpload({
+    required this.bytes,
+    required this.originalName,
+    required this.displayName,
+    this.replaceDocId,
+    this.replaceName,
+  }) : phase = DocUploadPhase.processing;
+}
+
 /// v1.12.0 物品文档附件区（原样直存，不压缩、不重编码）。
 ///
 /// - 选文件用已在 pubspec 的 `file_selector`，不新增依赖；
@@ -46,6 +68,8 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
   bool _loading = true;
   bool _busy = false;
   bool _hidden = false;
+  // v1.15.0 V5：当前待上传项（null = 空闲）
+  _PendingDocUpload? _pending;
 
   static const int _maxBytes = 20 * 1024 * 1024;
 
@@ -89,37 +113,24 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  Future<void> _pickAndUpload() async {
-    if (_busy) return;
-    if (_docs.length >= 3) {
-      _toast('每件物品最多 3 个附件');
-      return;
-    }
-    final XFile? picked;
+  /// v1.15.0 V5：选文件并校验大小（上传与替换共用）。
+  Future<XFile?> _pickFile() async {
     try {
-      picked = await openFile(
+      return await openFile(
         acceptedTypeGroups: const [
           XTypeGroup(label: '附件（图片/PDF）', extensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf']),
         ],
       );
     } catch (e) {
       _toast('无法打开文件选择器：${friendlyActionDetail(e.toString())}');
-      return;
+      return null;
     }
-    if (picked == null) return;
-    final bytes = await picked.readAsBytes();
-    if (bytes.length > _maxBytes) {
-      _toast('附件超过 20MB，请压缩或拆分后再上传');
-      return;
-    }
-    if (bytes.isEmpty) {
-      _toast('文件为空');
-      return;
-    }
-    final original = picked.name.isEmpty ? '未命名' : picked.name;
-    final baseName = p.basenameWithoutExtension(original);
-    final controller = TextEditingController(text: baseName);
-    final name = await showDialog<String>(
+  }
+
+  /// v1.15.0 V5：附件展示名输入（默认填原文件名 / 当前名称）。
+  Future<String?> _askDocName(String initial) async {
+    final controller = TextEditingController(text: initial);
+    return showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('附件名称'),
@@ -137,26 +148,184 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
         ],
       ),
     );
-    if (name == null) return;
+  }
 
-    final ext = p.extension(original).toLowerCase();
-    final tmp = File('${Directory.systemTemp.path}/doc_${DateTime.now().microsecondsSinceEpoch}$ext');
-    setState(() => _busy = true);
+  Future<void> _pickAndUpload() async {
+    if (_busy || _pending != null) return;
+    if (_docs.length >= 3) {
+      _toast('每件物品最多 3 个附件');
+      return;
+    }
+    final picked = await _pickFile();
+    if (picked == null) return;
+    final bytes = await picked.readAsBytes();
+    if (bytes.length > _maxBytes) {
+      _toast('附件超过 20MB，请压缩或拆分后再上传');
+      return;
+    }
+    if (bytes.isEmpty) {
+      _toast('文件为空');
+      return;
+    }
+    final original = picked.name.isEmpty ? '未命名' : picked.name;
+    final name = await _askDocName(p.basenameWithoutExtension(original));
+    if (name == null) return;
+    // v1.15.0 V5：进入上传状态机（处理中 → 上传中 → 成功 / 失败重试）
+    setState(() {
+      _pending = _PendingDocUpload(
+        bytes: bytes,
+        originalName: original,
+        displayName: name.trim(),
+      );
+    });
+    await _runUpload();
+  }
+
+  /// v1.15.0 V5：替换附件文件——先确认再上传，新文件上传成功后删除原附件；
+  /// 上传失败则原附件保留、可在待上传行重试。
+  Future<void> _replace(ItemDocument doc) async {
+    if (_busy || _pending != null) return;
+    final picked = await _pickFile();
+    if (picked == null) return;
+    final bytes = await picked.readAsBytes();
+    if (bytes.length > _maxBytes) {
+      _toast('附件超过 20MB，请压缩或拆分后再上传');
+      return;
+    }
+    if (bytes.isEmpty) {
+      _toast('文件为空');
+      return;
+    }
+    final name = await _askDocName(doc.shownName);
+    if (name == null) return;
+    if (!mounted) return;
+    final ok = await showActionConfirmDialog(
+      context: context,
+      title: '替换附件',
+      message: '将用新文件替换「${doc.shownName}」。\n新文件上传成功后原附件会被删除且不可恢复。',
+      confirmLabel: '替换',
+      danger: true,
+    );
+    if (ok != true) return;
+    setState(() {
+      _pending = _PendingDocUpload(
+        bytes: bytes,
+        originalName: picked.name.isEmpty ? '未命名' : picked.name,
+        displayName: name.trim(),
+        replaceDocId: doc.id,
+        replaceName: doc.shownName,
+      );
+    });
+    await _runUpload();
+  }
+
+  /// v1.15.0 V5：执行一次上传（失败可重试；失败不阻断物品其他字段保存）。
+  Future<void> _runUpload() async {
+    final pending = _pending;
+    if (pending == null) return;
+    setState(() {
+      _busy = true;
+      pending.phase = DocUploadPhase.processing;
+      pending.error = null;
+    });
+    File? tmp;
     try {
-      await tmp.writeAsBytes(bytes);
-      await _api.upload(widget.itemId, tmp, displayName: name.trim().isEmpty ? null : name.trim());
+      final ext = p.extension(pending.originalName).toLowerCase();
+      tmp = File('${Directory.systemTemp.path}/doc_${DateTime.now().microsecondsSinceEpoch}$ext');
+      // 处理中：写临时文件（大文件写盘要时间）
+      await tmp.writeAsBytes(pending.bytes);
+      if (!mounted) return;
+      setState(() => pending.phase = DocUploadPhase.uploading);
+      await _api.upload(widget.itemId, tmp,
+          displayName: pending.displayName.isEmpty ? null : pending.displayName);
+      if (pending.replaceDocId != null) {
+        try {
+          await _api.delete(pending.replaceDocId!);
+          if (mounted) _toast('已替换「${pending.replaceName}」');
+        } catch (_) {
+          if (mounted) _toast('新文件已上传，但原附件删除失败，请手动删除');
+        }
+      } else if (mounted) {
+        _toast('附件已上传（原样保存）');
+      }
+      if (mounted) setState(() => _pending = null);
       await _load();
-      if (mounted) _toast('附件已上传（原样保存）');
     } on ApiException catch (e) {
-      _toast('上传失败：${e.message}');
+      _failUpload(pending, '上传失败：${e.message}');
     } catch (e) {
-      _toast('上传失败：${friendlyActionDetail(e.toString())}');
+      _failUpload(pending, '上传失败：${friendlyActionDetail(e.toString())}');
     } finally {
-      try {
-        if (await tmp.exists()) await tmp.delete();
-      } catch (_) {}
+      if (tmp != null) {
+        try {
+          if (await tmp.exists()) await tmp.delete();
+        } catch (_) {}
+      }
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _failUpload(_PendingDocUpload pending, String message) {
+    if (!mounted) return;
+    setState(() {
+      pending.phase = DocUploadPhase.failed;
+      pending.error = message;
+    });
+  }
+
+  void _removePending() {
+    setState(() => _pending = null);
+  }
+
+  /// v1.15.0 V5：附件类型图标——图片 / PDF / 其他。
+  IconData _docIcon(String mime) {
+    if (mime == 'application/pdf') return Icons.picture_as_pdf_outlined;
+    if (mime.startsWith('image/')) return Icons.image_outlined;
+    return Icons.insert_drive_file_outlined;
+  }
+
+  /// v1.15.0 V5：待上传行（处理中 / 上传中 / 失败重试 / 移除）。
+  Widget _buildPendingRow(BuildContext context, ColorScheme cs) {
+    final pending = _pending!;
+    final failed = pending.phase == DocUploadPhase.failed;
+    final title = pending.displayName.isEmpty
+        ? pending.originalName
+        : pending.displayName;
+    final caption = failed
+        ? '${pending.error ?? '上传失败'}（不影响其他字段保存）'
+        : (pending.phase == DocUploadPhase.processing ? '处理中…' : '上传中…');
+    return Column(
+      children: [
+        ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: failed
+              ? Icon(Icons.error_outline, color: cs.error)
+              : const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(caption,
+              style: AppText.bodySmall(context).copyWith(
+                  color: failed ? cs.error : cs.onSurfaceVariant)),
+          trailing: failed
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextButton(onPressed: _runUpload, child: const Text('重试')),
+                    IconButton(
+                      tooltip: '移除',
+                      icon: const Icon(Icons.close_outlined, size: AppIconSize.md),
+                      onPressed: _removePending,
+                    ),
+                  ],
+                )
+              : null,
+        ),
+        const Divider(height: 1),
+      ],
+    );
   }
 
   Future<void> _rename(ItemDocument doc) async {
@@ -255,7 +424,7 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
               icon: Icons.attach_file_outlined,
               iconColor: cs.primary,
               title: '附件（${_docs.length}/3）',
-              trailing: widget.canEdit && !_busy
+              trailing: widget.canEdit && !_busy && _pending == null
                   ? TextButton.icon(
                       onPressed: _pickAndUpload,
                       icon: const Icon(Icons.add, size: AppIconSize.sm),
@@ -263,6 +432,8 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
                     )
                   : null,
             ),
+            // v1.15.0 V5：待上传项（处理中 / 上传中 / 失败重试）
+            if (_pending != null) _buildPendingRow(context, cs),
             if (_loading)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
@@ -282,12 +453,8 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
                 ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    doc.mime == 'application/pdf'
-                        ? Icons.picture_as_pdf_outlined
-                        : Icons.image_outlined,
-                    color: cs.primary,
-                  ),
+                  // v1.15.0 V5：按类型分图标（图片 / PDF / 其他）
+                  leading: Icon(_docIcon(doc.mime), color: cs.primary),
                   title: Text(doc.shownName, maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text('${doc.sizeLabel} · ${doc.mime}',
                       style: AppText.bodySmall(context).copyWith(color: cs.onSurfaceVariant)),
@@ -296,11 +463,14 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
                           onSelected: (action) {
                             if (action == 'view') _view(doc);
                             if (action == 'rename') _rename(doc);
+                            // v1.15.0 V5：替换文件（二次确认，新文件上传成功才删原附件）
+                            if (action == 'replace') _replace(doc);
                             if (action == 'delete') _delete(doc);
                           },
                           itemBuilder: (_) => const [
                             PopupMenuItem(value: 'view', child: Text('查看')),
                             PopupMenuItem(value: 'rename', child: Text('重命名')),
+                            PopupMenuItem(value: 'replace', child: Text('替换文件')),
                             PopupMenuItem(value: 'delete', child: Text('删除')),
                           ],
                         )

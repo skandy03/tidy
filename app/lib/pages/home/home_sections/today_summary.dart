@@ -111,7 +111,8 @@ mixin HomeTodaySummary on State<HomeTab> {
                 ),
               ),
               TodaySummaryCell(
-                label: '待购',
+                // v1.15.0 V7：状态文案取自词表（单一来源）
+                label: StatusVocabulary.toBuy.label,
                 count: pendingCount,
                 color: cs.onSurfaceVariant,
                 onTap: house == null

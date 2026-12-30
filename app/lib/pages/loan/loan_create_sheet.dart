@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../api/family_api.dart';
+import '../../domain/item_quantity.dart';
 import '../../models/models.dart';
 import '../../providers/item_provider.dart';
 import '../../providers/loan_provider.dart';
@@ -80,6 +81,27 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
     final nickname = m['nickname'];
     if (nickname is String && nickname.isNotEmpty) return nickname;
     return (m['username'] as String?) ?? '成员';
+  }
+
+  /// v1.15.0 V2：选中物品的「总计 / 可用 / 借出中」三元关系。
+  ItemQuantityTriple _tripleFor(Item item) {
+    final loanProvider = Provider.of<LoanProvider?>(context);
+    return itemQuantityTriple(
+      total: item.quantity,
+      loans: loanProvider?.loans ?? const <ItemLoan>[],
+      itemId: item.id,
+    );
+  }
+
+  /// 借用人显示名（家庭成员取成员列表，外部借用人取输入框）。
+  String _borrowerDisplay() {
+    if (_isExternal) return _nameCtrl.text.trim();
+    final id = _borrowerUserId;
+    if (id == null) return '';
+    for (final m in _members) {
+      if (m['user_id'] == id) return _memberName(m);
+    }
+    return '';
   }
 
   String? _dateStr(DateTime? d) {
@@ -166,6 +188,13 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
       setState(() => _qtyError = '数量至少为 1');
       return;
     }
+    // v1.15.0 V2：超可用量在输入阶段拦截（onChanged 实时提示，提交再兜一次）
+    final triple = _tripleFor(_selectedItem!);
+    if (qty > triple.available) {
+      setState(() => _qtyError =
+          '最多可借 ${triple.available} 件（库存 ${triple.total}，借出中 ${triple.borrowed}）');
+      return;
+    }
     if (!_isExternal && _borrowerUserId == null) {
       setState(() => _borrowerError = '请选择借用人');
       return;
@@ -198,6 +227,62 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
         );
       }
     }
+  }
+
+  /// v1.15.0 V2：提交前摘要行——把「这笔借出会改变什么」摆到按钮上方。
+  Widget _buildSummary(BuildContext context) {
+    final item = _selectedItem;
+    if (item == null) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
+    final triple = _tripleFor(item);
+    final isSerial = item.trackingMode == 'serial';
+    final qty = isSerial ? 1 : (int.tryParse(_qtyCtrl.text) ?? 1);
+    final after = triple.available - qty;
+    final borrower = _borrowerDisplay();
+    final rows = <(String, String)>[
+      ('物品', item.name),
+      ('数量', '$qty ${item.unit}'),
+      ('借出后可用', '${after < 0 ? 0 : after} ${item.unit}'),
+      ('借用人', borrower.isEmpty ? '未选择' : borrower),
+      ('预计归还', _dueDate == null ? '未设' : _dateStr(_dueDate)!),
+    ];
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('借出摘要',
+              style: AppText.bodySmall(context)
+                  .copyWith(fontWeight: FontWeight.w600)),
+          const SizedBox(height: AppSpacing.xs),
+          for (final (label, value) in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 76,
+                    child: Text(label,
+                        style: AppText.bodySmall(context)
+                            .copyWith(color: cs.onSurfaceVariant)),
+                  ),
+                  Expanded(
+                    child: Text(value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.bodySmall(context)),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -288,7 +373,10 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
               TextField(
                 controller: _nameCtrl,
                 onChanged: (_) {
-                  if (_nameError != null) setState(() => _nameError = null);
+                  // v1.15.0 V2：输入即刷新摘要行（借用人）
+                  setState(() {
+                    if (_nameError != null) _nameError = null;
+                  });
                 },
                 decoration: InputDecoration(
                   labelText: '借用人姓名',
@@ -302,8 +390,19 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
               controller: _qtyCtrl,
               enabled: !isSerial,
               keyboardType: TextInputType.number,
-              onChanged: (_) {
-                if (_qtyError != null) setState(() => _qtyError = null);
+              onChanged: (v) {
+                // v1.15.0 V2：超可用量在输入阶段拦截（不再等到点「确认借出」）
+                setState(() {
+                  final parsed = int.tryParse(v);
+                  final triple = _selectedItem == null
+                      ? null
+                      : _tripleFor(_selectedItem!);
+                  if (parsed != null && triple != null && parsed > triple.available) {
+                    _qtyError = '超过可用数量：最多可借 ${triple.available} 件';
+                  } else {
+                    _qtyError = null;
+                  }
+                });
               },
               decoration: InputDecoration(
                 labelText: isSerial ? '数量（逐件物品固定 1）' : '数量',
@@ -339,6 +438,9 @@ class _LoanCreateSheetState extends State<LoanCreateSheet> {
                 border: OutlineInputBorder(),
               ),
             ),
+            const SizedBox(height: AppSpacing.md),
+            // v1.15.0 V2：提交前摘要（物品 / 数量 / 借出后可用 / 借用人 / 预计归还）
+            _buildSummary(context),
             const SizedBox(height: AppSpacing.lg),
             SizedBox(
               width: double.infinity,

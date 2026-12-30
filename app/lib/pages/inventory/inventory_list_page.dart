@@ -10,6 +10,7 @@ import '../../providers/server_settings_provider.dart';
 import '../../providers/space_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
+import '../../theme/status_vocabulary.dart';
 import '../../utils/space_path.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../widgets/error_state_view.dart';
@@ -174,7 +175,10 @@ class _SessionTile extends StatelessWidget {
                       borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
                     child: Text(
-                      session.isActive ? '进行中' : '已完成',
+                      // v1.15.0 V7：状态文案取自词表
+                      session.isActive
+                          ? StatusVocabulary.counting.label
+                          : '已完成',
                       style: AppText.bodySmall(context).copyWith(
                           color: session.isActive
                               ? scheme.onPrimaryContainer

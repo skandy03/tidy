@@ -17,6 +17,7 @@ mixin ItemFormSubmitFlow on State<ItemFormPage> {
   String? get _imagePath;
   set _imagePath(String? v);
   set _isRetryingBook(bool v);
+  set _coverUploadState(String? v);
   bool get _isSubmitting;
   set _isSubmitting(bool v);
   bool get _justSaved;
@@ -325,12 +326,16 @@ mixin ItemFormSubmitFlow on State<ItemFormPage> {
     if (existing != null && existing.isNotEmpty) return existing;
     final local = _localPickedFile;
     if (local == null) return null;
+    // v1.15.0 V5：保存触发的上传同样走状态机（失败不阻断保存，仅本次不带图）
+    if (mounted) setState(() => _coverUploadState = 'uploading');
     try {
       final serverFile = await ImagesApi(ApiClient.instance).uploadImage(local);
       _imagePath = serverFile;
+      if (mounted) setState(() => _coverUploadState = null);
       return serverFile;
     } catch (e) {
       debugPrint('封面上传失败: $e');
+      if (mounted) setState(() => _coverUploadState = 'failed');
       return null;
     }
   }

@@ -9,10 +9,12 @@ import '../providers/item_provider.dart';
 import '../providers/loan_provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_text.dart';
+import '../theme/status_vocabulary.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_shape.dart';
 import '../pages/item/item_detail_page.dart';
 import 'category_icon.dart';
+import 'highlight_text.dart';
 import 'item_thumbnail.dart';
 import 'photo_preview.dart';
 import 'remote_image.dart';
@@ -129,30 +131,44 @@ Widget? loanStatusChip(BuildContext context, Item item) {
   final onLoan =
       loanProvider.loans.any((l) => l.itemId == item.id && l.isActive);
   if (!onLoan) return null;
-  final theme = Theme.of(context);
-  return Container(
-    padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
-    decoration: BoxDecoration(
-      color: theme.colorScheme.tertiaryContainer,
-      // AppRadius.pill：状态徽章语义（文档注明 pill 用于 Chip/状态徽章）。
-      borderRadius: BorderRadius.circular(AppRadius.pill),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.arrow_outward_outlined,
-            // v1.11.8 N-P3-3：11 off-grid → AppIconSize.micro(12)（4pt 栅格，与徽章内小图标档一致）。
-            size: AppIconSize.micro, color: theme.colorScheme.onTertiaryContainer),
-        const SizedBox(width: AppSpacing.xs),
-        Text(
-          '借出中',
-          style: AppText.labelSmall(context)
-              .copyWith(color: theme.colorScheme.onTertiaryContainer),
-        ),
-      ],
+  // v1.15.0 V7：文案 / 图标 / 颜色三要素统一取自状态词表（禁止再写死字面量）。
+  const spec = StatusVocabulary.loaned;
+  final fg = StatusVocabulary.foreground(context, spec.tone);
+  return Semantics(
+    label: spec.semantics,
+    child: Container(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+      decoration: BoxDecoration(
+        color: StatusVocabulary.background(context, spec.tone),
+        // AppRadius.pill：状态徽章语义（文档注明 pill 用于 Chip/状态徽章）。
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(spec.icon,
+              // v1.11.8 N-P3-3：11 off-grid → AppIconSize.micro(12)（4pt 栅格，与徽章内小图标档一致）。
+              size: AppIconSize.micro, color: fg),
+          const SizedBox(width: AppSpacing.xs),
+          Text(
+            spec.label,
+            style: AppText.labelSmall(context).copyWith(color: fg),
+          ),
+        ],
+      ),
     ),
   );
+}
+
+/// v1.15.0 V3：每行至多一个状态标记——优先级「借出中 > 过期文案」。
+///
+/// 列表卡把该标记放副标题行，trailing 让给右侧数量（×N）；
+/// 网格卡借出中是左上角叠加徽章，此时不再同时渲染过期文案行。
+Widget? itemRowStatusMark(BuildContext context, Item item) {
+  final loanChip = loanStatusChip(context, item);
+  if (loanChip != null) return loanChip;
+  return itemPropertyValue(context, item);
 }
 
 /// 搜索态「所在空间路径」微标（v1.13.1 批次 2）：L2 底 + 文件夹小图标
@@ -182,8 +198,12 @@ Widget searchLocationBadge(
             Icon(Icons.folder_outlined, size: AppIconSize.micro, color: cs.onSurfaceVariant),
             const SizedBox(width: AppSpacing.xs),
             Flexible(
-              child: Text(
+              // v1.15.0 V4：空间路径命中词同样局部高亮（复用既有 badge）
+              child: HighlightText(
                 path,
+                query: Provider.of<ItemProvider?>(context, listen: false)
+                        ?.searchQuery ??
+                    '',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppText.labelSmall(context)
@@ -236,8 +256,11 @@ Widget itemListCard({
   String? searchLocationPath,
   VoidCallback? onLocationTap,
 }) {
-  // 借出中角标（v1.11.0 C2）：一处求值，列表/网格三态共用。
-  final loanChip = loanStatusChip(context, item);
+  // v1.15.0 V3：列表行唯一状态标记（借出中 > 过期文案）；原 loanChip 求值并入此处。
+  final statusMark = itemRowStatusMark(context, item);
+  // v1.15.0 V4：搜索词用于名称局部高亮
+  final searchQuery =
+      Provider.of<ItemProvider?>(context, listen: false)?.searchQuery ?? '';
   final locationBadge = searchLocationPath != null && onLocationTap != null
       ? searchLocationBadge(context, searchLocationPath, onLocationTap)
       : null;
@@ -265,11 +288,13 @@ Widget itemListCard({
           value: isSelected,
           onChanged: (value) => onToggleSelection(),
         ),
-        title: Text(
+        title: HighlightText(
           item.name,
+          query: searchQuery,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
+        // v1.15.0 V3：每行至多一个状态标记（借出中 > 过期文案）
         subtitle: Row(
           children: [
             Flexible(
@@ -280,20 +305,18 @@ Widget itemListCard({
                     style: AppText.bodySmall(context),
                   ),
             ),
-            if (loanChip != null) ...[
+            if (statusMark != null) ...[
               const SizedBox(width: AppSpacing.sm),
-              loanChip,
+              statusMark,
             ],
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              '×${item.quantity}',
-              style: AppText.bodySmall(context).copyWith(
-                  color: Theme.of(context).colorScheme.secondary,
-                  fontWeight: FontWeight.w500),
-            ),
           ],
         ),
-        trailing: itemPropertyValue(context, item),
+        trailing: Text(
+          '×${item.quantity}',
+          style: AppText.bodySmall(context).copyWith(
+              color: Theme.of(context).colorScheme.secondary,
+              fontWeight: FontWeight.w500),
+        ),
         onTap: onToggleSelection,
       ),
     );
@@ -315,11 +338,14 @@ Widget itemListCard({
           shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
           child: ListTile(
             leading: itemCardImage(context, item),
-          title: Text(
+          title: HighlightText(
             item.name,
+            query: searchQuery,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
+          // v1.15.0 V3：每行至多一个状态标记（借出中 > 过期文案），
+          // 数量（×N）移到行尾右侧。
           subtitle: Row(
             children: [
               Flexible(
@@ -330,20 +356,18 @@ Widget itemListCard({
                       style: AppText.bodySmall(context),
                     ),
               ),
-              if (loanChip != null) ...[
+              if (statusMark != null) ...[
                 const SizedBox(width: AppSpacing.sm),
-                loanChip,
+                statusMark,
               ],
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                '×${item.quantity}',
-                style: AppText.bodySmall(context).copyWith(
-                    color: Theme.of(context).colorScheme.secondary,
-                    fontWeight: FontWeight.w500),
-              ),
             ],
           ),
-          trailing: itemPropertyValue(context, item),
+          trailing: Text(
+            '×${item.quantity}',
+            style: AppText.bodySmall(context).copyWith(
+                color: Theme.of(context).colorScheme.secondary,
+                fontWeight: FontWeight.w500),
+          ),
           onTap: () async {
             await Navigator.push(
               context,
@@ -433,8 +457,12 @@ Widget _priceListCard({
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      HighlightText(
                         item.name,
+                        query: Provider.of<ItemProvider?>(context,
+                                    listen: false)
+                                ?.searchQuery ??
+                            '',
                         style: AppText.titleMedium(context)
                             .copyWith(fontWeight: FontWeight.w500),
                         maxLines: 2,
@@ -669,8 +697,12 @@ Widget _gridItemCardBody({
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      HighlightText(
                         item.name,
+                        query: Provider.of<ItemProvider?>(context,
+                                    listen: false)
+                                ?.searchQuery ??
+                            '',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppText.bodyMedium(context).copyWith(fontWeight: FontWeight.w500),
@@ -699,7 +731,10 @@ Widget _gridItemCardBody({
                           style: AppText.bodySmall(context).copyWith(color: theme.colorScheme.onSurfaceVariant),
                         ),
                       // v1.7.24 G5：无过期日期时连间隔一起省略，不留空隙。
-                      if (priceText == null && expiryWidget != null) ...[
+                      // v1.15.0 V3：借出中徽章已是本卡唯一状态标记，不再叠加过期文案。
+                      if (priceText == null &&
+                          expiryWidget != null &&
+                          loanChip == null) ...[
                         const SizedBox(height: AppSpacing.xs),
                         expiryWidget,
                       ],

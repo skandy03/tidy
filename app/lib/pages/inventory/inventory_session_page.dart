@@ -7,6 +7,7 @@ import '../../providers/inventory_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
+import '../../theme/status_vocabulary.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../widgets/error_state_view.dart';
@@ -126,7 +127,10 @@ class _InventorySessionPageState extends State<InventorySessionPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(diff.session.isActive ? '进行中' : '已完成',
+                      // v1.15.0 V7：状态文案取自词表
+                      Text(diff.session.isActive
+                          ? StatusVocabulary.counting.label
+                          : '已完成',
                           style: AppText.titleLarge(context)),
                       const SizedBox(height: AppSpacing.xs),
                       Text('盘点截止：${_dateStr(diff.session.dueDate)}'),
@@ -182,7 +186,10 @@ class _InventorySessionPageState extends State<InventorySessionPage> {
                     ),
                   ),
                   title: Text('${a.foundCount + a.missingCount + a.skippedCount} / ${a.totalCount} 件已处理'),
-                  subtitle: Text(a.isDone ? '已完成' : '进行中 · 在位 ${a.foundCount} · 缺失 ${a.missingCount}'),
+                  // v1.15.0 V7：状态文案取自词表
+                  subtitle: Text(a.isDone
+                      ? '已完成'
+                      : '${StatusVocabulary.counting.label} · 在位 ${a.foundCount} · 缺失 ${a.missingCount}'),
                   trailing: const Icon(Icons.chevron_right_outlined),
                 ),
               );

@@ -267,6 +267,148 @@ mixin HomeSearchFilter on State<HomeTab> {
     );
   }
 
+  // v1.15.0 V4（R25②）：分类/标签筛选区收纳折叠——默认收起，省出约两行高度。
+  bool _filterPanelExpanded = false;
+
+  /// 折叠头 + 已选条件行 + 展开后的分类/标签筛选行。
+  Widget _buildFilterPanel(BuildContext context) {
+    return Consumer3<CategoryProvider, TagProvider, ItemProvider>(
+      builder: (context, categoryProvider, tagProvider, itemProvider, _) {
+        final selectedCategory = itemProvider.selectedCategory;
+        final selectedTag = itemProvider.selectedTag;
+        final activeCount = (selectedCategory == null ? 0 : 1) +
+            (selectedTag == null ? 0 : 1);
+        final cs = Theme.of(context).colorScheme;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (activeCount > 0)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.xs),
+                child: Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (selectedCategory != null)
+                      _activeFilterChip(
+                        context,
+                        '分类：$selectedCategory',
+                        () => itemProvider.setSelectedCategory(null),
+                      ),
+                    if (selectedTag != null)
+                      _activeFilterChip(
+                        context,
+                        '标签：$selectedTag',
+                        () => itemProvider.setSelectedTag(null),
+                      ),
+                    InkWell(
+                      onTap: () => _clearAllFilters(itemProvider),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
+                        child: Text(
+                          '清除全部',
+                          style: AppText.bodySmall(context)
+                              .copyWith(color: cs.primary),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                onTap: () =>
+                    setState(() => _filterPanelExpanded = !_filterPanelExpanded),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                  child: Row(
+                    children: [
+                      Icon(Icons.filter_list_outlined,
+                          size: AppIconSize.sm, color: cs.onSurfaceVariant),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text(
+                        activeCount > 0 ? '筛选 · 已选 $activeCount 项' : '筛选',
+                        style: AppText.bodySmall(context)
+                            .copyWith(color: cs.onSurfaceVariant),
+                      ),
+                      const Spacer(),
+                      Text(
+                        _filterPanelExpanded ? '收起' : '展开',
+                        style: AppText.bodySmall(context)
+                            .copyWith(color: cs.onSurfaceVariant),
+                      ),
+                      Icon(
+                        _filterPanelExpanded
+                            ? Icons.expand_less
+                            : Icons.expand_more,
+                        size: AppIconSize.sm,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (_filterPanelExpanded) ...[
+              _buildCategoryFilter(context),
+              if (tagProvider.tags.isNotEmpty) _buildTagFilter(context),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  /// v1.15.0 V4：已选条件 Chip——点整颗即移除该条件。
+  Widget _activeFilterChip(
+      BuildContext context, String label, VoidCallback onRemove) {
+    final cs = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: '移除筛选：$label',
+      child: InkWell(
+        onTap: onRemove,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+          decoration: BoxDecoration(
+            color: cs.primaryContainer,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: AppText.labelSmall(context)
+                    .copyWith(color: cs.onPrimaryContainer),
+              ),
+              const SizedBox(width: 4),
+              Icon(Icons.close_outlined,
+                  size: AppIconSize.badge, color: cs.onPrimaryContainer),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// v1.15.0 V4：清除全部条件（与空态页 `_clearFilters` 同口径：关键词 + 分类 + 标签）。
+  void _clearAllFilters(ItemProvider itemProvider) {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    itemProvider.setSearchQuery('');
+    itemProvider.setSelectedCategory(null);
+    itemProvider.setSelectedTag(null);
+  }
+
   Widget _buildCategoryFilter(BuildContext context) {
     return Consumer2<CategoryProvider, ItemProvider>(
       builder: (context, categoryProvider, itemProvider, _) {

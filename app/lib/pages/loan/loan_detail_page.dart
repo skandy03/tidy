@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../api/family_api.dart';
 import '../../api/loans_api.dart';
+import '../../domain/item_quantity.dart';
 import '../../models/models.dart';
 import '../../providers/house_provider.dart';
+import '../../providers/item_provider.dart';
 import '../../providers/loan_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/notification_service.dart';
@@ -127,6 +129,27 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
     }
   }
 
+  /// v1.15.0 V2：归还弹窗三元摘要的一行（label 左、值右）。
+  Widget _dlgSummaryRow(BuildContext ctx, String label, String value) {
+    final cs = Theme.of(ctx).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 76,
+            child: Text(label,
+                style: AppText.bodySmall(ctx)
+                    .copyWith(color: cs.onSurfaceVariant)),
+          ),
+          Expanded(
+            child: Text(value, style: AppText.bodySmall(ctx)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _returnLine(LoanLine line) async {
     final remaining = line.remaining;
     final qtyCtrl = TextEditingController(text: '$remaining');
@@ -134,10 +157,35 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
     // v1.11.8 N18：数量校验在弹窗内做——原来 SnackBar 在校验后弹窗已关闭才飘出，
     // 用户要重开弹窗改数量；改为 inline errorText + 校验失败弹窗保留。
     String? qtyError;
+    // v1.15.0 V2：归还后可用基准 = 库存 - 借出中（物品未加载时为 null → 摘要显示「—」）
+    int? availableBefore;
+    final itemProvider = Provider.of<ItemProvider?>(context, listen: false);
+    final item = itemProvider?.allItems
+        .where((i) => i.id == line.itemId)
+        .firstOrNull;
+    if (item != null) {
+      availableBefore = itemQuantityTriple(
+        total: item.quantity,
+        loans: context.read<LoanProvider>().loans,
+        itemId: item.id,
+      ).available;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
+        builder: (ctx, setDlg) {
+        // v1.15.0 V2：当前输入数量（夹到 0..remaining），驱动三元摘要
+        final parsed = int.tryParse(qtyCtrl.text);
+        final q = parsed == null
+            ? 0
+            : (parsed < 0 ? 0 : (parsed > remaining ? remaining : parsed));
+        void setQty(int value) {
+          final next = value < 1 ? 1 : (value > remaining ? remaining : value);
+          qtyCtrl.text = '$next';
+          setDlg(() => qtyError = null);
+        }
+
+        return AlertDialog(
           title: const Text('归还'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -145,13 +193,54 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
             children: [
               Text('本行待还：$remaining 件'),
               const SizedBox(height: AppSpacing.md),
-              TextField(
-                controller: qtyCtrl,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: '归还数量',
-                  border: const OutlineInputBorder(),
-                  errorText: qtyError,
+              // v1.15.0 V2：步进上下限绑定 remaining（1 ~ $remaining）
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: '减少',
+                    onPressed: q <= 1 ? null : () => setQty(q - 1),
+                    icon: const Icon(Icons.remove_circle_outline),
+                  ),
+                  Expanded(
+                    child: TextField(
+                      controller: qtyCtrl,
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.center,
+                      onChanged: (_) => setDlg(() => qtyError = null),
+                      decoration: InputDecoration(
+                        labelText: '归还数量',
+                        border: const OutlineInputBorder(),
+                        errorText: qtyError,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: '增加',
+                    onPressed: q >= remaining ? null : () => setQty(q + 1),
+                    icon: const Icon(Icons.add_circle_outline),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              // v1.15.0 V2：三元摘要（本次归还 / 尚未归还 / 归还后可用）
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: Theme.of(ctx).colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _dlgSummaryRow(ctx, '本次归还', '$q 件'),
+                    _dlgSummaryRow(ctx, '尚未归还', '${remaining - q} 件'),
+                    _dlgSummaryRow(
+                      ctx,
+                      '归还后可用',
+                      availableBefore == null ? '—' : '${availableBefore + q} 件',
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
@@ -206,7 +295,8 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
                       : '确认归还'),
             ),
           ],
-        ),
+        );
+        },
       ),
     );
     if (confirmed != true) return;

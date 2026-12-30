@@ -12,6 +12,7 @@ mixin DetailSummarySections on State<ItemDetailPage> {
   String? get _selectedSubcategoryId;
   List<String> get _selectedTags;
   int? get _documentCount;
+  TextEditingController get _quantityController;
   // ==== 跨分节 / 宿主方法（with 装配时由实现满足）====
   Widget _buildCategoryRow();
   Widget _buildCoverThumb();
@@ -354,6 +355,11 @@ mixin DetailSummarySections on State<ItemDetailPage> {
 
   Widget _buildQuantityPriceCard() {
     return _sectionCard('数量与价格', [
+      // v1.15.0 V1：数量三元关系（总计 / 可用 / 借出）——纯呈现层，不改 schema
+      if (!widget.isCopy && !widget.isSplit) ...[
+        _buildQuantityTripleRow(),
+        const SizedBox(height: AppSpacing.md),
+      ],
       _buildQuantitySection(),
       const SizedBox(height: AppSpacing.lg),
       _buildTrackingModeSection(),
@@ -362,6 +368,67 @@ mixin DetailSummarySections on State<ItemDetailPage> {
       const SizedBox(height: AppSpacing.lg),
       _buildPriceSection(),
     ], trailing: _usageIncrementTrailing());
+  }
+
+  /// v1.15.0 V1：数量三元行「总计 N · 可用 M · 借出 K」。
+  ///
+  /// - 总计取当前输入框（未保存的改动实时反映），回落原物品数量；
+  /// - 借出 K 件可点（K > 0 时）→ 直达借出归还列表；
+  /// - 借出模块关闭时只显示「总计 / 可用」两段（借出区整块隐藏，口径一致）。
+  Widget _buildQuantityTripleRow() {
+    final cs = Theme.of(context).colorScheme;
+    final sp = context.watch<SettingsProvider>();
+    final loanProvider = Provider.of<LoanProvider?>(context);
+    final typedTotal = int.tryParse(_quantityController.text);
+    final total = (typedTotal != null && typedTotal > 0) ? typedTotal : widget.item.quantity;
+    final triple = itemQuantityTriple(
+      total: total,
+      loans: sp.enableLoans ? (loanProvider?.loans ?? const <models.ItemLoan>[]) : const <models.ItemLoan>[],
+      itemId: widget.item.id,
+    );
+    final baseStyle = AppText.bodySmall(context).copyWith(color: cs.onSurfaceVariant);
+    return Semantics(
+      label: '数量合计：总计 ${triple.total}，可用 ${triple.available}，借出 ${triple.borrowed}',
+      child: Row(
+        children: [
+          Icon(Icons.inventory_2_outlined, size: AppIconSize.badge, color: cs.onSurfaceVariant),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Text(
+              '总计 ${triple.total} · 可用 ${triple.available}'
+              '${sp.enableLoans ? ' · ' : ''}',
+              style: baseStyle,
+            ),
+          ),
+          if (sp.enableLoans)
+            triple.hasBorrowed
+                ? InkWell(
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const LoanListPage()),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '借出 ${triple.borrowed} 件',
+                            style: AppText.bodySmall(context).copyWith(
+                              color: cs.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Icon(Icons.chevron_right_outlined, size: AppIconSize.badge, color: cs.primary),
+                        ],
+                      ),
+                    ),
+                  )
+                : Text('借出 0 件', style: baseStyle),
+        ],
+      ),
+    );
   }
 
   Widget _buildNoteTagCard() {

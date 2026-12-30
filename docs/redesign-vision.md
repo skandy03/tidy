@@ -425,6 +425,47 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 | 7 | 非 theme 目录的 8 处裸 `Color(0x…)` | 相机覆盖层 1、头像描边 1、二维码标签卡 6 | 前两项属 §9 第 1 / 3 类豁免；二维码标签卡属 §9 第 4 类印刷卡豁免 |
 | 8 | `ui_review/redesign-preview.html` CSS 变量表未同步 | 仅 16 个变量，未含 `surfaceContainerHighest` 等派生 role | 归 `ui_review/` 归档物，不再随现行规范维护 |
 
+## 十一、v1.15.0 V8 组件治理（共享组件边界 · 抽象四条件 · token 五问 · 读屏验收）
+
+> 本节省为「组件与无障碍治理条款」，不新增视觉 token；后续版本按本节验收，新代码不得绕过。
+
+### 11.1 九类共享组件边界清单
+
+| # | 组件 | 位置 | 允许职责（边界内） | 禁止（边界外） |
+|---|---|---|---|---|
+| 1 | 卡片容器 `Card` + `AppShape.card` | `theme/app_shape.dart` / `app_colors.dart` | 统一圆角、描边、L1 卡面底（`AppColors.cardSurface`） | 单页自带阴影 / 圆角 / 底色覆写 |
+| 2 | 分节头 `AppSectionTitle` | `widgets/app_section_title.dart` | 图标 + 标题 + 副标题一行 | 卡头内嵌业务按钮（动作放 trailing） |
+| 3 | 物品卡 `ItemCard`（列表 / 网格 / 三态） | `widgets/item_card.dart` | 每行唯一状态标记（借出中 > 过期文案）、数量角标、空间 badge | 卡内硬编码跳转；卡内直接改 provider |
+| 4 | 筛选片 `AppFilterChip` | `widgets/app_filter_chip.dart` | 选中 / 未选态、计数角标 | 裸 `Chip` / `FilterChip`（`d7_visual_guard_test` 禁止） |
+| 5 | 空态 / 错误态 `ErrorStateView` | `widgets/error_state_view.dart` | 图标 + 主文案 + 说明 + 可选主按钮 | 各页自绘空态插图与文案分叉 |
+| 6 | 危险确认 `showActionConfirmDialog` | `widgets/danger_confirm_dialog.dart` | 标题 + 影响对象与数量 + 主按钮（danger 前置 error 图标） | 直接 `showDialog` 拼删除确认 |
+| 7 | 数量 / 价格输入组 | `pages/item/detail_sections/quantity_fields.dart` | 数量、低库存阈值、价格（含步进） | 复制一份步进按钮 |
+| 8 | 成员头像 `MemberAvatar` | `widgets/member_avatar.dart` | 服务端头像 > 本地头像 > 首字母彩圆三级回落 | 各页自拼 `CircleAvatar` |
+| 9 | 状态词表 `StatusVocabulary` | `theme/status_vocabulary.dart` | 五态（已过期 / 临期 / 借出 / 待购 / 盘点）的颜色 / 文案 / 图标唯一来源 | 页面内再写死 `'借出中'`、`'进行中'` 等状态字面量 |
+
+### 11.2 抽象四条件（四条同时满足才允许抽成共享组件）
+
+1. **两处以上真实调用**（规划中的、假设中的不算）；
+2. **交互语义一致**（同样的点按 / 长按 / 滑动 / 确认手势）；
+3. **视觉 token 可完全表达**（不靠单页特例覆写或 `!` 断言）；
+4. **有回归守卫**（`d7_visual_guard_test` 静态断言或 Golden 至少一项覆盖）。
+
+### 11.3 token 新增五问（任答「否」就不新增）
+
+1. 现有 `ColorScheme` role 或 `AppColors` 扩展能否表达？
+2. 是否出现第三种取值（明 / 暗两套之外）？
+3. 是否必须 pin HEX（派生色一律不 pin）？
+4. 是否影响既有对比度阈值（浅页底 ≥3.4:1 / 纯白 ≥3.8:1 / 深底 ≥3.0:1）？
+5. 是否有守卫测试（d7 / 对比度 / Golden）？
+
+### 11.4 TalkBack 焦点顺序与动态数字读屏验收条款
+
+- 焦点顺序按视觉阅读顺序：卡头 → 主信息 → 状态 → 动作；`MergeSemantics` 只包同一语义单元；
+- 动态数字（数量 / 借出 / 待购 / 统计）必须带单位或量词，如「可用 3 件」而非裸「3」；
+- 状态不能只靠颜色：颜色 / 图标 / 文案三要素至少两项在视觉上同时可见，读屏 `semanticsLabel` 必须给出完整状态短语；
+- 可点卡片读屏需报「是什么 + 当前状态 + 点击后果」（例：`所在位置：储物间 / 第二层，点击直达空间`）；
+- 验收：新增或改动的状态类 UI，须在测试中断言 `Semantics` 文案存在（范式见 `status_vocabulary_test.dart` / `activity_red_dot_test.dart`）。
+
 ---
 
 *本文件为视觉设计产出；token 工程实现（`app/lib/theme/` 下的 `app_theme.dart` / `app_spacing.dart`（含 `AppSpacing` 与 `AppRadius`）/ `app_colors.dart` / `app_text.dart` / `data_palette.dart`）已随版本落地，v1.11.7 补 `titleSmall` 门面、v1.11.8 补 §9 第 6 类豁免、v1.13.0 补 §10 token 全量点检与偏差登记；v1.13.1 批次 1/2、v1.13.2 批次 1/2/3 均已落地并移除「规划」标注。*

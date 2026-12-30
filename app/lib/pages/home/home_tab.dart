@@ -14,6 +14,7 @@ import '../../providers/attribute_provider.dart';
 import '../../providers/loan_provider.dart';
 import '../../models/models.dart';
 import '../../domain/expiry_semantics.dart';
+import '../../theme/status_vocabulary.dart';
 import '../../utils/quantity_actions.dart';
 import '../../utils/money_format.dart';
 import '../../utils/space_path.dart';
@@ -67,6 +68,14 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
   final FocusNode _searchFocus = FocusNode();
   @override
   Timer? _searchDebounce;
+
+  // v1.15.0 V3：网格/列表各持一个滚动控制器——切视图时把上一布局的偏移
+  // 带到新布局（不重复 loadItems），搜索词/筛选/排序/多选集合本来就在
+  // provider 与 State 里，天然保留。
+  final ScrollController _gridScrollController = ScrollController();
+  final ScrollController _listScrollController = ScrollController();
+  double _itemScrollAnchor = 0;
+  bool? _lastGridViewForScroll;
 
   // v1.7.19 S2：搜索历史——最近 10 条，去重最新在前，SharedPreferences 持久化。
   static const String _kSearchHistoryPref = 'home_search_history';
@@ -135,6 +144,8 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
 
   @override
   void dispose() {
+    _gridScrollController.dispose();
+    _listScrollController.dispose();
     _searchDebounce?.cancel();
     _searchFocus.removeListener(_onSearchUiChanged);
     _searchFocus.removeListener(_onSearchFocusLost);
@@ -304,8 +315,8 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
                           ),
                         _buildSearchBar(context),
                         const SizedBox(height: AppSpacing.sm),
-                        _buildCategoryFilter(context),
-                        _buildTagFilter(context),
+                        // v1.15.0 V4（R25②）：分类/标签筛选区收纳折叠 + 已选条件行
+                        _buildFilterPanel(context),
                         _buildSortAndPropertyBar(context),
                         Expanded(
                           child: _buildItemList(context),
@@ -393,8 +404,9 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
     final sortOptions = {
       'createdAt': '最近添加',
       'updatedAt': '最近修改',
-      'expireDate': '最近过期',
-      'price': '最高价格',
+      // v1.15.0 V4：排序改用户词汇（与 setSortBy 的升降序口径一致）
+      'expireDate': '最快到期',
+      'price': '价格从高到低',
     };
     return PopupMenuButton<String>(
       icon: const Icon(Icons.sort_outlined),
@@ -484,6 +496,24 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
     return Consumer2<ItemProvider, SpaceProvider>(
       builder: (context, itemProvider, spaceProvider, _) {
     final items = itemProvider.items;
+    // v1.15.0 V3：视图切换保留滚动锚点——不重复 loadItems，也不重置偏移。
+    final isGridView = context.select<SettingsProvider, bool>((s) => s.isGridView);
+    final itemScrollController =
+        isGridView ? _gridScrollController : _listScrollController;
+    if (_lastGridViewForScroll != null && _lastGridViewForScroll != isGridView) {
+      final previous = _lastGridViewForScroll!
+          ? _gridScrollController
+          : _listScrollController;
+      if (previous.hasClients) _itemScrollAnchor = previous.offset;
+      final target = _itemScrollAnchor;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !itemScrollController.hasClients) return;
+        final max = itemScrollController.position.maxScrollExtent;
+        itemScrollController
+            .jumpTo(target < 0 ? 0 : (target > max ? max : target));
+      });
+    }
+    _lastGridViewForScroll = isGridView;
     // v1.7.19 S1：搜索词非空时空间也进结果（按名称匹配），
     // 命中则在物品列表上方出「空间」分组卡；两组独立计数互不挤占。
     // v1.13.4：与物品过滤同源——取 250ms 防抖后写入 ItemProvider 的 searchQuery
@@ -495,9 +525,10 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
     }
 
     Widget listWidget;
-    if (context.select<SettingsProvider, bool>((s) => s.isGridView)) {
+    if (isGridView) {
       listWidget = SlidableAutoCloseBehavior(
         child: GridView.builder(
+          controller: itemScrollController,
           padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, bottom: AppSpacing.lg, top: AppSpacing.xs),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
@@ -514,6 +545,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
     } else {
       listWidget = SlidableAutoCloseBehavior(
         child: ListView.builder(
+          controller: itemScrollController,
           padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, bottom: AppSpacing.lg, top: AppSpacing.xs),
           itemCount: items.length,
           itemBuilder: (context, index) =>

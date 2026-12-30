@@ -40,6 +40,7 @@ import 'ai_settings_page.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_icon_size.dart';
 import '../../utils/prefs_namespace.dart';
+import '../../utils/settings_search.dart';
 
 /// 头像操作来源（null = 用户关闭弹层，不视为移除）
 enum _AvatarAction { camera, gallery, remove }
@@ -58,6 +59,10 @@ class _ProfileTabState extends State<ProfileTab> {
   String? _checkedUnreadHouseId;
   // v1.9.2 D 组：服务端头像文件名（> 本地 avatarPath > 默认人形 的取图优先级）
   String? _serverAvatarFile;
+  // v1.15.0 V6：设置搜索——空串为常规分组视图，非空按关键词过滤设置项
+  String _settingsQuery = '';
+  final TextEditingController _settingsSearchController =
+      TextEditingController();
 
   /// v1.9.2 D 组：拉取 /api/auth/me 的 avatar_file，供用户卡与其他页头像同源。
   /// 失败静默（保持上次值），上传/移除头像成功后重新拉取以联动刷新。
@@ -111,6 +116,12 @@ class _ProfileTabState extends State<ProfileTab> {
     } catch (_) {
       // 失败静默：不显示红点也不报错
     }
+  }
+
+  @override
+  void dispose() {
+    _settingsSearchController.dispose();
+    super.dispose();
   }
 
   @override
@@ -643,7 +654,129 @@ class _ProfileTabState extends State<ProfileTab> {
     );
   }
 
+  /// v1.15.0 V6：设置项条目——搜索态与常规态共用同一份定义，
+  /// 只重排不改入口语义（builder 与改造前的 tile 逐一对应）。
+  List<_SettingsEntry> _settingsEntries(BuildContext context) {
+    final isOwner = context.watch<HouseProvider>().isOwner;
+    return <_SettingsEntry>[
+      _SettingsEntry(
+        icon: Icons.dns_outlined,
+        title: '系统设置',
+        subtitle: isOwner ? '服务器连接 · 省流量 · 图片清理' : '服务器连接 · 省流量',
+        keywords: '服务器 连接 省流量 图片清理 存储 网络',
+        builder: (ctx) => ListTile(
+          leading: _tintedIcon(
+              Icons.dns_outlined, Theme.of(ctx).colorScheme.onSurfaceVariant),
+          title: const Text('系统设置'),
+          subtitle: Text(isOwner ? '服务器连接 · 省流量 · 图片清理' : '服务器连接 · 省流量'),
+          trailing: const Icon(Icons.chevron_right_outlined),
+          onTap: () => _showServerConnection(ctx),
+        ),
+      ),
+      _SettingsEntry(
+        icon: Icons.smart_toy_outlined,
+        title: 'AI 设置',
+        subtitle: '大模型 API 配置',
+        keywords: 'AI 大模型 API 视觉 聊天 配置',
+        builder: (ctx) => Consumer2<SettingsProvider, AiProviderProvider>(
+          builder: (ctx, settingsProvider, aiProvider, _) {
+            return _buildSettingTile(
+              ctx,
+              icon: Icons.smart_toy_outlined,
+              title: 'AI 设置',
+              subtitle: '大模型 API 配置',
+              // v1.11.2 改动三：显式候选链非空也算已配置；来源徽章接候选链
+              // 线路构成（混合 / 本机 / 家庭，空链沿用旧标签口径）。
+              configured: aiProvider.effectiveChatConfigured ||
+                  aiProvider.effectiveVisionConfigured ||
+                  aiProvider.chatCandidates.isNotEmpty ||
+                  aiProvider.visionCandidates.isNotEmpty,
+              statusText: aiProvider.effectiveChatConfigured
+                  ? aiProvider.chatSourceBadge
+                  : aiProvider.visionSourceBadge,
+              onTap: () => _showAiSettings(ctx),
+            );
+          },
+        ),
+      ),
+      _SettingsEntry(
+        icon: Icons.qr_code_outlined,
+        title: '商品扫码设置',
+        subtitle: '主源 · 备源 · 国际源',
+        keywords: '扫码 条码 商品 主源 备源 国际源',
+        builder: (ctx) => Consumer<SettingsProvider>(
+          builder: (ctx, settingsProvider, _) {
+            // v1.11.3 F2：扫码设置拆两页——商品（主源/备源/国际四库/缓存）
+            // 与图书（ISBN 查书数据源）各自独立入口。
+            // v1.13.3：副标题删「· UPC」——UPCitemdb 自 v1.11.4 F1 起已是
+            // 「国际源」子级兜底，不再单列；副标题在 360dp 窄屏单行显示。
+            return _buildSettingTile(
+              ctx,
+              icon: Icons.qr_code_outlined,
+              title: '商品扫码设置',
+              subtitle: '主源 · 备源 · 国际源',
+              configured: settingsProvider.isBarcodeConfigured,
+              statusText: settingsProvider.isBarcodeConfigured
+                  ? settingsProvider.barcodeApiProvider
+                  : null,
+              onTap: () => _showBarcodeSettings(ctx),
+            );
+          },
+        ),
+      ),
+      _SettingsEntry(
+        icon: Icons.menu_book_outlined,
+        title: '图书扫码设置',
+        subtitle: 'ISBN 查书数据源',
+        keywords: '图书 扫码 ISBN 查书 数据源',
+        builder: (ctx) => ListTile(
+          leading: _tintedIcon(Icons.menu_book_outlined,
+              Theme.of(ctx).colorScheme.onSurfaceVariant),
+          title: const Text('图书扫码设置'),
+          subtitle: const Text('ISBN 查书数据源'),
+          trailing: const Icon(Icons.chevron_right_outlined),
+          onTap: () => _showBookBarcodeSettings(ctx),
+        ),
+      ),
+      _SettingsEntry(
+        icon: Icons.notifications_outlined,
+        title: '提醒设置',
+        subtitle: '过期提醒 · 巡检汇总 · 备份提醒',
+        keywords: '提醒 过期 巡检 汇总 备份 通知',
+        builder: (ctx) => ListTile(
+          leading: _tintedIcon(Icons.notifications_outlined,
+              Theme.of(ctx).colorScheme.onSurfaceVariant),
+          title: const Text('提醒设置'),
+          // v1.8.4 G 组：副标题与页内实际内容对齐（过期提前提醒 +
+          // 每日巡检汇总 + 备份提醒），阈值天数保留在页内说明里
+          subtitle: const Text('过期提醒 · 巡检汇总 · 备份提醒'),
+          trailing: const Icon(Icons.chevron_right_outlined),
+          onTap: () => _showSettingsManager(ctx),
+        ),
+      ),
+      _SettingsEntry(
+        icon: Icons.import_export_outlined,
+        title: '备份与恢复',
+        subtitle: '数据备份 · AI 与扫码配置备份',
+        keywords: '备份 恢复 导出 导入 迁移 配置',
+        builder: (ctx) => ListTile(
+          leading: _tintedIcon(Icons.import_export_outlined,
+              Theme.of(ctx).colorScheme.onSurfaceVariant),
+          title: const Text('备份与恢复'),
+          subtitle: const Text('数据备份 · AI 与扫码配置备份'),
+          trailing: const Icon(Icons.chevron_right_outlined),
+          onTap: () => _showBackupTransfer(ctx),
+        ),
+      ),
+    ];
+  }
+
   Widget _buildDataManagementSection(BuildContext context) {
+    final q = _settingsQuery.trim();
+    final entries = _settingsEntries(context);
+    final filtered =
+        q.isEmpty ? entries : entries.where((e) => e.matches(q)).toList();
+    final cs = Theme.of(context).colorScheme;
     return Card(
       margin: EdgeInsets.zero,
       child: Column(
@@ -652,100 +785,61 @@ class _ProfileTabState extends State<ProfileTab> {
           // v1.11.4 I：卡头统一（同卡图标同色——设置灰）
           _buildSectionHeader(Icons.settings_outlined, '通用设置',
               '系统 · AI · 扫码 · 提醒 · 备份'),
-          Column(
-            children: [
-              // v1.7.19 P3：改普通 tile——不再带「已配置」徽章（连接状态进页内看），
-              // 省流量/图片清理已收编进「系统设置」页，副标题同步提示。
-              ListTile(
-                leading: _tintedIcon(Icons.dns_outlined,
-                    Theme.of(context).colorScheme.onSurfaceVariant),
-                title: const Text('系统设置'),
-                subtitle: context.watch<HouseProvider>().isOwner
-                    ? const Text('服务器连接 · 省流量 · 图片清理')
-                    : const Text('服务器连接 · 省流量'),
-                trailing: const Icon(Icons.chevron_right_outlined),
-                onTap: () => _showServerConnection(context),
-              ),
-              Consumer2<SettingsProvider, AiProviderProvider>(
-                builder: (context, settingsProvider, aiProvider, _) {
-                  return _buildSettingTile(
-                    context,
-                    icon: Icons.smart_toy_outlined,
-                    title: 'AI 设置',
-                    subtitle: '大模型 API 配置',
-                    // v1.11.2 改动三：显式候选链非空也算已配置；来源徽章接候选链
-                    // 线路构成（混合 / 本机 / 家庭，空链沿用旧标签口径）。
-                    configured:
-                        aiProvider.effectiveChatConfigured ||
-                        aiProvider.effectiveVisionConfigured ||
-                        aiProvider.chatCandidates.isNotEmpty ||
-                        aiProvider.visionCandidates.isNotEmpty,
-                    statusText: aiProvider.effectiveChatConfigured
-                        ? aiProvider.chatSourceBadge
-                        : aiProvider.visionSourceBadge,
-                    onTap: () => _showAiSettings(context),
-                  );
-                },
-              ),
-              // H4：扫码设置与提醒设置共用一个 Consumer<SettingsProvider>，
-              // 提醒设置入口从「物品管理」卡迁入，落位在扫码设置之后、备份与恢复之前
-              Consumer<SettingsProvider>(
-                builder: (context, settingsProvider, _) {
-                  return Column(
-                    children: [
-                      // v1.11.3 F2：扫码设置拆两页——商品（主源/备源/国际四库/缓存）
-                      // 与图书（ISBN 查书数据源）各自独立入口。
-                      // v1.13.3：副标题删「· UPC」——UPCitemdb 自 v1.11.4 F1 起已是
-                      // 「国际源」子级兜底，不再单列；副标题在 360dp 窄屏单行显示。
-                      _buildSettingTile(
-                        context,
-                        icon: Icons.qr_code_outlined,
-                        title: '商品扫码设置',
-                        subtitle: '主源 · 备源 · 国际源',
-                        configured: settingsProvider.isBarcodeConfigured,
-                        statusText: settingsProvider.isBarcodeConfigured
-                            ? settingsProvider.barcodeApiProvider
-                            : null,
-                        onTap: () => _showBarcodeSettings(context),
+          // v1.15.0 V6：设置搜索（标题 / 解释 / 关键词任一命中）
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.sm),
+            child: TextField(
+              controller: _settingsSearchController,
+              onChanged: (v) => setState(() => _settingsQuery = v),
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                isDense: true,
+                prefixIcon: const Icon(Icons.search_outlined,
+                    size: AppIconSize.md),
+                hintText: '搜索设置项（如：备份、扫码、提醒）',
+                suffixIcon: q.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: '清除搜索',
+                        icon: const Icon(Icons.close_outlined,
+                            size: AppIconSize.md),
+                        onPressed: _clearSettingsSearch,
                       ),
-                      ListTile(
-                        leading: _tintedIcon(Icons.menu_book_outlined,
-                            Theme.of(context).colorScheme.onSurfaceVariant),
-                        title: const Text('图书扫码设置'),
-                        subtitle: const Text('ISBN 查书数据源'),
-                        trailing: const Icon(Icons.chevron_right_outlined),
-                        onTap: () => _showBookBarcodeSettings(context),
-                      ),
-                      ListTile(
-                        leading: _tintedIcon(Icons.notifications_outlined,
-                            Theme.of(context).colorScheme.onSurfaceVariant),
-                        title: const Text('提醒设置'),
-                        // v1.8.4 G 组：副标题与页内实际内容对齐（过期提前提醒 +
-                        // 每日巡检汇总 + 备份提醒），阈值天数保留在页内说明里
-                        subtitle: const Text('过期提醒 · 巡检汇总 · 备份提醒'),
-                        trailing: const Icon(Icons.chevron_right_outlined),
-                        onTap: () => _showSettingsManager(context),
-                      ),
-                    ],
-                  );
-                },
               ),
-              ListTile(
-                leading: _tintedIcon(Icons.import_export_outlined,
-                    Theme.of(context).colorScheme.onSurfaceVariant),
-                title: const Text('备份与恢复'),
-                subtitle: const Text('数据备份 · AI 与扫码配置备份'),
-                trailing: const Icon(Icons.chevron_right_outlined),
-                onTap: () => _showBackupTransfer(context),
-              ),
-              // v1.11.2 改动一：协作模块总开关移至「系统设置」页（独立协作模块卡）。
-              // v1.7.19 P3：省流量模式与图片清理迁入「系统设置」页（服务器连接），
-              // 此处不再重复入口。
-            ],
+            ),
           ),
+          if (q.isNotEmpty && filtered.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.lg),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '没有匹配「$q」的设置项',
+                      style: AppText.bodySmall(context)
+                          .copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _clearSettingsSearch,
+                    child: const Text('清除搜索'),
+                  ),
+                ],
+              ),
+            )
+          else
+            Column(children: [for (final e in filtered) e.builder(context)]),
         ],
       ),
     );
+  }
+
+  /// v1.15.0 V6：清空设置搜索，回到常规分组视图。
+  void _clearSettingsSearch() {
+    _settingsSearchController.clear();
+    setState(() => _settingsQuery = '');
   }
 
   /// v1.9.2 F8：设置类 tile 图标淡色圆底（34px，分组配色——家庭蓝/物品绿/
@@ -992,4 +1086,25 @@ class _ProfileTabState extends State<ProfileTab> {
       ),
     );
   }
+}
+
+/// v1.15.0 V6：设置项条目描述（标题 + 一句解释 + 关键词 + 统一行构建器）。
+class _SettingsEntry {
+  const _SettingsEntry({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.keywords,
+    required this.builder,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String keywords;
+  final Widget Function(BuildContext) builder;
+
+  /// 关键词匹配：标题 / 副标题 / 别名关键词任一命中。
+  bool matches(String query) =>
+      settingsEntryMatches(query, <String>[title, subtitle, keywords]);
 }
