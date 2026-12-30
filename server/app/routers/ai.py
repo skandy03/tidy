@@ -277,6 +277,8 @@ def get_ai_config(
         # P2-5：成员看到的计数用家庭可信时区（与配额日界一致，§四.3）；NULL 回退请求偏移
         ai_daily_used=_today_usage(db, house_id, _resolve_tz(db, house_id, tz_offset_minutes)),
         family_tz_offset_minutes=cfg.tz_offset_minutes if cfg else None,
+        # v1.15.0 E-12：生效上限（含服务端默认回退），仅数字供客户端展示与软提醒
+        ai_daily_effective_quota=_effective_daily_quota(db, house_id),
     )
 
 

@@ -55,6 +55,8 @@ class FamilyAiCardState extends State<FamilyAiCard> {
   final TextEditingController _quotaCtrl = TextEditingController();
   int? _aiDailyQuota;
   int _aiDailyUsed = 0;
+  // v1.15.0 E-12：服务端生效上限（ai_daily_quota 为空时按服务端默认解析）
+  int? _aiDailyEffectiveQuota;
   // v1.13.0 C 批 P2-5：家庭可信配额日界时区（分钟偏移；null=跟随客户端请求偏移，B9）。
   // 屋主设置器可写、成员只读（B11）。
   int? _familyTzOffsetMinutes;
@@ -157,6 +159,9 @@ class FamilyAiCardState extends State<FamilyAiCard> {
             ? null
             : (data['ai_daily_quota'] as num).toInt();
         _aiDailyUsed = (data['ai_daily_used'] as num?)?.toInt() ?? 0;
+        // v1.15.0 E-12：生效上限（仅数字，用于展示与超预算软提醒）
+        _aiDailyEffectiveQuota =
+            (data['ai_daily_effective_quota'] as num?)?.toInt();
         // v1.13.0 C 批 P2-5：回显家庭可信时区（null=跟随客户端请求偏移）
         _familyTzOffsetMinutes = data['family_tz_offset_minutes'] == null
             ? null
@@ -190,7 +195,9 @@ class FamilyAiCardState extends State<FamilyAiCard> {
   String _quotaHelper() {
     final s = _quotaCtrl.text.trim();
     if (s.isEmpty) {
-      return '未单独设置，按服务端默认；今日已用 $_aiDailyUsed 次';
+      final eff = _aiDailyEffectiveQuota;
+      final cap = (eff != null && eff > 0) ? '（$eff 次/天）' : '';
+      return '未单独设置，按服务端默认$cap；今日已用 $_aiDailyUsed 次';
     }
     final v = int.tryParse(s);
     if (v == null) return '今日已用 $_aiDailyUsed 次（请输入整数）';
@@ -205,7 +212,21 @@ class FamilyAiCardState extends State<FamilyAiCard> {
   /// v1.11.8 D2：成员只读的配额说明（成员无编辑权，但要知道共享 Key 的用量）。
   String _quotaReadOnlyText() {
     final q = _aiDailyQuota;
-    if (q == null) return '家庭 AI 今日已用 $_aiDailyUsed 次（上限按服务端默认）';
+    if (q == null) {
+      // v1.15.0 E-12：服务端已回发生效上限时按「已用/上限/剩余」口径展示
+      final eff = _aiDailyEffectiveQuota;
+      if (eff != null && eff > 0) {
+        final remain = eff - _aiDailyUsed;
+        if (remain < 0) {
+          return '家庭 AI 今日已用 $_aiDailyUsed 次，上限 $eff 次（服务端默认），已超出 ${-remain} 次';
+        }
+        if (remain == 0) {
+          return '家庭 AI 今日已用 $_aiDailyUsed 次，上限 $eff 次（服务端默认），今日额度已用完';
+        }
+        return '家庭 AI 今日已用 $_aiDailyUsed 次，上限 $eff 次（服务端默认），剩余 $remain 次';
+      }
+      return '家庭 AI 今日已用 $_aiDailyUsed 次（上限按服务端默认）';
+    }
     if (q == 0) return '家庭 AI 今日已用 $_aiDailyUsed 次（不限用量）';
     // v1.15.0 R24⑦：只读态也不再 clamp 抹掉超用事实
     final remain = q - _aiDailyUsed;
@@ -216,6 +237,53 @@ class FamilyAiCardState extends State<FamilyAiCard> {
       return '家庭 AI 今日已用 $_aiDailyUsed 次，上限 $q 次，今日额度已用完';
     }
     return '家庭 AI 今日已用 $_aiDailyUsed 次，上限 $q 次，剩余 $remain 次';
+  }
+
+  /// v1.15.0 E-12：AI 用量软提醒——只展示 usage 数字与配额上限（不涉及任何 prompt 内容），
+  /// 不阻断操作；真正超限由服务端 429 拦截，这里让用户提前看见「快用完了」。
+  String? _usageSoftNotice() {
+    if (_loading || _error != null) return null;
+    final q = _aiDailyQuota ?? _aiDailyEffectiveQuota;
+    if (q == null || q <= 0) return null; // 0=不限 / 上限未知
+    final used = _aiDailyUsed;
+    if (used >= q) {
+      return '今日家庭 AI 用量已用完（$used/$q），新请求会被服务端拒绝，明天自动重置';
+    }
+    if (used * 5 >= q * 4) {
+      final pct = (used * 100 / q).round();
+      return '今日家庭 AI 用量已用 $used/$q（$pct%），注意剩余额度';
+    }
+    return null;
+  }
+
+  /// v1.15.0 E-12：软提醒条（不阻断操作）。已用完用 errorContainer，接近上限用中性底。
+  Widget _buildUsageNotice(String text) {
+    final scheme = Theme.of(context).colorScheme;
+    final q = _aiDailyQuota ?? _aiDailyEffectiveQuota ?? 0;
+    final exhausted = q > 0 && _aiDailyUsed >= q;
+    final bg = exhausted ? scheme.errorContainer : scheme.surfaceContainerHighest;
+    final fg = exhausted ? scheme.onErrorContainer : scheme.onSurfaceVariant;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(exhausted ? Icons.error_outline : Icons.info_outline,
+              size: AppIconSize.sm, color: fg),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(text,
+                style: AppText.bodySmall(context).copyWith(color: fg)),
+          ),
+        ],
+      ),
+    );
   }
 
   // v1.13.0 C 批 P2-5：家庭配额日界时区选项（key=分钟偏移）。
@@ -604,6 +672,7 @@ class FamilyAiCardState extends State<FamilyAiCard> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final usageNotice = _usageSoftNotice();
     // v1.11.4 B 批：删除 teal 描边——家庭卡回落全局 CardTheme（elevation 0、
     // 圆角 lg 16、无描边），与本机 AI 卡及全应用卡片一致。
     return Card(
@@ -670,6 +739,11 @@ class FamilyAiCardState extends State<FamilyAiCard> {
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: AppSpacing.sm),
+            // v1.15.0 E-12：超预算 / 接近上限软提醒（屋主与成员都可见）
+            if (usageNotice != null) ...[
+              _buildUsageNotice(usageNotice),
+              const SizedBox(height: AppSpacing.sm),
+            ],
             // v1.11.4 E 批：卡头下 provider 选择下拉（两行菜单项），仅屋主可见。
             // 切换后按 _selectedProviderId 重定位编辑对象；页面态不落盘。
             if (_isOwner && !_loading && _error == null && _providerInfos.isNotEmpty) ...[

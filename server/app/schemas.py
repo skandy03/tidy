@@ -386,6 +386,9 @@ class AiConfigOut(BaseModel):
     ai_daily_used: int = 0
     # v11（P2-5）：家庭可信时区回显（None=跟随客户端请求偏移），供屋主设置器显示、成员只读
     family_tz_offset_minutes: Optional[int] = None
+    # v1.15.0 E-12：生效上限（ai_daily_quota 为空时按服务端默认解析）；仅数字，
+    # 供客户端展示「今日已用 / 上限」与超预算软提醒。0 = 不限
+    ai_daily_effective_quota: int = 0
 
 
 class AiTestIn(BaseModel):
