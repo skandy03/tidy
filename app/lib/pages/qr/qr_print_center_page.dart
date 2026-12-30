@@ -33,8 +33,15 @@ import '../../theme/app_colors.dart';
 class QrPrintCenterPage extends StatefulWidget {
   final String? initialHouseId; // 层级页进来预选全家庭
   final Set<String>? initialSelection; // 首页多选带 s:/i: 前缀集合，自动切多选档
+  // v1.15.0 R24⑨：入口预设纸张档（搬家箱打印箱号标签 → '60x50'）
+  final String? initialPaper;
 
-  const QrPrintCenterPage({super.key, this.initialHouseId, this.initialSelection});
+  const QrPrintCenterPage({
+    super.key,
+    this.initialHouseId,
+    this.initialSelection,
+    this.initialPaper,
+  });
 
   @override
   State<QrPrintCenterPage> createState() => _QrPrintCenterPageState();
@@ -79,6 +86,10 @@ class _QrPrintCenterPageState extends State<QrPrintCenterPage> {
   void initState() {
     super.initState();
     ThermalPrinterService.instance.init();
+    // v1.15.0 R24⑨：入口预设纸张档（如搬家箱打印箱号预设标签纸）
+    if (widget.initialPaper != null && widget.initialPaper!.isNotEmpty) {
+      _paper = widget.initialPaper!;
+    }
     if (widget.initialHouseId != null) {
       _range = _RangeMode.all;
     }

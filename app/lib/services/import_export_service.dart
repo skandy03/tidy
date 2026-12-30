@@ -379,6 +379,9 @@ class ImportPreview {
   /// v1.13.9 第 9 项：CSV 中带公式转义前缀（`'=` 等）的单元格数，>0 时预览提示已还原。
   final int escapedCells;
 
+  /// v1.15.0 R24⑪：CSV 预检得到的跳过行明细（带行号），确认前即可查看。
+  final List<String> errorLines;
+
   const ImportPreview({
     required this.createdItems,
     required this.reusedItems,
@@ -386,6 +389,7 @@ class ImportPreview {
     required this.images,
     this.familyCount = 0,
     this.escapedCells = 0,
+    this.errorLines = const [],
   });
 
   factory ImportPreview.fromReport(Map<String, dynamic> report) {
@@ -690,6 +694,8 @@ class ImportExportService {
       images: 0,
       familyCount: families.length,
       escapedCells: escapedCells,
+      // v1.15.0 R24⑪：确认前可见的跳过行明细
+      errorLines: plan.errors.map((e) => e.toString()).toList(),
     );
   }
 

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/family_barcode_provider.dart';
 import '../providers/house_provider.dart';
 import '../providers/settings_provider.dart';
+import '../theme/app_icon_size.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text.dart';
 import 'app_section_title.dart';
@@ -78,6 +79,9 @@ class _FamilyBarcodeCardState extends State<FamilyBarcodeCard>
     captureContributorBaseline();
   }
 
+  // v1.15.0 R24③：Key 输入框明文/遮蔽切换（默认遮蔽）
+  bool _obscureKeys = true;
+
   Future<void> _save(FamilyBarcodeProvider fp) async {
     final changed = <String, String>{};
     for (final k in _keySources) {
@@ -107,6 +111,29 @@ class _FamilyBarcodeCardState extends State<FamilyBarcodeCard>
   }
 
   Future<void> _test(FamilyBarcodeProvider fp) async {
+    // v1.15.0 R24③：自检按「已保存配置」在服务端执行——有未保存修改时先问一句
+    if (_dirty) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('测试使用已保存的配置'),
+          content: const Text('当前有未保存的修改（含 Key），直接测试不会包含它们。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('保存并测试'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || go != true) return;
+      await _save(fp);
+      if (!mounted) return;
+    }
     setState(() => _busy = true);
     final msg = await fp.test();
     if (!mounted) return;
@@ -214,7 +241,8 @@ class _FamilyBarcodeCardState extends State<FamilyBarcodeCard>
                         padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                         child: TextField(
                           controller: _keys[k],
-                          obscureText: true,
+                          // v1.15.0 R24③：默认遮蔽，可点眼睛切换明文核对 Key
+                          obscureText: _obscureKeys,
                           enabled: !_busy,
                           onChanged: (_) => setState(() => _dirty = true),
                           decoration: InputDecoration(
@@ -223,6 +251,17 @@ class _FamilyBarcodeCardState extends State<FamilyBarcodeCard>
                                 ? '******（已保存，留空不改）'
                                 : '未配置',
                             isDense: true,
+                            suffixIcon: IconButton(
+                              tooltip: _obscureKeys ? '显示 Key' : '隐藏 Key',
+                              onPressed: () =>
+                                  setState(() => _obscureKeys = !_obscureKeys),
+                              icon: Icon(
+                                _obscureKeys
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                                size: AppIconSize.md,
+                              ),
+                            ),
                           ),
                         ),
                       )),

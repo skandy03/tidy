@@ -351,6 +351,47 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
     );
   }
 
+  /// v1.15.0 R24⑩：行状态胶囊（图标 + 文字），与色条/读屏语义三处同义。
+  Widget _buildRowStateChip(BuildContext context, _RowState state) {
+    final scheme = Theme.of(context).colorScheme;
+    final (IconData icon, String label, Color fg, Color bg) = switch (state) {
+      _RowState.ready => (
+          Icons.check_circle_outline,
+          '就绪',
+          scheme.onPrimaryContainer,
+          scheme.primaryContainer,
+        ),
+      _RowState.incomplete => (
+          Icons.error_outline,
+          '缺字段',
+          AppColors.of(context).warning,
+          scheme.surfaceContainerHighest,
+        ),
+      _RowState.skipped => (
+          Icons.remove_circle_outline,
+          '跳过',
+          scheme.onSurfaceVariant,
+          scheme.surfaceContainerHighest,
+        ),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm, vertical: AppRadius.xxs),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: AppIconSize.xs, color: fg),
+          const SizedBox(width: AppRadius.xs),
+          Text(label, style: AppText.bodySmall(context).copyWith(color: fg)),
+        ],
+      ),
+    );
+  }
+
   Widget _buildRow(BuildContext context, int i, Set<int> dupRows) {
     final scheme = Theme.of(context).colorScheme;
     final state = _rowState(i);
@@ -389,6 +430,13 @@ class _OrderBatchPreviewPageState extends State<OrderBatchPreviewPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // v1.15.0 R24⑩：行状态补「图标 + 文字」胶囊——原来只有 4dp 色条
+                    // 与底色深浅，色弱/小屏下分辨不出 就绪 / 缺字段 / 跳过。
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: _buildRowStateChip(context, state),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
                     TextField(
                       controller: _nameC[i],
                       style: AppText.titleMedium(context),

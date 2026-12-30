@@ -26,6 +26,7 @@ import '../../widgets/error_state_view.dart';
 import 'backup_guide_page.dart';
 import '../../widgets/app_section_title.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_text.dart';
 import '../../theme/data_palette.dart';
 import '../../theme/app_icon_size.dart';
 
@@ -50,6 +51,10 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
 
   // 本地设置备份（迁自 BackupSettingsPage）
   bool _isExportingSettings = false;
+  // v1.15.0 R24④：只读快照导出态（防抖 + 按钮进度）
+  bool _isExportingSnapshot = false;
+  // v1.15.0 R24⑪：最近一次导入的跳过行明细（供「查看全部 N 条」）
+  List<String> _importErrors = [];
   bool _isImportingSettings = false;
 
   @override
@@ -94,7 +99,15 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
                   Theme.of(context).colorScheme.primary),
               title: const Text('导出只读快照'),
               subtitle: const Text('全家庭物品清单（文本 / PDF，不含附件，非实时）'),
-              onTap: _shareSnapshotDialog,
+              // v1.15.0 R24④：导出中禁点（防抖）+ 进度指示
+              onTap: _isExportingSnapshot ? null : _shareSnapshotDialog,
+              trailing: _isExportingSnapshot
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : null,
             ),
           ),
           const SizedBox(height: AppSpacing.xl),
@@ -458,13 +471,145 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
-              child: Text(
-                _statusMessage,
-                style: Theme.of(context).textTheme.bodyMedium,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _statusMessage,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  // v1.15.0 R24⑪：导入后不再只看前 5 条——给完整清单入口
+                  if (_importErrors.length > 5) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    TextButton(
+                      onPressed: () =>
+                          _showImportErrors('被跳过的行', _importErrors),
+                      child: Text('查看全部 ${_importErrors.length} 条'),
+                    ),
+                  ],
+                ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// v1.15.0 R24⑪：跳过行清单（每页 20 条），确认前与导入后共用。
+  Future<void> _showImportErrors(String title, List<String> lines) async {
+    if (lines.isEmpty) return;
+    const pageSize = 20;
+    var page = 0;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final totalPages = ((lines.length - 1) ~/ pageSize) + 1;
+          final start = page * pageSize;
+          final end =
+              (start + pageSize) > lines.length ? lines.length : start + pageSize;
+          return AlertDialog(
+            title: Text('$title（共 ${lines.length} 条）'),
+            content: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final l in lines.sublist(start, end))
+                            Padding(
+                              padding:
+                                  const EdgeInsets.only(bottom: AppSpacing.xs),
+                              child: Text(l, style: AppText.bodySmall(ctx)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (totalPages > 1) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Text('第 ${page + 1} / $totalPages 页',
+                            style: AppText.bodySmall(ctx)),
+                        IconButton(
+                          tooltip: '上一页',
+                          onPressed: page == 0
+                              ? null
+                              : () => setDialogState(() => page--),
+                          icon: const Icon(Icons.chevron_left),
+                        ),
+                        IconButton(
+                          tooltip: '下一页',
+                          onPressed: page >= totalPages - 1
+                              ? null
+                              : () => setDialogState(() => page++),
+                          icon: const Icon(Icons.chevron_right),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('知道了'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// v1.15.0 R24⑪：CSV 有跳过行时的确认前提示——可直接查看行号明细再决定。
+  Future<bool?> _showCsvSkipPreview(List<String> lines) {
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('有 ${lines.length} 行将被跳过'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('名称为空、数量或单价无法识别的行不会导入，可先核对再继续。'),
+            const SizedBox(height: AppSpacing.sm),
+            for (final l in lines.take(3))
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                child: Text('· $l', style: AppText.bodySmall(ctx)),
+              ),
+            if (lines.length > 3)
+              Text('… 其余 ${lines.length - 3} 行',
+                  style: AppText.bodySmall(ctx)),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => _showImportErrors('将被跳过的行', lines),
+                child: Text('查看 ${lines.length} 条错误'),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('继续导入'),
+          ),
+        ],
       ),
     );
   }
@@ -690,6 +835,12 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
             '注意：JSON 是全量恢复——按文件内容重建所有家庭/空间/物品，'
             '与当前所选家庭无关；已存在的记录按 id 复用，不会重复创建。'
             '预检不修改数据，以实际导入结果为准。';
+    // v1.15.0 R24⑪：CSV 有跳过行时，先给「查看 N 条错误」入口（确认前可见）
+    if (format == 'csv' && preview.errorLines.isNotEmpty) {
+      final proceed = await _showCsvSkipPreview(preview.errorLines);
+      if (proceed != true) return;
+      if (!mounted) return;
+    }
     // v1.14.0 F3-B2.2：JSON 全量恢复用 danger 确认，与 CSV 新增物品区分危险等级
     final confirmed = await _showConfirmDialog(
       '确认导入', confirmMessage, danger: format == 'json',
@@ -701,6 +852,8 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
       _isProcessing = true;
       _progress = 0;
       _statusMessage = '';
+      // v1.15.0 R24⑪：新一轮导入清掉上一轮的跳过行清单
+      _importErrors = [];
     });
 
     try {
@@ -726,6 +879,8 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
 
       setState(() {
         _progress = 1.0;
+        // v1.15.0 R24⑪：完整清单存起来，状态卡里给「查看全部 N 条」
+        _importErrors = importResult.errors.map((e) => e.toString()).toList();
         _statusMessage = importResult.errors.isEmpty
             ? importResult.message
             : '${importResult.message}\n\n'
@@ -782,6 +937,8 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
 
   /// v1.12.0 改动 2：全家庭只读快照，所有成员可用，不读 PII / 附件。
   Future<void> _shareSnapshotDialog() async {
+    // v1.15.0 R24④：导出进行中重复点击直接忽略（防抖）
+    if (_isExportingSnapshot) return;
     final house = context.read<HouseProvider>().currentHouse;
     if (house == null) {
       _showMessage('请先选择家庭');
@@ -800,6 +957,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
     );
     if (pdf == null) return;
     if (!mounted) return;
+    setState(() => _isExportingSnapshot = true);
     try {
       final spaces = context.read<SpaceProvider>().spaces
           .where((s) => s.houseId == house.id)
@@ -809,6 +967,11 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
         await ip.loadItems(house.id);
       }
       final items = ip.allItems.where((e) => e.houseId == house.id).toList();
+      // v1.15.0 R24④：空范围不再生成一份空快照
+      if (items.isEmpty) {
+        _showMessage('该家庭还没有物品，暂无可导出的快照');
+        return;
+      }
       await shareSnapshot(
         pdf: pdf,
         scopeLabel: '全家庭「${house.name}」',
@@ -817,6 +980,8 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
       );
     } catch (e) {
       _showMessage('导出快照失败：${friendlyActionDetail(e.toString())}');
+    } finally {
+      if (mounted) setState(() => _isExportingSnapshot = false);
     }
   }
 }

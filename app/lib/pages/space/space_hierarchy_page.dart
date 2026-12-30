@@ -31,6 +31,8 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
   // onLeave 不再整页 setState，只由 DragTarget builder 内的
   // ValueListenableBuilder 局部 rebuild（拖拽数据结构与放置行为不变）。
   final ValueNotifier<String?> _hoverTargetId = ValueNotifier<String?>(null);
+  // v1.15.0 R24④：快照导出态（防抖，避免连点重复生成文件）
+  bool _isExportingSnapshot = false;
 
   @override
   void dispose() {
@@ -480,6 +482,8 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
 
   /// v1.12.0 改动 2：导出该空间（含全部后代子树）只读快照，纯客户端、不含附件与 PII。
   Future<void> _shareSpaceSnapshot(BuildContext context, Space space) async {
+    // v1.15.0 R24④：导出进行中重复点击直接忽略（防抖）
+    if (_isExportingSnapshot) return;
     final pdf = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -492,21 +496,33 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
       ),
     );
     if (pdf == null || !context.mounted) return;
+    setState(() => _isExportingSnapshot = true);
     try {
       final spaces = context.read<SpaceProvider>().spaces;
       final items = context.read<ItemProvider>().allItems;
+      final scoped = SnapshotReportService.itemsInScope(
+        spaces: spaces, items: items, spaceId: space.id,
+      );
+      // v1.15.0 R24④：空范围提示（原来会导出一份空快照）
+      if (scoped.isEmpty) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('「${space.name}」及其子空间内没有物品，暂无可导出的快照')),
+        );
+        return;
+      }
       await shareSnapshot(
         pdf: pdf,
         scopeLabel: '空间「${space.name}」含子空间',
         fileNameScope: space.name,
         spaces: spaces,
-        items: SnapshotReportService.itemsInScope(
-          spaces: spaces, items: items, spaceId: space.id,
-        ),
+        items: scoped,
       );
     } catch (e) {
       if (!context.mounted) return;
       showFriendlyError(context, e.toString(), prefix: '导出快照失败：');
+    } finally {
+      if (mounted) setState(() => _isExportingSnapshot = false);
     }
   }
 
@@ -566,6 +582,8 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
                         builder: (_) => QrPrintCenterPage(
                           initialHouseId: houseId,
                           initialSelection: {'s:${space.id}'},
+                          // v1.15.0 R24⑨：箱号标签预设 60×50 标签纸
+                          initialPaper: '60x50',
                         ),
                       ),
                     );
@@ -625,10 +643,14 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
 
   Future<void> _markAsBox(BuildContext context, Space space) async {
     final sp = context.read<SpaceProvider>();
+    // v1.15.0 R24⑨：两步写（先取箱号、再打标记）中途失败要给汇总——
+    // 否则用户只看到「标记失败」，不知道箱号其实已经生成。
+    String? generated;
     try {
       final code = space.boxNo != null && space.boxNo!.isNotEmpty
           ? space.boxNo!
           : await sp.generateBoxNo(space);
+      generated = code;
       await sp.setBoxFlag(space, isBox: true);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -636,9 +658,18 @@ class _SpaceHierarchyPageState extends State<SpaceHierarchyPage> {
         );
       }
     } catch (e) {
-      if (context.mounted) {
-        showFriendlyError(context, e.toString(), prefix: '标记失败：');
+      if (!context.mounted) return;
+      final detail = friendlyActionDetail(e.toString());
+      if (generated != null && generated.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+                '箱号 $generated 已生成，但标记搬家箱失败：$detail；可重试标记（沿用该箱号）'),
+          ),
+        );
+        return;
       }
+      showFriendlyError(context, e.toString(), prefix: '标记失败：');
     }
   }
 

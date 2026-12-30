@@ -56,7 +56,13 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection>
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool retrying = false}) async {
+    if (retrying && mounted) {
+      setState(() {
+        _busy = true;
+        _loadError = false;
+      });
+    }
     try {
       final attrs = await context.read<ItemProvider>().getItemAttributes(widget.item.id);
       if (!mounted) return;
@@ -65,6 +71,7 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection>
         _interval = attrs[maintenanceIntervalKey] ?? '';
         _labelController.text = attrs[maintenanceLabelKey] ?? '';
         _loading = false;
+        _busy = false;
       });
       // v1.15.0 A2：装载完成后打基线快照
       captureContributorBaseline();
@@ -73,6 +80,7 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection>
       setState(() {
         _loading = false;
         _loadError = true;
+        _busy = false;
       });
     }
   }
@@ -169,10 +177,21 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection>
             // v1.13.0 D：加载失败显示错误态（不再给出可能误保存的表单/按钮）
             if (_loadError) ...[
               const SizedBox(height: AppSpacing.sm),
-              Text(
-                '属性加载失败，无法编辑周期维护（请返回重试）',
-                style: AppText.bodySmall(context)
-                    .copyWith(color: Theme.of(context).colorScheme.error),
+              // v1.15.0 R24②：独立重试（原来只能返回上一页再进来）
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '属性加载失败，无法编辑周期维护',
+                      style: AppText.bodySmall(context)
+                          .copyWith(color: Theme.of(context).colorScheme.error),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _busy ? null : () => _load(retrying: true),
+                    child: const Text('重试'),
+                  ),
+                ],
               ),
             ] else if (!widget.canEdit) ...[
               const SizedBox(height: AppSpacing.xs),
@@ -208,6 +227,9 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection>
                   // 不存在「点了已完成却把未保存的周期或标签丢掉」的情况（v1.15.0 A2 核对）。
                   OutlinedButton.icon(
                     onPressed: (_busy || _interval.isEmpty) ? null : () => _save(markDoneToday: todayYmd()),
+                    // v1.15.0 R24②：按钮命中区补到 48dp
+                    style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48)),
                     icon: const Icon(Icons.check_circle_outline, size: AppIconSize.sm),
                     label: const Text('已完成'),
                   ),
@@ -229,6 +251,8 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection>
                 alignment: Alignment.centerLeft,
                 child: FilledButton.tonal(
                   onPressed: _busy ? null : () => _save(),
+                  style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 48)),
                   child: const Text('保存设置'),
                 ),
               ),

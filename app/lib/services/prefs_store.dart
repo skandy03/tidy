@@ -23,6 +23,8 @@ class PrefsStore {
   static const String keyThermalFeatureUuid = 'thermal_feature_uuid';
   // v1.13.5：记住上次选择的录入方式（'vision'/'chat'/'barcode'/'order'/'manual'）
   static const String keyLastEntryMode = 'lastEntryMode';
+  // v1.15.0 G17：换签升级引导（一次性，看过即不再提示）
+  static const String keyUpgradeGuideSeen = 'upgrade_guide_seen';
 
   Future<SharedPreferences> _prefs() => NamespacedPrefs.getInstance();
 
@@ -211,5 +213,17 @@ class PrefsStore {
   Future<void> setLastEntryMode(String mode) async {
     final prefs = await _prefs();
     await prefs.setString(keyLastEntryMode, mode);
+  }
+
+  // ---------- v1.15.0 G17：换签升级引导 ----------
+
+  Future<bool> getUpgradeGuideSeen() async {
+    final prefs = await _prefs();
+    return prefs.getBool(keyUpgradeGuideSeen) ?? false;
+  }
+
+  Future<void> setUpgradeGuideSeen(bool seen) async {
+    final prefs = await _prefs();
+    await prefs.setBool(keyUpgradeGuideSeen, seen);
   }
 }

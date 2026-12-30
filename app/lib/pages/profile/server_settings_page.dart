@@ -13,6 +13,8 @@ import 'invite_scanner_page.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_icon_size.dart';
 import '../../widgets/error_state_view.dart';
+import '../../services/prefs_store.dart';
+import '../../widgets/upgrade_guide_card.dart';
 
 /// 服务器配置页：首次启动引导 + 401 跳转。
 ///
@@ -51,6 +53,8 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
   int _probeGen = 0;
   String? _probeError;
   String? _error;
+  // v1.15.0 G17：换签升级引导（新装/未配置态首启显示，看过即不再提示）
+  bool _showUpgradeGuide = false;
 
   /// v1.13.12 第 9 项：邀请码/加入入口 500ms 防连点（连点不重复提交、不重复压栈）。
   final TapThrottle _submitThrottle = TapThrottle();
@@ -71,6 +75,20 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
       _inviteCodeController.text = widget.initialInviteCode!;
     }
     _probeInitialized();
+    _maybeShowUpgradeGuide();
+  }
+
+  /// v1.15.0 G17：没看过换签引导就显示（只读 prefs，不改任何状态）。
+  void _maybeShowUpgradeGuide() {
+    PrefsStore().getUpgradeGuideSeen().then((seen) {
+      if (!seen && mounted) setState(() => _showUpgradeGuide = true);
+    });
+  }
+
+  /// v1.15.0 G17：关闭引导并落盘，之后不再提示。
+  void _dismissUpgradeGuide() {
+    setState(() => _showUpgradeGuide = false);
+    PrefsStore().setUpgradeGuideSeen(true);
   }
 
   @override
@@ -355,6 +373,11 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // v1.15.0 G17：换签升级引导（一次性，点「知道了」后不再出现）
+                  if (_showUpgradeGuide) ...<Widget>[
+                    UpgradeGuideCard(onDismiss: _dismissUpgradeGuide),
+                    const SizedBox(height: AppSpacing.lg),
+                  ],
                   Icon(
                     isJoin ? Icons.family_restroom_outlined : Icons.dns_outlined,
                     size: AppIconSize.display,

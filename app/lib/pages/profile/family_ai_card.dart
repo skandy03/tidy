@@ -195,7 +195,11 @@ class FamilyAiCardState extends State<FamilyAiCard> {
     final v = int.tryParse(s);
     if (v == null) return '今日已用 $_aiDailyUsed 次（请输入整数）';
     if (v == 0) return '不限用量；今日已用 $_aiDailyUsed 次';
-    return '今日已用 $_aiDailyUsed 次，剩余 ${v - _aiDailyUsed} 次';
+    // v1.15.0 R24⑦：已用超过上限时不再显示负剩余
+    final remain = v - _aiDailyUsed;
+    if (remain < 0) return '今日已用 $_aiDailyUsed 次，已超出上限 ${-remain} 次';
+    if (remain == 0) return '今日已用 $_aiDailyUsed 次，今日额度已用完';
+    return '今日已用 $_aiDailyUsed 次，剩余 $remain 次';
   }
 
   /// v1.11.8 D2：成员只读的配额说明（成员无编辑权，但要知道共享 Key 的用量）。
@@ -203,7 +207,14 @@ class FamilyAiCardState extends State<FamilyAiCard> {
     final q = _aiDailyQuota;
     if (q == null) return '家庭 AI 今日已用 $_aiDailyUsed 次（上限按服务端默认）';
     if (q == 0) return '家庭 AI 今日已用 $_aiDailyUsed 次（不限用量）';
-    final remain = (q - _aiDailyUsed).clamp(0, q);
+    // v1.15.0 R24⑦：只读态也不再 clamp 抹掉超用事实
+    final remain = q - _aiDailyUsed;
+    if (remain < 0) {
+      return '家庭 AI 今日已用 $_aiDailyUsed 次，上限 $q 次，已超出 ${-remain} 次';
+    }
+    if (remain == 0) {
+      return '家庭 AI 今日已用 $_aiDailyUsed 次，上限 $q 次，今日额度已用完';
+    }
     return '家庭 AI 今日已用 $_aiDailyUsed 次，上限 $q 次，剩余 $remain 次';
   }
 
@@ -757,7 +768,7 @@ class FamilyAiCardState extends State<FamilyAiCard> {
   /// v1.9.3 G4：统一 filled 圆角输入框风格（surfaceContainerHighest 底、圆角 md、
   /// 无边框、聚焦时主色描边），长说明移到 helperText 不再截断。
   InputDecoration _fieldDec(BuildContext context, String label,
-      {String? hint, String? helper}) {
+      {String? hint, String? helper, String? error}) {
     final scheme = Theme.of(context).colorScheme;
     final round = OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadius.md),
@@ -768,6 +779,8 @@ class FamilyAiCardState extends State<FamilyAiCard> {
       hintText: hint,
       helperText: helper,
       helperMaxLines: 2,
+      errorText: error,
+      errorMaxLines: 2,
       filled: true,
       // v1.11.5 B 批：底色回全局基准（surfaceContainerHighest，app_theme.dart:131），
       // 消除「输入框底色比别处浅」的不一致；enabledBorder/focusedBorder 不动。
@@ -885,11 +898,14 @@ class FamilyAiCardState extends State<FamilyAiCard> {
         TextField(
           controller: _quotaCtrl,
           keyboardType: TextInputType.number,
+          // v1.15.0 R24⑦：输入即刷新 helper/error（原来只在保存时 SnackBar 提示）
+          onChanged: (_) => setState(() {}),
           decoration: _fieldDec(
             context,
             '每日 AI 用量上限（次/天）',
             hint: '留空=服务端默认；0=不限',
             helper: _quotaHelper(),
+            error: _quotaValid() ? null : '需为 0~100000 的整数（0=不限，留空=默认）',
           ),
         ),
         const SizedBox(height: AppSpacing.md),

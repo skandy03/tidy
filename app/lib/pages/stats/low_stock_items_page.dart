@@ -38,6 +38,8 @@ class LowStockItemsPage extends StatefulWidget {
 
 class _LowStockItemsPageState extends State<LowStockItemsPage> {
   bool _isSelectionMode = false;
+  // v1.15.0 R24⑥：补货建议导出态（防抖 + 按钮进度）
+  bool _isExporting = false;
   final Set<String> _selectedItemIds = {};
 
   // Future 必须缓存：写在 build 里每次重建都会重新发请求（且错误态无法显示）
@@ -235,8 +237,17 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
               : [
                   // v1.11.9 改动 4：导出补货建议（文本）——与购物清单联动入口并列
                   IconButton(
-                    icon: const Icon(Icons.file_download_outlined),
-                    onPressed: () => _exportRestockSuggest(context),
+                    icon: _isExporting
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.file_download_outlined),
+                    // v1.15.0 R24⑥：导出中禁点（防抖）
+                    onPressed: _isExporting
+                        ? null
+                        : () => _exportRestockSuggest(context),
                     tooltip: '导出补货建议',
                   ),
                   // A 项：联动入口——看到缺货名单直接去购物清单
@@ -354,6 +365,8 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
   /// 待购数口径与购物清单一致（_defaultBuyCount = 阈值 - 现有数量 + 1，最低 1），
   /// 不新建清单、不动购物清单逻辑。
   Future<void> _exportRestockSuggest(BuildContext context) async {
+    // v1.15.0 R24⑥：导出进行中重复点击直接忽略（防抖）
+    if (_isExporting) return;
     final houseProvider = Provider.of<HouseProvider>(context, listen: false);
     final itemProvider = Provider.of<ItemProvider>(context, listen: false);
     final currentHouse = houseProvider.currentHouse;
@@ -363,38 +376,41 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
       );
       return;
     }
-
-    final lowStockItems = await _getLowStockItems(itemProvider, currentHouse.id);
-    if (lowStockItems.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('暂无库存不足的物品')),
-      );
-      return;
-    }
-
-    // 逐物品取阈值计算待购数（与购物清单 _defaultBuyCount 同口径）。
-    final lines = <String>[
-      '${currentHouse.name} 补货建议',
-      '生成时间：${DateTime.now().toString().substring(0, 16)}',
-      '合计 ${lowStockItems.length} 件库存不足',
-      '',
-    ];
-    var idx = 1;
-    for (final item in lowStockItems) {
-      final attrs = await itemProvider.getItemAttributes(item.id);
-      final threshold = int.tryParse(attrs['_low_stock_threshold'] ?? '') ?? 0;
-      final need = threshold - item.quantity + 1;
-      final buyCount = need > 1 ? need : 1;
-      final unit = item.unit.isEmpty ? '' : item.unit;
-      lines.add('$idx. ${item.name}：建议补货 $buyCount$unit'
-          '（现有 ${item.quantity}$unit，阈值 $threshold$unit）');
-      idx++;
-    }
-
+    setState(() => _isExporting = true);
+    File? file;
     try {
+      // v1.15.0 R24⑥：属性读取与文件生成一并放进 try（原来异常会逃逸成未捕获错误）
+      final lowStockItems =
+          await _getLowStockItems(itemProvider, currentHouse.id);
+      if (lowStockItems.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('暂无库存不足的物品')),
+        );
+        return;
+      }
+
+      // 逐物品取阈值计算待购数（与购物清单 _defaultBuyCount 同口径）。
+      final lines = <String>[
+        '${currentHouse.name} 补货建议',
+        '生成时间：${DateTime.now().toString().substring(0, 16)}',
+        '合计 ${lowStockItems.length} 件库存不足',
+        '',
+      ];
+      var idx = 1;
+      for (final item in lowStockItems) {
+        final attrs = await itemProvider.getItemAttributes(item.id);
+        final threshold = int.tryParse(attrs['_low_stock_threshold'] ?? '') ?? 0;
+        final need = threshold - item.quantity + 1;
+        final buyCount = need > 1 ? need : 1;
+        final unit = item.unit.isEmpty ? '' : item.unit;
+        lines.add('$idx. ${item.name}：建议补货 $buyCount$unit'
+            '（现有 ${item.quantity}$unit，阈值 $threshold$unit）');
+        idx++;
+      }
+
       final dir = await getApplicationDocumentsDirectory();
       final safeName = currentHouse.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-      final file = File(
+      file = File(
           '${dir.path}/补货建议_${safeName}_${DateTime.now().millisecondsSinceEpoch}.txt');
       await file.writeAsString(lines.join('\n'), encoding: utf8);
       await Share.shareXFiles(
@@ -406,6 +422,14 @@ class _LowStockItemsPageState extends State<LowStockItemsPage> {
       if (mounted) {
         showFriendlyError(context, e.toString(), prefix: '导出失败：');
       }
+    } finally {
+      // v1.15.0 R24⑥：导出后回收临时文件，避免文档目录累积
+      if (file != null) {
+        try {
+          if (await file.exists()) await file.delete();
+        } catch (_) {}
+      }
+      if (mounted) setState(() => _isExporting = false);
     }
   }
 

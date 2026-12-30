@@ -36,6 +36,8 @@ class TotalValueItemsPage extends StatefulWidget {
 
 class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
   bool _isSelectionMode = false;
+  // v1.15.0 R24⑥：资产清单导出态（防抖 + 按钮进度）
+  bool _isExporting = false;
   final Set<String> _selectedItemIds = {};
 
   void _toggleSelectionMode() {
@@ -239,11 +241,20 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                     actions: [
                       // v1.11.9 改动 2：导出资产清单 PDF（仅已估值物品，与页面口径一致）
                       IconButton(
-                        icon: const Icon(Icons.picture_as_pdf_outlined),
+                        icon: _isExporting
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.picture_as_pdf_outlined),
                         tooltip: '导出资产清单',
-                        onPressed: () => _exportAssetReport(
-                          context, items, currentHouse.name, spaceProvider.spaces,
-                        ),
+                        // v1.15.0 R24⑥：导出中禁点（防抖）
+                        onPressed: _isExporting
+                            ? null
+                            : () => _exportAssetReport(
+                                  context, items, currentHouse.name, spaceProvider.spaces,
+                                ),
                       ),
                     ],
                   ),
@@ -284,10 +295,14 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
       );
       return;
     }
+    // v1.15.0 R24⑥：导出进行中重复点击直接忽略（防抖）
+    if (_isExporting) return;
     double total = 0;
     for (final it in items) {
       total += (it.price ?? 0) * it.quantity;
     }
+    setState(() => _isExporting = true);
+    File? file;
     try {
       final bytes = await AssetReportService().build(
         items: items,
@@ -297,7 +312,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
       );
       final dir = await getApplicationDocumentsDirectory();
       final safeName = houseName.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-      final file = File(
+      file = File(
         '${dir.path}/资产清单_${safeName}_${DateTime.now().millisecondsSinceEpoch}.pdf',
       );
       await file.writeAsBytes(bytes);
@@ -312,6 +327,14 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
       if (mounted) {
         showFriendlyError(context, e.toString(), prefix: '导出失败：');
       }
+    } finally {
+      // v1.15.0 R24⑥：导出后回收临时 PDF，避免文档目录累积
+      if (file != null) {
+        try {
+          if (await file.exists()) await file.delete();
+        } catch (_) {}
+      }
+      if (mounted) setState(() => _isExporting = false);
     }
   }
 

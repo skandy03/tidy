@@ -68,6 +68,8 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
   bool _loading = true;
   bool _busy = false;
   bool _hidden = false;
+  // v1.15.0 R24①：加载失败态（原来失败后静默落到「暂无附件」，用户以为真没附件）
+  String? _loadError;
   // v1.15.0 V5：当前待上传项（null = 空闲）
   _PendingDocUpload? _pending;
 
@@ -80,6 +82,7 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
   }
 
   Future<void> _load() async {
+    setState(() => _loadError = null);
     try {
       final docs = await _api.list(widget.itemId);
       if (!mounted) return;
@@ -99,12 +102,17 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
         widget.onCountChanged?.call(0);
         return;
       }
-      setState(() => _loading = false);
-      _toast('加载附件失败：${e.message}');
+      // v1.15.0 R24①：失败进错误态（带重试），不再落到空态
+      setState(() {
+        _loading = false;
+        _loadError = '加载附件失败：${e.message}';
+      });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _loading = false);
-      _toast('加载附件失败，请检查网络');
+      setState(() {
+        _loading = false;
+        _loadError = '加载附件失败，请检查网络';
+      });
     }
   }
 
@@ -439,6 +447,28 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
                 padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
                 child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
               )
+            else if (_loadError != null)
+              // v1.15.0 R24①：加载失败给错误态 + 重试（不再伪装成「暂无附件」）
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                child: Row(
+                  children: [
+                    Icon(Icons.error_outline, size: AppIconSize.md, color: cs.error),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        _loadError!,
+                        style: AppText.bodySmall(context)
+                            .copyWith(color: cs.onSurfaceVariant),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _busy ? null : _load,
+                      child: const Text('重试'),
+                    ),
+                  ],
+                ),
+              )
             else if (_docs.isEmpty)
               EmptyStateView(
                 expand: false,
@@ -460,6 +490,8 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
                       style: AppText.bodySmall(context).copyWith(color: cs.onSurfaceVariant)),
                   trailing: widget.canEdit
                       ? PopupMenuButton<String>(
+                          // v1.15.0 R24①：操作进行中禁用菜单，避免并发触发查看/删除
+                          enabled: !_busy,
                           onSelected: (action) {
                             if (action == 'view') _view(doc);
                             if (action == 'rename') _rename(doc);
@@ -468,16 +500,17 @@ class _ItemDocumentsSectionState extends State<ItemDocumentsSection> {
                             if (action == 'delete') _delete(doc);
                           },
                           itemBuilder: (_) => const [
-                            PopupMenuItem(value: 'view', child: Text('查看')),
+                            // v1.15.0 R24①：动作实际是「下载到临时文件后分享」，文案对齐行为
+                            PopupMenuItem(value: 'view', child: Text('分享')),
                             PopupMenuItem(value: 'rename', child: Text('重命名')),
                             PopupMenuItem(value: 'replace', child: Text('替换文件')),
                             PopupMenuItem(value: 'delete', child: Text('删除')),
                           ],
                         )
                       : IconButton(
-                          icon: const Icon(Icons.open_in_new_outlined, size: AppIconSize.md),
-                          tooltip: '查看',
-                          onPressed: () => _view(doc),
+                          icon: const Icon(Icons.ios_share_outlined, size: AppIconSize.md),
+                          tooltip: '分享',
+                          onPressed: _busy ? null : () => _view(doc),
                         ),
                   onTap: _busy ? null : () => _view(doc),
                 ),

@@ -63,7 +63,9 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('属性加载失败，无法编辑周期维护（请返回重试）'), findsOneWidget);
+    // v1.15.0 R24②：失败态文案精简并给独立「重试」
+    expect(find.text('属性加载失败，无法编辑周期维护'), findsOneWidget);
+    expect(find.text('重试'), findsOneWidget);
     expect(find.text('保存设置'), findsNothing);
     expect(find.byType(DropdownButtonFormField<String>), findsNothing);
     expect(provider.replaceCount, 0);
