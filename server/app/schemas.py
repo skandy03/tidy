@@ -486,6 +486,8 @@ class AttributeOut(ORMModel):
     sort_order: int
     created_at: InstantDT
     updated_at: InstantDT
+    # v1.15.0 S4：属性影响数（携带该属性的物品数，服务端权威 count，供删除确认文案）
+    used_count: int = 0
 
 
 class CategoryOut(ORMModel):

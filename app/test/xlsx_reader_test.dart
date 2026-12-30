@@ -121,4 +121,23 @@ void main() {
           contains('解压后内容过大'))),
     );
   });
+
+  test('v1.15.0 S1 中央目录前置：少条目/小体积但解压总量超 200MB，decode 前拦截', () {
+    // 2 条目 x 110MB 零字节（共享同一 buffer）：条目数 2（<2000）、
+    // 压缩后 ~220KB（<50MB），但声明解压总量 220MB > 200MB——文件大小档与
+    // 条目数档都不触发，必须由「decode 前读中央目录声明值」的解压总量档拦住。
+    final zeros = Uint8List(110 * 1024 * 1024);
+    final arc = Archive();
+    arc.addFile(ArchiveFile('f0.bin', zeros.length, zeros));
+    arc.addFile(ArchiveFile('f1.bin', zeros.length, zeros));
+    final bytes = ZipEncoder().encode(arc);
+    expect(bytes.length, lessThan(50 * 1024 * 1024),
+        reason: '前置条件：压缩后须小于 50MB，才单独验证解压总量档');
+    final f = writeXlsx(bytes);
+    expect(
+      () => XlsxReader.read(f),
+      throwsA(isA<FormatException>().having((e) => e.message, 'message',
+          contains('解压后内容过大'))),
+    );
+  });
 }

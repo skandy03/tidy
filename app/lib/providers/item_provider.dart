@@ -288,7 +288,12 @@ class ItemProvider extends ChangeNotifier {
 
   bool _hasTag(String? tags, String tagName) {
     if (tags == null || tags.isEmpty) return false;
-    return tags.contains(tagName);
+    // v1.15.0 S4：改按逗号拆分精确匹配（v1.14.0 F5 的 .contains 是子串匹配，
+    // 「菜」会把「菜单」误判为携带「菜」；服务端 delete_tag 已按同口径精确清洗）。
+    return tags
+        .split(',')
+        .map((t) => t.trim())
+        .any((t) => t == tagName);
   }
 
   /// 多字段搜索匹配

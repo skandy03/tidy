@@ -11,6 +11,9 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
+import pytest
+from fastapi import HTTPException
+
 from app import models
 from app.database import SessionLocal
 from app.routers import ai as ai_router
@@ -240,3 +243,54 @@ def test_family_tz_reset_flag_clears_to_follow_device(monkeypatch):
     _put_config(owner_h, house_id, keep)
     g = client.get(f"/api/houses/{house_id}/ai-config", headers=owner_h)
     assert g.json()["family_tz_offset_minutes"] == 480, g.text
+
+
+def test_release_quota_uses_reservation_day(monkeypatch):
+    """S3：扣回按**预占日**而非当前日——预占 23:59、扣回 00:01 跨 0 点不泄漏计数。
+
+    预占在 2026-12-22 23:59（UTC）落 12-22 桶并 +1；随后时钟跨到 12-23 00:01 再扣回。
+    修复前 _release_quota 按当前日（12-23）扣，UPDATE 命中 12-23 行（无该行 → 0 行）而
+    12-22 的 +1 泄漏；修复后按 _reserve_quota 返回的预占日 12-22 扣回 → used 归 0。
+    """
+    monkeypatch.setattr(ai_router, "utc_now_naive", lambda: datetime(2026, 12, 22, 23, 59))
+    owner_h, house_id = _setup(quota=10)
+    allowed, reserved, day = ai_router._reserve_quota(house_id, 0, 10)
+    assert allowed and reserved, (allowed, reserved)
+    assert day == "2026-12-22", day
+    # 跨 0 点后扣回，仍按预占日 12-22
+    monkeypatch.setattr(ai_router, "utc_now_naive", lambda: datetime(2026, 12, 23, 0, 1))
+    ai_router._release_quota(house_id, 0, day)
+    with SessionLocal() as db:
+        row = (
+            db.query(models.AiDailyUsage)
+            .filter(
+                models.AiDailyUsage.house_id == house_id,
+                models.AiDailyUsage.day == "2026-12-22",
+            )
+            .first()
+        )
+        assert row is not None and row.used == 0, (
+            f"预占日计数未扣回：{row.used if row else '缺失'}"
+        )
+
+
+def test_reserve_quota_lock_busy_fails_closed(monkeypatch):
+    """S3：取写锁失败（OperationalError busy）→ fail-closed 抛 429 服务繁忙，不放行不计数。"""
+    from sqlalchemy.exc import OperationalError
+
+    class _FakeWDB:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, *a, **k):
+            raise OperationalError("BEGIN IMMEDIATE", {}, Exception("database is locked"))
+
+    monkeypatch.setattr(ai_router, "WriteSessionLocal", lambda: _FakeWDB())
+    with pytest.raises(HTTPException) as ei:
+        ai_router._reserve_quota("s3busy-xx", 0, 10)
+    assert ei.value.status_code == 429
+    assert "服务繁忙" in ei.value.detail
+

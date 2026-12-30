@@ -1,5 +1,6 @@
 """自定义属性路由 + 分类绑定。"""
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -19,16 +20,43 @@ def _require_editor(db: Session, user) -> None:
     require_instance_admin(db, user, detail="只有实例管理员可以管理全局属性")
 
 
+def _attach_used_count(db: Session, attrs):
+    """v1.15.0 S4：附加服务端权威影响数（item_attributes 表 distinct 物品数）。
+
+    Item.customAttributes 字段存的是 NestBack 'warranty' 标记 / 模板 JSON，**不是**
+    物品属性值；真实属性值在规范化 item_attributes 表（key=attribute_id）。删除确认
+    文案的影响数只能由服务端聚合——客户端子串匹配 `(i.customAttributes??'').contains(name)`
+    对 key=attribute_id 的 JSON 恒为 0（v1.14.0 F5 实现错误），此处给出正确口径。
+    """
+    ids = [a.id for a in attrs]
+    counts: dict[str, int] = {}
+    if ids:
+        rows = (
+            db.query(
+                models.ItemAttribute.attribute_id,
+                func.count(func.distinct(models.ItemAttribute.item_id)),
+            )
+            .filter(models.ItemAttribute.attribute_id.in_(ids))
+            .group_by(models.ItemAttribute.attribute_id)
+            .all()
+        )
+        counts = {rid: cnt for rid, cnt in rows}
+    for a in attrs:
+        a.used_count = counts.get(a.id, 0)
+    return attrs
+
+
 @router.get("", response_model=list[schemas.AttributeOut])
 def list_attributes(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return (
+    attrs = (
         db.query(models.Attribute)
         .order_by(models.Attribute.sort_order, models.Attribute.created_at)
         .all()
     )
+    return _attach_used_count(db, attrs)
 
 
 @router.post("", response_model=schemas.AttributeOut, status_code=status.HTTP_201_CREATED)
@@ -56,7 +84,7 @@ def create_attribute(
         db.rollback()
         raise conflict_http_error()
     db.refresh(attr)
-    return attr
+    return _attach_used_count(db, [attr])[0]
 
 
 @router.put("/{attribute_id}", response_model=schemas.AttributeOut)
@@ -85,7 +113,7 @@ def update_attribute(
     attr.sort_order = body.sort_order
     db.commit()
     db.refresh(attr)
-    return attr
+    return _attach_used_count(db, [attr])[0]
 
 
 @router.delete("/{attribute_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -129,7 +157,12 @@ def list_bound(
     ids = [b.attribute_id for b in bindings]
     if not ids:
         return []
-    return db.query(models.Attribute).filter(models.Attribute.id.in_(ids)).all()
+    attrs = (
+        db.query(models.Attribute)
+        .filter(models.Attribute.id.in_(ids))
+        .all()
+    )
+    return _attach_used_count(db, attrs)
 
 
 @bind_router.put("/{category_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -20,6 +20,7 @@ from ..deps import (
     bump_token_version,
     get_current_user,
     get_db,
+    get_db_write,
     get_membership,
     require_house_role,
     user_house_ids,
@@ -425,7 +426,7 @@ def patch_member(
     user_id: str,
     body: schemas.MemberPatchIn,
     user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_write),
 ):
     """改角色/改显示名（仅 owner）。改角色后目标用户旧 token 立即失效（决策 4-A）。
 
@@ -495,7 +496,7 @@ def remove_member(
     house_id: str,
     user_id: str,
     user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_write),
 ):
     """移除成员（仅 owner）：目标旧 token 全端点立即 401（决策 5：移除立即生效）。"""
     m = get_membership(db, user, house_id)
@@ -541,7 +542,7 @@ def remove_member(
 def leave_house(
     house_id: str,
     user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_write),
 ):
     """v1.9.1：成员自助退出家庭（非 owner）。owner 禁止退出（防家庭无主）。
 
@@ -577,7 +578,7 @@ def transfer_owner(
     house_id: str,
     body: schemas.TransferOwnerIn,
     user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_write),
 ):
     """v1.9.1：屋主转移——须 owner 本人输入登录密码二次确认（防误触/越权）。
 

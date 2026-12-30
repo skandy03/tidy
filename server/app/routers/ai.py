@@ -70,27 +70,39 @@ def _today_usage(db: Session, house_id: str, tz_offset_minutes: int = 0) -> int:
     return row.used if row else 0
 
 
-def _reserve_quota(house_id: str, tz_offset_minutes: int, limit: int) -> tuple[bool, bool]:
-    """家庭 AI 配额原子预占（P2-7，v1.13.0 B 批）。
+def _reserve_quota(
+    house_id: str, tz_offset_minutes: int, limit: int
+) -> tuple[bool, bool, str | None]:
+    """家庭 AI 配额原子预占（P2-7，v1.13.0 B 批；v1.15.0 S3 fail-closed + 预占日）。
 
     在**独立写事务**里 `BEGIN IMMEDIATE` 取写锁后做条件 UPSERT
-    （`used < :limit` 才 +1），返回 `(allowed, reserved)`：
+    （`used < :limit` 才 +1），返回 `(allowed, reserved, day)`：
     - `allowed=True` 可转发；`reserved=True` 本次确已 +1，上游失败须 `_release_quota` 扣回；
     - `allowed=False` 已达上限（rowcount=0），调用方应 429。
+    - `day` 为本次预占的自然日（客户端本地日），`reserved=True` 时无理；
+      上游失败时应以此传给 `_release_quota` 按预占日扣回（跨 0 点不偏差）。
 
     为何不用请求级 `get_db_write`：预占只需单条原子语句，用独立短事务可在上游转发前
     释放写锁，避免跨 LLM 上游调用长时间持有 SQLite 写锁、阻塞同家庭其他写请求（B3）。
     条件 UPSERT 的 `WHERE used < :limit` 本身即原子闸，`BEGIN IMMEDIATE` 保证快照新鲜、
     无「读快照过期（SQLITE_BUSY_SNAPSHOT）」竞态。与 proxy_limiter（失败熔断）正交。
+    取写锁失败（极端锁忙）改为 fail-closed：抛 429 「服务繁忙，请稍后重试」，
+    不再放行不计数（过去会超发家庭共享 Key 的每日容额）。
     """
     with WriteSessionLocal() as wdb:
         try:
             wdb.execute(text("BEGIN IMMEDIATE"))
         except OperationalError as exc:
-            # 极端锁忙（5s busy_timeout 仍拿不到）：降级为「放行但不计数」，
-            # 沿用本模块「配额记录失败不阻断主响应」的哲学——配额是保护性闸，非计费表。
+            # v1.15.0 S3 fail-closed：极端锁忙（5s busy_timeout 仍拿不到）不再
+            # 「放行不计数」（过去会超发家庭共享 Key 的每日容额），
+            # 改为明确 429 「服务繁忙」让客户端稍后重试。
             log.warning("[ai] 配额预占取写锁失败 house=%s err=%s", house_id, exc)
-            return True, False
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="服务繁忙，请稍后重试",
+                headers={"X-Tidy-Rate-Reason": "busy"},
+            ) from exc
+        day = _usage_day(tz_offset_minutes)
         try:
             res = wdb.execute(
                 text(
@@ -102,22 +114,24 @@ def _reserve_quota(house_id: str, tz_offset_minutes: int, limit: int) -> tuple[b
                 {
                     "i": str(uuid.uuid4()),
                     "h": house_id,
-                    "d": _usage_day(tz_offset_minutes),
+                    "d": day,
                     "limit": limit,
                 },
             )
             wdb.commit()
             ok = res.rowcount > 0
-            return ok, ok
+            return ok, ok, day
         except Exception as exc:  # noqa: BLE001 预占失败仅告警，不阻断主响应
             wdb.rollback()
             log.warning("[ai] 配额预占失败 house=%s err=%s", house_id, exc)
-            return True, False
+            return True, False, None
 
 
-def _release_quota(house_id: str, tz_offset_minutes: int) -> None:
+def _release_quota(house_id: str, tz_offset_minutes: int, day: str) -> None:
     """上游失败时扣回预占（P2-7）：把 `used` -1，下限 0，与「200 才计数」语义对齐。
 
+    v1.15.0 S3：`day` 为预占日（由 _reserve_quota 返回），而非当前日——预占在
+    23:59、扣回在 00:01 跨 0 点时，过去按当前日扣会遇到「预占日未扣回”的计数泄漏。
     用独立写事务（同 _reserve_quota），不与请求会话的读快照纠缠。
     """
     with WriteSessionLocal() as wdb:
@@ -131,7 +145,7 @@ def _release_quota(house_id: str, tz_offset_minutes: int) -> None:
                     "UPDATE ai_daily_usage SET used = used - 1 "
                     "WHERE house_id = :h AND day = :d AND used > 0"
                 ),
-                {"h": house_id, "d": _usage_day(tz_offset_minutes)},
+                {"h": house_id, "d": day},
             )
             wdb.commit()
         except Exception as exc:  # noqa: BLE001
@@ -580,7 +594,7 @@ def ai_proxy(
     tz = _resolve_tz(db, body.house_id, body.tz_offset_minutes)
     reserved = False
     if limit > 0:
-        allowed, reserved = _reserve_quota(body.house_id, tz, limit)
+        allowed, reserved, quota_day = _reserve_quota(body.house_id, tz, limit)
         if not allowed:
             used = _today_usage(db, body.house_id, tz)
             # v1.13.9 第 4 项：配额类 429 的 Retry-After 指向家庭本地次日 0 点
@@ -619,17 +633,17 @@ def ai_proxy(
         return result
     except httpx.HTTPStatusError as e:
         if reserved:
-            _release_quota(body.house_id, tz)
+            _release_quota(body.house_id, tz, quota_day)
         proxy_limiter.record_failure(user.id)
         message = _sanitize(_upstream_message(e.response), key)
         raise HTTPException(status_code=e.response.status_code, detail=message)
     except httpx.HTTPError as e:
         if reserved:
-            _release_quota(body.house_id, tz)
+            _release_quota(body.house_id, tz, quota_day)
         proxy_limiter.record_failure(user.id)
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=_sanitize(f"上游服务不可用：{e}", key))
     except ValueError:
         if reserved:
-            _release_quota(body.house_id, tz)
+            _release_quota(body.house_id, tz, quota_day)
         proxy_limiter.record_failure(user.id)
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="上游返回了无法解析的响应")

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../providers/item_provider.dart';
 import '../../providers/house_provider.dart';
 import '../../providers/attribute_provider.dart';
 import '../../models/models.dart';
@@ -570,14 +569,15 @@ class _AttributeManagerPageState extends State<AttributeManagerPage> {
   }
 
   void _confirmDeleteAttribute(BuildContext context, AttributeProvider provider, Attribute attribute) {
-    // v1.14.0 F5：补删除影响数字（当前物品中携带该属性的数量）
-    final affected = context.read<ItemProvider>().allItemsSnapshot
-        .where((i) => (i.customAttributes ?? '').contains(attribute.name)).length;
+    // v1.15.0 S4：属性影响数改服务端权威 count（item_attributes 表 distinct 物品数）。
+    // v1.14.0 F5 曾用 (i.customAttributes ?? '').contains(attribute.name)——但该字段存
+    // NestBack 'warranty' 标记/模板 JSON（key=attribute_id），不是属性值，恒为 0 是错的。
+    final affected = attribute.usedCount;
     showActionConfirmDialog(
       context: context,
       title: '删除属性',
       message: '确定要删除"${attribute.name}"吗？\n\n'
-          '当前约 $affected 件物品带有此属性记录，删除后这些记录将一并移除；'
+          '当前有 $affected 件物品带有此属性记录，删除后这些记录将一并移除；'
           '属性定义删除不可撤销。',
       confirmLabel: '删除',
       danger: true,

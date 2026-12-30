@@ -8,6 +8,7 @@ from ..deps import (
     conflict_http_error,
     get_current_user,
     get_db,
+    get_db_write,
     require_instance_admin,
 )
 
@@ -73,13 +74,40 @@ def update_tag(
 def delete_tag(
     tag_id: str,
     user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db_write),
 ):
+    """删除全局标签（v1.15.0 S4：同事务清洗 items.tags 冗余串）。
+
+    items.tags 是逗号拼接冗余串，过去删标签只移除记录、串内残留等客户端下次编辑
+    自清——与「删除后将从这些物品上移除」的界面承诺不符。本版在同事务里按逗号
+    拆分精确匹配（非子串）清洗所有物品的 tags 串，删除与清洗原子提交。
+    """
     _require_editor(db, user)
-    """items.tags 是逗号拼接冗余串，删标签只移除记录；串内残留由客户端下次编辑时自清。"""
     tag = db.get(models.Tag, tag_id)
     if not tag:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="标签不存在")
+    name = tag.name
+    # 预筛：tags 串含该标签名（子串粗筛，仅减少扫描；精确匹配在下方拆分）
+    like_pattern = _escape_like(name)
+    candidates = (
+        db.query(models.Item)
+        .filter(
+            models.Item.tags.isnot(None),
+            models.Item.tags.like(like_pattern, escape="\\"),
+        )
+        .all()
+    )
+    for item in candidates:
+        parts = [p.strip() for p in (item.tags or "").split(",") if p.strip()]
+        if name in parts:
+            kept = [p for p in parts if p != name]
+            item.tags = ",".join(kept) if kept else None
     db.delete(tag)
     db.commit()
     return None
+
+
+def _escape_like(text: str) -> str:
+    r"""SQLite LIKE 通配转义：将 % / _ / \ 前置反斜杠，配合 escape='\\'使用。"""
+    esc = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{esc}%"

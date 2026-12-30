@@ -635,6 +635,7 @@ class Attribute {
   final int sortOrder;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final int usedCount;
 
   const Attribute({
     required this.id,
@@ -647,6 +648,7 @@ class Attribute {
     required this.sortOrder,
     required this.createdAt,
     required this.updatedAt,
+    this.usedCount = 0,
   });
 
   factory Attribute.fromJson(Map<String, dynamic> json) => Attribute(
@@ -660,6 +662,7 @@ class Attribute {
         sortOrder: _parseInt(json['sort_order']),
         createdAt: _parseDate(json['created_at']),
         updatedAt: _parseDate(json['updated_at']),
+        usedCount: _parseInt(json['used_count']),
       );
 
   Map<String, dynamic> toJson() => {
@@ -673,6 +676,7 @@ class Attribute {
         'sort_order': sortOrder,
         'created_at': _dateToJson(createdAt),
         'updated_at': _dateToJson(updatedAt),
+        'used_count': usedCount,
       };
 
   Attribute copyWith({
@@ -686,6 +690,7 @@ class Attribute {
     int? sortOrder,
     DateTime? createdAt,
     DateTime? updatedAt,
+    int? usedCount,
   }) =>
       Attribute(
         id: id ?? this.id,
@@ -698,6 +703,7 @@ class Attribute {
         sortOrder: sortOrder ?? this.sortOrder,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
+        usedCount: usedCount ?? this.usedCount,
       );
 }
 

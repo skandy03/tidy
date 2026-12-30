@@ -249,9 +249,15 @@ class _TagManagerPageState extends State<TagManagerPage> {
   }
 
   void _confirmDeleteTag(BuildContext context, TagProvider provider, Tag tag) {
-    // v1.14.0 F5：补删除影响数字（携带该标签的物品数）
+    // v1.15.0 S4：影响数改按逗号拆分精确匹配（v1.14.0 F5 的 .contains 是子串匹配，
+    // 「菜」会把「菜单」误计入；服务端 delete_tag 已按同口径精确清洗，此处对齐）。
     final affected = context.read<ItemProvider>().allItemsSnapshot
-        .where((i) => (i.tags ?? '').contains(tag.name)).length;
+        .where((i) =>
+            (i.tags ?? '')
+                .split(',')
+                .map((t) => t.trim())
+                .any((t) => t == tag.name))
+        .length;
     showActionConfirmDialog(
       context: context,
       title: '删除标签',
