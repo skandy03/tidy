@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tidy/models/models.dart';
 import 'package:tidy/widgets/item_card.dart';
@@ -40,5 +42,30 @@ void main() {
     expect(itemCardDisplayMode(_item(), 'expire'), 'expire');
     expect(itemCardDisplayMode(_item(), 'price'), 'price');
     expect(itemCardDisplayMode(_item(), 'default'), 'default');
+  });
+
+  group('v1.15.0 SLIDE-EN1：过期页右滑「扔掉」= 二次确认后入垃圾桶，不可滑回', () {
+    final src = File('lib/pages/home/expired_items_page.dart').readAsStringSync();
+
+    test('只给右侧动作窗，无左侧滑回手势 / 无 Dismissible', () {
+      expect(src.contains('_buildEndSlideActions('), isTrue);
+      expect(src.contains('startActionPane'), isFalse);
+      expect(src.contains('Dismissible'), isFalse);
+    });
+
+    test('扔掉前必须二次确认，确认后移入垃圾桶空间（可从回收站找回）', () {
+      expect(src.contains("title: '扔掉物品'"), isTrue);
+      expect(src.contains('确定将「\${item.name}」移至垃圾桶吗？'), isTrue);
+      expect(src.contains("confirmLabel: '扔掉'"), isTrue);
+      expect(src.contains('await itemProvider.moveItem(item, trashSpace.id)'), isTrue);
+      expect(src.contains("semanticsLabel: '扔掉，移至垃圾桶，可在垃圾桶找回'"), isTrue);
+      expect(src.contains('不属不可逆操作（U7 语义纠正）'), isTrue);
+    });
+
+    test('未确认 / 找不到垃圾桶空间 → 不移动', () {
+      expect(src.contains('if (trashSpace.id.isEmpty) {'), isTrue);
+      expect(src.contains("Text('未找到垃圾桶空间')"), isTrue);
+      expect(src.contains('if (confirmed ?? false) {'), isTrue);
+    });
   });
 }
