@@ -199,9 +199,11 @@ App 扫到 ISBN-13 条码时自动通过主服务查询图书信息（书名/作
 | [docs/BARCODE_SOURCES.md](docs/BARCODE_SOURCES.md) | 商品条码查询数据源参考（apizero 等上游额度与参数） |
 | [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md) | 大模型 API 提供商与内置模型清单（9 家，不含任何厂商 Key） |
 
-### 🖼️ UI 预览（v1.14.0 Golden 出图）
+### 🖼️ UI 预览（v1.15.0 Golden 真实页出图）
 
-首页 / 空间 / 录入 / 统计 / 我的五个一级入口的浅色与深色预览（390×844，**浅/深设计示意稿，非真机截图**；真机复拍见并行批）见 [docs/images/](docs/images/)：[首页浅色](docs/images/home_light.png) · [空间浅色](docs/images/space_light.png) · [录入浅色](docs/images/entry_light.png) · [统计浅色](docs/images/stats_light.png) · [我的浅色](docs/images/profile_light.png)（同名 `_dark.png` 为深色版）。
+首页 / 空间 / 录入 / 统计 / 我的五个一级入口的浅色与深色预览（390×844，**真实页面渲染的浅/深设计稿，非真机截图**；真机复拍见并行批）见 [docs/images/](docs/images/)：[首页浅色](docs/images/home_light.png) · [空间浅色](docs/images/space_light.png) · [录入浅色](docs/images/entry_light.png) · [统计浅色](docs/images/stats_light.png) · [我的浅色](docs/images/profile_light.png)（同名 `_dark.png` 为深色版）。
+
+首页场景矩阵（v1.15.0 G19，各含浅/深）：[全 0 折叠](docs/images/scene_home_zero_light.png) · [无借出三格](docs/images/scene_home_noloan_light.png) · [价格模式](docs/images/scene_home_price_light.png) · [空态](docs/images/scene_home_empty_light.png)。
 
 ### 🤖 AI 部署助手提示词
 
