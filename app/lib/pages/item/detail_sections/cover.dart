@@ -28,7 +28,12 @@ mixin ItemDetailCover on State<ItemDetailPage> {
           InkWell(
             onTap: hasImage ? _showImagePreview : _showImagePicker,
             borderRadius: radius,
-            child: Container(
+            // v1.15.3 B5：仅源卡片传 heroTag 且封面有图时才飞，
+            // flightShuttleBuilder 固定超椭圆 + cover，避免形变跳动。
+            child: _heroCover(
+              enabled: widget.heroTag != null && hasImage,
+              radius: radius,
+              child: Container(
               width: coverWidth,
               height: coverHeight,
               decoration: BoxDecoration(
@@ -56,6 +61,7 @@ mixin ItemDetailCover on State<ItemDetailPage> {
                           size: AppIconSize.feature,
                           color: Theme.of(context).colorScheme.outline,
                         ),
+              ),
             ),
           ),
           // v1.9.4 I4：四角标合并为右下单一「编辑」入口，点开底部菜单四项
@@ -70,6 +76,24 @@ mixin ItemDetailCover on State<ItemDetailPage> {
           ),
         ],
       ),
+    );
+  }
+
+  /// v1.15.3 B5：封面 Hero 飞行装饰（超椭圆 + cover，选择模式/无图不飞）。
+  Widget _heroCover({
+    required bool enabled,
+    required BorderRadius radius,
+    required Widget child,
+  }) {
+    if (!enabled) return child;
+    return Hero(
+      tag: widget.heroTag!,
+      flightShuttleBuilder: (ctx, animation, direction, fromCtx, toCtx) =>
+          ClipRSuperellipse(
+            borderRadius: radius,
+            child: child,
+          ),
+      child: child,
     );
   }
 

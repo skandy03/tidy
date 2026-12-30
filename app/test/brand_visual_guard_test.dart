@@ -260,5 +260,33 @@ void main() {
       expect(doc.contains('surfaceContainerHighest'), isTrue);
       expect(doc.contains('37 处派生值'), isTrue);
     });
+
+    test('v1.15.3 B5/C4 转场与无障碍落点守卫', () {
+      final route = File('lib/utils/form_transition.dart').readAsStringSync();
+      expect(route, contains('formSharedAxisRoute<T>'));
+      expect(route, contains('const Offset(0.06, 0)'));
+      expect(route, contains('MediaQuery.disableAnimationsOf(context)'));
+      final add = File('lib/pages/add/add_tab.dart').readAsStringSync();
+      expect(add, contains('formSharedAxisRoute(const OrderImportPage())'));
+      expect(add, contains('formSharedAxisRoute(const AiVisionScanPage())'));
+      expect(add, contains('formSharedAxisRoute(const AiChatPage())'));
+      final detail =
+          File('lib/pages/item/item_detail_page.dart').readAsStringSync();
+      expect(detail, contains('final String? heroTag;'));
+      final cover =
+          File('lib/pages/item/detail_sections/cover.dart').readAsStringSync();
+      expect(cover, contains('Widget _heroCover({'));
+      final card = File('lib/widgets/item_card.dart').readAsStringSync();
+      expect(card,
+          contains('heroTag: hasImage && !isSelectionMode ? heroTag : null'));
+      final a11y = File('lib/utils/a11y.dart').readAsStringSync();
+      expect(a11y, contains('outlineVariant: theme.colorScheme.outline'));
+      expect(a11y, contains('if (clamped.highContrast)'));
+      final loc = File('lib/pages/item/detail_sections/location_fields.dart')
+          .readAsStringSync();
+      expect(loc, contains('colorScheme.outline'));
+      final err = File('lib/widgets/error_state_view.dart').readAsStringSync();
+      expect(err, contains('BorderSide(color: colorScheme.outline)'));
+    });
   });
 }

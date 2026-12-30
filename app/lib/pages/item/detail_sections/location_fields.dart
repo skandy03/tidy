@@ -37,7 +37,8 @@ mixin DetailLocationFields on State<ItemDetailPage> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 14),
                 decoration: BoxDecoration(
-                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                  // v1.15.3 C4：位置选择器风险项描边用 outline（不依赖高对比度开关）
+                  border: Border.all(color: Theme.of(context).colorScheme.outline),
                   borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: Row(

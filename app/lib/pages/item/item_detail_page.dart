@@ -57,11 +57,16 @@ class ItemDetailPage extends StatefulWidget {
   final bool isCopy;
   final bool isSplit;
 
+  /// v1.15.3 B5：有图网格卡→详情封面 Hero 飞行 tag（带来源前缀防双 Tab 冲突）；
+  /// null 或物品无图时不飞。
+  final String? heroTag;
+
   const ItemDetailPage({
     super.key,
     required this.item,
     this.isCopy = false,
     this.isSplit = false,
+    this.heroTag,
   });
 
   @override

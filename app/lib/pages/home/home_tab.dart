@@ -665,6 +665,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
     return itemGridCard(
       context: context,
       item: i,
+      heroTag: 'home-grid-${i.id}',
       displayMode: _displayMode,
       metaText: searchingLocation ? '×${i.quantity}' : '$spacePath  ×${i.quantity}',
       searchLocationPath: searchingLocation ? spacePath : null,

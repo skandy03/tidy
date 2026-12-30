@@ -1,4 +1,5 @@
-import 'package:flutter/widgets.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 
 /// v1.13.11 第 12 项（a11y）：全局 MediaQuery 适配。
 ///
@@ -15,8 +16,21 @@ MediaQueryData clampTextScaling(MediaQueryData data) => data.copyWith(
       highContrast: data.highContrast,
     );
 
-/// MaterialApp.builder：把钳制后的 MediaQuery 包在整棵树上。
-Widget a11yMediaQueryBuilder(BuildContext context, Widget? child) => MediaQuery(
-      data: clampTextScaling(MediaQuery.of(context)),
-      child: child!,
+/// MaterialApp.builder：钳制字体缩放，并在系统 highContrast 时
+/// 一处把 outlineVariant 提升为 outline（覆盖 33 处淡描边，4.14/4.20:1）。
+Widget a11yMediaQueryBuilder(BuildContext context, Widget? child) {
+  final clamped = clampTextScaling(MediaQuery.of(context));
+  Widget content = child!;
+  if (clamped.highContrast) {
+    final theme = Theme.of(context);
+    content = Theme(
+      data: theme.copyWith(
+        colorScheme: theme.colorScheme.copyWith(
+          outlineVariant: theme.colorScheme.outline,
+        ),
+      ),
+      child: content,
     );
+  }
+  return MediaQuery(data: clamped, child: content);
+}

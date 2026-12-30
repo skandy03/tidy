@@ -72,7 +72,11 @@ ThemeData _previewTheme(Brightness brightness) {
   );
 }
 
-Widget _realShell(GoldenFixture f, Brightness brightness) {
+Widget _realShell(
+  GoldenFixture f,
+  Brightness brightness, {
+  double textScale = 1.0,
+}) {
   return MultiProvider(
     providers: [
       ChangeNotifierProvider<ServerSettingsProvider>.value(value: f.server),
@@ -93,6 +97,15 @@ Widget _realShell(GoldenFixture f, Brightness brightness) {
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: _previewTheme(brightness),
+      // v1.15.3 C4：1.3× 字号 Golden 走与生产一致的 builder 注入口；
+      // 1.0× 时不包 builder，保证既有 18 张基线逐像素不变。
+      builder: textScale == 1.0
+          ? null
+          : (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(textScale)),
+                child: child!,
+              ),
       home: const HomePage(),
     ),
   );
@@ -123,13 +136,14 @@ Future<void> _shoot(
   Brightness brightness, {
   String? tabLabel,
   required String goldenPath,
+  double textScale = 1.0,
 }) async {
   // 逻辑视口 390×844 @2.0x → 780×1688 PNG
   tester.view.physicalSize = const Size(780, 1688);
   tester.view.devicePixelRatio = 2.0;
   addTearDown(tester.view.reset);
 
-  await tester.pumpWidget(_realShell(f, brightness));
+  await tester.pumpWidget(_realShell(f, brightness, textScale: textScale));
   await _settle(tester);
   if (tabLabel != null) {
     // NavigationBar 文案与页面标题可能同名，限定在底栏里找。
@@ -224,6 +238,42 @@ void main() {
             f!,
             brightness,
             goldenPath: '../../docs/images/scene_${entry.key}_${brightness.name}.png',
+          );
+        },
+        tags: 'ui_golden',
+      );
+    }
+  }
+
+  // ---- v1.15.3 C4：1.3× 无障碍字号 7 场景 × 浅/深 = 14 张 ----
+  const a11yScenes = <String, Map<String, Object>>{
+    'home': {},
+    'space': {'tab': '空间'},
+    'entry': {'tab': '录入'},
+    'stats': {'tab': '统计'},
+    'profile': {'tab': '我的'},
+    'home_zero': {'calm': true},
+    'home_empty': {'empty': true},
+  };
+  for (final entry in a11yScenes.entries) {
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'Golden 1.3× ${entry.key} / ${brightness.name}',
+        (tester) async {
+          final f = await tester.runAsync(
+            () => _build(
+              empty: entry.value['empty'] == true,
+              calm: entry.value['calm'] == true,
+            ),
+          );
+          await _shoot(
+            tester,
+            f!,
+            brightness,
+            tabLabel: entry.value['tab'] as String?,
+            textScale: 1.3,
+            goldenPath:
+                '../../docs/images/a11y/scale13_${entry.key}_${brightness.name}.png',
           );
         },
         tags: 'ui_golden',

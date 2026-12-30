@@ -563,6 +563,8 @@ Widget itemGridCard({
   required Future<void> Function() onDetailClosed,
   String? searchLocationPath,
   VoidCallback? onLocationTap,
+  /// v1.15.3 B5：来源前缀 Hero tag（如 home-grid-$id / space-grid-$id）。
+  String? heroTag,
 }) {
   final locationBadge = searchLocationPath != null && onLocationTap != null
       ? searchLocationBadge(context, searchLocationPath, onLocationTap)
@@ -598,6 +600,7 @@ Widget itemGridCard({
           '¥${formatMoney(totalPrice)}';
       return _gridItemCardBody(
         context: context,
+        heroTag: heroTag,
         item: item,
         metaText: metaText,
         subtitleLines: lines,
@@ -615,6 +618,7 @@ Widget itemGridCard({
 
   return _gridItemCardBody(
     context: context,
+    heroTag: heroTag,
     item: item,
     metaText: metaText,
     subtitleLines: defaultSubLines,
@@ -644,6 +648,8 @@ Widget _gridItemCardBody({
   required VoidCallback onLongPress,
   required Future<void> Function() onDetailClosed,
   Widget? locationBadge,
+  /// v1.15.3 B5：来源前缀 Hero tag（如 home-grid-$id / space-grid-$id）。
+  String? heroTag,
 }) {
   final hasImage = item.imagePath != null && item.imagePath!.isNotEmpty;
   final density = CardDensitySpec.of(context);
@@ -664,7 +670,12 @@ Widget _gridItemCardBody({
             }
             await Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => ItemDetailPage(item: item)),
+              MaterialPageRoute(
+                builder: (context) => ItemDetailPage(
+                  item: item,
+                  heroTag: hasImage && !isSelectionMode ? heroTag : null,
+                ),
+              ),
             );
             await onDetailClosed();
           },
@@ -711,13 +722,28 @@ Widget _gridItemCardBody({
                               ),
                             );
                           }
-                          return RemoteImage(
+                          Widget img = RemoteImage(
                             imageFile: item.imagePath,
                             tier: ImageTier.medium,
                             fit: BoxFit.cover,
                             width: heroConstraints.maxWidth,
                             height: heroConstraints.maxHeight,
                           );
+                          // v1.15.3 B5：有图且非选择模式才参与 Hero 飞行。
+                          if (heroTag != null && !isSelectionMode) {
+                            img = Hero(
+                              tag: heroTag,
+                              flightShuttleBuilder:
+                                  (ctx, animation, direction, fromCtx, toCtx) =>
+                                      ClipRSuperellipse(
+                                        borderRadius: const BorderRadius.vertical(
+                                            top: Radius.circular(AppRadius.lg)),
+                                        child: img,
+                                      ),
+                              child: img,
+                            );
+                          }
+                          return img;
                         },
                       ),
                     ),

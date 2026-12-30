@@ -121,7 +121,8 @@ class ErrorStateView extends StatelessWidget {
       margin: EdgeInsets.zero,
       shape: AppShape.card(
         BorderRadius.circular(AppRadius.lg),
-        side: BorderSide(color: colorScheme.outlineVariant),
+        // v1.15.3 C4：错误态风险项描边加深至 outline
+        side: BorderSide(color: colorScheme.outline),
       ),
       child: Padding(
         padding: EdgeInsets.all(compact ? AppSpacing.lg : AppSpacing.xl),

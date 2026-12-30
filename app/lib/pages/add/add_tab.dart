@@ -17,6 +17,7 @@ import '../profile/ai_settings_page.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
+import '../../utils/form_transition.dart';
 import '../../../theme/data_palette.dart';
 import '../../../theme/app_icon_size.dart';
 
@@ -445,9 +446,7 @@ class _AddTabState extends State<AddTab> {
     // v1.14.2 A8：仅点开入口不再改写「上次录入方式」，由真正入库成功后写入
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => const OrderImportPage(),
-      ),
+      formSharedAxisRoute(const OrderImportPage()),
     );
   }
 
@@ -457,10 +456,7 @@ class _AddTabState extends State<AddTab> {
     setState(() => _lastEntryMode = 'manual');
     await Navigator.push<ContinueSignal>(
       context,
-      MaterialPageRoute(
-        builder: (context) =>
-            const ItemFormPage(entryMode: EntryMode.manual),
-      ),
+      formSharedAxisRoute(const ItemFormPage(entryMode: EntryMode.manual)),
     );
   }
 
@@ -493,12 +489,10 @@ class _AddTabState extends State<AddTab> {
 
       final signal = await Navigator.push<ContinueSignal>(
         context,
-        MaterialPageRoute(
-          builder: (context) => ItemFormPage(
-            entryMode: EntryMode.barcode,
-            barcodeResult: result,
-          ),
-        ),
+        formSharedAxisRoute(ItemFormPage(
+          entryMode: EntryMode.barcode,
+          barcodeResult: result,
+        )),
       );
       if (!context.mounted) break;
       if (signal != ContinueSignal.next) break;
@@ -538,9 +532,7 @@ class _AddTabState extends State<AddTab> {
     setState(() => _lastEntryMode = 'vision');
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => const AiVisionScanPage(),
-      ),
+      formSharedAxisRoute(const AiVisionScanPage()),
     );
   }
 
@@ -575,9 +567,7 @@ class _AddTabState extends State<AddTab> {
     setState(() => _lastEntryMode = 'chat');
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => const AiChatPage(),
-      ),
+      formSharedAxisRoute(const AiChatPage()),
     );
   }
 }

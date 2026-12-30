@@ -390,6 +390,7 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
     return itemGridCard(
       context: context,
       item: item,
+      heroTag: 'space-grid-${item.id}',
       displayMode: _displayMode,
       metaText: '×${item.quantity}',
       defaultSubLines: [item.category ?? '未分类'],

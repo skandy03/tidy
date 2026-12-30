@@ -408,15 +408,19 @@ class _StatsTabState extends State<StatsTab> {
                           ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 3),
-                      child: Text(
-                        activeDays > 0
-                            ? '有消耗的 $activeDays 天，日均 ${avg.toStringAsFixed(1)} 件'
-                            : '暂无消耗记录，加减数量后这里会生成趋势',
-                        style: AppText.bodySmall(context).copyWith(
-                              color: onSurfaceVariant,
-                            ),
+                    // v1.15.3 C4：1.3× 字号下摘要行不再右溢出 13px
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 3),
+                        child: Text(
+                          activeDays > 0
+                              ? '有消耗的 $activeDays 天，日均 ${avg.toStringAsFixed(1)} 件'
+                              : '暂无消耗记录，加减数量后这里会生成趋势',
+                          maxLines: 2,
+                          style: AppText.bodySmall(context).copyWith(
+                                color: onSurfaceVariant,
+                              ),
+                        ),
                       ),
                     ),
                   ],

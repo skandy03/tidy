@@ -102,7 +102,8 @@ mixin DetailCategoryFields on State<ItemDetailPage> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 14),
                 decoration: BoxDecoration(
-                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                  // v1.15.3 C4：分类风险项描边加深至 outline
+                  border: Border.all(color: Theme.of(context).colorScheme.outline),
                   borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: Row(

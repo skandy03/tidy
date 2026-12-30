@@ -199,6 +199,9 @@ CSS 变量列供 `redesign-preview.html` 与前端对齐使用，数值与 Dart 
 
 > 以下规则只定义"长什么样、什么状态"，交互时序/业务逻辑属 Phase 2/3；颜色与尺寸均引用 §1–§3 的 token。
 
+
+> **v1.15.3 C4 无障碍决策记录（1.6× 门槛）**：全局 `maxTextScaleFactor` 维持 1.3（见 `utils/a11y.dart`），1.3× golden 14 张（`docs/images/a11y/scale13_*.png`，7 场景 × 深浅）先行无截断；首页 / 详情 / 录入三页 1.6× 试点与 48dp 容器改 `minHeight` 留待真机走查通过后再放宽全局上限，本版不追 1.6× 全局与 2.0×；`highContrast` 由 `a11yMediaQueryBuilder` 一处提升 outlineVariant→outline，位置选择器 / 错误态 / 分类风险项单独改 outline；`boldText` 真机确认不糊。
+
 ### 4.1 首页物品卡（共享 ItemCard，home/space 复用）
 
 | 区域 | 规则 |
