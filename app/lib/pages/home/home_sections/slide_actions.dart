@@ -114,7 +114,7 @@ mixin HomeSlideActions on State<HomeTab> {
               ),
             );
             // 返回后刷新数据
-            if (mounted) {
+            if (mounted && context.mounted) {
               final houseProvider = context.read<HouseProvider>();
               final currentHouse = houseProvider.currentHouse;
               if (currentHouse != null) {
@@ -138,7 +138,7 @@ mixin HomeSlideActions on State<HomeTab> {
               ),
             );
             // 返回后刷新数据
-            if (mounted) {
+            if (mounted && context.mounted) {
               final houseProvider = context.read<HouseProvider>();
               final currentHouse = houseProvider.currentHouse;
               if (currentHouse != null) {

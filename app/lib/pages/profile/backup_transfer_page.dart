@@ -627,6 +627,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
     if (picked == null) return;
     final filePath = picked.path;
 
+    if (!mounted) return;
     final houseProvider = context.read<HouseProvider>();
     final house = houseProvider.currentHouse;
     if (house == null) {
@@ -694,6 +695,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
       '确认导入', confirmMessage, danger: format == 'json',
     );
     if (confirmed != true) return;
+    if (!mounted) return;
 
     setState(() {
       _isProcessing = true;
@@ -745,6 +747,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
   Future<void> _refreshAllProviders() async {
     final houseProvider = context.read<HouseProvider>();
     await houseProvider.init();
+    if (!mounted) return;
 
     final house = houseProvider.currentHouse;
     if (house != null) {
@@ -796,6 +799,7 @@ class _BackupTransferPageState extends State<BackupTransferPage> {
       ),
     );
     if (pdf == null) return;
+    if (!mounted) return;
     try {
       final spaces = context.read<SpaceProvider>().spaces
           .where((s) => s.houseId == house.id)

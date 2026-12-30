@@ -93,7 +93,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
     );
 
     if (result != null) {
-      if (!mounted) return;
+      if (!context.mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       final progress = showBatchProgress(context,
           label: '移动中', total: selectedItems.length);
@@ -150,7 +150,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
     );
 
     if (confirmed ?? false) {
-      if (!mounted) return;
+      if (!context.mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       final progress = showBatchProgress(context, label: '处理中', total: selectedItems.length);
       final (ok, failed) = await itemProvider.deleteItems(
@@ -262,7 +262,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
 
     if (confirmed ?? false) {
       await itemProvider.moveItem(item, trashSpace.id);
-      if (mounted) {
+      if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('物品已移至垃圾桶')),
         );

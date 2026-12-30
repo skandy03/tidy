@@ -35,7 +35,7 @@ mixin ItemDetailMoveActions on State<ItemDetailPage> {
     }
     try {
       await itemProvider.moveItem(widget.item, original.id);
-      if (mounted) {
+      if (mounted && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('已恢复到「${original.name}」')),
         );
@@ -44,7 +44,7 @@ mixin ItemDetailMoveActions on State<ItemDetailPage> {
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('恢复失败，请手动选择位置')),
         );
@@ -100,7 +100,7 @@ mixin ItemDetailMoveActions on State<ItemDetailPage> {
 
     if (result != null) {
       await itemProvider.moveItem(widget.item, result);
-      if (mounted) {
+      if (mounted && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('物品已移动')),
         );
@@ -177,7 +177,7 @@ mixin ItemDetailMoveActions on State<ItemDetailPage> {
       ),
     );
 
-    if (selectedHouse == null || !mounted) return;
+    if (selectedHouse == null || !mounted || !context.mounted) return;
 
     // 第二步：选择目标空间
     final selectedSpaceId = await SpaceTargetSelector.show(
@@ -199,7 +199,7 @@ mixin ItemDetailMoveActions on State<ItemDetailPage> {
       // 显式 loadItems/loadSpaces，避免同一家庭两轮全量请求 + 写竞争。
       houseProvider.switchHouse(selectedHouse);
 
-      if (mounted) {
+      if (mounted && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('物品已移动到 ${selectedHouse.name}')),
         );

@@ -281,6 +281,7 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
     // 同名覆盖前确认（避免误覆盖已有模板）。
     final existing = await store.listTemplates();
     final dup = existing.any((t) => (t['name'] as String? ?? '') == name);
+    if (!context.mounted) return;
     if (dup && mounted) {
       final overwrite = await showActionConfirmDialog(
         context: context,
@@ -291,7 +292,7 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
       if (overwrite != true || !mounted) return;
     }
     await store.saveTemplate(tpl);
-    if (mounted) {
+    if (mounted && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('已保存为模板「$name」，可在录入页套用')),
       );
@@ -313,7 +314,7 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
       confirmLabel: isInSpecialSpace ? '彻底删除' : '移至回收站',
       danger: isInSpecialSpace,
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || !context.mounted) return;
 
     final itemProvider = Provider.of<ItemProvider>(context, listen: false);
     if (isInSpecialSpace) {
@@ -321,7 +322,7 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
     } else {
       await itemProvider.deleteItem(widget.item);
     }
-    if (mounted) {
+    if (mounted && context.mounted) {
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

@@ -210,6 +210,7 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
       ),
     );
     if (confirmed != true) return;
+    if (!mounted) return;
 
     final qty = int.tryParse(qtyCtrl.text) ?? remaining;
     // v1.11.8 N18：校验已前移到弹窗内，这里不再重复——直接走提交（防抖由 _busy 保证）。
@@ -223,6 +224,7 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
             quantity: qty,
             result: result,
           );
+      if (!mounted) return;
       final detail = _detail!;
       final loan = detail.loan;
       // 归还后取消/重排提醒（借出中的其余行照旧提醒）
@@ -247,6 +249,7 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
       lastDate: now.add(const Duration(days: 3650)),
     );
     if (picked == null) return;
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
       final loan = await context.read<LoanProvider>().extend(
@@ -254,6 +257,7 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
             widget.loanId,
             dueDate: '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}',
           );
+      if (!mounted) return;
       await NotificationService().rescheduleLoanReminder(loan, context.read<SettingsProvider>());
       if (mounted) await _load();
     } catch (e) {
@@ -274,6 +278,7 @@ class _LoanDetailPageState extends State<LoanDetailPage> {
       danger: true,
     );
     if (confirmed != true) return;
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
       await context.read<LoanProvider>().cancel(_houseId, widget.loanId);

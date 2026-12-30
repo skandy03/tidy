@@ -88,6 +88,7 @@ mixin HomeBatchActions on State<HomeTab> {
     }
     
     
+    if (!context.mounted) return;
     final recycleSpace = spaceProvider.getRecycleBinSpace(item.houseId);
     
     if (recycleSpace == null) {
@@ -124,7 +125,7 @@ mixin HomeBatchActions on State<HomeTab> {
 
     await itemProvider.moveItem(item, trashSpace.id);
     
-    if (mounted) {
+    if (mounted && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('物品已移至垃圾桶')),
       );
@@ -150,7 +151,7 @@ mixin HomeBatchActions on State<HomeTab> {
       await itemProvider.moveItems(selectedItems, result);
       _clearSelection();
       _toggleSelectionMode();
-      if (mounted) {
+      if (mounted && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('已移动 ${selectedItems.length} 个物品')),
         );
@@ -211,7 +212,7 @@ mixin HomeBatchActions on State<HomeTab> {
         confirmLabel: '彻底删除',
         danger: true,
       );
-      if (!mounted) return;
+      if (!mounted || !pageContext.mounted) return;
 
       final normalOk = await showActionConfirmDialog(
         context: pageContext,
@@ -386,7 +387,7 @@ mixin HomeBatchActions on State<HomeTab> {
 
     // 第二步：选目标空间（先加载目标家庭空间列表，取消时恢复当前家庭列表）
     await spaceProvider.loadSpaces(targetHouse.id);
-    if (!mounted) return;
+    if (!mounted || !pageContext.mounted) return;
     final targetSpaces = spaceProvider
         .getAllSpacesExceptSpecial(targetHouse.id);
     String? targetSpaceId;
@@ -412,7 +413,7 @@ mixin HomeBatchActions on State<HomeTab> {
         await spaceProvider.loadSpaces(houseId);
       }
     }
-    if (!mounted || targetSpaceId == null) return;
+    if (!mounted || targetSpaceId == null || !pageContext.mounted) return;
 
     // 第三步：确认（N 件物品 → 家庭·路径）
     final targetSpace = spaceProvider.spaces
@@ -430,7 +431,7 @@ mixin HomeBatchActions on State<HomeTab> {
       message: confirmMessage.toString(),
       confirmLabel: '确认转移',
     );
-    if (!mounted || ok != true) {
+    if (!mounted || ok != true || !pageContext.mounted) {
       // 用户取消：把空间列表恢复回当前家庭（之前为选位置临时加载过目标家庭）
       await spaceProvider.loadSpaces(houseId);
       return;
