@@ -18,7 +18,7 @@ import '../../widgets/slidable_action_button.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/batch_feedback.dart';
 import '../../widgets/batch_progress.dart';
-import '../../domain/expiry_semantics.dart';
+import '../../domain/expiry_filter.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_shape.dart';
@@ -365,7 +365,7 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.isExpiring ? '即将过期' : '已经过期';
+    final title = widget.isExpiring ? '即将过期' : '已过期';
 
     if (_isLoading) {
       return Scaffold(
@@ -389,20 +389,20 @@ class _ExpiredItemsPageState extends State<ExpiredItemsPage> {
           );
         }
 
-        List<dynamic> items;
-        if (widget.isExpiring) {
-          items = itemProvider.getExpiringItems(currentHouse.id, settingsProvider.expiringThresholdDays);
-        } else {
-          items = itemProvider.getExpiredItems(currentHouse.id);
-        }
-
-        // 过滤掉回收站和垃圾桶空间的物品
-        final excludedSpaceTypes = {'recycle', 'trash'};
-        final excludedSpaceIds = spaceProvider.spaces
-            .where((s) => excludedSpaceTypes.contains(s.type))
-            .map((s) => s.id)
-            .toSet();
-        items = items.where((item) => !excludedSpaceIds.contains(item.spaceId)).toList();
+        // v1.15.0 A1：与首页今日待办/统计页共用 domain/expiry_filter 口径 helper
+        final excludedSpaceIds = excludedStatsSpaceIds(spaceProvider.spaces);
+        final items = widget.isExpiring
+            ? expiringItemsInScope(
+                itemProvider.allItemsSnapshot,
+                houseId: currentHouse.id,
+                days: settingsProvider.expiringThresholdDays,
+                excludedSpaceIds: excludedSpaceIds,
+              )
+            : expiredItemsInScope(
+                itemProvider.allItemsSnapshot,
+                houseId: currentHouse.id,
+                excludedSpaceIds: excludedSpaceIds,
+              );
 
         final now = DateTime.now();
         final today = DateTime(now.year, now.month, now.day);

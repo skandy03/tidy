@@ -67,6 +67,17 @@ class SpaceProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// v1.15.0 A3（G12）：切换服务器档案时清掉旧服务器的空间缓存。
+  void resetForServerSwitch() {
+    _generation++;
+    _loadedHouseId = null;
+    _spaces = [];
+    _currentSpaces = [];
+    _currentSpace = null;
+    _breadcrumb = [];
+    notifyListeners();
+  }
+
   Future<void> loadCurrentLevel(String houseId, {String? parentId}) async {
     if (parentId == null) {
       _currentSpace = null;

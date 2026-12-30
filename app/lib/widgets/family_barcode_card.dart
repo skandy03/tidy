@@ -7,6 +7,7 @@ import '../providers/settings_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text.dart';
 import 'app_section_title.dart';
+import 'unsaved_guard.dart';
 
 /// v1.12.0 C3：扫码双路开关 + 家庭公用扫码源配置（屋主可写、成员只读）。
 class FamilyBarcodeCard extends StatefulWidget {
@@ -16,7 +17,8 @@ class FamilyBarcodeCard extends StatefulWidget {
   State<FamilyBarcodeCard> createState() => _FamilyBarcodeCardState();
 }
 
-class _FamilyBarcodeCardState extends State<FamilyBarcodeCard> {
+class _FamilyBarcodeCardState extends State<FamilyBarcodeCard>
+    with UnsavedGuardContributor<FamilyBarcodeCard> {
   static const _sources = ['apizero', 'apizero-pro', 'apibyte', 'rollapi', 'none'];
   static const _keySources = ['apizero', 'apizero-pro', 'apibyte', 'rollapi'];
 
@@ -42,6 +44,16 @@ class _FamilyBarcodeCardState extends State<FamilyBarcodeCard> {
     super.dispose();
   }
 
+  /// v1.15.0 A2：区块可编辑状态快照（主源/备源/开关/Key 输入）。
+  @override
+  String unsavedSignature() => [
+        _primary,
+        _backup,
+        _intlEnabled,
+        _upcEnabled,
+        ..._keySources.map((k) => _keys[k]!.text),
+      ].join('§');
+
   /// 记录一次用户编辑（置 dirty，防止后台刷新覆盖未保存改动）。
   void _markDirty(void Function() change) {
     setState(() {
@@ -62,6 +74,8 @@ class _FamilyBarcodeCardState extends State<FamilyBarcodeCard> {
     for (final k in _keySources) {
       _keys[k]!.clear();
     }
+    // v1.15.0 A2：服务端值回填后打基线（此后的编辑才算未保存）
+    captureContributorBaseline();
   }
 
   Future<void> _save(FamilyBarcodeProvider fp) async {
@@ -86,6 +100,7 @@ class _FamilyBarcodeCardState extends State<FamilyBarcodeCard> {
     for (final c in _keys.values) {
       c.clear();
     }
+    if (ok) clearContributorDirty(); // v1.15.0 A2：保存成功即清脏
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(ok ? '家庭扫码源已保存' : '保存失败，请检查网络或权限')),
     );

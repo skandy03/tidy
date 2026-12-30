@@ -10,12 +10,32 @@ mixin HomeSearchFilter on State<HomeTab> {
   FocusNode get _searchFocus;
   List<String> get _searchHistory;
   set _searchHistory(List<String> v);
+  /// v1.15.0 A6（G16）：搜索历史按家庭隔离——键名带 houseId，经 NamespacedPrefs
+  /// 落到 `house:` 作用域（`home_search_history_` 已在 houseKeyPrefixes 注册），
+  /// 换家庭不再串历史。旧账号级键 `home_search_history` 无法归属到某个家庭，不迁移。
+  String get _searchHistoryKey {
+    final houseId = context.read<HouseProvider>().currentHouse?.id ?? '';
+    return '${_HomeTabState._kSearchHistoryPref}_$houseId';
+  }
+
+  /// 已加载历史所属的家庭键：家庭切换后据此重读，避免界面残留上一家的历史。
+  String? _searchHistoryScope;
+
   Future<void> _loadSearchHistory() async {
+    final key = _searchHistoryKey;
+    _searchHistoryScope = key;
     final prefs = await NamespacedPrefs.getInstance();
     if (!mounted) return;
     setState(() {
-      _searchHistory = prefs.getStringList(_HomeTabState._kSearchHistoryPref) ?? [];
+      _searchHistory = prefs.getStringList(key) ?? [];
     });
+  }
+
+  /// v1.15.0 A6：家庭变化后按新键重读历史（由 home_tab 的 post-frame 回调触发）。
+  void _syncSearchHistoryScope() {
+    final key = _searchHistoryKey;
+    if (key == _searchHistoryScope) return;
+    _loadSearchHistory();
   }
 
   Future<void> _addSearchHistory(String query) async {
@@ -29,14 +49,16 @@ mixin HomeSearchFilter on State<HomeTab> {
     }
     if (!mounted) return;
     setState(() {});
+    final key = _searchHistoryKey;
     final prefs = await NamespacedPrefs.getInstance();
-    await prefs.setStringList(_HomeTabState._kSearchHistoryPref, _searchHistory);
+    await prefs.setStringList(key, _searchHistory);
   }
 
   Future<void> _clearSearchHistory() async {
+    final key = _searchHistoryKey;
     setState(() => _searchHistory = []);
     final prefs = await NamespacedPrefs.getInstance();
-    await prefs.remove(_HomeTabState._kSearchHistoryPref);
+    await prefs.remove(key);
   }
 
   void _applyHistoryQuery(String q) {
@@ -53,9 +75,26 @@ mixin HomeSearchFilter on State<HomeTab> {
     _searchDebounce = Timer(const Duration(milliseconds: 250), () {
       if (!mounted) return;
       context.read<ItemProvider>().setSearchQuery(value);
-      // S2：防抖落定即记一条历史（空词不计）。
-      _addSearchHistory(value);
+      // v1.15.0 A6（G16）：防抖落定不再记历史——边打字边入库会把半截词也存进去。
+      // 写入时机改为「提交 / 点历史项 / 失焦」三态（见 _submitSearch / _applyHistoryQuery /
+      // _onSearchFocusLost）。
     });
+  }
+
+  /// v1.15.0 A6：键盘搜索键（提交）才记一条历史。
+  void _submitSearch(String value) {
+    _searchDebounce?.cancel();
+    if (!mounted) return;
+    context.read<ItemProvider>().setSearchQuery(value.trim());
+    _addSearchHistory(value);
+  }
+
+  /// v1.15.0 A6：失焦（收起键盘 / 点空白）时把当前输入词记一条历史（空词不计）。
+  void _onSearchFocusLost() {
+    if (_searchFocus.hasFocus) return;
+    final q = _searchController.text.trim();
+    if (q.isEmpty) return;
+    _addSearchHistory(q);
   }
 
   Widget _buildSearchBar(BuildContext context) {
@@ -143,6 +182,7 @@ mixin HomeSearchFilter on State<HomeTab> {
             isDense: true,
           ),
           onChanged: _applySearchDebounced,
+          onSubmitted: _submitSearch,
         ),
       ),
         ),

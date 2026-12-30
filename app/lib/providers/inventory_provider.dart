@@ -34,6 +34,19 @@ class InventoryProvider extends ChangeNotifier {
   bool get loading => _loading;
   String? get error => _error;
 
+  /// v1.15.0 A3（G12）：切换服务器档案时清空旧服务器的盘点缓存。
+  void resetForServerSwitch() {
+    _generation++;
+    _sessionsGeneration++;
+    _assignmentsGeneration++;
+    _loadedHouseId = null;
+    _sessions = [];
+    _myAssignments = [];
+    _loading = false;
+    _error = null;
+    notifyListeners();
+  }
+
   /// 切家后调用：清空并重载（新家庭不残留旧家庭数据）。
   Future<void> loadForHouse(String houseId) async {
     // 切家即作废所有在途请求（两条加载链各自作废）

@@ -137,6 +137,11 @@ class ServerSettingsProvider extends ChangeNotifier {
     _currentProfile = snap.currentProfile;
   }
 
+  /// v1.15.0 A3（G12）：切换服务器档案后的整组重载钩子（main.dart 注入）。
+  /// switchTo 末尾显式 await 它——把 House/Space/Item 等 provider 的旧服务器
+  /// 缓存清掉并按新服务器重新拉取，避免切档后界面还挂着上一台服务器的数据。
+  Future<void> Function()? onServerSwitched;
+
   /// 切换服务器档案：先把当前凭证存回档案，再整套载入目标档案的地址/凭证。
   /// 不同服务器 token 独立，避免 401 反复掉登录。
   Future<void> switchTo(ServerProfile profile) async {
@@ -165,6 +170,16 @@ class ServerSettingsProvider extends ChangeNotifier {
       }
     }
     notifyListeners();
+    // v1.15.0 A3（G12）：显式 await 整组重载（清旧服务器缓存 → 按新服务器拉取）。
+    // 重载失败不回滚切档本身（凭证已换成新服务器，界面停留在空态优于留在旧服务器）。
+    final reload = onServerSwitched;
+    if (reload != null) {
+      try {
+        await reload();
+      } catch (e) {
+        debugPrint('切换服务器后重载数据失败: $e');
+      }
+    }
   }
 
   /// 新增或按「地址 + 账号」更新档案（登录成功后调用，token 按账号隔离）。
@@ -432,6 +447,9 @@ class ServerSettingsProvider extends ChangeNotifier {
     }
     onLoggedOut.value = onLoggedOut.value + 1;
     notifyListeners();
+    // v1.15.0 A3：登出后必须处于「未配置」态——根状态机据此卸载五 Tab 主界面树
+    // 落回登录页，而不是停在空壳主界面。
+    assert(!isConfigured, '登出后仍处于已配置状态，根导航不会回到登录页');
   }
 
   /// 服务器地址变更后刷新内存态（不重新请求）。

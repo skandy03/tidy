@@ -6,7 +6,7 @@ import '../api/items_api.dart';
 import '../api/meta_api.dart';
 import '../api/spaces_api.dart';
 import '../models/models.dart';
-import '../domain/expiry_semantics.dart';
+import '../domain/expiry_filter.dart';
 import '../utils/prefs_namespace.dart';
 
 class ItemProvider extends ChangeNotifier {
@@ -373,6 +373,26 @@ class ItemProvider extends ChangeNotifier {
   void setSpecialSpaceIds(List<String> spaceIds) {
     _specialSpaceIds = spaceIds;
     _applyFilters();
+  }
+
+  /// v1.15.0 A3（G12）：切换服务器档案时清掉旧服务器的物品缓存（含增量游标）。
+  /// 游标跨服务器无意义，必须一并归零，否则下次加载会走增量拿到错位数据。
+  void resetForServerSwitch() {
+    _generation++;
+    _loadedHouseId = null;
+    _syncCursor = null;
+    _syncHouseId = null;
+    _items = [];
+    _filteredItems = [];
+    _itemAttributes = {};
+    _attributesHouseId = null;
+    _spaceNames = {};
+    _searchQuery = '';
+    _selectedCategory = null;
+    _selectedTag = null;
+    _currentSpaceId = null;
+    _specialSpaceIds = null;
+    notifyListeners();
   }
 
   Future<String> addItem({
@@ -855,26 +875,13 @@ class ItemProvider extends ChangeNotifier {
 
   List<Item> getExpiredItems(String houseId) {
     // U6：与文案 ExpiryInfo 同口径（本地日历日），不再用 24h 时间戳。
-    return _items
-        .where((item) =>
-            item.houseId == houseId &&
-            isExpiredByCalendarDay(item) &&
-            item.customAttributes != 'warranty')
-        .toList();
+    // v1.15.0 A1：判定逻辑收拢到 domain/expiry_filter（单一来源）。
+    return expiredItemsInScope(_items, houseId: houseId);
   }
 
   List<Item> getExpiringItems(String houseId, int days) {
     // U6：日历日口径，diff ∈ [0, days]；「今天过期」也算即将过期。
-    final reference = DateTime.now();
-    final today = DateTime(reference.year, reference.month, reference.day);
-    return _items.where((item) {
-      if (item.houseId != houseId) return false;
-      final d = item.expireDate;
-      if (d == null) return false;
-      if (item.customAttributes == 'warranty') return false;
-      final expireDay = DateTime(d.year, d.month, d.day);
-      final diff = expireDay.difference(today).inDays;
-      return diff >= 0 && diff <= days;
-    }).toList();
+    // v1.15.0 A1：判定逻辑收拢到 domain/expiry_filter（单一来源）。
+    return expiringItemsInScope(_items, houseId: houseId, days: days);
   }
 }

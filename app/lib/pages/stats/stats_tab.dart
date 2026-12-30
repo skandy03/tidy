@@ -17,6 +17,7 @@ import '../../providers/server_settings_provider.dart';
 import '../../api/stats_api.dart';
 import '../../utils/money_format.dart';
 import 'stats_aggregation.dart';
+import '../../domain/expiry_filter.dart';
 import '../home/expired_items_page.dart';
 import './pending_value_items_page.dart';
 import './low_stock_items_page.dart';
@@ -71,12 +72,18 @@ class _StatsTabState extends State<StatsTab> {
           excludedSpaceIds: excludedSpaceIds,
         );
 
-        // 获取过期和即将过期物品
-        final expiredItems = itemProvider.getExpiredItems(currentHouse.id);
-        final expiringItems = itemProvider.getExpiringItems(currentHouse.id, settingsProvider.expiringThresholdDays);
-
-        final filteredExpiredItems = expiredItems.where((item) => !excludedSpaceIds.contains(item.spaceId)).toList();
-        final filteredExpiringItems = expiringItems.where((item) => !excludedSpaceIds.contains(item.spaceId)).toList();
+        // 获取过期和即将过期物品（v1.15.0 A1：与首页今日待办/过期子页同一口径 helper）
+        final filteredExpiredItems = expiredItemsInScope(
+          itemProvider.allItemsSnapshot,
+          houseId: currentHouse.id,
+          excludedSpaceIds: excludedSpaceIds,
+        );
+        final filteredExpiringItems = expiringItemsInScope(
+          itemProvider.allItemsSnapshot,
+          houseId: currentHouse.id,
+          days: settingsProvider.expiringThresholdDays,
+          excludedSpaceIds: excludedSpaceIds,
+        );
 
         final expiredCount = filteredExpiredItems.length;
         final expiringCount = filteredExpiringItems.length;

@@ -26,7 +26,16 @@ class HealthCheckResult {
   final int elapsedMs;
   final String? message;
 
-  const HealthCheckResult({required this.ok, required this.elapsedMs, this.message});
+  /// v1.15.0 A5（R6）：服务端 /api/health 声明的 `min_client_version`。
+  /// 旧服务端无该字段 / 非字符串 / 非 JSON 时为 null（调用方宽容跳过）。
+  final String? minClientVersion;
+
+  const HealthCheckResult({
+    required this.ok,
+    required this.elapsedMs,
+    this.message,
+    this.minClientVersion,
+  });
 
   String get elapsedText => '${(elapsedMs / 1000).toStringAsFixed(1)}s';
 }
@@ -238,7 +247,22 @@ class ApiClient {
       final r = await _client.get(uri).timeout(timeout);
       sw.stop();
       if (r.statusCode >= 200 && r.statusCode < 300) {
-        return HealthCheckResult(ok: true, elapsedMs: sw.elapsedMilliseconds);
+        // v1.15.0 A5（R6）：/api/health 带 min_client_version，供启动升级引导比对。
+        // 旧服务端无该字段 / 非 JSON / 非字符串 → null（宽容跳过，不误报）。
+        String? minClient;
+        try {
+          final body = jsonDecode(utf8.decode(r.bodyBytes));
+          if (body is Map && body['min_client_version'] is String) {
+            minClient = body['min_client_version'] as String;
+          }
+        } catch (_) {
+          // 非 JSON（旧服务端 / 反代错误页）：保持 null
+        }
+        return HealthCheckResult(
+          ok: true,
+          elapsedMs: sw.elapsedMilliseconds,
+          minClientVersion: minClient,
+        );
       }
       if (r.statusCode == 404) {
         return HealthCheckResult(

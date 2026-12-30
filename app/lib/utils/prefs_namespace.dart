@@ -84,6 +84,8 @@ class PrefsNamespace {
   static const List<String> houseKeyPrefixes = <String>[
     'activity_last_seen_',
     'category_fix_done_',
+    // v1.15.0 A6：搜索历史按家庭隔离（键名带 houseId）
+    'home_search_history_',
   ];
 
   static PrefsIdentity? _configured;

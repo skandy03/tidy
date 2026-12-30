@@ -23,7 +23,7 @@ import '../../widgets/batch_progress.dart';
 import '../../providers/settings_provider.dart';
 import '../home/shopping_list_page.dart';
 import '../home/shopping_scope.dart';
-import 'stats_aggregation.dart';
+import '../../domain/expiry_filter.dart';
 import '../../domain/expiry_semantics.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/empty_state_view.dart';

@@ -252,8 +252,19 @@ void main() {
       expect(banner.contains('filterStatsItems('), isTrue);
       expect(
         File('lib/pages/home/home_tab.dart').readAsStringSync(),
-        contains("import '../stats/stats_aggregation.dart';"),
+        contains("import '../../domain/expiry_filter.dart';"),
       );
+      // v1.15.0 A1：过期/临期判定统一走 domain/expiry_filter 的 scope helper
+      final expiredPage =
+          File('lib/pages/home/expired_items_page.dart').readAsStringSync();
+      expect(expiredPage.contains('expiredItemsInScope('), isTrue);
+      expect(expiredPage.contains('expiringItemsInScope('), isTrue);
+      expect(today.contains('expiredItemsInScope('), isTrue);
+      expect(today.contains('expiringItemsInScope('), isTrue);
+      final stats =
+          File('lib/pages/stats/stats_tab.dart').readAsStringSync();
+      expect(stats.contains('expiredItemsInScope('), isTrue);
+      expect(stats.contains('expiringItemsInScope('), isTrue);
     });
   });
 }

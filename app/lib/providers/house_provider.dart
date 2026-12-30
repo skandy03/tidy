@@ -361,6 +361,17 @@ class HouseProvider extends ChangeNotifier {
     }
   }
 
+  /// v1.15.0 A3（G12）：切换服务器档案时清掉旧服务器的家庭缓存（内存态）。
+  /// 新服务器的 houseId 与旧服务器无关，必须整体清空后重新 [init]。
+  void resetForServerSwitch() {
+    _currentHouse = null;
+    _houses = [];
+    _isInitialized = false;
+    _isLoading = true;
+    _loadError = null;
+    notifyListeners();
+  }
+
   Future<void> switchHouse(House house) async {
     _currentHouse = house;
     await _saveLastHouseId(house.id);

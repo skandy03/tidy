@@ -25,7 +25,7 @@ import '../../widgets/empty_state_view.dart';
 import '../../theme/app_spacing.dart';
 import '../../services/asset_report_service.dart';
 import '../../theme/app_shape.dart';
-import 'stats_aggregation.dart';
+import '../../domain/expiry_filter.dart';
 
 class TotalValueItemsPage extends StatefulWidget {
   const TotalValueItemsPage({super.key});

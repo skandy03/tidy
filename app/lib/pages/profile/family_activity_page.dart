@@ -72,6 +72,8 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
   // v1.13.6 第 3 项：屋主多选删除（原始日志 id 与服务端一一对应）
   final Set<int> _selectedIds = {};
   bool _selectMode = false;
+  // v1.15.0 A4（裁决 C）：已写入的 last seen 最大 log id，避免滚动到底时反复写盘
+  int _lastSeenMarkedId = 0;
 
   @override
   void initState() {
@@ -106,20 +108,8 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
       }
       _activity = await _familyApi.activity(widget.houseId);
       _hasMoreActivity = _activity.length >= 50;
-      // A 组：进页即记 last seen（当前页最大 log id），供「我的」页家庭动态红点判定
-      try {
-        int maxId = 0;
-        for (final log in _activity) {
-          final id = (log['id'] as num?)?.toInt() ?? 0;
-          if (id > maxId) maxId = id;
-        }
-        if (maxId > 0) {
-          final prefs = await NamespacedPrefs.getInstance();
-          await prefs.setInt('activity_last_seen_${widget.houseId}', maxId);
-        }
-      } catch (_) {
-        // 写 last seen 失败不阻断浏览
-      }
+      // v1.15.0 A4（裁决 C）：不再进页即写 last seen——红点要等用户「滚到底」
+      // 或点 AppBar「标已读」才灭（写入入口见 _markActivitySeen）。
     } catch (e) {
       _error = friendlyErrorDetail(e.toString());
     } finally {
@@ -141,6 +131,26 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
       // 静默：加载更多失败不打断浏览
     } finally {
       if (mounted) setState(() => _activityLoadingMore = false);
+    }
+  }
+
+  /// v1.15.0 A4（裁决 C）：把「当前已加载的最大 log id」记为已读。
+  /// 只在「滚到底」或用户显式点「标已读」时调用，进页不再写——
+  /// 红点不会在用户还没读完动态时就灭掉。
+  Future<void> _markActivitySeen() async {
+    if (_activity.isEmpty) return;
+    var maxId = 0;
+    for (final log in _activity) {
+      final id = (log['id'] as num?)?.toInt() ?? 0;
+      if (id > maxId) maxId = id;
+    }
+    if (maxId <= 0 || maxId == _lastSeenMarkedId) return;
+    try {
+      final prefs = await NamespacedPrefs.getInstance();
+      await prefs.setInt('activity_last_seen_${widget.houseId}', maxId);
+      _lastSeenMarkedId = maxId;
+    } catch (_) {
+      // 写 last seen 失败不阻断浏览
     }
   }
 
@@ -768,6 +778,30 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
             ? '已选 ${_selectedIds.length} 条'
             : '家庭动态 · ${widget.houseName}'),
         actions: [
+          // v1.15.0 A4（裁决 C）：显式「标已读」——内容不足一屏、无法滚到底时
+          // 也能手动灭红点（点击反馈见 SnackBar）。
+          if (!_selectMode)
+            TextButton(
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                await _markActivitySeen();
+                if (!mounted) return;
+                messenger.hideCurrentSnackBar();
+                messenger.showSnackBar(
+                  const SnackBar(content: Text('已标为已读')),
+                );
+              },
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+              ),
+              child: Text(
+                '标已读',
+                style: AppText.bodyMedium(context).copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
           if (context.read<HouseProvider>().isOwner)
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert_outlined),
@@ -1009,6 +1043,11 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
             onNotification: (n) {
               if (n.metrics.pixels > n.metrics.maxScrollExtent - 200) {
                 _loadMoreActivity();
+              }
+              // v1.15.0 A4（裁决 C）：滚到底才把当前最大 id 记为已读
+              if (n.metrics.maxScrollExtent > 0 &&
+                  n.metrics.pixels >= n.metrics.maxScrollExtent - 2) {
+                _markActivitySeen();
               }
               return false;
             },

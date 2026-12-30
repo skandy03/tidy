@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'api/api_client.dart';
+import 'domain/version_gate.dart';
 import 'providers/server_settings_provider.dart';
 import 'providers/house_provider.dart';
 import 'providers/item_provider.dart';
@@ -31,6 +32,7 @@ import 'pages/notification/notification_page.dart';
 import 'pages/profile/server_settings_page.dart';
 import 'pages/fallback_page.dart';
 import 'services/join_link_controller.dart';
+import 'services/server_switch_reload.dart';
 import 'utils/a11y.dart';
 import 'utils/app_info.dart';
 import 'services/notification_service.dart';
@@ -116,6 +118,39 @@ ThemeData _appTheme(Brightness brightness) => AppTheme.build(brightness);
 Widget _clampTextScale(BuildContext context, Widget? child) =>
     a11yMediaQueryBuilder(context, child);
 
+/// v1.15.0 A5（R6，裁决 A）：启动升级引导页。
+/// 只做引导——说清当前版本与最低版本，给「暂不升级，继续使用」跳过入口
+/// （不持久化，每次启动都会再提示）；不做 426 硬拒，也不阻断旧版读数据。
+class _UpgradeGuidePage extends StatelessWidget {
+  final String currentVersion;
+  final String minVersion;
+  final VoidCallback onSkip;
+
+  const _UpgradeGuidePage({
+    required this.currentVersion,
+    required this.minVersion,
+    required this.onSkip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      body: SafeArea(
+        child: ErrorStateView(
+          icon: Icons.system_update_outlined,
+          message: '请升级 App',
+          detail: '服务器要求最低版本 $minVersion，当前版本 $currentVersion。\n\n'
+              '新版修复了旧版的显示与数据口径问题，请到应用商店或发布页更新。'
+              '家庭数据保存在服务器上，升级不会丢失。',
+          retryLabel: '暂不升级，继续使用',
+          onRetry: onSkip,
+        ),
+      ),
+    );
+  }
+}
+
 /// 启动连接失败页：不依赖任何 Provider，只负责说清原因并给出下一步。
 class _ConnectionFailedPage extends StatelessWidget {
   final String message;
@@ -186,6 +221,12 @@ class _BootFlowState extends State<_BootFlow> {
 
   /// 失败是否由登录过期（401）引起：决定失败页的标题与按钮文案。
   bool _bootAuthError = false;
+
+  /// v1.15.0 A5（R6，裁决 A）：服务端要求的最低客户端版本（非空时显示升级引导页）。
+  String? _upgradeMinVersion;
+
+  /// 本次启动已点过「暂不升级」——同一进程内不再重复弹（下次启动会再提示）。
+  bool _upgradeDismissed = false;
 
   void _setStage(String s) {
     if (!mounted) return;
@@ -357,6 +398,7 @@ class _BootFlowState extends State<_BootFlow> {
       _app = null;
       _bootError = null;
       _bootAuthError = false;
+      _upgradeMinVersion = null;
     });
 
     _setStage('初始化组件…');
@@ -402,6 +444,23 @@ class _BootFlowState extends State<_BootFlow> {
     if (!mounted) return;
     if (!health.ok) {
       _failBoot('无法连接服务器：${health.message ?? '未知原因'}');
+      return;
+    }
+
+    // v1.15.0 A5（R6，裁决 A）：服务端声明的最低版本高于当前 → 弹「请升级 App」引导。
+    // 可跳过，但不持久化「已提示」——每次启动都会再提示；不做 426 硬拒。
+    if (!_upgradeDismissed &&
+        isClientOutdated(
+          clientVersion: ApiClient.clientVersion,
+          minClientVersion: health.minClientVersion,
+        )) {
+      if (!mounted) return;
+      _watchdog?.cancel();
+      setState(() {
+        _loading = false;
+        _upgradeMinVersion = health.minClientVersion;
+      });
+      _afterPhaseSettled();
       return;
     }
 
@@ -487,6 +546,22 @@ class _BootFlowState extends State<_BootFlow> {
     final inventoryProvider = inventoryForSwitch;
     final familyBarcodeProvider = FamilyBarcodeProvider(api);
     familyBarcodeForSwitch = familyBarcodeProvider;
+
+    // v1.15.0 A3（G12）：切换服务器档案后的整组重载（清旧家缓存 + 按新服务器重拉）。
+    // serverProvider.switchTo 末尾显式 await 本钩子（失败不回滚切档本身）。
+    serverProvider.onServerSwitched = () => reloadAllAfterServerSwitch(
+          house: houseProvider,
+          space: spaceProvider,
+          item: itemProvider,
+          attribute: attributeProvider,
+          category: categoryProvider,
+          tag: tagProvider,
+          notification: notificationProvider,
+          familyAi: familyAiProvider,
+          familyBarcode: familyBarcodeProvider,
+          loan: loanProvider,
+          inventory: inventoryProvider,
+        );
 
     await Future.wait([
       houseProvider.init().timeout(const Duration(seconds: 15)),
@@ -656,6 +731,39 @@ class _BootFlowState extends State<_BootFlow> {
               _bootAuthError = false;
             });
             _afterPhaseSettled();
+          },
+        ),
+      );
+    }
+    if (_upgradeMinVersion != null) {
+      // 阶段二''：服务端要求升级（v1.15.0 A5）。可跳过但每次启动提示。
+      // MaterialApp 参数与加载页保持一致，避免中文日期控件与暗色模式错乱。
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [
+          Locale('zh', 'CN'),
+          Locale('en', 'US'),
+        ],
+        locale: const Locale('zh', 'CN'),
+        theme: _appTheme(Brightness.light),
+        darkTheme: _appTheme(Brightness.dark),
+        themeMode: ThemeMode.system,
+        builder: _clampTextScale,
+        scaffoldMessengerKey: _messengerKey,
+        home: _UpgradeGuidePage(
+          currentVersion: ApiClient.clientVersion,
+          minVersion: _upgradeMinVersion!,
+          onSkip: () {
+            setState(() {
+              _upgradeMinVersion = null;
+              _upgradeDismissed = true;
+            });
+            _bootstrap();
           },
         ),
       );

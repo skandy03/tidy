@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/unsaved_guard.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
@@ -13,7 +14,6 @@ import '../../providers/house_provider.dart';
 import '../../widgets/remote_image.dart';
 import '../../widgets/budgeted_file_image.dart';
 import '../../widgets/category_icon.dart';
-import '../../widgets/danger_confirm_dialog.dart';
 import '../qr/qr_label_page.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
@@ -36,7 +36,8 @@ class SpaceEditPage extends StatefulWidget {
   State<SpaceEditPage> createState() => _SpaceEditPageState();
 }
 
-class _SpaceEditPageState extends State<SpaceEditPage> {
+class _SpaceEditPageState extends State<SpaceEditPage>
+    with UnsavedGuard<SpaceEditPage> {
   final _nameController = TextEditingController();
   String? _selectedIcon;
   String? _selectedParentId;
@@ -48,22 +49,15 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
   // v1.8.2 B2：空名行内报错（errorText），输入后自动清除
   String? _nameError;
 
-  // v1.7.26 P2-7：保存成功标记（放行 PopScope，避免保存后弹确认）
-  bool _saved = false;
-
-  // v1.7.26 P2-7：离开保护用初始值快照比较，避免逐个 onChange 插旗遗漏
-  late String _initName;
-  String? _initIcon;
-  String? _initParentId;
-  String? _initImagePath;
-  String? _initDefaultCategoryId;
-
-  bool get _dirty =>
-      _nameController.text != _initName ||
-      _selectedIcon != _initIcon ||
-      _selectedParentId != _initParentId ||
-      _imagePath != _initImagePath ||
-      _selectedDefaultCategoryId != _initDefaultCategoryId;
+  // v1.15.0 A2：离开保护改走共享 UnsavedGuard（脏快照 + 统一确认框）
+  @override
+  String unsavedSignature() => [
+        _nameController.text,
+        _selectedIcon,
+        _selectedParentId,
+        _imagePath,
+        _selectedDefaultCategoryId,
+      ].join('§');
 
   final List<Map<String, dynamic>> _iconOptions = [
     {'name': '文件夹', 'icon': Icons.folder_outlined},
@@ -100,12 +94,8 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
       _imagePath = widget.space?.imagePath;
       _selectedDefaultCategoryId = widget.space?.defaultCategoryId;
     }
-    // v1.7.26 P2-7：记录初始快照，用于离开保护比较
-    _initName = _nameController.text;
-    _initIcon = _selectedIcon;
-    _initParentId = _selectedParentId;
-    _initImagePath = _imagePath;
-    _initDefaultCategoryId = _selectedDefaultCategoryId;
+    // v1.15.0 A2：记录初始快照，用于离开保护比较
+    captureUnsavedBaseline();
   }
 
   @override
@@ -127,27 +117,8 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
 
   @override
   Widget build(BuildContext context) {
-    // v1.7.26 P2-7：有未保存修改时，返回前弹确认（保存成功后 _saved=true 放行）
-    return PopScope<Object?>(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-        if (_saved || !_dirty) {
-          if (context.mounted) Navigator.of(context).pop(result);
-          return;
-        }
-        // v1.9.0 L1：统一危险确认组件——「放弃」红色危险按钮 + 不可恢复语义；
-        // 默认焦点仍在「取消」（=继续编辑），离开语义不变（true 才放行 pop）。
-        final leave = await showActionConfirmDialog(
-          context: context,
-          title: '放弃修改？',
-          message: '当前修改尚未保存，确定要离开吗？',
-          confirmLabel: '放弃修改',
-          danger: true,
-          dangerNote: '未保存的修改将丢失，无法恢复',
-        );
-        if (leave == true && context.mounted) Navigator.of(context).pop();
-      },
+    // v1.15.0 A2：有未保存修改时，返回前弹确认（共享 UnsavedGuard）
+    return guardPop(
       child: Scaffold(
       appBar: AppBar(
         title: Text(widget.isAdd ? '添加空间' : '编辑空间'),
@@ -646,10 +617,9 @@ class _SpaceEditPageState extends State<SpaceEditPage> {
     }
 
     if (!mounted) return;
-    _saved = true; // 放行 PopScope
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('已保存「$name」')),
     );
-    Navigator.pop(context);
+    leavePage();
   }
 }

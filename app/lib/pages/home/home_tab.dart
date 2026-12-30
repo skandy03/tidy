@@ -21,7 +21,7 @@ import '../item/item_detail_page.dart';
 import '../loan/loan_list_page.dart';
 import '../notification/notification_page.dart';
 import '../stats/total_value_items_page.dart';
-import '../stats/stats_aggregation.dart';
+import '../../domain/expiry_filter.dart';
 import '../qr/qr_print_center_page.dart';
 import 'expired_items_page.dart';
 import 'shopping_scope.dart';
@@ -81,6 +81,8 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
     _loadSearchHistory();
     // S2：历史面板依赖「聚焦 + 输入框为空」两个状态，任一变化都要刷新面板显隐。
     _searchFocus.addListener(_onSearchUiChanged);
+    // v1.15.0 A6：失焦时记一条搜索历史（写入时机三态之一）
+    _searchFocus.addListener(_onSearchFocusLost);
     _searchController.addListener(_onSearchUiChanged);
   }
 
@@ -135,6 +137,7 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
   void dispose() {
     _searchDebounce?.cancel();
     _searchFocus.removeListener(_onSearchUiChanged);
+    _searchFocus.removeListener(_onSearchFocusLost);
     _searchFocus.dispose();
     _searchController.removeListener(_onSearchUiChanged);
     _searchController.dispose();
@@ -186,6 +189,8 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
                 if (mounted) {
                   _setSpecialSpaceIds(spaceProvider, itemProvider, currentHouse.id);
                   _setSpaceNames(spaceProvider, itemProvider);
+                  // v1.15.0 A6：换家庭后按新家庭重读搜索历史（历史不串家庭）
+                  _syncSearchHistoryScope();
                 }
               });
             }

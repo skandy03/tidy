@@ -53,18 +53,20 @@ mixin HomeTodaySummary on State<HomeTab> {
         final cs = Theme.of(context).colorScheme;
         final warning = AppColors.of(context).warning;
         final threshold = settingsProvider.expiringThresholdDays;
-        final excludedIds = spaceProvider.spaces
-            .where((s) => s.type == 'recycle' || s.type == 'trash')
-            .map((s) => s.id)
-            .toSet();
-        final expiredCount = itemProvider
-            .getExpiredItems(houseId)
-            .where((i) => !excludedIds.contains(i.spaceId))
-            .length;
-        final expiringCount = itemProvider
-            .getExpiringItems(houseId, threshold)
-            .where((i) => !excludedIds.contains(i.spaceId))
-            .length;
+        // v1.15.0 A1：统一走 domain/expiry_filter 的口径 helper，
+        // 与统计页 / 过期子页同源，避免三处各写一套过滤导致数字对不上。
+        final excludedIds = excludedStatsSpaceIds(spaceProvider.spaces);
+        final expiredCount = expiredItemsInScope(
+          itemProvider.allItemsSnapshot,
+          houseId: houseId,
+          excludedSpaceIds: excludedIds,
+        ).length;
+        final expiringCount = expiringItemsInScope(
+          itemProvider.allItemsSnapshot,
+          houseId: houseId,
+          days: threshold,
+          excludedSpaceIds: excludedIds,
+        ).length;
         final house = context.read<HouseProvider>().currentHouse;
         if (house != null && _shoppingCountHouseId != house.id) {
           _shoppingCountHouseId = house.id;
@@ -147,8 +149,7 @@ mixin HomeTodaySummary on State<HomeTab> {
                   // v1.13.14 第 1 项：今日价格卡按全量物品统计
                   // v1.13.15 M14：补 houseId + 排除回收站/垃圾桶（与统计页同口径）
                   _buildPriceStatCards(context, itemProvider.allItemsSnapshot,
-                      houseId: houseId,
-                      excludedSpaceIds: excludedStatsSpaceIds(spaceProvider.spaces)),
+                      houseId: houseId, excludedSpaceIds: excludedIds),
               ],
             );
           },

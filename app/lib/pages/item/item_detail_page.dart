@@ -31,6 +31,7 @@ import '../../widgets/space_target_selector.dart';
 import '../../widgets/item_edit_shared.dart';
 import '../../widgets/item_documents_section.dart';
 import '../../widgets/item_maintenance_section.dart';
+import '../../widgets/unsaved_guard.dart';
 import '../../utils/maintenance_cycle.dart';
 import '../../widgets/danger_confirm_dialog.dart';
 import '../../widgets/error_state_view.dart';
@@ -65,7 +66,7 @@ class ItemDetailPage extends StatefulWidget {
   State<ItemDetailPage> createState() => _ItemDetailPageState();
 }
 
-class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, ItemDetailCover, ItemDetailQuantityLog, ItemDetailMoveActions, DetailSummarySections, DetailCategoryFields, DetailLocationFields, DetailQuantityFields, DetailSaveFlow {
+class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, ItemDetailCover, ItemDetailQuantityLog, ItemDetailMoveActions, DetailSummarySections, DetailCategoryFields, DetailLocationFields, DetailQuantityFields, DetailSaveFlow, UnsavedGuard<ItemDetailPage> {
   @override
   final _formKey = GlobalKey<FormState>();
   @override
@@ -165,8 +166,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('已转移到「${targetHouse.name}」· ${space.name}')),
     );
-    // 物品已不属于当前家庭，退出详情页回列表
-    Navigator.of(context).pop();
+    // 物品已不属于当前家庭，退出详情页回列表（已提交，不再走未保存拦截）
+    leavePage();
   };
 
   // 薄包装器：宿主 build 内调用点保持不变
@@ -225,6 +226,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
           _customAttributes = attrs;
           _lowStockThresholdController.text = attrs['_low_stock_threshold'] ?? '';
         });
+        // v1.15.0 A2：属性装载完成后打基线快照（此后的修改才算「未保存」）
+        captureUnsavedBaseline();
       }
     });
 
@@ -237,6 +240,32 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
         });
       });
     }
+  }
+
+  // ---- v1.15.0 A2：未保存修改离开保护（G11）----
+  /// 详情页可编辑状态的快照；任一字段变化都算「未保存」。
+  @override
+  String unsavedSignature() {
+    final attrs = _customAttributes.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    return [
+      _nameController.text,
+      _quantityController.text,
+      _unitController.text,
+      _priceController.text,
+      _totalPriceController.text,
+      _noteController.text,
+      _lowStockThresholdController.text,
+      _selectedCategory,
+      _selectedCategoryId,
+      _selectedSubcategoryId,
+      _selectedSpaceId,
+      _trackingMode,
+      _selectedTags.join('|'),
+      attrs.map((e) => '${e.key}=${e.value}').join('|'),
+      _imagePath,
+      _localPickedFile?.path,
+    ].join('§');
   }
 
   @override
@@ -261,7 +290,9 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
     // v6 5.4：查看角色只读态——隐藏删除/移动/保存写入口，顶部只读横幅。
     // 编辑控件仍保留（服务端 403 二次裁决，App 已透传中文报错）。
     final canEdit = context.watch<HouseProvider>().canEdit;
-    return Scaffold(
+    // v1.15.0 A2：脏态返回先弹确认（含周期维护区块登记的未保存状态）
+    return guardPop(
+      child: Scaffold(
       appBar: AppBar(
         title: Text(title),
         actions: [
@@ -374,6 +405,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
         ),
       ),
       bottomNavigationBar: canEdit ? _buildSubmitButton() : null,
+      ),
     );
   }
 

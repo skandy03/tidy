@@ -34,6 +34,16 @@ class LoanProvider extends ChangeNotifier {
   /// 当前家庭「借出中」笔数（进度页角标 / 入口卡副标题用）。
   int get activeCount => _loans.where((l) => l.isActive).length;
 
+  /// v1.15.0 A3（G12）：切换服务器档案时清空旧服务器的借出缓存。
+  void resetForServerSwitch() {
+    _generation++;
+    _loadedHouseId = null;
+    _loans = [];
+    _loading = false;
+    _error = null;
+    notifyListeners();
+  }
+
   /// 切家后调用：清空并重载（新家庭不残留旧家庭数据）。
   Future<void> loadForHouse(String houseId) async {
     _generation++; // 切家即作废所有在途请求

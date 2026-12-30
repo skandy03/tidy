@@ -21,7 +21,7 @@ import '../../domain/expiry_semantics.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../theme/app_spacing.dart';
-import 'stats_aggregation.dart';
+import '../../domain/expiry_filter.dart';
 
 class PendingValueItemsPage extends StatefulWidget {
   const PendingValueItemsPage({super.key});

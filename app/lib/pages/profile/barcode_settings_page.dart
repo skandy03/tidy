@@ -9,6 +9,7 @@ import '../../services/barcode_cache.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/app_section_title.dart';
 import '../../widgets/family_barcode_card.dart';
+import '../../widgets/unsaved_guard.dart';
 import '../../theme/app_spacing.dart';
 import '../../../theme/data_palette.dart';
 import '../../theme/app_icon_size.dart';
@@ -21,7 +22,8 @@ class BarcodeSettingsPage extends StatefulWidget {
   State<BarcodeSettingsPage> createState() => _BarcodeSettingsPageState();
 }
 
-class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
+class _BarcodeSettingsPageState extends State<BarcodeSettingsPage>
+    with UnsavedGuard<BarcodeSettingsPage> {
   final _apiKeyController = TextEditingController();
   bool _obscureApiKey = true;
   bool _obscureAppSecret = true;
@@ -37,6 +39,11 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
   String _keyTarget = 'primary';
 
   bool get _targetIsBackup => _keyTarget == 'backup';
+
+  // v1.15.0 A2：本页自身的 Key / 开关改动都是即时落盘（无「保存」按钮），
+  // 真正的未保存状态来自区块 FamilyBarcodeCard —— 由参与者登记，这里恒为空快照。
+  @override
+  String unsavedSignature() => '';
 
   /// v1.11.4 C 批：当前配置对象对应的 provider 取值（主源或备用源）。
   String _targetProvider(SettingsProvider sp) =>
@@ -206,7 +213,9 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // v1.15.0 A2：家庭扫码源卡有未保存修改时，返回前弹确认
+    return guardPop(
+      child: Scaffold(
       appBar: AppBar(
         // v1.11.3 F2：图书扫码拆为独立页（BookBarcodeSettingsPage）。
         title: const Text('商品扫码设置'),
@@ -242,6 +251,7 @@ class _BarcodeSettingsPageState extends State<BarcodeSettingsPage> {
             ],
           );
         },
+      ),
       ),
     );
   }

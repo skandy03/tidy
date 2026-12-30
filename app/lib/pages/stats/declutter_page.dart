@@ -12,7 +12,7 @@ import '../../widgets/danger_confirm_dialog.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_spacing.dart';
 import '../../utils/prefs_namespace.dart';
-import 'stats_aggregation.dart';
+import '../../domain/expiry_filter.dart';
 import '../../widgets/filter_chip.dart';
 
 /// 断舍离助手（B 项 / v1.7.14，统计 Tab 第四张子页）：

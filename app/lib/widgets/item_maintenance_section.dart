@@ -9,6 +9,7 @@ import '../utils/maintenance_cycle.dart';
 import 'error_state_view.dart';
 import '../theme/app_icon_size.dart';
 import 'section_card_header.dart';
+import 'unsaved_guard.dart';
 
 /// v1.12.0 D2：详情页「周期维护」独立区（不设置 / 每周 / 每月 / 每季 / 每年）。
 ///
@@ -28,7 +29,8 @@ class ItemMaintenanceSection extends StatefulWidget {
   State<ItemMaintenanceSection> createState() => _ItemMaintenanceSectionState();
 }
 
-class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection> {
+class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection>
+    with UnsavedGuardContributor<ItemMaintenanceSection> {
   Map<String, String> _attrs = {};
   final _labelController = TextEditingController();
   String _interval = '';
@@ -43,6 +45,10 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection> {
     _labelController.text = '';
     _load();
   }
+
+  // ---- v1.15.0 A2：未保存保护（周期与标签改了未保存就返回会被拦下）----
+  @override
+  String unsavedSignature() => '$_interval§${_labelController.text}';
 
   @override
   void dispose() {
@@ -60,6 +66,8 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection> {
         _labelController.text = attrs[maintenanceLabelKey] ?? '';
         _loading = false;
       });
+      // v1.15.0 A2：装载完成后打基线快照
+      captureContributorBaseline();
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -109,6 +117,8 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection> {
       await context.read<ItemProvider>().replaceItemAttributes(widget.item.id, full);
       if (!mounted) return;
       setState(() => _attrs = full);
+      // v1.15.0 A2：保存成功即清脏
+      clearContributorDirty();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(markDoneToday != null ? '已记录本次完成' : '周期维护设置已保存')),
       );
@@ -194,6 +204,8 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection> {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
+                  // 「已完成」走同一个 _save：周期 / 标签 / 上次完成日一并提交，
+                  // 不存在「点了已完成却把未保存的周期或标签丢掉」的情况（v1.15.0 A2 核对）。
                   OutlinedButton.icon(
                     onPressed: (_busy || _interval.isEmpty) ? null : () => _save(markDoneToday: todayYmd()),
                     icon: const Icon(Icons.check_circle_outline, size: AppIconSize.sm),

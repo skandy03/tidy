@@ -137,10 +137,21 @@ class NotificationPage extends StatelessWidget {
                   ),
                 );
             if (item.id.isEmpty) {
-              // v1.14.2 G13：关联物品已不存在时给明确反馈，不再静默吞
+              // v1.14.2 G13：关联物品已不存在时给明确反馈，不再静默吞。
+              // v1.15.0 A4：失效通知带「删除该通知」动作，可一键清掉；
+              // 连续点多条失效通知时先收掉上一条，避免排队堆叠。
               if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('关联物品已不存在')),
+                final messenger = ScaffoldMessenger.of(context);
+                messenger.hideCurrentSnackBar();
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: const Text('关联物品已不存在'),
+                    action: SnackBarAction(
+                      label: '删除该通知',
+                      onPressed: () =>
+                          provider.deleteNotification(notification.id),
+                    ),
+                  ),
                 );
               }
             } else if (context.mounted) {

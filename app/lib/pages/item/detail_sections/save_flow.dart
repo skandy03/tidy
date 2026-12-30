@@ -21,6 +21,9 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
   String get _trackingMode;
   // ==== 跨分节 / 宿主方法（with 装配时由实现满足）====
   models.Attribute? _findAttributeByName(String name);
+  // v1.15.0 A2：来自 UnsavedGuard 混入（part 间 analyzer 不追踪组合，显式声明）
+  // ignore: unused_element
+  void leavePage([Object? result]);
   Widget _buildSubmitButton() {
     String buttonText = '保存修改';
     if (widget.isCopy) {
@@ -153,7 +156,7 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('物品已复制')),
         );
-        Navigator.pop(context);
+        leavePage();
       }
       return;
     }
@@ -211,7 +214,7 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('物品已拆分，剩余 $remainingQuantity 个')),
         );
-        Navigator.pop(context);
+        leavePage();
       }
       return;
     }
@@ -259,7 +262,7 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('修改已保存')),
       );
-      Navigator.pop(context);
+      leavePage();
     }
   }
 
@@ -323,7 +326,7 @@ mixin DetailSaveFlow on State<ItemDetailPage> {
       await itemProvider.deleteItem(widget.item);
     }
     if (mounted && context.mounted) {
-      Navigator.pop(context);
+      leavePage();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(isInSpecialSpace ? '物品已彻底删除' : '物品已移至回收站'),
