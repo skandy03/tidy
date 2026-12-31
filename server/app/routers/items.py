@@ -373,6 +373,12 @@ def update_item(
                 detail="目标空间不属于该物品所在家庭，跨家庭请使用移动接口",
             )
         item.space_id = body.space_id
+        # v1.15.4 A1：PUT 改位置离开回收站/垃圾桶时同步清软删时间与位置记忆，
+        # 否则保留期清理仍会按旧 deleted_at 把已放回普通空间的活物品删掉
+        if target_space.type not in ("recycle", "trash"):
+            item.original_space_id = None
+            item.original_house_id = None
+            item.deleted_at = None
     # v8：PUT 是全量编辑，客户端未传 tracking_mode 必须保持原值（否则写成 None 撞 NOT NULL）。
     # 仅显式传入且合法才写入。
     if body.tracking_mode:
@@ -680,6 +686,16 @@ def move_item(
     else:
         if current_is_recycle and not target_is_recycle:
             # 移出回收站：清空记忆与软删时间，避免陈旧数据
+            item.original_space_id = None
+            item.original_house_id = None
+            item.deleted_at = None
+        elif (
+            current is not None
+            and current.type == "trash"
+            and target.type not in ("recycle", "trash")
+            and item.deleted_at is not None
+        ):
+            # v1.15.4 A1：移出垃圾桶同样清软删时间（数量归零入桶会写 deleted_at）
             item.original_space_id = None
             item.original_house_id = None
             item.deleted_at = None

@@ -56,7 +56,8 @@ class _InviteScannerPageState extends State<InviteScannerPage> {
           content: Text(
             '该邀请属于服务器 $target，你当前连接的是'
             '${current.isEmpty ? '（未设置）' : current}。\n\n'
-            '加入后你会进入该服务器上的家庭；请确认是同一台服务器，否则会连不上。',
+            '需先切换到该服务器并重新登录后再加入；'
+            '当前连接不变的情况下继续，会因服务器不一致而无法加入。',
           ),
           actions: [
             TextButton(

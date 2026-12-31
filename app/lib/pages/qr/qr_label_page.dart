@@ -177,7 +177,19 @@ class _QrLabelPageState extends State<QrLabelPage> {
     }
   }
 
+  /// v1.15.4 A2：绑码生成中禁止打印/分享/热敏（避免打出未绑码的降级标签）。
+  void _showBindingSnack() {
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(
+          const SnackBar(content: Text('标签生成中，请稍候再打印或分享')));
+  }
+
   Future<void> _shareLabel() async {
+    if (_binding) {
+      _showBindingSnack();
+      return;
+    }
     if (_isSharing) return;
     setState(() => _isSharing = true);
     try {
@@ -220,6 +232,10 @@ class _QrLabelPageState extends State<QrLabelPage> {
 
   /// 打印：单页 60×50mm 标签纸，位图嵌入保视觉一致。
   Future<void> _printLabel() async {
+    if (_binding) {
+      _showBindingSnack();
+      return;
+    }
     if (_isPrinting) return;
     setState(() => _isPrinting = true);
     try {
@@ -247,6 +263,10 @@ class _QrLabelPageState extends State<QrLabelPage> {
 
   /// v1.12.2：直印 58mm 热敏标签（未配对先弹配对面板；失败可切回系统打印）。
   Future<void> _printThermal() async {
+    if (_binding) {
+      _showBindingSnack();
+      return;
+    }
     if (_isPrinting) return;
     final service = ThermalPrinterService.instance;
     await service.init();
@@ -292,8 +312,8 @@ class _QrLabelPageState extends State<QrLabelPage> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.print_outlined),
-            tooltip: '打印标签',
-            onPressed: _printLabel,
+            tooltip: _binding ? '标签生成中' : '打印标签',
+            onPressed: (_isPrinting || _binding) ? null : _printLabel,
           ),
           IconButton(
             icon: _isSharing
@@ -303,8 +323,8 @@ class _QrLabelPageState extends State<QrLabelPage> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.ios_share_outlined),
-            tooltip: '分享标签图',
-            onPressed: _shareLabel,
+            tooltip: _binding ? '标签生成中' : '分享标签图',
+            onPressed: (_isSharing || _binding) ? null : _shareLabel,
           ),
         ],
       ),
@@ -312,6 +332,25 @@ class _QrLabelPageState extends State<QrLabelPage> {
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           children: [
+            // v1.15.4 A2：绑码生成中提示（此时打印/分享/热敏均禁用）
+            if (_binding)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Row(
+                  children: [
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text('标签生成中，生成后可打印或分享',
+                          style: AppText.bodySmall(context)),
+                    ),
+                  ],
+                ),
+              ),
             // v1.8.2 G4：浅色下白纸加淡边框区分页面（对齐打印中心 P3-V11 方案，
             // 边框在 RepaintBoundary 外层，不进截图像素）；E：预览补读屏语义
             Semantics(
@@ -369,7 +408,8 @@ class _QrLabelPageState extends State<QrLabelPage> {
               children: [
                 Expanded(
                   child: FilledButton.icon(
-                    onPressed: _isPrinting ? null : _printLabel,
+                    onPressed:
+                        (_isPrinting || _binding) ? null : _printLabel,
                     // v1.11.8 N9：触达高度补齐 48dp（读屏/大字号下点击区达标）。
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(0, 48),
@@ -381,7 +421,8 @@ class _QrLabelPageState extends State<QrLabelPage> {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _isSharing ? null : _shareLabel,
+                    onPressed:
+                        (_isSharing || _binding) ? null : _shareLabel,
                     // v1.11.8 N9：同上 48dp；分享文案放开到 2 行（原来 maxLines:1 +
                     // ellipsis，1.3× 字号下可能截断），textAlign 居中保持按钮内对齐。
                     style: OutlinedButton.styleFrom(
@@ -451,7 +492,7 @@ class _QrLabelPageState extends State<QrLabelPage> {
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 48),
                 ),
-                onPressed: _isPrinting ? null : _printThermal,
+                onPressed: (_isPrinting || _binding) ? null : _printThermal,
                 icon: const Icon(Icons.print_outlined),
                 label: const Text('直印热敏（58mm）'),
               ),

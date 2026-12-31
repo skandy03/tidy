@@ -1,5 +1,6 @@
 """pytest 环境配置：每个测试会话用独立的临时数据目录。"""
 import os
+import socket as _socket
 import tempfile
 
 # 必须在导入 app 之前设置（database.py 在 import 时读环境变量建目录/连库）
@@ -55,3 +56,23 @@ def _reset_rate_limiters():
     proxy_limiter.reset()
     barcode_limiter.reset()
     barcode_daily.reset()
+
+# v1.15.4 A7：AI 上游校验改为 DNS fail-closed 后，用例里写死的 api.example.com
+# 在无外网/代理环境解析失败会直接 400。此处会话级兜底：真实解析失败时回退公网 IP，
+# 真实可解析的 host（localhost / 127.0.0.1 等）仍走原逻辑，SSRF 专测自 patch 的用例不受影响。
+_ORIG_GETADDRINFO = _socket.getaddrinfo
+
+
+def _dns_fallback(host, *args, **kwargs):
+    try:
+        return _ORIG_GETADDRINFO(host, *args, **kwargs)
+    except OSError:
+        return [(_socket.AF_INET, _socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _dns_fallback_for_ai_tests():
+    mp = pytest.MonkeyPatch()
+    mp.setattr(_socket, "getaddrinfo", _dns_fallback)
+    yield
+    mp.undo()

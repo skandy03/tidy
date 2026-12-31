@@ -26,8 +26,14 @@ def test_s1_path_problem_pure():
 
 
 def test_s1_malicious_path_blocks_both_endpoints(monkeypatch):
+    import socket
     monkeypatch.delenv(ai_router._ALLOW_PRIVATE_ENV, raising=False)
     monkeypatch.setattr(ai_router.httpx, "Client", _BoomClient)
+    # v1.15.4 A7：DNS 失败已 fail-closed，这里固定解析结果以走到路径校验分支
+    monkeypatch.setattr(
+        ai_router.socket, "getaddrinfo",
+        lambda *a, **kw: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))],
+    )
     tag = _tag("s1")
     owner_h, _ = make_user(_tag("u"))
     house = new_house(owner_h, _tag("h"))
@@ -72,6 +78,20 @@ def test_s2_validate_returns_pinned_ips(monkeypatch):
     )
     problem, host, ips = ai_router._validate_upstream_host("https://api.example.com/v1")
     assert "内网" in problem and ips == []
+
+
+def test_s2_dns_failure_fail_closed(monkeypatch):
+    """v1.15.4 A7：DNS 解析失败不再放行未钉直连，直接拒绝（fail-closed）。"""
+    import socket
+    monkeypatch.delenv(ai_router._ALLOW_PRIVATE_ENV, raising=False)
+
+    def _boom(*a, **kw):
+        raise socket.gaierror("dns down")
+
+    monkeypatch.setattr(ai_router.socket, "getaddrinfo", _boom)
+    problem, host, ips = ai_router._validate_upstream_host("https://api.example.com/v1")
+    assert problem and "无法解析" in problem, problem
+    assert host == "api.example.com" and ips == []
 
 
 def test_s2_pinned_backend_uses_verified_ip(monkeypatch):

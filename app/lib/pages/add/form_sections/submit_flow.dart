@@ -493,7 +493,10 @@ mixin ItemFormSubmitFlow on State<ItemFormPage> {
     // 保存反馈（P1-6）：含物品名/数量。
     // v1.13.14 第 2 项：补上位置路径，写清「已存入 客厅 / 储物间 / 箱A」
     final savedName = _nameController.text.trim();
-    final savedQty = int.tryParse(_quantityController.text) ?? 1;
+    // v1.15.4 A3：逐件模式提示同样按 1 计（服务端强存 1，避免提示与实存不一致）
+    final savedQty = _trackingMode == 'serial'
+        ? 1
+        : (int.tryParse(_quantityController.text) ?? 1);
     final savedSpaceProvider = context.read<SpaceProvider>();
     final savedLocation = _selectedSpaceId == null
         ? ''

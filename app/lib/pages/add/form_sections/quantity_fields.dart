@@ -31,7 +31,8 @@ mixin ItemFormQuantityFields on State<ItemFormPage> {
           child: TextFormField(
             controller: _quantityController,
             decoration: InputDecoration(
-              hintText: '数量',
+              // v1.15.4 A3：逐件模式数量恒为 1，输入框只读并明示
+              hintText: _trackingMode == 'serial' ? '数量（逐件固定 1）' : '数量',
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadius.md),
               ),
@@ -40,6 +41,7 @@ mixin ItemFormQuantityFields on State<ItemFormPage> {
               errorStyle: AppText.bodyMedium(context),
             ),
             keyboardType: TextInputType.number,
+            readOnly: _trackingMode == 'serial',
             validator: (value) {
               if (value == null || value.isEmpty) {
                 return '请输入数量';

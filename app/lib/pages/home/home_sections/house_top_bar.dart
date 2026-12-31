@@ -51,7 +51,9 @@ mixin HomeHouseTopBar on State<HomeTab> {
                   padding: const EdgeInsets.all(AppSpacing.xs),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.error,
-                    shape: BoxShape.circle,
+                    // v1.15.4 A4：胶囊形，多位数（99+）横向拉伸不再拉成椭圆
+                    shape: BoxShape.rectangle,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                   constraints: const BoxConstraints(
                     minWidth: 16,

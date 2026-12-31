@@ -451,12 +451,13 @@ def _validate_upstream_host(base: str) -> tuple[str | None, str, list[str]]:
         if _ip_is_blocked(literal):
             return "接口地址不允许指向内网", host, []
         return None, host, [str(literal)]
-    # 域名：解析后校验，防 DNS 指向内网。解析失败**不拦截**——本机离线/测试用假域名时
-    # httpx 会自然失败；不因 DNS 不可用把配置错误伪装成「地址无效」。
+    # 域名：解析后校验，防 DNS 指向内网。
+    # v1.15.4 A7：解析失败改为 fail-closed——此前返回空 pinned_ips 走未钉直连，
+    # DNS 故障/被劫持时整道 SSRF 闸被绕过。
     try:
         infos = socket.getaddrinfo(host, None)
     except OSError:
-        return None, host, []
+        return "接口地址无法解析，请检查网络或 Base URL", host, []
     pinned: list[str] = []
     for info in infos:
         addr = info[4][0]
@@ -494,8 +495,16 @@ def _upstream_path_problem(path: str, base: str = "") -> str | None:
     ):
         return "接口路径无效，请检查 API Path"
     if base:
-        # 拼接后复用 SSRF 闸复核最终 URL 的主机
-        return _upstream_base_problem(base.rstrip("/") + path)
+        # v1.15.4 A7：拼接后只做主机结构比对，不再复用会触发 DNS 解析的 SSRF 闸
+        # （否则解析失败会被误报成「接口路径无效」，且纯函数测试依赖外网 DNS）。
+        origin = urlsplit(base)
+        joined = urlsplit(base.rstrip("/") + path)
+        if (
+            joined.scheme != origin.scheme
+            or joined.hostname != origin.hostname
+            or joined.port != origin.port
+        ):
+            return "接口路径无效，请检查 API Path"
     return None
 
 

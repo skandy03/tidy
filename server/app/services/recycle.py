@@ -8,6 +8,7 @@
   409 建借闸（loans.py SPECIAL_TYPES）保留；
 - 既有 v7 C7「显式删除入口联动取消借用」由调用方显式触发，不因抽 helper 改变。
 """
+import logging
 import os
 
 from sqlalchemy import update
@@ -15,6 +16,8 @@ from sqlalchemy.orm import Session
 
 from .. import models
 from ..timeutil import utc_now_naive
+
+log = logging.getLogger(__name__)
 
 
 def move_item_to_recycle(
@@ -92,56 +95,70 @@ def purge_expired_recycle(db: Session, days: int | None = None) -> int:
     if days <= 0:
         return 0
     cutoff = utc_now_naive() - timedelta(days=days)
+    # v1.15.4 A1：只扫「回收站」空间里的物品——必须 join 空间按 type 过滤：
+    # ① 垃圾桶（type='trash'）数量归零入桶也写 deleted_at，旧实现会把桶里物品当过期件删掉；
+    # ② 物品被移回普通空间后若残留 deleted_at（PUT/移出路径未清），旧实现会误删活物品。
     expired = (
         db.query(models.Item)
-        .filter(models.Item.deleted_at.isnot(None), models.Item.deleted_at < cutoff)
+        .join(models.Space, models.Space.id == models.Item.space_id)
+        .filter(
+            models.Space.type == "recycle",
+            models.Item.deleted_at.isnot(None),
+            models.Item.deleted_at < cutoff,
+        )
         .all()
     )
     purged = 0
     for item in expired:
-        iid, name, house_id, image_file = item.id, item.name, item.house_id, item.image_file
-        owner = (
-            db.query(models.HouseMembership.user_id)
-            .filter(
-                models.HouseMembership.house_id == house_id,
-                models.HouseMembership.role == "owner",
+        iid = item.id
+        try:
+            name, house_id, image_file = item.name, item.house_id, item.image_file
+            owner = (
+                db.query(models.HouseMembership.user_id)
+                .filter(
+                    models.HouseMembership.house_id == house_id,
+                    models.HouseMembership.role == "owner",
+                )
+                .first()
             )
-            .first()
-        )
-        if owner is None:
+            if owner is None:
+                continue
+            actor_id = owner[0]
+            ref_count = (
+                db.query(models.Item)
+                .filter(models.Item.image_file == image_file, models.Item.id != iid)
+                .count()
+                + db.query(models.Space).filter(models.Space.image_file == image_file).count()
+                + db.query(models.User).filter(models.User.avatar_file == image_file).count()
+                if image_file
+                else 0
+            )
+            cancel_active_loans_for_item(db, iid, name, actor_id, "回收站保留期到期自动清理")
+            doc_files = [
+                r[0]
+                for r in db.query(models.ItemDocument.filename)
+                .filter(models.ItemDocument.item_id == iid)
+                .all()
+            ]
+            db.query(models.ItemDocument).filter(models.ItemDocument.item_id == iid).delete()
+            db.delete(item)  # item_attributes 级联
+            db.query(models.QuantityLog).filter(models.QuantityLog.item_id == iid).delete()
+            db.commit()
+            activity.log_activity(
+                house_id, actor_id, "item_delete", "item", name,
+                f"回收站保留期到期（{days} 天），系统自动清理了「{name}」",
+                target_id=iid,
+            )
+            if image_file and ref_count == 0:
+                delete_image_files(image_file)
+            for fname in doc_files:
+                try:
+                    (DOCUMENTS_DIR / fname).unlink(missing_ok=True)
+                except OSError:
+                    pass
+            purged += 1
+        except Exception:  # noqa: BLE001 — v1.15.4 A1：单件异常只回滚本件，不阻塞其余件与启动
+            db.rollback()
+            log.exception("recycle retention purge: item %s failed, skipped", iid)
             continue
-        actor_id = owner[0]
-        ref_count = (
-            db.query(models.Item)
-            .filter(models.Item.image_file == image_file, models.Item.id != iid)
-            .count()
-            + db.query(models.Space).filter(models.Space.image_file == image_file).count()
-            + db.query(models.User).filter(models.User.avatar_file == image_file).count()
-            if image_file
-            else 0
-        )
-        cancel_active_loans_for_item(db, iid, name, actor_id, "回收站保留期到期自动清理")
-        doc_files = [
-            r[0]
-            for r in db.query(models.ItemDocument.filename)
-            .filter(models.ItemDocument.item_id == iid)
-            .all()
-        ]
-        db.query(models.ItemDocument).filter(models.ItemDocument.item_id == iid).delete()
-        db.delete(item)  # item_attributes 级联
-        db.query(models.QuantityLog).filter(models.QuantityLog.item_id == iid).delete()
-        db.commit()
-        activity.log_activity(
-            house_id, actor_id, "item_delete", "item", name,
-            f"回收站保留期到期（{days} 天），系统自动清理了「{name}」",
-            target_id=iid,
-        )
-        if image_file and ref_count == 0:
-            delete_image_files(image_file)
-        for fname in doc_files:
-            try:
-                (DOCUMENTS_DIR / fname).unlink(missing_ok=True)
-            except OSError:
-                pass
-        purged += 1
     return purged

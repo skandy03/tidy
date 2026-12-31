@@ -44,6 +44,8 @@ class SettingsBackupService {
       'list_view_mode',
       'home_display_mode',
       'space_tab_display_mode',
+      // v1.15.4 A9：v1.15.3 新增的卡片密度档（comfortable/compact）此前漏出备份白名单
+      'card_density',
     ],
     'modules': <String>['enable_loans', 'enable_inventory'],
     'thermal': <String>[

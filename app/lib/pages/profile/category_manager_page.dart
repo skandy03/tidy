@@ -152,19 +152,14 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
               IconButton(
                 icon: Icon(
                   Icons.delete_outlined,
-                  color: (_categoryUsageCache[category.id] ?? false) ? Theme.of(context).colorScheme.outline : Theme.of(context).colorScheme.error,
+                  color: (_categoryUsageCache[category.id] ?? false)
+                      ? Theme.of(context).colorScheme.outline
+                      : Theme.of(context).colorScheme.error,
                 ),
-                onPressed: (_categoryUsageCache[category.id] ?? false)
-                    ? () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('分类"${category.name}"已被物品使用，无法删除'),
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                      }
-                    : () => _confirmDeleteCategory(context, provider, category),
-                tooltip: (_categoryUsageCache[category.id] ?? false) ? '该分类已被使用，无法删除' : '删除',
+                // v1.15.4 A6：与服务端行为对齐——含物品的分类同样可删
+                // （服务端照删并清空物品的分类引用，物品与分类名文字保留）
+                onPressed: () => _confirmDeleteCategory(context, provider, category),
+                tooltip: '删除',
               ),
           ],
         ),
@@ -282,15 +277,17 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
   }
 
   void _confirmDeleteCategory(BuildContext context, CategoryProvider provider, models.Category category) {
-    // v1.14.0 F5：与「已被物品使用，无法删除」拦截统一文案，并明示当前影响数
+    // v1.15.4 A6：文案与服务端 delete_category 行为对齐——服务端照删并只清
+    // category_id/subcategory_id 引用，物品本身与分类名文字保留
     final affected = context.read<ItemProvider>().allItemsSnapshot
         .where((i) => i.category == category.name).length;
     showActionConfirmDialog(
       context: context,
       title: '删除分类',
       message: '确定要删除"${category.name}"吗？\n\n'
-          '当前有 $affected 件物品使用该分类；含物品的分类不可删除，'
-          '仅当影响为 0 时可删除此分类定义。',
+          '当前约有 $affected 件物品使用该分类；删除后物品保留，'
+          '仅清空它们对该分类的引用（物品上的分类文字不变），'
+          '该分类的子分类与属性绑定一并移除。',
       confirmLabel: '删除',
       danger: true,
     ).then((confirmed) async {

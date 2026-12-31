@@ -21,3 +21,7 @@ server/**/*.p12
 server/**/*.pfx
 server/**/key.properties
 # E-3 非 root 容器留 v1.15.0 专项，本版仅补登记
+# v1.15.4 A8：补漏 .env / 证书私钥，白名单式上下文也不放过
+server/**/.env
+server/**/.env.*
+server/**/*.pem
