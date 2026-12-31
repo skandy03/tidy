@@ -650,7 +650,8 @@ class _HouseMembersPageState extends State<HouseMembersPage>
     return RefreshIndicator(
       onRefresh: _loadAll,
       child: ListView.builder(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg,
+            AppSpacing.lg, AppSpacing.fabClearance),
         itemCount: _members.length + 1,
         itemBuilder: (context, i) {
           if (i == 0) {
@@ -709,7 +710,8 @@ class _HouseMembersPageState extends State<HouseMembersPage>
     return RefreshIndicator(
       onRefresh: _loadAll,
       child: ListView.builder(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg,
+            AppSpacing.lg, AppSpacing.fabClearance),
         itemCount: _invites.length,
         itemBuilder: (context, i) {
           final inv = _invites[i];

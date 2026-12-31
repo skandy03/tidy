@@ -68,31 +68,20 @@ class AppDataPalette {
     return table[category] ?? fallback;
   }
   /// 属性 / 字段类型身份色（原 attribute_manager / category_edit 各自的表）。
+  ///
+  /// v1.15.4 W1：按 v1.15.0 A1 达标五色收口（原 Material 值浅底 1.56~2.99 不达标），
+  /// 括号内为「浅页底 #FAFAF7 / 深底 #1E221E」实测；multi_select 原 teal 本已达标不动。
   static const Map<String, Color> attributeType = {
-    'text': Color(0xFF2196F3), // Colors.blue
-    'number': Color(0xFF4CAF50), // Colors.green
-    'date': Color(0xFFFF9800), // Colors.orange
-    'select': Color(0xFF9C27B0), // Colors.purple
-    'multi_select': Color(0xFF009688), // Colors.teal
-    'duration': Color(0xFFFFC107), // Colors.amber
+    'text': Color(0xFF0D89ED), // blue   3.45 / 4.47
+    'number': Color(0xFF429846), // green  3.46 / 4.46
+    'date': Color(0xFFC37400), // orange 3.45 / 4.47
+    'select': Color(0xFFAF2CC5), // purple 5.03 / 3.06
+    'multi_select': Color(0xFF009688), // teal   3.51 / 4.39
+    'duration': Color(0xFFAB8000), // amber  3.45 / 4.47
   };
 
-  /// 属性类型兜底色（原 Colors.grey）。
-  static const Color attributeTypeFallback = Color(0xFF9E9E9E);
-
-  /// AI 模型类型身份色（原 ai_provider_detail 的 vision/text 区分）。
-  static const Map<String, Color> modelType = {
-    'vision': Color(0xFF9C27B0), // Colors.purple
-    'text': Color(0xFF2196F3), // Colors.blue
-  };
-
-  /// 录入方式身份色（原 add_tab 的 4 个 pin 死 HEX，逐位平移）。
-  static const Map<String, Color> entryMode = {
-    'vision': Color(0xFF9356DC), // AI 识图
-    'chat': Color(0xFF00B5D6), // AI 聊天
-    'scan': Color(0xFFFF9F43), // 扫码
-    'manual': Color(0xFF00D68F), // 手动
-  };
+  /// 属性类型兜底色（原 Colors.grey 0xFF9E9E9E → 浅底 2.56 不达标，换 #868686：3.48 / 4.43）。
+  static const Color attributeTypeFallback = Color(0xFF868686);
 
   /// 成员头像身份色（v1.9.10 A5）：按首字母 hash 稳定取色，深浅共用 HEX。
   /// 原 member_avatar.dart 的 6 个裸 Color 收口至此。
@@ -119,8 +108,9 @@ class AppDataPalette {
   };
 
   /// 功能分区图标绿（v1.11.7 P2：profile_tab 家庭协作/物品管理 7 处裸
-  /// `Color(0xFF4CAF50)` 收口）。身份色、深浅共用 pin HEX（原 Material green）。
-  static const Color sectionIconGreen = Color(0xFF4CAF50);
+  /// `Color(0xFF4CAF50)` 收口）。身份色、深浅共用 pin HEX。
+  /// v1.15.4 W1：原 Material green 浅底仅 2.66:1，换 chartSeries 同源 #429846（3.46 / 4.46）。
+  static const Color sectionIconGreen = Color(0xFF429846);
 
   /// 身份色淡底统一 alpha（v1.11.7 裁决 2）。
   ///
@@ -136,10 +126,11 @@ class AppDataPalette {
   /// 收敛为三个语义档，不新增 ThemeExtension 颜色字段、不改任何 pin HEX：
   /// - [tintSubtle] = 0.10：极轻淡底（原 0.08 / 0.10 / 0.1）
   /// - [functionIconTint] = 0.12：功能图标 / 状态徽标淡底
-  /// - [tintSoft] = 0.15：常规身份色淡底（原 0.14 / 0.15）
+  /// - [tintSoft] = 0.12：常规身份色淡底（v1.15.4 W1 由 0.15 下调，与
+  ///   [functionIconTint] 同值但语义不同：前者是身份色铺底、后者是功能图标铺底）
   /// 豁免与设计值见 redesign-vision.md §9 / §10.3 #6。
   static const double tintSubtle = 0.10;
-  static const double tintSoft = 0.15;
+  static const double tintSoft = 0.12;
 
   /// 家庭动态「动作类型」语义分桶（v1.9.10 A2）。
   ///

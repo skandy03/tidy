@@ -414,7 +414,7 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
     final density = CardDensitySpec.of(context);
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(
-          AppSpacing.gutter, 0, AppSpacing.gutter, AppSpacing.lg),
+          AppSpacing.gutter, 0, AppSpacing.gutter, AppSpacing.fabClearance),
       sliver: SliverGrid(
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: density.gridColumns,

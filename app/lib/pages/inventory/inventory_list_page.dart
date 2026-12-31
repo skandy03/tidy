@@ -104,7 +104,7 @@ class _InventoryListPageState extends State<InventoryListPage> {
       onRefresh: () => provider.loadSessions(_houseId),
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(
-            AppSpacing.gutter, AppSpacing.xs, AppSpacing.gutter, AppSpacing.xxl),
+            AppSpacing.gutter, AppSpacing.xs, AppSpacing.gutter, AppSpacing.fabClearance),
         itemCount: sessions.length,
         separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
         itemBuilder: (context, index) =>

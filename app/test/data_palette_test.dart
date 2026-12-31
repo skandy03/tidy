@@ -9,7 +9,7 @@ void main() {
     test('三档 alpha token 与设计口径逐位一致', () {
       expect(AppDataPalette.tintSubtle, 0.10);
       expect(AppDataPalette.functionIconTint, 0.12);
-      expect(AppDataPalette.tintSoft, 0.15);
+      expect(AppDataPalette.tintSoft, 0.12);
     });
 
     test('全库 withValues(alpha:) 裸数字仅剩 §9 豁免与设计值 15 处', () {

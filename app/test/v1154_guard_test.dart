@@ -67,4 +67,93 @@ void main() {
       expect(s, contains("'card_density',"));
     });
   });
+
+  group('v1.15.4 批次 4 静态守卫（W1~W6）', () {
+    test('W1 色板收口：attributeType 达标五色 + 死表删除 + tintSoft 0.12', () {
+      final s = File('lib/theme/data_palette.dart').readAsStringSync();
+      expect(s, contains("'text': Color(0xFF0D89ED)"));
+      expect(s, contains("'number': Color(0xFF429846)"));
+      expect(s, contains("'date': Color(0xFFC37400)"));
+      expect(s, contains("'select': Color(0xFFAF2CC5)"));
+      expect(s, contains("'duration': Color(0xFFAB8000)"));
+      expect(s, contains('attributeTypeFallback = Color(0xFF868686)'));
+      expect(s, contains('sectionIconGreen = Color(0xFF429846)'));
+      expect(s, contains('static const double tintSoft = 0.12;'));
+      // 死表（零消费）已删：modelType 从未被引用；entryMode 色表亦无消费者
+      expect(s, isNot(contains('Map<String, Color> modelType')));
+      expect(s, isNot(contains('Map<String, Color> entryMode')));
+    });
+
+    test('W2 启动屏配置带深色套且与手工资产同源', () {
+      final s = File('pubspec.yaml').readAsStringSync();
+      expect(s, contains('color_dark: "#121512"'));
+      expect(s, contains('image_dark: "assets/splash_glyph_dark.png"'));
+      expect(s, contains('image_dark: "assets/splash_glyph_a12_dark.png"'));
+      expect(s, contains('ios: false'));
+      expect(File('assets/splash_glyph.png').existsSync(), isTrue);
+      expect(File('assets/splash_glyph_dark.png').existsSync(), isTrue);
+      expect(File('assets/splash_glyph_a12.png').existsSync(), isTrue);
+      expect(File('assets/splash_glyph_a12_dark.png').existsSync(), isTrue);
+    });
+
+    test('W3 服务器卡 dns 图标收口为 storage/lan，档案列表 leading 保留', () {
+      final s = File('lib/pages/profile/server_connection_page.dart')
+          .readAsStringSync();
+      expect(s, contains('icon: Icons.storage_outlined,'));
+      expect(s, contains("_infoRow(Icons.lan_outlined, '服务器地址'"));
+      expect('Icons.dns_outlined'.allMatches(s).length, 1);
+    });
+
+    test('W4 筛选 chip 水波纹 + 三处扫码触觉', () {
+      final chip = File('lib/widgets/filter_chip.dart').readAsStringSync();
+      expect(chip, contains('InkWell('));
+      expect(chip, contains('customBorder: const StadiumBorder(),'));
+      for (final f in [
+        'lib/pages/add/barcode_scanner_page.dart',
+        'lib/pages/inventory/inventory_check_page.dart',
+        'lib/pages/profile/invite_scanner_page.dart',
+      ]) {
+        final s = File(f).readAsStringSync();
+        expect(s, contains('HapticFeedback.selectionClick();'), reason: f);
+        expect(s, contains("import 'package:flutter/services.dart';"), reason: f);
+      }
+    });
+
+    test('W5 FAB 底部留白 token 落到 8 页', () {
+      final sp = File('lib/theme/app_spacing.dart').readAsStringSync();
+      expect(sp, contains('static const double fabClearance = 88;'));
+      for (final f in [
+        'lib/pages/inventory/inventory_list_page.dart',
+        'lib/pages/loan/loan_list_page.dart',
+        'lib/pages/profile/attribute_manager_page.dart',
+        'lib/pages/profile/category_manager_page.dart',
+        'lib/pages/profile/house_manager_page.dart',
+        'lib/pages/profile/house_members_page.dart',
+        'lib/pages/profile/tag_manager_page.dart',
+        'lib/pages/space/space_tab.dart',
+      ]) {
+        final s = File(f).readAsStringSync();
+        expect(s, contains('AppSpacing.fabClearance'), reason: f);
+      }
+    });
+
+    test('W6 金额展示不再手写 ¥ + toStringAsFixed', () {
+      final violations = <String>[];
+      for (final file in Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))) {
+        final rel = file.path.replaceAll('\\', '/');
+        for (final line in file.readAsStringSync().split('\n')) {
+          if (line.trimLeft().startsWith('//')) continue;
+          if (line.contains('toStringAsFixed') && line.contains('¥')) {
+            violations.add('$rel: ${line.trim()}');
+          }
+        }
+      }
+      expect(violations, isEmpty, reason: '金额展示残留: $violations');
+      final pdf = File('lib/services/asset_report_service.dart').readAsStringSync();
+      expect(pdf, contains("'未估价'"));
+    });
+  });
 }

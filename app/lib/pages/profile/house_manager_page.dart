@@ -33,7 +33,8 @@ class HouseManagerPage extends StatelessWidget {
       body: Consumer<HouseProvider>(
         builder: (context, houseProvider, _) {
           return ListView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg,
+                AppSpacing.lg, AppSpacing.fabClearance),
             children: [
               _buildCurrentHouseSection(context, houseProvider),
               const SizedBox(height: AppSpacing.xl),

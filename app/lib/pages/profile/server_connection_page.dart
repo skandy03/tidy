@@ -412,14 +412,16 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // v1.15.4 W3：dns 图标收口为线性语义图标（storage / lan），
+                      // 与 v1.15.3 F1 server_settings_page 品牌位一致；档案列表 leading 不动
                       _cardHeader(
-                        icon: Icons.dns_outlined,
+                        icon: Icons.storage_outlined,
                         title: '服务器',
                         subtitle: '连接状态与账户',
                         badge: _connectionBadge(server),
                       ),
                       const Divider(height: AppSpacing.xl),
-                      _infoRow(Icons.dns_outlined, '服务器地址', server.serverUrl,
+                      _infoRow(Icons.lan_outlined, '服务器地址', server.serverUrl,
                           copyable: true),
                       // v1.9.4 I10：当前档案别名（内网/公网一眼可辨）
                       if (server.currentProfile != null)

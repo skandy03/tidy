@@ -29,14 +29,17 @@ void main() {
           theme: AppTheme.build(brightness),
           home: AppFilterChip(label: '全部', selected: false, onTap: () {}),
         ));
-        final decoration = tester.widget<Container>(
-          find.descendant(of: find.byType(AppFilterChip), matching: find.byType(Container)),
-        ).decoration as BoxDecoration;
+        // v1.15.4 W4：chip 改 Material + InkWell（水波纹），底色落在 Material.color
+        final chipMaterial = tester.widget<Material>(
+          find
+              .descendant(of: find.byType(AppFilterChip), matching: find.byType(Material))
+              .first,
+        );
         final expected = AppColors.cardSurface(
           tester.element(find.byType(AppFilterChip)),
         );
-        expect(decoration.color, expected);
-        expect(decoration.color, isNot(Theme.of(tester.element(find.byType(AppFilterChip))).scaffoldBackgroundColor));
+        expect(chipMaterial.color, expected);
+        expect(chipMaterial.color, isNot(Theme.of(tester.element(find.byType(AppFilterChip))).scaffoldBackgroundColor));
       });
     });
   }

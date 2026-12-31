@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
@@ -118,6 +119,8 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> with WidgetsBin
 
     _hasScanned = true;
     _controller.stop();
+    // v1.15.4 W4：扫码成功轻触觉（与 quantity_actions 的 selectionClick 同口径）
+    HapticFeedback.selectionClick();
 
     _handleBarcode(barcode.rawValue!);
   }

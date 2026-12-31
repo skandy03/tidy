@@ -75,7 +75,8 @@ class _AttributeManagerPageState extends State<AttributeManagerPage> {
           }
 
           return ReorderableListView.builder(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg,
+                AppSpacing.lg, AppSpacing.fabClearance),
             itemCount: attributeProvider.attributes.length,
             proxyDecorator: reorderItemProxy,
             itemBuilder: (context, index) {

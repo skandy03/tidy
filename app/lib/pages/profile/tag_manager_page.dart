@@ -63,7 +63,8 @@ class _TagManagerPageState extends State<TagManagerPage> {
               }
 
               return ReorderableListView.builder(
-                padding: const EdgeInsets.all(AppSpacing.lg),
+                padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg,
+                    AppSpacing.lg, AppSpacing.fabClearance),
                 itemCount: tags.length,
                 proxyDecorator: reorderItemProxy,
                 itemBuilder: (context, index) {

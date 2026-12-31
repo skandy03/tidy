@@ -104,7 +104,7 @@ class _LoanListPageState extends State<LoanListPage> {
       onRefresh: () => provider.loadLoans(_houseId),
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(
-            AppSpacing.gutter, AppSpacing.xs, AppSpacing.gutter, AppSpacing.xxl),
+            AppSpacing.gutter, AppSpacing.xs, AppSpacing.gutter, AppSpacing.fabClearance),
         itemCount: loans.length,
         separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
         itemBuilder: (context, index) => _LoanTile(loan: loans[index]),

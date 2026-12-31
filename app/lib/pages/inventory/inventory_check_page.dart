@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 
@@ -594,6 +595,8 @@ class _CodeScannerPageState extends State<_CodeScannerPage> {
     if (raw == null || raw.isEmpty) return;
     _hasScanned = true;
     _controller.stop();
+    // v1.15.4 W4：盘点扫码成功轻触觉
+    HapticFeedback.selectionClick();
     Navigator.pop(context, raw);
   }
 

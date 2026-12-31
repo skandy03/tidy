@@ -97,6 +97,11 @@ flutter:
     - assets/logo_dark.png
     - assets/splash_welcome.png
     - assets/splash_welcome_dark.png
+    # v1.15.4 W2：启动屏生成器源图（192px 透明底字形，仅 flutter_native_splash:create 使用）
+    - assets/splash_glyph.png
+    - assets/splash_glyph_dark.png
+    - assets/splash_glyph_a12.png
+    - assets/splash_glyph_a12_dark.png
     # v1.11.9 改动 2：资产清单 PDF 中文字体（Noto Sans SC 子集，PDF 走 rootBundle 读字节）
     - assets/fonts/NotoSansSC-Regular.ttf
 
@@ -131,9 +136,23 @@ flutter_launcher_icons:
   ios: true
   image_path: "assets/logo_brand.png"
 
+# v1.15.4 W2：启动屏生成器配置与手工资产对齐（防重跑生成器抹掉深色套 / 放大裁切图形）
+# - 源图统一为 192px 透明底 H2 字形（assets/splash_glyph*.png，由 _v1154_w2_glyph_assets.py
+#   按 gen_splash_h2.py 同几何生成）：生成器按 4x 出 mdpi 48 / hdpi 72 / xhdpi 96 /
+#   xxhdpi 144 / xxxhdpi 192，与仓库现有 drawable*/splash.png 同尺寸；
+# - android_12 用单独的圆蒙版安全区版本（frac 0.477），否则图形会被 Android 12+ 圆形蒙版裁切；
+# - 不要改回 logo_brand.png / logo_dark.png：前者不透明且图形过大（A12 被裁），
+#   后者底是 #1E221E 卡片色，铺在 #121512 启动底上会露方块边。
+# - iOS 侧保持手工资产（LaunchImage 256/512/768，由原始设计稿导出），生成器不覆盖：
+#   同源 192px 图生成器只会产出 48/96/144，比现有小 4 倍，故 ios: false。
 flutter_native_splash:
+  ios: false
   color: "#F3F4EF"
-  image: "assets/logo_brand.png"
+  image: "assets/splash_glyph.png"
+  color_dark: "#121512"
+  image_dark: "assets/splash_glyph_dark.png"
   android_12:
     color: "#F3F4EF"
-    image: "assets/logo_brand.png"
+    image: "assets/splash_glyph_a12.png"
+    color_dark: "#121512"
+    image_dark: "assets/splash_glyph_a12_dark.png"

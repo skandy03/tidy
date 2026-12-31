@@ -27,7 +27,8 @@ mixin HomeStatisticsBanner on State<HomeTab> {
     {
       final dailyCost = _calculateTotalDailyCost(scoped);
         final value1 = '¥${formatMoney(totalPrice)}'; // v1.13.13 第 7 项：千分位 + 两位小数
-        final value2 = dailyCost > 0 ? '¥${dailyCost.toStringAsFixed(2)}' : '¥--';
+        // v1.15.4 W6：金额展示统一 formatCurrency；无值占位统一「—」
+        final value2 = dailyCost > 0 ? formatCurrency(dailyCost) : '—';
         final screenWidth = MediaQuery.of(context).size.width;
         final cardWidth = (screenWidth - 32 - 12) / 2 - 32;
         // 基准与 headlineMedium 一致（28sp），只向下收缩防溢出，不放大；

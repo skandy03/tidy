@@ -440,11 +440,11 @@ Widget _priceListCard({
     final List<String> subtitleLines = [];
     if (hasPurchaseDate) {
       final dailyCost = daysOwned > 0 ? totalPrice / daysOwned : totalPrice;
-      subtitleLines.add('¥${dailyCost.toStringAsFixed(2)} × $daysOwned天');
+      subtitleLines.add('${formatCurrency(dailyCost)} × $daysOwned天');
     }
     if (hasUsageCount) {
       final costPerUse = usageCount > 0 ? totalPrice / usageCount : totalPrice;
-      subtitleLines.add('¥${costPerUse.toStringAsFixed(2)} × $usageCount次');
+      subtitleLines.add('${formatCurrency(costPerUse)} × $usageCount次');
     }
     if (subtitleLines.isEmpty) {
       // v1.13.15 M12：未估价不显示 ¥0.00；已估价统一走 formatCurrency（千分位+两位小数）
@@ -580,11 +580,11 @@ Widget itemGridCard({
       final lines = <String>[];
       if (hasPurchaseDate) {
         final dailyCost = daysOwned > 0 ? totalPrice / daysOwned : totalPrice;
-        lines.add('¥${dailyCost.toStringAsFixed(2)} × $daysOwned天');
+        lines.add('${formatCurrency(dailyCost)} × $daysOwned天');
       }
       if (hasUsageCount) {
         final costPerUse = usageCount > 0 ? totalPrice / usageCount : totalPrice;
-        lines.add('¥${costPerUse.toStringAsFixed(2)} × $usageCount次');
+        lines.add('${formatCurrency(costPerUse)} × $usageCount次');
       }
       if (lines.isEmpty) {
         // v1.8.1 F1：qty=1 时大号总价与"单价 × 1件"完全重复（截图反馈溢出项），

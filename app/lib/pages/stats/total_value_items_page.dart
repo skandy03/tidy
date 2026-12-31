@@ -401,8 +401,8 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                       const SizedBox(height: AppSpacing.xs),
                       Text(
                         totalDailyCost > 0
-                            ? '¥${totalDailyCost.toStringAsFixed(2)}'
-                            : '--',
+                            ? formatCurrency(totalDailyCost)
+                            : '—',
                         style: AppText.headlineMedium(context).copyWith(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onPrimaryContainer),
                       ),
                     ],
@@ -603,7 +603,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
             final dailyCost = totalPrice / (daysOwned == 0 ? 1 : daysOwned);
             children.add(
               Text(
-                '¥${dailyCost.toStringAsFixed(2)} × $daysOwned天',
+                '${formatCurrency(dailyCost)} × $daysOwned天',
                 style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -615,7 +615,7 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
           final costPerUse = totalPrice / usageCount;
           children.add(
             Text(
-              '¥${costPerUse.toStringAsFixed(2)} × $usageCount次',
+              '${formatCurrency(costPerUse)} × $usageCount次',
               style: AppText.bodySmall(context).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               overflow: TextOverflow.ellipsis,
             ),

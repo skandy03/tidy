@@ -92,7 +92,8 @@ class _CategoryManagerPageState extends State<CategoryManagerPage> {
               }
 
               return ReorderableListView.builder(
-                padding: const EdgeInsets.all(AppSpacing.lg),
+                padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg,
+                    AppSpacing.lg, AppSpacing.fabClearance),
                 itemCount: categories.length,
                 proxyDecorator: reorderItemProxy,
                 itemBuilder: (context, index) {

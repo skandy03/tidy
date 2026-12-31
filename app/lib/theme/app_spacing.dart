@@ -14,6 +14,10 @@ class AppSpacing {
 
   /// 列表左右安全边距，与 [lg] 同值但语义独立，便于统一调整。
   static const double gutter = 16;
+
+  /// FAB 页列表底部留白（v1.15.4 W5）：56 FAB + 16 外边距 + 16 呼吸 = 88，
+  /// 统一收口 8 个带 FloatingActionButton 的列表页，避免末张卡被 FAB 压住。
+  static const double fabClearance = 88;
 }
 
 /// 圆角 token。

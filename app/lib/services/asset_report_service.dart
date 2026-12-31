@@ -161,8 +161,11 @@ class AssetReportService {
                     _cell(it.category ?? '-', baseFont),
                     _cell(spaceNames[it.spaceId] ?? '-', baseFont),
                     _cell('${it.quantity}${it.unit}', baseFont),
-                    _cell('¥${_fmtMoney(it.price ?? 0)}', baseFont),
-                    _cell('¥${_fmtMoney((it.price ?? 0) * it.quantity)}', baseFont),
+                    // v1.15.4 W6：未估价不写 ¥0.00（PDF 与页面同一口径）
+                    _cell(it.price == null ? '未估价' : '¥${_fmtMoney(it.price!)}', baseFont),
+                    _cell(it.price == null
+                        ? '未估价'
+                        : '¥${_fmtMoney(it.price! * it.quantity)}', baseFont),
                     _cell(_warrantyText(it), baseFont),
                   ]),
               ],

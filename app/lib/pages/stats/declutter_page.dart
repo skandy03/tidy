@@ -14,6 +14,7 @@ import '../../theme/app_spacing.dart';
 import '../../utils/prefs_namespace.dart';
 import '../../domain/expiry_filter.dart';
 import '../../widgets/filter_chip.dart';
+import '../../utils/money_format.dart';
 
 /// 断舍离助手（B 项 / v1.7.14，统计 Tab 第四张子页）：
 /// 聚合「购买超过 X 天 且 使用次数 ≤ Y」的物品，辅助冷静决策。
@@ -174,7 +175,7 @@ class _DeclutterPageState extends State<DeclutterPage> {
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Text(
-                  '本次决断 $_freedCount 件 · 释放价值 ¥${_freedValue.toStringAsFixed(2)}',
+                  '本次决断 $_freedCount 件 · 释放价值 ${formatCurrency(_freedValue)}',
                   style: AppText.titleMedium(context),
                 ),
               ),
@@ -261,7 +262,7 @@ class _DeclutterPageState extends State<DeclutterPage> {
             const SizedBox(height: AppSpacing.xs),
             Text(
               '购于 ${c.daysOwned} 天前 · 用过 ${c.usageCount ?? 0} 次'
-              ' · 价值 ¥${((item.price ?? 0) * item.quantity).toStringAsFixed(2)}',
+              ' · 价值 ${item.price == null ? '未估价' : formatCurrency(item.price! * item.quantity)}',
               style: AppText.bodySmall(context).copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -324,7 +325,7 @@ class _DeclutterPageState extends State<DeclutterPage> {
       context: context,
       title: '断舍离「${item.name}」',
       message: '将移入回收站（可在回收站恢复）。\n'
-          '价值 ¥${((item.price ?? 0) * item.quantity).toStringAsFixed(2)}。',
+          '价值 ${item.price == null ? '未估价' : formatCurrency(item.price! * item.quantity)}。',
       confirmLabel: '移入回收站',
       // 断舍离是可逆软删（回收站可恢复），不用危险语义，避免读屏谎报"无法撤销"
       danger: false,
