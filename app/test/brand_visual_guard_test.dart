@@ -190,7 +190,9 @@ void main() {
       final motif = File('lib/widgets/brand_motif.dart').readAsStringSync();
       expect(motif.contains('enum BrandMotifVariant { none, jar, jarCheck }'), isTrue);
       expect(motif.contains('Rect.fromLTWH(29 * s, 17 * s, 42 * s, 18 * s)'), isTrue);
-      expect(motif.contains('Rect.fromLTWH(21 * s, 37 * s, 57 * s, 47 * s)'), isTrue);
+      // v1.15.4 F4-①：罐身顶缘改动态公式 jarTop = 35 + 3.42 + strokeWidth（中心描边不再吃掉间隙）
+      expect(motif.contains('final jarTop = 35 + 3.42 + strokeWidth;'), isTrue);
+      expect(motif.contains('Rect.fromLTWH(21 * s, jarTop * s, 57 * s, 47 * s)'), isTrue);
       expect(motif.contains('Semantics('), isTrue);
 
       final empty = File('lib/widgets/empty_state_view.dart').readAsStringSync();
@@ -293,8 +295,11 @@ void main() {
       final sp = File('lib/pages/space/space_tab.dart').readAsStringSync();
       expect(sp, contains('_buildContainerChipBar(context, spaceProvider, currentHouse.id)'));
       expect(sp, contains('AppFilterChip('));
-      expect(sp, contains("label: '浏览全部层级'"));
-      expect(sp, contains('_showSpaceHierarchy(context, spaceProvider, houseId)'));
+      // v1.15.4 F4-②：chip 取消，仅留 AppBar 入口
+      expect(sp, isNot(contains("label: '浏览全部层级'")));
+      expect(sp, contains('_showSpaceHierarchy(context, spaceProvider, currentHouse.id)'));
+      // v1.15.4 F4-③：chip 栏左对齐（Container alignment）
+      expect(sp, contains('alignment: Alignment.centerLeft,'));
       final sum = File('lib/pages/item/detail_sections/summary_sections.dart').readAsStringSync();
       expect(sum, contains('maxLines: maxLines'));
       expect(sum, contains('maxLines: 2,'));

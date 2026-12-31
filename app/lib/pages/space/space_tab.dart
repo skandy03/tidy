@@ -198,7 +198,8 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
 
   /// v1.15.3 D3：顶部容器 chip 切换层——物品仍在一级，容器在切换层；
   /// 复用 AppFilterChip 与既有 token，不改主色、不重构层级数据模型。
-  /// 保留「浏览全部层级」原层级页入口（AppBar 树图标亦保留）。
+  /// v1.15.4 F4-②：顶部「浏览全部层级」chip 与 AppBar 树图标重复已删，仅留 AppBar 入口；
+  /// F4-③：chip 栏左对齐（Column 默认居中，改由 alignment 撑满左对齐）。
   Widget _buildContainerChipBar(
     BuildContext context,
     SpaceProvider spaceProvider,
@@ -215,8 +216,9 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
     final breadcrumb = spaceProvider.breadcrumb;
     final activeRootId = breadcrumb.isNotEmpty ? breadcrumb.first.id : null;
     return Container(
+      alignment: Alignment.centerLeft,
       padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg, AppSpacing.xs, AppSpacing.lg, AppSpacing.xs),
+          AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.xs),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -238,15 +240,6 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
                     ),
                   ),
                 )),
-            Padding(
-              padding: const EdgeInsets.only(left: AppSpacing.sm),
-              child: AppFilterChip(
-                label: '浏览全部层级',
-                selected: false,
-                prefixIcon: Icons.account_tree_outlined,
-                onTap: () => _showSpaceHierarchy(context, spaceProvider, houseId),
-              ),
-            ),
           ],
         ),
       ),

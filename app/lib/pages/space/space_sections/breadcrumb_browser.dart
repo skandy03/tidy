@@ -24,7 +24,8 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
   int _getChildItemsCount(SpaceProvider spaceProvider, List<Item> allItems, String parentSpaceId);
   Widget _buildBreadcrumb(BuildContext context, List<dynamic> breadcrumb, String houseName) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+      // v1.15.4 F4-③：vertical sm→xs，收紧与下方 chip 栏的间距
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
       alignment: Alignment.centerLeft,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
