@@ -1,4 +1,22 @@
 # 更新说明
+
+## v1.15.4
+
+真机反馈 8 项 + 外部评审 A 类 + 外观诊断 W 类的综合收口版「安全可靠性收尾 + 视觉体验专项」。**schema 仍 v12、`min_client_version` 仍 `1.15.0`、无数据库迁移**；本版**含服务端小修**（回收站保留期止血 + AI 上游 DNS fail-closed），NAS 需拉新镜像重启后再装新 APK；与 v1.14.0~v1.15.3 同正式 keystore 签名，可直接覆盖安装。
+
+此版本更新内容包括：
+
+1. **真机反馈 8 项**：① 品牌母题罐盖与罐身间隙改动态公式 `jarTop = 35 + 3.42 + strokeWidth`（间隙不再被居中描边吃掉）；② 空间管理顶部「浏览全部空间」重复 chip 删除、容器 chip 条左对齐；③④ 空间/子空间网格 `childAspectRatio` 统一 0.78 + 三处 meta 两行省略，143 件物品不再撑破卡片；⑤ 「我的」设置搜索框上移到屋主卡下方；⑥ 家庭动态三排筛选 chip 收进卡片容器（与概览卡同宽同圆角），概览卡置顶；⑦ 服务器三按钮顺序改为 测试连接 → 管理地址 → 退出登录；⑧ 修改密码新密码框补提示「至少 6 位，不超过 72 字节（中文按 3 字节计）」。
+2. **A1 回收站保留期止血（服务端）**：purge 只清 `type=recycle` 空间内的过期物品（垃圾桶 `type=trash` 的条目同样带 `deleted_at`，此前会被误删）；物品离开回收站/垃圾桶（改 space 或移出）一律清 `deleted_at` / `original_space_id` / `original_house_id`；逐件 try/rollback，单件失败不阻塞整批；新增 7 个回归用例。
+3. **A7 AI 上游校验 fail-closed（服务端）**：`_validate_upstream_host` 在 DNS 解析失败时不再放行，改为直接报「接口地址无法解析」；`_upstream_path_problem` 改结构比对（scheme/host/port），不再触发 DNS。
+4. **A2~A6、A8~A9 客户端与工程收口**：二维码标签页绑码生成中禁用打印/分享/直印热敏并显示进度条与提示；逐件（serial）模式数量只读恒为 1；首页未读角标改矩形 + pill 圆角（99+ 不再拉成椭圆）；跨服邀请文案如实说明需先切服务器并重新登录；分类删除确认文案与服务端一致（物品保留、仅清引用）；`.dockerignore` 补 `server/**/.env*` 与 `server/**/*.pem`；设置备份白名单补 `card_density`；客户端 `X-Tidy-Client-Version` 对齐为 `1.15.4`。
+5. **W1 色板收尾**：属性类型身份色换达标五色（`#0D89ED/#429846/#C37400/#AF2CC5/#AB8000`，兜底 `#868686`）、功能分区图标绿换 `#429846`、删除零消费的 `modelType` / `entryMode` 死表、淡底 `tintSoft` 0.15 → 0.12。
+6. **W2 启动屏深色补全**：`flutter_native_splash` 补 `color_dark #121512` / `image_dark`，并新增 192px 透明底字形源图（普通 + Android 12 圆蒙版安全区各深浅两张），重跑生成器不再抹掉深色套或放大裁切图形；iOS 侧保持手工资产（`ios: false`）。
+7. **W3~W6 外观收口**：服务器卡 dns 图标换 `storage_outlined` / `lan_outlined`；共用筛选 chip 改 Material + InkWell 带水波纹（48dp 命中区不变）；三处扫码成功加轻触觉；新增 `AppSpacing.fabClearance = 88` 统一 8 个 FAB 列表页底部留白；金额展示全走 `formatCurrency`（首页日均 / 断舍离 / 物品总价 / 物品卡），未估价写「未估价」、占位统一「—」，资产清单 PDF 不再直出 `¥0.00`。
+8. **守卫与门禁**：新增 `v1154_guard_test.dart` 13 条静态落点守卫（A2~A9、W1~W6）；Golden 28 张有意更新（W1 淡底 / W4 chip / W5 留白 / W6 金额）。
+
+门禁：pytest 493 passed / 4 skipped、`flutter test` 662 passed（含 Golden 32）、`flutter analyze` 139 info / 0 error / 0 warning、`flutter pub get --enforce-lockfile` 通过；CI push / image / release 三绿，GHCR `:1.15.4` + `:latest`。
+
 ## v1.15.3
 
 纯客户端视觉体验专项「品牌母题与空态 + 密度与深色再校 + 转场与无障碍 + 空间层级弱化」。**schema 仍 v12、`min_client_version` 仍 `1.15.0`、无数据库迁移、服务端零业务改动**；服务端与 APK 不必强绑，NAS 按常规拉新镜像即可，与 v1.14.0~v1.15.2 同正式 keystore 签名，可直接覆盖安装。
