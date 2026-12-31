@@ -97,6 +97,8 @@ mixin SpaceCards on State<SpaceTab> {
                           ? '$childCount 个子空间 · $itemCountText'
                           : itemCountText,
                       maxLines: 2,
+                      // v1.15.4 F4-④：双行上限 + 省略号，任何计数长度都不越出卡片
+                      overflow: TextOverflow.ellipsis,
                       style: AppText.bodySmall(context),
                     ),
                   ],
@@ -295,6 +297,8 @@ mixin SpaceCards on State<SpaceTab> {
                         childCount > 0
                             ? '$childCount 个子空间 · $itemCountText'
                             : itemCountText,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: AppText.bodySmall(context),
                       ),
                     ],
@@ -354,6 +358,8 @@ mixin SpaceCards on State<SpaceTab> {
                       childCount > 0
                           ? '$childCount 个子空间 · $itemCountText'
                           : itemCountText,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: AppText.bodySmall(context),
                     ),
                   ],

@@ -303,8 +303,14 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
             TextField(controller: oldCtrl, obscureText: true,
                 decoration: const InputDecoration(labelText: '原密码')),
             const SizedBox(height: AppSpacing.sm),
-            TextField(controller: newCtrl, obscureText: true,
-                decoration: const InputDecoration(labelText: '新密码')),
+            // v1.15.4 F4-⑧：事先告知位数规则（与服务端 _validate_password 同口径）
+            TextField(
+                controller: newCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: '新密码',
+                  helperText: '至少 6 位，不超过 72 字节（中文按 3 字节计）',
+                )),
             const SizedBox(height: AppSpacing.sm),
             TextField(controller: confirmCtrl, obscureText: true,
                 decoration: const InputDecoration(labelText: '确认新密码')),
@@ -431,6 +437,7 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                           server.username.isEmpty ? '' : server.username),
                       const SizedBox(height: AppSpacing.lg),
                       // v1.15.1 UI-6：三按钮一行三等宽，避免 Wrap 折成 2+1 留白
+                      // v1.15.4 F4-⑦：顺序改为 测试连接 → 管理地址 → 退出登录（危险操作末位）
                       Row(
                         children: [
                           Expanded(
@@ -448,6 +455,19 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                                     )
                                   : const Icon(Icons.wifi_tethering, size: AppIconSize.sm),
                               label: const Text('测试连接'),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          // v1.9.4 I10：多服务器地址管理入口
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                              ),
+                              onPressed: () => _manageServerProfiles(server),
+                              icon: const Icon(Icons.bookmarks_outlined, size: AppIconSize.sm),
+                              label: const Text('管理地址'),
                             ),
                           ),
                           const SizedBox(width: AppSpacing.sm),
@@ -480,19 +500,6 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                                     icon: const Icon(Icons.login_outlined, size: AppIconSize.sm),
                                     label: const Text('重新登录'),
                                   ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          // v1.9.4 I10：多服务器地址管理入口
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                padding: const EdgeInsets.symmetric(horizontal: 4),
-                              ),
-                              onPressed: () => _manageServerProfiles(server),
-                              icon: const Icon(Icons.bookmarks_outlined, size: AppIconSize.sm),
-                              label: const Text('管理地址'),
-                            ),
                           ),
                         ],
                       ),

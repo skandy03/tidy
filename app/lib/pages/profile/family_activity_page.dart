@@ -226,6 +226,7 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
     // v1.9.3 G1b/G1c：三行筛选改单行横滑（Wrap 会把 6 档时间折到第二行），
     // 并移除 v1.9.2 F2 的「行为/时间」小节标签（chip 内容自明，标签反而突兀）。
     // v1.9.4 I1：与首页分类行同款 8dp 间距（G1b Wrap→Row 迁移时曾丢失）
+    // v1.15.4 F4-⑥：三排筛选收进容器卡（与概览卡同宽同 R 角），不再裸坐在页面背景上
     Widget scrollRow(List<Widget> chips) => SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           physics: const ClampingScrollPhysics(),
@@ -239,47 +240,52 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
             ],
           ),
         );
-    return Padding(
-      // v1.13.4：左右 16dp 与页面基准同轴；底部去 4dp，首卡顶距 chip 视觉 8+8=16dp
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // A 组：按成员筛选行（有成员索引才显示；退出成员查不到 → 不进行）
-          if (_memberNames.isNotEmpty)
-            scrollRow([
-              AppFilterChip(
-                label: '全员',
-                selected: _memberFilterUserId == null,
-                onTap: () => setState(() => _memberFilterUserId = null),
-              ),
-              for (final entry in _memberNames.entries)
+    return Card(
+      margin: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.gutter, vertical: AppSpacing.sm),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // A 组：按成员筛选行（有成员索引才显示；退出成员查不到 → 不进行）
+            if (_memberNames.isNotEmpty)
+              scrollRow([
                 AppFilterChip(
-                  label: entry.value,
-                  selected: _memberFilterUserId == entry.key,
-                  onTap: () =>
-                      setState(() => _memberFilterUserId = entry.key),
+                  label: '全员',
+                  selected: _memberFilterUserId == null,
+                  onTap: () => setState(() => _memberFilterUserId = null),
+                ),
+                for (final entry in _memberNames.entries)
+                  AppFilterChip(
+                    label: entry.value,
+                    selected: _memberFilterUserId == entry.key,
+                    onTap: () =>
+                        setState(() => _memberFilterUserId = entry.key),
+                  ),
+              ]),
+            const SizedBox(height: AppSpacing.sm),
+            scrollRow([
+              for (final f in _actionFilters)
+                AppFilterChip(
+                  label: f,
+                  selected: _actionFilter == f,
+                  onTap: () => setState(() => _actionFilter = f),
                 ),
             ]),
-          const SizedBox(height: AppSpacing.sm),
-          scrollRow([
-            for (final f in _actionFilters)
-              AppFilterChip(
-                label: f,
-                selected: _actionFilter == f,
-                onTap: () => setState(() => _actionFilter = f),
-              ),
-          ]),
-          const SizedBox(height: AppSpacing.sm),
-          scrollRow([
-            for (final f in _dateFilters)
-              AppFilterChip(
-                label: f,
-                selected: _dateFilter == f,
-                onTap: () => setState(() => _dateFilter = f),
-              ),
-          ]),
-        ],
+            const SizedBox(height: AppSpacing.sm),
+            scrollRow([
+              for (final f in _dateFilters)
+                AppFilterChip(
+                  label: f,
+                  selected: _dateFilter == f,
+                  onTap: () => setState(() => _dateFilter = f),
+                ),
+            ]),
+          ],
+        ),
       ),
     );
   }

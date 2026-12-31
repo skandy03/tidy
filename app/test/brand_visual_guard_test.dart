@@ -307,5 +307,50 @@ void main() {
       final doc = File('../docs/redesign-vision.md').readAsStringSync();
       expect(doc, contains('v1.15.3 D3 空间层级深度弱化决策记录'));
     });
+
+    test('v1.15.4 F4 真机反馈落点守卫', () {
+      // F4-1 母题间隙：动态公式（盖底 35 + 官方 3.42 + 描边宽）
+      final motif = File('lib/widgets/brand_motif.dart').readAsStringSync();
+      expect(motif, contains('final jarTop = 35 + 3.42 + strokeWidth;'));
+
+      // F4-4 空间卡：网格比例 0.78 + 三处 meta 省略号
+      final crumb = File('lib/pages/space/space_sections/breadcrumb_browser.dart')
+          .readAsStringSync();
+      expect(crumb, contains('childAspectRatio: 0.78,'));
+      final cards =
+          File('lib/pages/space/space_sections/space_cards.dart').readAsStringSync();
+      expect('overflow: TextOverflow.ellipsis,'.allMatches(cards).length,
+          greaterThanOrEqualTo(5));
+
+      // F4-5 设置搜索框位于屋主卡下方、家庭管理之前
+      final profile = File('lib/pages/profile/profile_tab.dart').readAsStringSync();
+      final iUser = profile.indexOf('_buildUserCard(context)');
+      final iSearch = profile.indexOf('_buildSettingsSearchBar(context)');
+      final iHouse = profile.indexOf('_buildHouseManagement(context)');
+      expect(iUser, greaterThan(0));
+      expect(iSearch, greaterThan(iUser));
+      expect(iHouse, greaterThan(iSearch));
+
+      // F4-6 家庭动态筛选区包进容器卡
+      final act = File('lib/pages/profile/family_activity_page.dart').readAsStringSync();
+      final fbStart = act.indexOf('Widget _filterBar()');
+      expect(fbStart, greaterThan(0));
+      expect(act.substring(fbStart).contains('return Card('), isTrue);
+      expect(act.indexOf('_overviewCard(filtered, scheme),'),
+          lessThan(act.indexOf('_filterBar(),')));
+
+      // F4-7 三按钮顺序：测试连接 → 管理地址 → 退出登录
+      final srv =
+          File('lib/pages/profile/server_connection_page.dart').readAsStringSync();
+      final iTest = srv.indexOf("label: const Text('测试连接')");
+      final iMgr = srv.indexOf("label: const Text('管理地址')");
+      final iOut = srv.indexOf("label: const Text('退出登录')");
+      expect(iTest, greaterThan(0));
+      expect(iMgr, greaterThan(iTest));
+      expect(iOut, greaterThan(iMgr));
+
+      // F4-8 修改密码弹窗新密码框位数提示
+      expect(srv, contains("helperText: '至少 6 位，不超过 72 字节（中文按 3 字节计）',"));
+    });
   });
 }

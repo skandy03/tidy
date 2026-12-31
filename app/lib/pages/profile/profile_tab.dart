@@ -195,6 +195,9 @@ class _ProfileTabState extends State<ProfileTab> {
         children: [
           _buildUserCard(context),
           const SizedBox(height: AppSpacing.lg),
+          // v1.15.4 F4-⑤：设置搜索框上移至屋主卡下方（iOS 设置同构），统领下方全部设置卡
+          _buildSettingsSearchBar(context),
+          const SizedBox(height: AppSpacing.lg),
           _buildHouseManagement(context),
           const SizedBox(height: AppSpacing.lg),
           // v1.11.0 §4.1：家庭协作卡——位于家庭管理与物品管理之间；
@@ -203,8 +206,6 @@ class _ProfileTabState extends State<ProfileTab> {
           const SizedBox(height: AppSpacing.lg),
           _buildItemManagement(context),
           const SizedBox(height: AppSpacing.lg),
-          _buildSettingsSearchBar(context),
-          const SizedBox(height: AppSpacing.sm),
           _buildDataManagementSection(context),
           const SizedBox(height: AppSpacing.lg),
           _buildAboutSection(context),

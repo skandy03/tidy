@@ -175,11 +175,12 @@ mixin SpaceBreadcrumbBrowser on State<SpaceTab> {
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
             sliver: SliverGrid(
+              // v1.15.4 F4-④：1.0 → 0.78（与主物品网格一致）——双行 meta 不再撑破卡片下缘
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
-                childAspectRatio: 1.0,
+                childAspectRatio: 0.78,
               ),
               delegate: SliverChildBuilderDelegate(
                 (context, index) => _buildGridSpaceCard(
