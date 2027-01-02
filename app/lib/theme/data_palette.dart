@@ -71,6 +71,8 @@ class AppDataPalette {
   ///
   /// v1.15.4 W1：按 v1.15.0 A1 达标五色收口（原 Material 值浅底 1.56~2.99 不达标），
   /// 括号内为「浅页底 #FAFAF7 / 深底 #1E221E」实测；multi_select 原 teal 本已达标不动。
+  /// v1.16 V1-5 A2 裁决：深底最低 3.06（select/家居工具），接受双底硬撑，
+  /// 不建 attributeTypeDark 深色双档。
   static const Map<String, Color> attributeType = {
     'text': Color(0xFF0D89ED), // blue   3.45 / 4.47
     'number': Color(0xFF429846), // green  3.46 / 4.46
@@ -85,6 +87,9 @@ class AppDataPalette {
 
   /// 成员头像身份色（v1.9.10 A5）：按首字母 hash 稳定取色，深浅共用 HEX。
   /// 原 member_avatar.dart 的 6 个裸 Color 收口至此。
+  /// v1.16 V1-5 A2：六色作头像底，白字实测 1.73~3.56（5 色 <3）；现码
+  /// onAvatarColor 按亮度 >0.18 切深字 #1A1C19（实测 4.82~9.91 达标，
+  /// #BA68C8 白字 3.56 按阈值切换）——勿改回统一白字。
   static const List<Color> memberAvatar = [
     Color(0xFFE57373), Color(0xFF64B5F6), Color(0xFF81C784),
     Color(0xFFFFB74D), Color(0xFFBA68C8), Color(0xFF4DB6AC),
@@ -93,6 +98,8 @@ class AppDataPalette {
   /// 屋主星标身份色（v1.9.10 A5）：原 `Colors.amber.shade600` 裸色收口。
   /// 屋主标识属身份色、深浅共用 pin HEX；memberAvatar 为无 context 的纯工具函数，
   /// 故不走 AppColors.warning 主题扩展（那需要 BuildContext）。
+  /// v1.16 V1-5 A2：徽标白 shield 图标对底实测 2.49（图形 <3:1），图标改
+  /// 深字色 #1A1C19 后 6.9 达标；身份色 HEX 不动。
   static const Color ownerBadge = Color(0xFFEF8C00);
 
   /// 功能图标身份色（v1.9.10 A5）。
@@ -101,6 +108,8 @@ class AppDataPalette {
   /// 同一 HEX；此前散落在 6 页的 `Colors.teal / amber.shade800 / blueGrey`
   /// 裸色统一收口到这里。容器**不 pin 淡底 HEX**（深色下会成白块，违反 P5），
   /// 一律由调用方用 `colorScheme.surfaceContainerLow` 承托、深浅自动适配。
+  /// v1.16 V1-5 A2：作前景双底实测（浅页底 / 深底）share 3.51/4.39、
+  /// import 4.05/3.80、backup 4.18/3.69，双底全 ≥3.5 达标，色值不动。
   static const Map<String, Color> functionIcon = {
     'share': Color(0xFF009688), // 原 Colors.teal
     'import': Color(0xFFB26A00), // 原 Colors.amber.shade800

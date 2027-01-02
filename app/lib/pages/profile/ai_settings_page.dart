@@ -310,6 +310,8 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
             compact: true,
             icon: Icons.smart_toy_outlined,
             title: '暂无提供商',
+            // v1.16 V1-5 §4.1 #14：补指路 message。
+            message: '点下方添加提供商并填入 Key',
           )
         else
           ReorderableListView.builder(

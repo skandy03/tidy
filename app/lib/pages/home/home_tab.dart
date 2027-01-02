@@ -31,6 +31,7 @@ import '../../widgets/batch_progress.dart';
 import '../../widgets/slidable_action_button.dart';
 import '../../widgets/item_card.dart';
 import '../../widgets/brand_motif.dart';
+import '../../widgets/empty_state_view.dart';
 import '../../theme/card_density.dart';
 import '../../widgets/list_layout_toggle.dart';
 import '../../widgets/error_state_view.dart';

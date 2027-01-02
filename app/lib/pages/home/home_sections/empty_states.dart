@@ -19,103 +19,30 @@ mixin HomeEmptyStates on State<HomeTab> {
   }
 
   Widget _buildDataEmptyState(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Semantics(
-              excludeSemantics: true,
-              child: Container(
-                width: 96,
-                height: 96,
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer,
-                  shape: BoxShape.circle,
-                ),
-                child: BrandMotif(
-                  variant: BrandMotifVariant.jarCheck,
-                  size: AppIconSize.display,
-                  color: colorScheme.onPrimaryContainer,
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            Text('这里还没有物品',
-                style: AppText.titleLarge(context).copyWith(color: colorScheme.onSurface)),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              '点底部「录入」添加第一件物品',
-              textAlign: TextAlign.center,
-              style: AppText.bodyMedium(context).copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            FilledButton(
-              onPressed: () => AppNavigation.goToTab(2),
-              child: const Text('去录入'),
-            ),
-          ],
-        ),
-      ),
+    // v1.16 V1-5 §4.2：手写空态迁 EmptyStateView（多一张卡底，与空间/通知
+    // 空态统一，属有意收口）；motif jarCheck 与原手写一致。
+    return EmptyStateView(
+      icon: Icons.inventory_2_outlined,
+      motif: BrandMotifVariant.jarCheck,
+      title: '这里还没有物品',
+      message: '点底部「录入」添加第一件物品',
+      actionLabel: '去录入',
+      onAction: () => AppNavigation.goToTab(2),
     );
   }
 
-  Widget _buildFilterEmptyState(BuildContext context, ItemProvider itemProvider) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Semantics(
-              excludeSemantics: true,
-              child: Container(
-                width: 96,
-                height: 96,
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(Icons.search_off_outlined,
-                    size: AppIconSize.display, color: colorScheme.onPrimaryContainer),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            Text('没有找到匹配的物品',
-                style: AppText.titleLarge(context).copyWith(color: colorScheme.onSurface)),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              '换个关键词，或清除筛选条件再试试',
-              textAlign: TextAlign.center,
-              style: AppText.bodyMedium(context).copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                OutlinedButton(
-                  onPressed: () => _clearFilters(itemProvider),
-                  child: const Text('清除筛选'),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                FilledButton(
-                  onPressed: () => AppNavigation.goToTab(2),
-                  child: const Text('去录入'),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+  Widget _buildFilterEmptyState(
+      BuildContext context, ItemProvider itemProvider) {
+    // v1.16 V1-5 §4.2：筛选空迁 EmptyStateView；「清除筛选」走次动作
+    // （接现有 _clearFilters，口径不变），「去录入」仍是主动作。
+    return EmptyStateView(
+      icon: Icons.search_off_outlined,
+      title: '没有找到匹配的物品',
+      message: '换个关键词，或清除筛选条件再试试',
+      actionLabel: '去录入',
+      onAction: () => AppNavigation.goToTab(2),
+      secondaryActionLabel: '清除筛选',
+      onSecondaryAction: () => _clearFilters(itemProvider),
     );
   }
 

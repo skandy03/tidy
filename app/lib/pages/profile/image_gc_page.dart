@@ -6,6 +6,7 @@ import '../../api/maintenance_api.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/danger_confirm_dialog.dart';
+import '../../widgets/empty_state_view.dart';
 import '../../widgets/filter_chip.dart';
 import '../../widgets/photo_preview.dart';
 import '../../widgets/remote_image.dart';
@@ -282,23 +283,20 @@ class _ImageGcPageState extends State<ImageGcPage> {
                       ? count == 0
                           ? const SizedBox.shrink()
                           : Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.search_off_outlined,
-                                      size: AppIconSize.notice, color: Theme.of(context).colorScheme.outline),
-                                  const SizedBox(height: AppSpacing.sm),
-                                  Text('没有匹配的图片，试试清空搜索或切换类型',
-                                      style: AppText.bodyMedium(context)),
-                                  const SizedBox(height: AppSpacing.xs),
-                                  TextButton(
-                                    onPressed: () => setState(() {
-                                      _query = '';
-                                      _kindFilter = 'all';
-                                    }),
-                                    child: const Text('清空筛选'),
-                                  ),
-                                ],
+                              // v1.16 V1-5 §4.1 #28：手写空态迁 compact
+                              // EmptyStateView；「清空筛选」同时重置搜索词
+                              // 与类型筛选（与原手写行为一致）。
+                              child: EmptyStateView(
+                                expand: false,
+                                compact: true,
+                                icon: Icons.search_off_outlined,
+                                title: '没有匹配的图片',
+                                message: '试试清空筛选或切换类型',
+                                actionLabel: '清空筛选',
+                                onAction: () => setState(() {
+                                  _query = '';
+                                  _kindFilter = 'all';
+                                }),
                               ),
                             )
                       : ListView.builder(

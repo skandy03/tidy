@@ -1087,6 +1087,14 @@ class _FamilyActivityPageState extends State<FamilyActivityPage> {
                                 compact: true,
                                 icon: Icons.filter_alt_off_outlined,
                                 title: '当前筛选条件下没有动态',
+                                // v1.16 V1-5 §4.1 #18：补清除筛选 action
+                                // （接成员/行为/时间三筛重置）。
+                                actionLabel: '清除筛选',
+                                onAction: () => setState(() {
+                                  _memberFilterUserId = null;
+                                  _actionFilter = '全部';
+                                  _dateFilter = '全部';
+                                }),
                               ),
                             ),
                           ],

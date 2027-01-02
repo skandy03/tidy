@@ -547,6 +547,8 @@ class _HouseMembersPageState extends State<HouseMembersPage>
                   // v1.15.0 P1-3（裁决 F）：payload 带目标服务器（向后兼容，旧客户端忽略该参数）
                   data: 'tidy://join?c=$code&server=${Uri.encodeComponent(ApiClient.instance.baseUrl)}',
                   size: 180,
+                  // 二维码白底豁免（P5）：扫码识别依赖高对比白底，深色主题
+                  // 下同样保持白底出图（v1.16 V1-5 §3.2 注记）。
                   backgroundColor: Colors.white,
                 ),
               ),

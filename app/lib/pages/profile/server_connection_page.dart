@@ -146,6 +146,8 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                 compact: true,
                 icon: Icons.bookmarks_outlined,
                 title: '暂无已保存地址',
+                // v1.16 V1-5 §4.1 #25：补指路 message。
+                message: '保存过的服务器地址会出现在这里',
               )
             else
               Flexible(

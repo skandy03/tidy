@@ -262,6 +262,8 @@ class _TotalValueItemsPageState extends State<TotalValueItemsPage> {
                 ? const EmptyStateView(
                     icon: Icons.money_outlined,
                     title: '暂无已估值的物品',
+                    // v1.16 V1-5 §4.1 #20：补指路 message。
+                    message: '给物品填单价后会出现在这里',
                   )
                 : SlidableAutoCloseBehavior(
                     child: ListView.builder(

@@ -707,7 +707,12 @@ Widget _gridItemCardBody({
                           if (!hasImage) {
                             final iconColor = categoryColor(item.category, context: context);
                             return Container(
-                              color: theme.colorScheme.surfaceContainerLow,
+                              // v1.16 V1-5 §3.3：深色下卡面同为
+                              // surfaceContainerLow，占位面不可辨；
+                              // 深色抬一阶 surfaceContainerHighest。
+                              color: theme.brightness == Brightness.dark
+                                  ? theme.colorScheme.surfaceContainerHighest
+                                  : theme.colorScheme.surfaceContainerLow,
                               child: Center(
                                 child: CircleAvatar(
                                   radius: 32,

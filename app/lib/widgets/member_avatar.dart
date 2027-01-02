@@ -80,7 +80,9 @@ Widget memberAvatar(String name,
                 border: Border.all(color: AppColors.cardSurface(context), width: 1.5),
               ),
               child: Icon(Icons.shield_outlined,
-                  size: size * 0.3, color: Colors.white),
+                  // v1.16 V1-5 A2：白对徽标底 #EF8C00 仅 2.49（图形 <3:1），
+                  // 改深字色 #1A1C19 后 6.9 达标；徽标身份色不动。
+                  size: size * 0.3, color: const Color(0xFF1A1C19)),
             ),
           ),
       ],

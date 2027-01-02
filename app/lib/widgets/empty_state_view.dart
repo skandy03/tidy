@@ -27,6 +27,10 @@ class EmptyStateView extends StatelessWidget {
   /// 可选动作（如「去录入」「刷新」）。
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// v1.16 V1-5 §4.2：可选次动作（如「清除筛选」），默认 null 零影响。
+  final String? secondaryActionLabel;
+  final VoidCallback? onSecondaryAction;
   final bool compact;
 
   /// true：占满可用空间并居中（页面级）；false：只渲染卡片本身（区块内）。
@@ -40,6 +44,8 @@ class EmptyStateView extends StatelessWidget {
     this.motif = BrandMotifVariant.none,
     this.actionLabel,
     this.onAction,
+    this.secondaryActionLabel,
+    this.onSecondaryAction,
     this.compact = false,
     this.expand = true,
   });
@@ -102,23 +108,40 @@ class EmptyStateView extends StatelessWidget {
             ],
             if (actionLabel != null && onAction != null) ...[
               SizedBox(height: compact ? AppSpacing.md : AppSpacing.xl),
-              if (compact)
-                FilledButton.tonalIcon(
-                  onPressed: onAction,
-                  icon: const Icon(Icons.arrow_forward_outlined, size: AppIconSize.sm),
-                  label: Text(actionLabel!),
-                  // v1.16 V1-1c：tonal 保留 secondaryContainer。
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colorScheme.secondaryContainer,
-                    foregroundColor: colorScheme.onSecondaryContainer,
-                  ),
-                )
-              else
-                FilledButton.icon(
-                  onPressed: onAction,
-                  icon: const Icon(Icons.arrow_forward_outlined, size: AppIconSize.sm),
-                  label: Text(actionLabel!),
-                ),
+              // v1.16 V1-5 §4.2：次动作（Outlined）在主动作前，双动作时
+              // 主引导仍收尾；单动作 Row 不改变原布局。
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (secondaryActionLabel != null &&
+                      onSecondaryAction != null) ...[
+                    OutlinedButton(
+                      onPressed: onSecondaryAction,
+                      child: Text(secondaryActionLabel!),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                  ],
+                  if (compact)
+                    FilledButton.tonalIcon(
+                      onPressed: onAction,
+                      icon: const Icon(Icons.arrow_forward_outlined,
+                          size: AppIconSize.sm),
+                      label: Text(actionLabel!),
+                      // v1.16 V1-1c：tonal 保留 secondaryContainer。
+                      style: FilledButton.styleFrom(
+                        backgroundColor: colorScheme.secondaryContainer,
+                        foregroundColor: colorScheme.onSecondaryContainer,
+                      ),
+                    )
+                  else
+                    FilledButton.icon(
+                      onPressed: onAction,
+                      icon: const Icon(Icons.arrow_forward_outlined,
+                          size: AppIconSize.sm),
+                      label: Text(actionLabel!),
+                    ),
+                ],
+              ),
             ],
           ],
         ),
