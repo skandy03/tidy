@@ -57,6 +57,7 @@ jobs:
 
       - name: Precache Material fonts
         run: |
+          rm -f "$FLUTTER_ROOT/bin/cache/material_fonts.stamp"
           flutter precache
           test -f "$FLUTTER_ROOT/bin/cache/artifacts/material_fonts/materialicons-regular.otf"
 
