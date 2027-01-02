@@ -59,7 +59,12 @@ jobs:
         run: |
           rm -f "$FLUTTER_ROOT/bin/cache/material_fonts.stamp"
           flutter precache
-          test -f "$FLUTTER_ROOT/bin/cache/artifacts/material_fonts/materialicons-regular.otf"
+          FDIR="$FLUTTER_ROOT/bin/cache/artifacts/material_fonts"
+          if [ -f "$FDIR/MaterialIcons-Regular.otf" ] && [ ! -f "$FDIR/materialicons-regular.otf" ]; then
+            mv "$FDIR/MaterialIcons-Regular.otf" "$FDIR/materialicons-regular.otf"
+          fi
+          ls -la "$FDIR"
+          test -f "$FDIR/materialicons-regular.otf"
 
       # Intentionally read-only: never pass --update-goldens in CI.
       - name: Run UI Golden tests
