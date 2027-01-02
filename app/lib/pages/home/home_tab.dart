@@ -341,19 +341,43 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
   Widget _buildSortAndPropertyBar(BuildContext context) {
     return Consumer<ItemProvider>(
       builder: (context, itemProvider, _) {
+    // v1.16 V1-4 第 2 步：工具条合并——计数标题 + 过滤按钮（角标走 badgeTheme）。
+    final activeCount = (itemProvider.selectedCategory == null ? 0 : 1) +
+        (itemProvider.selectedTag == null ? 0 : 1);
     return Container(
       padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, top: AppSpacing.sm, bottom: AppSpacing.xs),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            '物品列表',
-            style: AppText.titleMedium(context).copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+          Flexible(
+            // N 为筛选+搜索后计数：有条件时称筛选结果，防误导。
+            child: Text(
+              (activeCount > 0 || itemProvider.searchQuery.isNotEmpty)
+                  ? '筛选结果 · ${itemProvider.items.length}'
+                  : '全部物品 · ${itemProvider.items.length}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.titleMedium(context).copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
           ),
           Row(
             children: [
+              // 多选时禁用（注意力留给批量操作）。
+              Badge(
+                isLabelVisible: activeCount > 0,
+                label: Text('$activeCount'),
+                child: IconButton(
+                  icon: const Icon(Icons.filter_list_outlined),
+                  tooltip: activeCount > 0
+                      ? '筛选，已选 $activeCount 项'
+                      : '筛选',
+                  onPressed: _isSelectionMode
+                      ? null
+                      : () => _showFilterSheet(context),
+                ),
+              ),
               _buildModeButton(context, itemProvider),
               _buildSortButton(context, itemProvider),
               const ListLayoutToggle(),

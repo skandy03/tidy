@@ -366,9 +366,8 @@ mixin HomeSearchFilter on State<HomeTab> {
     );
   }
 
-  // v1.16 V1-4 第 1 步（§2.2）：筛选抽屉——只加函数暂不接入口，第 2 步
-  // 工具条合并创建过滤按钮时接线（playbook 第 1 步验收顺延到第 2 步兑现）。
-  // ignore: unused_element
+  // v1.16 V1-4 第 1 步（§2.2）：筛选抽屉；第 2 步接线——工具条过滤按钮
+  // 调用本函数（playbook 第 1 步「点过滤按钮抽屉滑出」在本步兑现）。
   Future<void> _showFilterSheet(BuildContext context) {
     return showModalBottomSheet<void>(
       context: context,
