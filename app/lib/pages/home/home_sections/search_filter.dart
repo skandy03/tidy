@@ -366,6 +366,111 @@ mixin HomeSearchFilter on State<HomeTab> {
     );
   }
 
+  // v1.16 V1-4 第 1 步（§2.2）：筛选抽屉——只加函数暂不接入口，第 2 步
+  // 工具条合并创建过滤按钮时接线（playbook 第 1 步验收顺延到第 2 步兑现）。
+  // ignore: unused_element
+  Future<void> _showFilterSheet(BuildContext context) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      // shape 不写：走 bottomSheetTheme 顶圆角 16；drag handle 走 M3 默认。
+      builder: (sheetContext) => Padding(
+        // 水平 0 防双重缩进：分类/标签横滑行自带 lg padding（§2.2 点检修订）。
+        padding: const EdgeInsets.fromLTRB(0, AppSpacing.md, 0, AppSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Consumer<ItemProvider>(
+              builder: (sheetTitleContext, itemProvider, _) {
+                final activeCount =
+                    (itemProvider.selectedCategory == null ? 0 : 1) +
+                        (itemProvider.selectedTag == null ? 0 : 1);
+                final cs = Theme.of(sheetTitleContext).colorScheme;
+                return Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                  child: Row(
+                    children: [
+                      Text(
+                        activeCount > 0 ? '筛选 · 已选 $activeCount 项' : '筛选',
+                        style: AppText.titleMedium(sheetTitleContext),
+                      ),
+                      const Spacer(),
+                      InkWell(
+                        onTap: () => _clearAllFilters(itemProvider),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xs,
+                              vertical: AppSpacing.xs),
+                          child: Text(
+                            '清除全部（含搜索词）',
+                            style: AppText.bodySmall(sheetTitleContext)
+                                .copyWith(color: cs.primary),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: Text(
+                '分类',
+                style: AppText.bodySmall(context).copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+            ),
+            _buildCategoryFilter(sheetContext),
+            Consumer<TagProvider>(
+              builder: (sheetTagContext, tagProvider, _) {
+                if (tagProvider.tags.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: AppSpacing.sm),
+                    Padding(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                      child: Text(
+                        '标签',
+                        style: AppText.bodySmall(sheetTagContext).copyWith(
+                            color: Theme.of(sheetTagContext)
+                                .colorScheme
+                                .onSurfaceVariant),
+                      ),
+                    ),
+                    _buildTagFilter(sheetContext),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: SizedBox(
+                width: double.infinity,
+                child: Consumer<ItemProvider>(
+                  builder:
+                      (sheetButtonContext, itemProvider, _) => FilledButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    child: Text('查看 ${itemProvider.items.length} 件结果'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// v1.15.0 V4：已选条件 Chip——点整颗即移除该条件。
   Widget _activeFilterChip(
       BuildContext context, String label, VoidCallback onRemove) {
