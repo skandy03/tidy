@@ -13,6 +13,7 @@ mixin SpaceBatchActions on State<SpaceTab> {
   // ignore: unused_element
   Future<void> _refreshData({bool reloadItems = true});
   void _toggleSelectionMode() {
+    if (!_isSelectionMode) HapticFeedback.selectionClick();
     setState(() {
       _isSelectionMode = !_isSelectionMode;
       if (!_isSelectionMode) {

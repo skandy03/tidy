@@ -305,10 +305,21 @@ Widget itemListCard({
   }
 
   if (isSelectionMode) {
+    final theme = Theme.of(context);
+    final density = CardDensitySpec.of(context);
     return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      color: isSelected ? Theme.of(context).colorScheme.primaryContainer : null,
-      shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
+      margin: EdgeInsets.only(bottom: density.cardSpacing),
+      color: isSelected
+          ? theme.colorScheme.primary
+              .withValues(alpha: AppDataPalette.tintSoft)
+          : null,
+      shape: AppShape.card(
+        BorderRadius.circular(AppRadius.lg),
+        side: BorderSide(
+          color: isSelected ? theme.colorScheme.primary : Colors.transparent,
+          width: 1.5,
+        ),
+      ),
       child: ListTile(
         leading: Checkbox(
           value: isSelected,
@@ -658,8 +669,16 @@ Widget _gridItemCardBody({
   final loanChip = loanStatusChip(context, item);
   final card = Card(
     margin: EdgeInsets.zero,
-    color: isSelected ? theme.colorScheme.primaryContainer : null,
-    shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
+    color: isSelected
+        ? theme.colorScheme.primary.withValues(alpha: AppDataPalette.tintSoft)
+        : null,
+    shape: AppShape.card(
+      BorderRadius.circular(AppRadius.lg),
+      side: BorderSide(
+        color: isSelected ? theme.colorScheme.primary : Colors.transparent,
+        width: 1.5,
+      ),
+    ),
     child: Stack(
       children: [
         InkWell(
@@ -866,7 +885,13 @@ Widget _gridItemCardBody({
     ),
   );
 
-  if (isSelectionMode) return card;
+  if (isSelectionMode) {
+    return Semantics(
+      selected: isSelected,
+      label: '${isSelected ? '已选' : '未选'}，${item.name}',
+      child: card,
+    );
+  }
   return Slidable(
     key: ValueKey(item.id),
     groupTag: 'tidy_item_cards',

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
@@ -392,11 +393,14 @@ class _SpaceTabState extends State<SpaceTab> with SpaceBatchActions, SpaceBreadc
                 ),
               ],
             ),
-            floatingActionButton: FloatingActionButton(
-              tooltip: '添加空间',
-              onPressed: () => _showAddSpaceDialog(context, spaceProvider, currentHouse.id, currentSpace?.id),
-              child: const Icon(Icons.add_outlined),
-            ),
+            floatingActionButton: _isSelectionMode
+                ? null
+                : FloatingActionButton(
+                    tooltip: '添加空间',
+                    onPressed: () => _showAddSpaceDialog(
+                        context, spaceProvider, currentHouse.id, currentSpace?.id),
+                    child: const Icon(Icons.add_outlined),
+                  ),
           ),
         );
       },

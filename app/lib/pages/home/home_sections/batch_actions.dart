@@ -15,6 +15,7 @@ mixin HomeBatchActions on State<HomeTab> {
   void _toggleSelectionMode() {
     // v6 5.4：查看角色只读——长按不进入批量选择模式（编辑/删除/移库全隐藏）
     if (!_isSelectionMode && !context.read<HouseProvider>().canEdit) return;
+    if (!_isSelectionMode) HapticFeedback.selectionClick();
     setState(() {
       _isSelectionMode = !_isSelectionMode;
       if (!_isSelectionMode) {
