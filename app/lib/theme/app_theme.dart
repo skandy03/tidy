@@ -20,6 +20,10 @@ class AppTheme {
   /// 供无 Theme 的极早期过渡帧使用，避免再写裸 `Color(0x…)`。
   static const Color lightPageBackground = Color(0xFFF3F4EF);
   static const Color darkPageBackground = Color(0xFF121512);
+  // v1.16 V1-1a：M3 禁用态透明度口径（前景 38% / 容器与边框 12%），
+  // 集中命名以通过「withValues 裸 alpha」守卫。
+  static const double _disabledForegroundAlpha = 0.38;
+  static const double _disabledContainerAlpha = 0.12;
 
   static Color pageBackground(Brightness brightness) =>
       brightness == Brightness.light ? lightPageBackground : darkPageBackground;
@@ -221,6 +225,95 @@ class AppTheme {
           borderRadius: BorderRadius.circular(AppRadius.md),
           borderSide: BorderSide.none,
         ),
+      ),
+      // v1.16 V1-1a 主题层批 A 收口：只补 ComponentTheme 槽位，不动冻结色值。
+      // 审定口径：不加 circularTrackColor（转圈不新增轨道）；badge 与通知
+      // 手写胶囊对齐（pill / 16 / 4 / labelSmall w600）；switch 与 segmented
+      // 禁用态按 M3 口径修正，保证「禁用」与「关 / 未选」可辨。
+      // segmented 不设 visualDensity / textStyle：保留默认高度与 labelLarge 14sp。
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((s) {
+            if (s.contains(WidgetState.disabled)) {
+              return scheme.surfaceContainerHighest;
+            }
+            return s.contains(WidgetState.selected)
+                ? scheme.primaryContainer
+                : (isLight ? scheme.surface : scheme.surfaceContainerLow);
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((s) {
+            if (s.contains(WidgetState.disabled)) {
+              return scheme.onSurface
+                  .withValues(alpha: _disabledForegroundAlpha);
+            }
+            return s.contains(WidgetState.selected)
+                ? scheme.onPrimaryContainer
+                : scheme.onSurfaceVariant;
+          }),
+          side: WidgetStateProperty.resolveWith((s) {
+            if (s.contains(WidgetState.disabled)) {
+              return BorderSide(
+                color: scheme.onSurface
+                    .withValues(alpha: _disabledContainerAlpha),
+              );
+            }
+            return BorderSide(color: scheme.outlineVariant);
+          }),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+            ),
+          ),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((s) {
+          if (s.contains(WidgetState.disabled)) {
+            return s.contains(WidgetState.selected)
+                ? scheme.surface
+                : scheme.onSurface.withValues(alpha: _disabledForegroundAlpha);
+          }
+          return s.contains(WidgetState.selected)
+              ? scheme.onPrimary
+              : scheme.outline;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((s) {
+          if (s.contains(WidgetState.disabled)) {
+            return s.contains(WidgetState.selected)
+                ? scheme.onSurface.withValues(alpha: _disabledContainerAlpha)
+                : scheme.surfaceContainerHighest
+                    .withValues(alpha: _disabledContainerAlpha);
+          }
+          return s.contains(WidgetState.selected)
+              ? scheme.primary
+              : scheme.surfaceContainerHighest;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith((s) {
+          if (s.contains(WidgetState.disabled)) {
+            return scheme.onSurface.withValues(alpha: _disabledContainerAlpha);
+          }
+          return s.contains(WidgetState.selected)
+              ? Colors.transparent
+              : scheme.outlineVariant;
+        }),
+      ),
+      badgeTheme: BadgeThemeData(
+        backgroundColor: scheme.error,
+        textColor: scheme.onError,
+        largeSize: 16,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        textStyle: textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w600),
+      ),
+      // 【修订】divider 只钉 color/thickness：indent/endIndent/space 不进主题，
+      // 否则通栏 Divider(height: 1) 与裸 Divider() 的间距全库变形。
+      dividerTheme: DividerThemeData(
+        color: scheme.outlineVariant,
+        thickness: 1,
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: scheme.primary,
+        linearTrackColor: scheme.surfaceContainerHighest,
+        linearMinHeight: 4,
       ),
       // extensions 是 Set 不是 List；三元表达式不能放进 const 字面量。
       extensions: <ThemeExtension<dynamic>>{
