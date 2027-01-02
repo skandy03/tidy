@@ -37,6 +37,12 @@ import 'package:tidy/theme/app_theme.dart';
 
 import 'golden_fixture.dart';
 
+/// Golden 基线跨平台字体光栅化不同（Windows/Linux Skia hinting/AA 差异），
+/// 基准按运行平台分目录；Windows 基准留在 docs/images/ 原位不动，
+/// Linux（CI runner）基准放 docs/images/golden/linux/，文件名两平台一致。
+final String _goldenBase =
+    Platform.isLinux ? '../../docs/images/golden/linux/' : '../../docs/images/';
+
 Future<void> _loadPreviewFonts() async {
   final cn = FontLoader('Noto Sans SC')
     ..addFont(rootBundle.load('assets/fonts/NotoSansSC-Regular.ttf'));
@@ -240,7 +246,7 @@ void main() {
             f!,
             brightness,
             tabLabel: entry.key == 'home' ? null : entry.value,
-            goldenPath: '../../docs/images/${entry.key}_${brightness.name}.png',
+            goldenPath: '$_goldenBase${entry.key}_${brightness.name}.png',
           );
         },
         tags: 'ui_golden',
@@ -276,7 +282,7 @@ void main() {
             tester,
             f!,
             brightness,
-            goldenPath: '../../docs/images/scene_${entry.key}_${brightness.name}.png',
+            goldenPath: '${_goldenBase}scene_${entry.key}_${brightness.name}.png',
           );
         },
         tags: 'ui_golden',
@@ -311,8 +317,7 @@ void main() {
             brightness,
             tabLabel: entry.value['tab'] as String?,
             textScale: 1.3,
-            goldenPath:
-                '../../docs/images/a11y/scale13_${entry.key}_${brightness.name}.png',
+            goldenPath: '${_goldenBase}a11y/scale13_${entry.key}_${brightness.name}.png',
           );
         },
         tags: 'ui_golden',

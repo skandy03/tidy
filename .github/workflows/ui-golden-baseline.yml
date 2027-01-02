@@ -1,0 +1,64 @@
+name: ui-golden-baseline
+
+# V1-7 补修五：Golden Linux 基准生成专用任务。
+# 仅手动触发；--update-goldens 只允许出现在本 workflow，常规门禁 ui-golden.yml 保持只读。
+# 产物 artifact 需人工核对后才允许入库（docs/images/golden/linux/），本 workflow 不做任何 git 写操作。
+# 注：workflow_dispatch 仅在 workflow 进入默认分支后可用；功能分支阶段用
+# push + 自身文件 paths 过滤触发（改本文件注释即可点火）。
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - feat/v1-discipline
+    paths:
+      - '.github/workflows/ui-golden-baseline.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-golden-baseline-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  baseline:
+    name: Generate Linux Golden baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.2
+          cache: true
+          cache-key: flutter-3.50.2-ui-golden
+
+      - name: Install Flutter dependencies
+        working-directory: app
+        run: flutter pub get
+
+      - name: Precache Material fonts
+        run: |
+          rm -f "$FLUTTER_ROOT/bin/cache/material_fonts.stamp"
+          flutter precache
+          FDIR="$FLUTTER_ROOT/bin/cache/artifacts/material_fonts"
+          if [ -f "$FDIR/MaterialIcons-Regular.otf" ] && [ ! -f "$FDIR/materialicons-regular.otf" ]; then
+            cp "$FDIR/MaterialIcons-Regular.otf" "$FDIR/materialicons-regular.otf"
+          fi
+          ls -la "$FDIR"
+          test -f "$FDIR/materialicons-regular.otf"
+
+      - name: Update Linux Golden baselines
+        working-directory: app
+        run: flutter test --no-pub --tags ui_golden --update-goldens --concurrency=2
+
+      - name: Upload Linux Golden baseline
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-golden-baseline
+          path: docs/images/golden/linux/
+          if-no-files-found: error
