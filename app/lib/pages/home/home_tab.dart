@@ -320,9 +320,10 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
                       children: <Widget>[
                         _buildSearchBar(context),
                         const SizedBox(height: AppSpacing.sm),
-                        // v1.15.0 V4（R25②）：分类/标签筛选区收纳折叠 + 已选条件行
-                        _buildFilterPanel(context),
+                        // v1.16 V1-4 第 3 步（§2.5 定版）：工具条在已选行上方
+                        // ——已选行是过滤按钮的结果回显，贴在工具条下、列表上。
                         _buildSortAndPropertyBar(context),
+                        _buildActiveFilterRow(context),
                         Expanded(
                           child: _buildItemList(context),
                         ),

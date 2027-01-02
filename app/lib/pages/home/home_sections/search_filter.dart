@@ -268,99 +268,53 @@ mixin HomeSearchFilter on State<HomeTab> {
     );
   }
 
-  // v1.15.0 V4（R25②）：分类/标签筛选区收纳折叠——默认收起，省出约两行高度。
-  bool _filterPanelExpanded = false;
-
-  /// 折叠头 + 已选条件行 + 展开后的分类/标签筛选行。
-  Widget _buildFilterPanel(BuildContext context) {
-    return Consumer3<CategoryProvider, TagProvider, ItemProvider>(
-      builder: (context, categoryProvider, tagProvider, itemProvider, _) {
+  // v1.16 V1-4 第 3 步（§2.4）：已选条件行独立保留——折叠头与展开区已拆
+  //（分类/标签选择入口只剩过滤按钮抽屉），无已选时零高。
+  /// 已选条件行：有已选才占高，点 chip 移除单项，清除全部同旧口径。
+  Widget _buildActiveFilterRow(BuildContext context) {
+    return Consumer<ItemProvider>(
+      builder: (context, itemProvider, _) {
         final selectedCategory = itemProvider.selectedCategory;
         final selectedTag = itemProvider.selectedTag;
-        final activeCount = (selectedCategory == null ? 0 : 1) +
-            (selectedTag == null ? 0 : 1);
+        if (selectedCategory == null && selectedTag == null) {
+          return const SizedBox.shrink();
+        }
         final cs = Theme.of(context).colorScheme;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (activeCount > 0)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.xs),
-                child: Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (selectedCategory != null)
-                      _activeFilterChip(
-                        context,
-                        '分类：$selectedCategory',
-                        () => itemProvider.setSelectedCategory(null),
-                      ),
-                    if (selectedTag != null)
-                      _activeFilterChip(
-                        context,
-                        '标签：$selectedTag',
-                        () => itemProvider.setSelectedTag(null),
-                      ),
-                    InkWell(
-                      onTap: () => _clearAllFilters(itemProvider),
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
-                        child: Text(
-                          '清除全部',
-                          style: AppText.bodySmall(context)
-                              .copyWith(color: cs.primary),
-                        ),
-                      ),
-                    ),
-                  ],
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.xs),
+          child: Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (selectedCategory != null)
+                _activeFilterChip(
+                  context,
+                  '分类：$selectedCategory',
+                  () => itemProvider.setSelectedCategory(null),
                 ),
-              ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              child: InkWell(
+              if (selectedTag != null)
+                _activeFilterChip(
+                  context,
+                  '标签：$selectedTag',
+                  () => itemProvider.setSelectedTag(null),
+                ),
+              InkWell(
+                onTap: () => _clearAllFilters(itemProvider),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
-                onTap: () =>
-                    setState(() => _filterPanelExpanded = !_filterPanelExpanded),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                  child: Row(
-                    children: [
-                      Icon(Icons.filter_list_outlined,
-                          size: AppIconSize.sm, color: cs.onSurfaceVariant),
-                      const SizedBox(width: AppSpacing.xs),
-                      Text(
-                        activeCount > 0 ? '筛选 · 已选 $activeCount 项' : '筛选',
-                        style: AppText.bodySmall(context)
-                            .copyWith(color: cs.onSurfaceVariant),
-                      ),
-                      const Spacer(),
-                      Text(
-                        _filterPanelExpanded ? '收起' : '展开',
-                        style: AppText.bodySmall(context)
-                            .copyWith(color: cs.onSurfaceVariant),
-                      ),
-                      Icon(
-                        _filterPanelExpanded
-                            ? Icons.expand_less
-                            : Icons.expand_more,
-                        size: AppIconSize.sm,
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ],
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
+                  child: Text(
+                    '清除全部',
+                    style: AppText.bodySmall(context)
+                        .copyWith(color: cs.primary),
                   ),
                 ),
               ),
-            ),
-            if (_filterPanelExpanded) ...[
-              _buildCategoryFilter(context),
-              if (tagProvider.tags.isNotEmpty) _buildTagFilter(context),
             ],
-          ],
+          ),
         );
       },
     );
