@@ -113,7 +113,8 @@ List<Map<String, dynamic>> goldenItems({bool empty = false, bool calm = false}) 
           quantity: 2, price: 159, category: '日用品', categoryId: 'c2'),
     ];
   }
-  final now = DateTime.now().toUtc();
+  // V1-7：固定夹具时间，Golden 的临期状态不得随运行日期变化。
+  final now = DateTime.utc(2027, 1, 2);
   final soon = now.add(const Duration(days: 6)).toIso8601String();
   return <Map<String, dynamic>>[
     _item('i1', '咖啡豆 · 意式拼配', 's2',

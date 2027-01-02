@@ -1,0 +1,61 @@
+name: ui-golden
+
+on:
+  push:
+    branches:
+      - main
+      - feat/v1-discipline
+    paths:
+      - 'app/lib/**'
+      - 'app/assets/**'
+      - 'app/test/**'
+      - 'app/pubspec.yaml'
+      - 'app/pubspec.lock'
+      - 'app/analysis_options.yaml'
+      - 'docs/images/**'
+      - '.github/workflows/ui-golden.yml'
+  pull_request:
+    branches:
+      - main
+      - feat/v1-discipline
+    paths:
+      - 'app/lib/**'
+      - 'app/assets/**'
+      - 'app/test/**'
+      - 'app/pubspec.yaml'
+      - 'app/pubspec.lock'
+      - 'app/analysis_options.yaml'
+      - 'docs/images/**'
+      - '.github/workflows/ui-golden.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-golden-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ui-golden:
+    name: UI Golden regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.2
+          cache: true
+          cache-key: flutter-3.50.2-ui-golden
+
+      - name: Install Flutter dependencies
+        working-directory: app
+        run: flutter pub get
+
+      # Intentionally read-only: never pass --update-goldens in CI.
+      - name: Run UI Golden tests
+        working-directory: app
+        run: flutter test --no-pub --tags ui_golden --concurrency=2

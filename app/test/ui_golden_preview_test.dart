@@ -43,17 +43,19 @@ Future<void> _loadPreviewFonts() async {
   await cn.load();
 
   final flutterRoot = Platform.environment['FLUTTER_ROOT'];
-  if (flutterRoot != null && flutterRoot.isNotEmpty) {
-    final iconFile = File(
-      '$flutterRoot/bin/cache/artifacts/material_fonts/materialicons-regular.otf',
-    );
-    if (iconFile.existsSync()) {
-      final bytes = await iconFile.readAsBytes();
-      final icons = FontLoader('MaterialIcons')
-        ..addFont(Future.value(ByteData.sublistView(Uint8List.fromList(bytes))));
-      await icons.load();
-    }
+  if (flutterRoot == null || flutterRoot.isEmpty) {
+    throw StateError('FLUTTER_ROOT is required for ui_golden MaterialIcons');
   }
+  final iconFile = File(
+    '$flutterRoot/bin/cache/artifacts/material_fonts/materialicons-regular.otf',
+  );
+  if (!iconFile.existsSync()) {
+    throw StateError('MaterialIcons font missing: ${iconFile.path}');
+  }
+  final bytes = await iconFile.readAsBytes();
+  final icons = FontLoader('MaterialIcons')
+    ..addFont(Future.value(ByteData.sublistView(Uint8List.fromList(bytes))));
+  await icons.load();
 }
 
 /// v1.16 V1-1c：按钮三类与导航栏标签的 textStyle 在 AppTheme.build 时就
