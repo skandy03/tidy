@@ -289,8 +289,12 @@ mixin ItemFormBasicFields on State<ItemFormPage> {
                   },
                   icon: const Icon(Icons.add_outlined, size: AppIconSize.xs),
                   label: const Text('添加'),
+                  // v1.16 V1-1c：compact 扣 8px，写 44 实际落 36。
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
+                    minimumSize: const Size(0, 44),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                   ),
                 ),
               ],

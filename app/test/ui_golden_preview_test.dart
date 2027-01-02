@@ -56,11 +56,36 @@ Future<void> _loadPreviewFonts() async {
   }
 }
 
+/// v1.16 V1-1c：按钮三类与导航栏标签的 textStyle 在 AppTheme.build 时就
+/// 写进样式对象，不随 textTheme 走；这里补预览中文字体，避免出 ▯▯ 方块。
+TextStyle? _zhFont(TextStyle? style) =>
+    style?.apply(fontFamily: 'Noto Sans SC');
+
+ButtonStyle? _zhButtonStyle(ButtonStyle? style) {
+  final textStyle = style?.textStyle;
+  if (style == null || textStyle == null) return style;
+  return style.copyWith(
+    textStyle: WidgetStateProperty.resolveWith<TextStyle?>(
+      (states) => _zhFont(textStyle.resolve(states)),
+    ),
+  );
+}
+
+WidgetStateProperty<TextStyle?>? _zhLabelStyle(
+  WidgetStateProperty<TextStyle?>? labelStyle,
+) {
+  if (labelStyle == null) return null;
+  return WidgetStateProperty.resolveWith<TextStyle?>(
+    (states) => _zhFont(labelStyle.resolve(states)),
+  );
+}
+
 ThemeData _previewTheme(Brightness brightness) {
   final base = AppTheme.build(brightness);
   final zh = base.textTheme.apply(fontFamily: 'Noto Sans SC');
   // v1.14.2 R12②：AppBar/SnackBar/Dialog 另行取用主题字阶，
   // 只 apply textTheme 会让标题栏中文渲染成 ▯▯ 方块。
+  // v1.16 V1-1c：按钮三类 / navigationBar 标签同理，逐槽位补中文字体。
   return base.copyWith(
     textTheme: zh,
     appBarTheme: base.appBarTheme.copyWith(titleTextStyle: zh.titleLarge),
@@ -68,6 +93,18 @@ ThemeData _previewTheme(Brightness brightness) {
     dialogTheme: base.dialogTheme.copyWith(
       titleTextStyle: zh.titleLarge,
       contentTextStyle: zh.bodyMedium,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: _zhButtonStyle(base.filledButtonTheme.style),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: _zhButtonStyle(base.outlinedButtonTheme.style),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: _zhButtonStyle(base.textButtonTheme.style),
+    ),
+    navigationBarTheme: base.navigationBarTheme.copyWith(
+      labelTextStyle: _zhLabelStyle(base.navigationBarTheme.labelTextStyle),
     ),
   );
 }

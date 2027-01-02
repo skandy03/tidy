@@ -308,6 +308,13 @@ class _DeclutterPageState extends State<DeclutterPage> {
                 const SizedBox(width: AppSpacing.xs),
                 FilledButton.tonal(
                   onPressed: () => _declutter(context, c),
+                  // v1.16 V1-1c：tonal 保留 secondaryContainer。
+                  style: FilledButton.styleFrom(
+                    backgroundColor:
+                        Theme.of(context).colorScheme.secondaryContainer,
+                    foregroundColor:
+                        Theme.of(context).colorScheme.onSecondaryContainer,
+                  ),
                   child: const Text('断舍'),
                 ),
               ],

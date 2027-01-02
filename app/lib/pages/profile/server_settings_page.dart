@@ -484,6 +484,15 @@ class _ServerSettingsPageState extends State<ServerSettingsPage> {
                           onPressed: _scanInviteCode,
                           icon: const Icon(Icons.qr_code_scanner_outlined, size: AppIconSize.sm),
                           label: const Text('扫码'),
+                          // v1.16 V1-1c：tonal 保留 secondaryContainer。
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .secondaryContainer,
+                            foregroundColor: Theme.of(context)
+                                .colorScheme
+                                .onSecondaryContainer,
+                          ),
                         ),
                       ],
                     ],

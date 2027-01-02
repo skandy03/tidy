@@ -501,6 +501,11 @@ class _ItemDetailPageState extends State<ItemDetailPage> with ItemEditShared, It
                 },
                 icon: const Icon(Icons.arrow_outward_outlined, size: AppIconSize.sm),
                 label: const Text('借出'),
+                // v1.16 V1-1c：tonal 保留 secondaryContainer，不被 filled 主题改实心。
+                style: FilledButton.styleFrom(
+                  backgroundColor: theme.colorScheme.secondaryContainer,
+                  foregroundColor: theme.colorScheme.onSecondaryContainer,
+                ),
               ),
             )
           : Text(

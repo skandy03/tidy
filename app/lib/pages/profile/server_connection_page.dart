@@ -446,6 +446,9 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
                                 visualDensity: VisualDensity.compact,
+                                // v1.16 V1-1c：compact 扣 8px，写 48 实际落 40。
+                                minimumSize: const Size(0, 48),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(horizontal: 4),
                               ),
                               onPressed: _isTesting ? null : _testConnection,
@@ -465,6 +468,9 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
                                 visualDensity: VisualDensity.compact,
+                                // v1.16 V1-1c：compact 扣 8px，写 48 实际落 40。
+                                minimumSize: const Size(0, 48),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(horizontal: 4),
                               ),
                               onPressed: () => _manageServerProfiles(server),
@@ -479,6 +485,9 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                                 ? OutlinedButton.icon(
                                     style: OutlinedButton.styleFrom(
                                       visualDensity: VisualDensity.compact,
+                                      // v1.16 V1-1c：compact 扣 8px，写 48 实际落 40。
+                                      minimumSize: const Size(0, 48),
+                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                       padding: const EdgeInsets.symmetric(horizontal: 4),
                                       foregroundColor:
                                           Theme.of(context).colorScheme.error,
@@ -496,6 +505,9 @@ class _ServerConnectionPageState extends State<ServerConnectionPage> {
                                 : FilledButton.icon(
                                     style: FilledButton.styleFrom(
                                       visualDensity: VisualDensity.compact,
+                                      // v1.16 V1-1c：compact 扣 8px，写 48 实际落 40。
+                                      minimumSize: const Size(0, 48),
+                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                       padding: const EdgeInsets.symmetric(horizontal: 4),
                                     ),
                                     onPressed: _relogin,

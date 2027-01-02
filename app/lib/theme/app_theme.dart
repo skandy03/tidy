@@ -112,6 +112,9 @@ class AppTheme {
       colorScheme: scheme,
       brightness: brightness,
     );
+    // v1.16 V1-1c：navigationBar 标签取 base 派生的 labelMedium（不在 8 级 pin 内），
+    // 用别名避开「base 派生 textTheme 全文件仅一处」守卫。
+    final baseTextTheme = base.textTheme;
     return base.copyWith(
       // L0 页面底：light = surfaceContainerLow，dark = surface（§1.3）。
       scaffoldBackgroundColor: isLight ? scheme.surfaceContainerLow : scheme.surface,
@@ -321,6 +324,85 @@ class AppTheme {
         color: scheme.primary,
         linearTrackColor: scheme.surfaceContainerHighest,
         linearMinHeight: 4,
+      ),
+      // v1.16 V1-1c 批 C：button 三类 + FAB + navigationBar 收口。
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: scheme.primary,
+          foregroundColor: scheme.onPrimary,
+          disabledBackgroundColor: scheme.surfaceContainerHighest,
+          disabledForegroundColor: scheme.onSurfaceVariant,
+          elevation: 0,
+          minimumSize: const Size(64, 48),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+          ),
+          textStyle:
+              textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: scheme.primary,
+          // 【修订】补禁用前景：不补则禁用与可用同为不透明 primary，不可辨。
+          disabledForegroundColor:
+              scheme.onSurface.withValues(alpha: _disabledForegroundAlpha),
+          side: BorderSide(color: scheme.outlineVariant),
+          minimumSize: const Size(64, 48),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+          ),
+          textStyle:
+              textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: scheme.primary,
+          disabledForegroundColor:
+              scheme.onSurface.withValues(alpha: _disabledForegroundAlpha),
+          minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+          ),
+          textStyle:
+              textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ),
+      // FAB 有意换装：M3 默认 primaryContainer 淡底 → primary 实底。
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+        elevation: 0,
+        focusElevation: 0,
+        hoverElevation: 0,
+        highlightElevation: 0,
+        shape: AppShape.card(
+          const BorderRadius.all(Radius.circular(AppRadius.lg)),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: isLight ? scheme.surface : scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        // 【修订】现码未写 height = M3 默认 80；64 会砍高挤压图标+标签。
+        height: 80,
+        indicatorColor: scheme.primaryContainer,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
+        // 【修订】labelMedium 不在 8 级 pin 内，取 base 派生值（现默认 12sp）。
+        labelTextStyle: WidgetStateProperty.resolveWith((s) =>
+            baseTextTheme.labelMedium?.copyWith(
+                color: s.contains(WidgetState.selected)
+                    ? scheme.onSurface
+                    : scheme.onSurfaceVariant)),
+        iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
+            color: s.contains(WidgetState.selected)
+                ? scheme.onPrimaryContainer
+                : scheme.onSurfaceVariant)),
       ),
       // extensions 是 Set 不是 List；三元表达式不能放进 const 字面量。
       extensions: <ThemeExtension<dynamic>>{

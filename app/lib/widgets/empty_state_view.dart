@@ -107,6 +107,11 @@ class EmptyStateView extends StatelessWidget {
                   onPressed: onAction,
                   icon: const Icon(Icons.arrow_forward_outlined, size: AppIconSize.sm),
                   label: Text(actionLabel!),
+                  // v1.16 V1-1c：tonal 保留 secondaryContainer。
+                  style: FilledButton.styleFrom(
+                    backgroundColor: colorScheme.secondaryContainer,
+                    foregroundColor: colorScheme.onSecondaryContainer,
+                  ),
                 )
               else
                 FilledButton.icon(

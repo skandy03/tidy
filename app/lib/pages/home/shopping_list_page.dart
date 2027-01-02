@@ -386,7 +386,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
               style: TextButton.styleFrom(
                 foregroundColor: Theme.of(context).colorScheme.onSurface,
                 visualDensity: VisualDensity.compact,
-                minimumSize: const Size(0, 36),
+                // v1.16 V1-1c：compact 扣 8px，写 44 实际落 36。
+                minimumSize: const Size(0, 44),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
               ),
               onPressed: () => _toggleRestockMode(!_restockMode),

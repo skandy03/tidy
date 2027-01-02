@@ -252,8 +252,14 @@ class _ItemMaintenanceSectionState extends State<ItemMaintenanceSection>
                 alignment: Alignment.centerLeft,
                 child: FilledButton.tonal(
                   onPressed: _busy ? null : () => _save(),
+                  // v1.16 V1-1c：tonal 保留 secondaryContainer。
                   style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 48)),
+                    backgroundColor:
+                        Theme.of(context).colorScheme.secondaryContainer,
+                    foregroundColor:
+                        Theme.of(context).colorScheme.onSecondaryContainer,
+                    minimumSize: const Size(0, 48),
+                  ),
                   child: const Text('保存设置'),
                 ),
               ),

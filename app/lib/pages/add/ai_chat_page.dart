@@ -1401,6 +1401,9 @@ class _AiChatPageState extends State<AiChatPage> {
                     label: const Text('确认'),
                     style: FilledButton.styleFrom(
                       visualDensity: VisualDensity.compact,
+                      // v1.16 V1-1c：compact 扣 8px，写 48 实际落 40。
+                      minimumSize: const Size(0, 48),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       padding: const EdgeInsets.symmetric(vertical: 10),
                     ),
                   ),
@@ -1413,6 +1416,9 @@ class _AiChatPageState extends State<AiChatPage> {
                     label: const Text('修改'),
                     style: OutlinedButton.styleFrom(
                       visualDensity: VisualDensity.compact,
+                      // v1.16 V1-1c：compact 扣 8px，写 48 实际落 40。
+                      minimumSize: const Size(0, 48),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       padding: const EdgeInsets.symmetric(vertical: 10),
                     ),
                   ),
@@ -1425,6 +1431,9 @@ class _AiChatPageState extends State<AiChatPage> {
                     label: const Text('放弃'),
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
+                      // v1.16 V1-1c：compact 扣 8px，写 48 实际落 40。
+                      minimumSize: const Size(0, 48),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       foregroundColor: Theme.of(context).colorScheme.outline,
                     ),
