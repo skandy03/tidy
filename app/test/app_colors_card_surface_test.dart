@@ -72,7 +72,7 @@ void main() {
     expect(decoration.color, AppColors.cardSurface(tester.element(containerFinder)));
   });
 
-  testWidgets('非零项渲染对应四格与计数', (tester) async {
+  testWidgets('非零项渲染胶囊，零项不渲染', (tester) async {
     final cells = [cell('已过期', 2), cell('临期', 1), cell('待购', 0), cell('借出未还', 3)];
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.build(Brightness.light),
@@ -83,11 +83,11 @@ void main() {
     expect(find.text('今天没有需要处理的物品'), findsNothing);
     expect(find.text('已过期 2'), findsOneWidget);
     expect(find.text('临期 1'), findsOneWidget);
-    expect(find.text('待购 0'), findsOneWidget);
+    expect(find.text('待购 0'), findsNothing);
     expect(find.text('借出未还 3'), findsOneWidget);
   });
 
-  testWidgets('关闭借出时非零项渲染三格', (tester) async {
+  testWidgets('关闭借出时非零项渲染胶囊', (tester) async {
     final cells = [cell('已过期', 0), cell('临期', 0), cell('待购', 4)];
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.build(Brightness.dark),
@@ -97,6 +97,24 @@ void main() {
     ));
     expect(find.text('今天没有需要处理的物品'), findsNothing);
     expect(find.text('待购 4'), findsOneWidget);
-    expect(find.text('已过期 0'), findsOneWidget);
+    expect(find.text('已过期 0'), findsNothing);
+  });
+
+  testWidgets('单项非零只渲染一个胶囊', (tester) async {
+    final cells = [
+      cell('已过期', 0), cell('临期', 2), cell('待购', 0), cell('借出未还', 0),
+    ];
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.build(Brightness.light),
+      home: Builder(
+        builder: (context) =>
+            buildTodaySummaryView(context, cells, cellBuilder),
+      ),
+    ));
+    expect(find.text('今天没有需要处理的物品'), findsNothing);
+    expect(find.text('临期 2'), findsOneWidget);
+    expect(find.text('已过期 0'), findsNothing);
+    expect(find.text('待购 0'), findsNothing);
+    expect(find.text('借出未还 0'), findsNothing);
   });
 }

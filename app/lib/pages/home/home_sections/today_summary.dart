@@ -1,6 +1,7 @@
 // v1.13.1 批次 2：首屏「今日待办」四格摘要（E-3）。
 // 替换原「已过期 / 即将过期」两卡 + 购物清单卡；价格模式的两张价格卡
 // 仍由 statistics_banner.dart 提供，排在四格摘要下方。
+// v1.16 V1-2：四格摘要 → 条件胶囊（0 隐藏、全 0 折叠单行，语义靠圆点 + 字色）。
 part of '../home_tab.dart';
 
 mixin HomeTodaySummary on State<HomeTab> {
@@ -145,7 +146,7 @@ mixin HomeTodaySummary on State<HomeTab> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                buildTodaySummaryView(context, cells, _buildTodayCell),
+                buildTodaySummaryView(context, cells, _buildTodayPill),
                 if (_displayMode == 'price')
                   // v1.13.14 第 1 项：今日价格卡按全量物品统计
                   // v1.13.15 M14：补 houseId + 排除回收站/垃圾桶（与统计页同口径）
@@ -159,43 +160,47 @@ mixin HomeTodaySummary on State<HomeTab> {
     );
   }
 
-  Widget _buildTodayCell(BuildContext context, TodaySummaryCell cell) {
-    final cs = Theme.of(context).colorScheme;
+  Widget _buildTodayPill(BuildContext context, TodaySummaryCell cell) {
+    final text = '${cell.label} ${cell.count}';
     return Semantics(
-      button: true,
-      label: '${cell.label} ${cell.count} 件，点击查看列表',
+      button: cell.onTap != null,
+      label: cell.onTap != null ? '$text 件，点击查看列表' : '$text 件',
       child: ConstrainedBox(
+        // 视觉高约 34（padding v8×2 + 行高约 18）；Container 加 minHeight 48
+        // 撑起命中区，Row 默认垂直居中。不加 alignment：Wrap 下 Container
+        // 带 alignment 会撑满整行，胶囊变全宽。
         constraints: const BoxConstraints(minHeight: 48),
         child: InkWell(
           onTap: cell.onTap,
-          customBorder: AppShape.card(BorderRadius.circular(AppRadius.lg)),
+          customBorder: AppShape.pill,
           child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.md, vertical: AppSpacing.sm),
             decoration: ShapeDecoration(
               color: AppColors.cardSurface(context),
-              shape: AppShape.card(BorderRadius.circular(AppRadius.lg)),
+              shape: AppShape.pill,
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: Text(
-                    cell.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.bodySmall(context)
-                        .copyWith(color: cs.onSurfaceVariant),
-                  ),
+                // 6dp 状态圆点与整段文字同取 cell.color（契约：warning 只做
+                // 点 / 字色，不用淡底）。
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration:
+                      BoxDecoration(color: cell.color, shape: BoxShape.circle),
                 ),
-                const SizedBox(width: AppSpacing.xs),
+                const SizedBox(width: AppSpacing.sm),
                 Text(
-                  '${cell.count}',
-                  style: AppText.statNumber(
-                    context,
-                    base: AppText.titleLarge(context),
-                  ).copyWith(color: cell.color, fontWeight: FontWeight.w600),
+                  text,
+                  maxLines: 1,
+                  style: AppText.bodySmall(context).copyWith(
+                    color: cell.color,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ],
             ),
@@ -206,15 +211,17 @@ mixin HomeTodaySummary on State<HomeTab> {
   }
 }
 
-/// 今日待办摘要呈现（全 0 折叠为单行，否则渲染四格 / 三格）。
-/// 抽为顶层纯函数便于单测直接覆盖折叠分支，避免 else 缺失回归。
+/// 今日待办呈现（v1.16 V1-2 首页条件胶囊）：
+/// 全 0 折叠单行；否则只渲染 count>0 的条件胶囊（归零降噪：
+/// 单项 0 不占位、不显红）。抽为顶层纯函数便于单测覆盖分支。
 Widget buildTodaySummaryView(
   BuildContext context,
   List<TodaySummaryCell> cells,
   Widget Function(BuildContext, TodaySummaryCell) cellBuilder,
 ) {
   final cs = Theme.of(context).colorScheme;
-  if (cells.every((c) => c.count == 0)) {
+  final visible = cells.where((c) => c.count > 0).toList();
+  if (visible.isEmpty) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg, AppSpacing.xs, AppSpacing.lg, AppSpacing.sm),
@@ -228,7 +235,8 @@ Widget buildTodaySummaryView(
         ),
         child: Row(
           children: [
-            Icon(Icons.check_circle_outlined, size: AppIconSize.sm, color: cs.primary),
+            Icon(Icons.check_circle_outlined,
+                size: AppIconSize.sm, color: cs.primary),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
@@ -245,26 +253,10 @@ Widget buildTodaySummaryView(
   return Padding(
     padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg, AppSpacing.xs, AppSpacing.lg, AppSpacing.sm),
-    child: Column(
-      children: [
-        Row(
-          children: [
-            Expanded(child: cellBuilder(context, cells[0])),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(child: cellBuilder(context, cells[1])),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Row(
-          children: [
-            Expanded(child: cellBuilder(context, cells[2])),
-            if (cells.length > 3) ...[
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(child: cellBuilder(context, cells[3])),
-            ],
-          ],
-        ),
-      ],
+    child: Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm, // 窄屏 / 1.3× 自动换行，不裁切
+      children: [for (final c in visible) cellBuilder(context, c)],
     ),
   );
 }

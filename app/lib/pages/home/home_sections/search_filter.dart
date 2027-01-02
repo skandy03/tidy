@@ -115,16 +115,17 @@ mixin HomeSearchFilter on State<HomeTab> {
             height: 48,
             // §4.4：搜索框底色按亮度取 L1 层级（浅色页面底是 surfaceContainerLow，
             // 同色会隐形；深色页面底是 surface，需用 surfaceContainerLow 提亮）
+            // v1.16 V1-2：默认无描边，靠色阶与页面底区分（浅色 surface /
+            // 深色 surfaceContainerLow，与页面底恒差一阶，不会隐形）；
+            // 聚焦才出 1.5dp primary，底色不变（禁止变白）。
             decoration: BoxDecoration(
               color: Theme.of(context).brightness == Brightness.light
                   ? colorScheme.surface
                   : colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(AppRadius.pill),
-              // v1.13.2 批次 2：聚焦时仅外框切 2dp primary，底色不变（禁止变白）。
-              border: Border.all(
-                color: _searchFocus.hasFocus ? colorScheme.primary : colorScheme.outline,
-                width: _searchFocus.hasFocus ? 2 : 1,
-              ),
+              border: _searchFocus.hasFocus
+                  ? Border.all(color: colorScheme.primary, width: 1.5)
+                  : null,
             ),
             child: TextField(
               controller: _searchController,
