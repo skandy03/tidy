@@ -55,6 +55,11 @@ jobs:
         working-directory: app
         run: flutter pub get
 
+      - name: Precache Material fonts
+        run: |
+          flutter precache
+          test -f "$FLUTTER_ROOT/bin/cache/artifacts/material_fonts/materialicons-regular.otf"
+
       # Intentionally read-only: never pass --update-goldens in CI.
       - name: Run UI Golden tests
         working-directory: app
