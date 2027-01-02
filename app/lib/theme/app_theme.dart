@@ -297,6 +297,13 @@ class AppTheme {
               : scheme.outlineVariant;
         }),
       ),
+      // 【修订】只钉颜色：字号/内距/shape/minVerticalPadding 一律不进主题，
+      // 否则 dense 行与卡内 ListTile 全库变形（证据见 09 §1.1）。
+      listTileTheme: ListTileThemeData(
+        iconColor: scheme.onSurfaceVariant,
+        selectedColor: scheme.onPrimaryContainer,
+        selectedTileColor: scheme.primaryContainer,
+      ),
       badgeTheme: BadgeThemeData(
         backgroundColor: scheme.error,
         textColor: scheme.onError,
