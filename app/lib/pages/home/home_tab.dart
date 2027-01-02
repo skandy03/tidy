@@ -280,20 +280,14 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
                     )
                   : null,
                 body: SafeArea(
-                  // F4（D-2 A）：NestedScrollView——统计 banner 放 outer header
-                  // 随滚动收起；标题行/搜索/筛选/排序条在 inner body 常驻钉住，
-                  // 物品可视区扩大（原 Column 固定头 7 段占 ~55% 屏高）。
+                  // v1.16 V1-3：标题行与状态胶囊行同处 outer header，随滚动收起
+                  // （标题在上、胶囊在下，§1.3 A）；搜索/筛选/排序条仍在 inner
+                  // body 常驻钉住。SafeArea 位置不动、不开 floatHeaderSlivers。
                   child: NestedScrollView(
                     headerSliverBuilder: (context, innerBoxIsScrolled) => [
-                      SliverToBoxAdapter(
-                        child: _buildTodaySummary(context, currentHouse.id),
-                      ),
-                    ],
-                    body: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        if (!_isSelectionMode)
-                          Padding(
+                      if (!_isSelectionMode)
+                        SliverToBoxAdapter(
+                          child: Padding(
                             padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -314,6 +308,16 @@ class _HomeTabState extends State<HomeTab> with HomeTodaySummary, HomeStatistics
                               ],
                             ),
                           ),
+                        ),
+                      // 多选时胶囊行一并隐藏，注意力留给批量操作（v1.16 V1-3）。
+                      if (!_isSelectionMode)
+                        SliverToBoxAdapter(
+                          child: _buildTodaySummary(context, currentHouse.id),
+                        ),
+                    ],
+                    body: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
                         _buildSearchBar(context),
                         const SizedBox(height: AppSpacing.sm),
                         // v1.15.0 V4（R25②）：分类/标签筛选区收纳折叠 + 已选条件行
